@@ -1,6 +1,6 @@
 # BidSuite Web – Software Design Document – Generic Edition
 
-Nov 26, 2026 · v10.1, revision 23 (Generic Edition, derived from
+Nov 26, 2026 · v10.1, revision 24 (Generic Edition, derived from
 revision 17)
 
 BidSuite Web is a self-hosted, browser-based application for companies
@@ -22,7 +22,7 @@ people stays a human action.
 
 ## 1. Purpose, scope and status
 
-**Status: DRAFT design for review, v10.1 (revision 23), Generic Edition.
+**Status: DRAFT design for review, v10.1 (revision 24), Generic Edition.
 Nothing is built or tested yet. The revision history below records what
 each revision changed.**
 
@@ -52,6 +52,7 @@ Revision history:
 | 21 (v10.1)   | 2026-11-26 | AI-assisted revision for the design owner; to be reviewed        | Decided by the design owner on 2026-11-26 (origin U), after a flow validation of Commercial, State and local, Federal and Defense bids: every bid and service quote has a bid type, derived from its routing and confirmed by the Contracts Lead, that decides which checks, screens, forms and flowdown seeds apply (1A, 4B, 4D.4 A, 7.4 bid table, 7.11, 9.1); release check 6 (bid guarantee) applies to every bid whose solicitation requires one, and accepted default Q22 is changed to match (7.3a.4, 7.4c T12, Appendix A, Appendix B); post-award bonds on state and local work follow the contract and the state's bond law (7.12); a bid-type change reopens step 3 (7.3); interface standards are added as 11.2a with tests AT-UI1 to AT-UI4; end-to-end tests AT-E28 to AT-E30 cover the bid type, a state public bid and a defense subcontract; the pilot adds a bid-team task test on a SAMPLE bid of each bid type (11.4); blocks B17, B48 and B62 are extended.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | 22 (v10.1)   | 2026-11-26 | AI-assisted revision for the design owner; to be reviewed        | Requested by the design owner on 2026-11-26 (origin U): adds the form library package and its register of official forms, link-only and licence-required entries and original SAMPLE templates LT01 to LT20 (4C, 7.10, 2.1); 7.10 editions of the GSA forms and WH-347 are now read from the official files downloaded on 2026-11-26 (SF 24, SF 25, SF 25A, SF 25B, SF 28 and SF 1413 at REV. 10/2023; SF 33 at REV. 12/2022; OF 347 at REV. 2/2012; WH-347 Rev. January 2025).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | 23 (v10.1)   | 2026-11-26 | AI-assisted revision for the design owner; to be reviewed        | Decided by the design owner on 2026-11-26 (origin U): adds 7.9b with management reports A1 to A7 for the Bid Manager designation (bid log, win/loss with competitor results only from public award documents, deadline and workload calendar, bonding capacity, company expiring items, estimate-award-buyout variance, cost history from the company's own records) and bid-team reports B1 to B8 (bid summary, version comparison, quote coverage and outreach, addenda impact, labor hours, long-lead items, award handoff pack, bid record pack); Excel and PDF for every report; report schedules by email; bid effort tracking left out. Design choices (origin D): restricted CUI and export-controlled bids, the email attachment rule and the new record fields. Updates 4A, 7.9, 11.2, 2.1, tests AT-RP1 to AT-RP14 and blocks B22, B49, B53, B62, B63 and B70.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| 24 (v10.1)   | 2026-11-26 | AI-assisted revision for the design owner; to be reviewed        | Decided by the design owner on 2026-11-26 (origin U): adds 8.7a, manual takeoff entry in the program, with a line form and a grid, a dimension calculator that stores its formula, all five measurement methods (Scaled only on a sheet whose scale check passed) and a required source (a drawing sheet, or another document with a reason; lines with no drawing sheet capped at Medium confidence). Design choices (origin D): the calculator syntax and the grid save behaviour. Updates 8.0, 8.2, 8.7, 11.2, 2.1, tests AT-T25 to AT-T27 and block B39.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 
 **Source documents (all read in full):**
 AI_Assisted_Construction_Estimating_Prompt_final.txt;
@@ -277,6 +278,7 @@ pointing here.*
 | Form mapper for customer PDFs                                                                                                                                   | 4C, 7.10                                 | D                       | —                                                                                                                                                                   |
 | Form library package and register; original SAMPLE templates LT01 to LT20                                                                                       | 4C, 7.10                                 | U                       | —                                                                                                                                                                   |
 | Bid team and management reports A1 to A7 and B1 to B8, report schedules and email                                                                               | 7.9b                                     | U / D                   | Restricted-bid rule, email attachment rule and record fields are design choices                                                                                     |
+| Manual takeoff entry: line form, grid and dimension calculator                                                                                                  | 8.7a                                     | U / D                   | Calculator syntax and grid save behaviour are design choices                                                                                                        |
 | ERP export (Acumatica or CSV)                                                                                                                                   | 4B, 11.1                                 | U                       | —                                                                                                                                                                   |
 | Competitor-name flag in leveling notes                                                                                                                          | 5.6                                      | D                       | Supports Estimating §4 ethics rule, but the mechanism is not in sources                                                                                             |
 | Candidates for a CUI/ITAR-marked connector (Azure Government, OpenAI FedRAMP, local server)                                                                     | 10.0                                     | D                       | Not verified (C-13)                                                                                                                                                 |
@@ -4515,20 +4517,21 @@ names the acceptance test that proves it (11.3).*
 
 ### 8.0 Takeoff functions at a glance
 
-| Function          | In BidSuite (section)                                                                                                                                                  |
-|-------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Intake defaults   | Company defaults per question; **Use defaults for the rest** writes them to Assumptions; intake completes only when each question is answered or defaulted (8.1, 8.3b) |
-| Waste factors     | A waste-factor table on the intake page by package and unit; the most specific row fills a blank waste; **Fill blank waste** never overwrites a typed value (8.3b)     |
-| Units             | Imperial or Metric per bid: m, m², m³, kg, tonne; written dimensions in m or mm (8.2)                                                                                  |
-| Sheet register    | Also: not-to-scale notes found as whole words, abbreviation lists skipped, file-name labels for sheets with no number (8.1)                                            |
-| Legends           | A legend on its own sheet drives counts on every plan sheet of the bid (8.1)                                                                                           |
-| Schedules         | Schedules that were never read fail QA; a difference blocks the label until an RFI names the tag (8.3)                                                                 |
-| Takeoff aids      | Area deductions, typical copies, colour by symbol, text-layer tag count, sheet revisions, double-count check, sheet progress, keyboard aids (8.3a)                     |
-| QA                | Fourteen checks (8.4)                                                                                                                                                  |
-| AI result checks  | Citations checked against the page text; TKO-02 repeats flagged; TKO-03 mark positions checked against the printed tags; TKO-03 counts new work only (8.4b)            |
-| AI evaluation kit | Ten synthetic drawings with answer keys grade any AI connector before use (10.7)                                                                                       |
-| Ask AI            | A chat for questions about takeoff, estimating or the program, with an optional bid summary (10.6)                                                                     |
-| AI services       | Ten connector types (10.0)                                                                                                                                             |
+| Function          | In BidSuite (section)                                                                                                                                                            |
+|-------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Intake defaults   | Company defaults per question; **Use defaults for the rest** writes them to Assumptions; intake completes only when each question is answered or defaulted (8.1, 8.3b)           |
+| Waste factors     | A waste-factor table on the intake page by package and unit; the most specific row fills a blank waste; **Fill blank waste** never overwrites a typed value (8.3b)               |
+| Units             | Imperial or Metric per bid: m, m², m³, kg, tonne; written dimensions in m or mm (8.2)                                                                                            |
+| Sheet register    | Also: not-to-scale notes found as whole words, abbreviation lists skipped, file-name labels for sheets with no number (8.1)                                                      |
+| Legends           | A legend on its own sheet drives counts on every plan sheet of the bid (8.1)                                                                                                     |
+| Schedules         | Schedules that were never read fail QA; a difference blocks the label until an RFI names the tag (8.3)                                                                           |
+| Takeoff aids      | Area deductions, typical copies, colour by symbol, text-layer tag count, sheet revisions, double-count check, sheet progress, keyboard aids (8.3a)                               |
+| Manual entry      | A line form and a grid for typed lines, with a dimension calculator; each line cites a drawing sheet or another document; Scaled only on a sheet whose scale check passed (8.7a) |
+| QA                | Fourteen checks (8.4)                                                                                                                                                            |
+| AI result checks  | Citations checked against the page text; TKO-02 repeats flagged; TKO-03 mark positions checked against the printed tags; TKO-03 counts new work only (8.4b)                      |
+| AI evaluation kit | Ten synthetic drawings with answer keys grade any AI connector before use (10.7)                                                                                                 |
+| Ask AI            | A chat for questions about takeoff, estimating or the program, with an optional bid summary (10.6)                                                                               |
+| AI services       | Ten connector types (10.0)                                                                                                                                                       |
 
 ### 8.1 Workflow
 
@@ -4607,9 +4610,10 @@ factor; quantity with waste; purchase unit and rounded purchase
 quantity; confidence (High/Medium/Low, forced to at most Medium on
 raster sheets, a design choice stricter than Takeoff prompt §2, which
 says only that raster quantities are lower confidence; Appendix B Q18);
-notes. Measurement geometry is stored so every quantity can be
-re-highlighted on its sheet. A quantity that cannot be measured is
-stored Unknown with a linked RFI, never zero.
+notes. Measurement geometry is stored so every measured quantity can be
+re-highlighted on its sheet; a manual line (8.7a) shows its source
+reference instead. A quantity that cannot be measured is stored Unknown
+with a linked RFI, never zero.
 
 *Takeoff Detail lines also carry the Product 3 T4 columns Parent Item
 ID, Revision, System, Size, Material/Spec Ref, Schedule/Class/Rating,
@@ -4939,12 +4943,13 @@ labor, material and equipment columns are locked to Not applicable
 (7.4f; test AT-SC6). A pre-quote ROM is created for each such package
 (7.4g).*
 
-### 8.7 Two ways to do a takeoff: in the program or by hand in Excel
+### 8.7 Three ways to do a takeoff: measure on screen, enter by hand, or work in Excel
 
-Every bid's Takeoff page offers both paths, and they feed the same
-Takeoff Detail, so an estimator can measure on screen, work offline in
-the Excel workbook, or mix the two package by package. Whatever the
-path, the same rules, QA checks and READY FOR QUOTING test apply.
+Every bid's Takeoff page offers three paths that feed the same Takeoff
+Detail: measure on screen (8.1), type lines in by hand (8.7a), or work
+offline in the Excel workbook, mixed package by package as the estimator
+prefers. Whatever the path, the same rules, QA checks and READY FOR
+QUOTING test apply.
 
 |          | In the program                                                   | By hand in Excel                                                                         |
 |----------|------------------------------------------------------------------|------------------------------------------------------------------------------------------|
@@ -5018,6 +5023,59 @@ in another system. Uploading it is a cross-bid import: the user confirms
 the target bid, rows are matched by header, every row is treated as new
 and gets a BidSuite Item ID, and the app's original Item ID is kept in
 the line's source reference (proposed, origin P; test AT-T24).*
+
+### 8.7a Manual takeoff entry
+
+Basis: Extension – user-decided (U), decided by the design owner on
+2026-11-26 (not in source documents); the calculator syntax and the grid
+save behaviour are design choices (D); see 2.1.
+
+The Takeoff page also lets an estimator type takeoff lines straight into
+the program, for quantities taken from paper drawings, schedules,
+written dimensions or other documents, without measuring on screen.
+Manual lines are ordinary Takeoff Detail lines (8.2): they get permanent
+Item IDs when saved, and the same rules, QA checks (8.4), easy-to-miss
+checklist (8.4a) and READY FOR QUOTING test apply.
+
+Two ways to enter:
+
+- Line form: one line at a time, with every 8.2 field. The package list
+  starts blank unless the bid has one package, as on the viewer (8.1
+  step 6).
+
+- Grid: spreadsheet-style rows in the browser for keying or pasting many
+  lines at once, with the same columns, dropdown lists and row checks as
+  the takeoff workbook upload (8.7). Each row is checked when it is
+  saved; a row with an error stays on the grid with the bad cells marked
+  and is not saved, while correct rows save and get their Item IDs.
+
+Methods. A manual line may use Counted, Written Dimension, Schedule,
+Calculated or Scaled. Scaled is allowed only when the cited sheet passed
+its scale check on the Sheet Register (8.1 step 4), the same rule as the
+workbook upload (8.7). A quantity that cannot be found is entered as
+Unknown with an RFI, never as blank or 0 (5.1).
+
+Dimension calculator. The quantity can be typed, or worked out from
+dimensions typed in the line's Formula or Dimensions field: feet and
+inches (for example 12'-6"), decimal feet, or m and mm on a metric bid;
+products such as length × width or length × width × depth; a count times
+a length; and sums of these. Volumes convert to CY (÷ 27) or m³ as in
+on-screen measuring (8.1 step 6). The program works out the quantity
+with Decimal arithmetic, stores the expression as the line's formula and
+works it out again whenever the line is saved. An expression it cannot
+read is refused with the reason, and a dimension entered as Unknown
+makes the quantity Unknown.
+
+Source. Each manual line cites its source: a registered drawing sheet
+(and detail, where there is one), or another document of the bid (for
+example a specification section, an owner's quantity list or site-walk
+notes) with a short reason. A line that cites no drawing sheet is capped
+at Medium confidence, as lines on raster sheets are (8.2). Manual lines
+have no measurement geometry, so they cannot be highlighted on a sheet;
+the line shows its source reference instead. Each Takeoff Detail line
+records how it was entered (measured on screen, manual entry, workbook
+upload or accepted AI proposal), and every manual save goes to the
+change log with source Manual entry and the user.
 
 ### 8.8 The standalone BidSuite Takeoff V1 app
 
@@ -6309,16 +6367,16 @@ cited as evidence.
 
 ### 11.2 Pages
 
-| Area           | Pages                                                                                                                                                                                                          | Who                                |
-|----------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|------------------------------------|
-| Home           | My Bids, Approvals inbox, Notifications, Reports (management reports and schedules, 7.9b)                                                                                                                      | Users; Reports for Bid Managers    |
-| Bid            | Overview and status, Routing, Compliance, Calendar, Estimate, Quotes, Risks, Bid Form, Package, Release, Documents, Reports, Closeout                                                                          | Bid team                           |
-| Service quote  | Requirements, Process plan, Cost build-up, Trials, Quote letter, Documents                                                                                                                                     | Bid team                           |
-| Takeoff        | Intake (with waste factors), Sheet register, Viewer and measure, Legends, AI review, Assemblies, Easy-to-miss checklist, Detail, Download / Upload takeoff workbook, Import review, Quote packages, QA, Export | Bid team                           |
-| Purchasing     | Purchasing, Vendors, Quotes, Submittals, Flowdowns, Sources, Exceptions, Changes                                                                                                                               | Bid team after award               |
-| Library        | Master Library (read-only, Copy into bid), Form library                                                                                                                                                        | Users read; Administrators publish |
-| Ask AI         | Conversations (private to each user), optional bid summary                                                                                                                                                     | Users                              |
-| Administration | Users and designations, Company settings (including takeoff intake defaults), AI connectors and evaluation reports, Form mapper, Backups, Audit log, System and versions, Email                                | Administrators                     |
+| Area           | Pages                                                                                                                                                                                                                                        | Who                                |
+|----------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|------------------------------------|
+| Home           | My Bids, Approvals inbox, Notifications, Reports (management reports and schedules, 7.9b)                                                                                                                                                    | Users; Reports for Bid Managers    |
+| Bid            | Overview and status, Routing, Compliance, Calendar, Estimate, Quotes, Risks, Bid Form, Package, Release, Documents, Reports, Closeout                                                                                                        | Bid team                           |
+| Service quote  | Requirements, Process plan, Cost build-up, Trials, Quote letter, Documents                                                                                                                                                                   | Bid team                           |
+| Takeoff        | Intake (with waste factors), Sheet register, Viewer and measure, Manual entry (form and grid), Legends, AI review, Assemblies, Easy-to-miss checklist, Detail, Download / Upload takeoff workbook, Import review, Quote packages, QA, Export | Bid team                           |
+| Purchasing     | Purchasing, Vendors, Quotes, Submittals, Flowdowns, Sources, Exceptions, Changes                                                                                                                                                             | Bid team after award               |
+| Library        | Master Library (read-only, Copy into bid), Form library                                                                                                                                                                                      | Users read; Administrators publish |
+| Ask AI         | Conversations (private to each user), optional bid summary                                                                                                                                                                                   | Users                              |
+| Administration | Users and designations, Company settings (including takeoff intake defaults), AI connectors and evaluation reports, Form mapper, Backups, Audit log, System and versions, Email                                                              | Administrators                     |
 
 Unknown cells show amber, Not verified cells a dotted outline; HOLD
 reasons are one click from every bid page; human-only actions open a
@@ -6529,6 +6587,9 @@ Tests: AT-UI1 to AT-UI4.
 | AT-T22 Text-layer tag count                          | 8.3a                                    | Searching V1 finds V1 but not V10; the result enters AI review as a proposal and changes nothing until accepted                                                                                                                                                                                                                                                                                                                                            |
 | AT-T23 Evaluation kit                                | 10.7                                    | With a fake client, a run on the SAMPLE drawings writes a graded report; the command refuses to run for a User and never opens a non-SAMPLE bid                                                                                                                                                                                                                                                                                                            |
 | AT-T24 Standalone workbook import                    | 8.7                                     | A workbook from the standalone app needs the target bid confirmed; every row gets a new BidSuite Item ID and keeps its original ID as the source reference                                                                                                                                                                                                                                                                                                 |
+| AT-T25 Manual entry                                  | 8.7a                                    | A manual line saved from the form or the grid gets a permanent Item ID and appears in Takeoff Detail, QA and the workbook; a Scaled line is refused unless its sheet passed the scale check; a missing quantity is accepted only as Unknown with an RFI                                                                                                                                                                                                    |
+| AT-T26 Dimension calculator                          | 8.7a                                    | Feet-and-inch, decimal-foot and metric expressions give the right quantity with Decimal arithmetic; a volume converts to CY or m³; the expression is stored and worked out again on save; an unreadable expression is refused; an Unknown dimension makes the quantity Unknown                                                                                                                                                                             |
+| AT-T27 Manual source and grid                        | 8.7a                                    | A manual line with neither a sheet nor another document and reason is refused; a line with no drawing sheet is capped at Medium confidence; on the grid, rows with errors stay marked and unsaved while correct rows save                                                                                                                                                                                                                                  |
 | AT-AI1 Provider request shapes                       | 10.0                                    | With the network replaced, each service sends the documented request (URL, authentication header, image part and structured-output field) and the key never appears in a log                                                                                                                                                                                                                                                                               |
 | AT-AI2 CUI/ITAR mark and approval staleness          | 10.0, 5.5                               | A CUI bid cannot use an unmarked connector; removing a mark blocks AI on such bids; changing the bid's connector makes the data approval stale; the Standard profile shows no mark                                                                                                                                                                                                                                                                         |
 | AT-AI3 Validation and retries                        | 10.4                                    | An answer in code fences is parsed; an answer that fails the schema is retried once, then the task fails with nothing written; provider libraries make no retries of their own                                                                                                                                                                                                                                                                             |
@@ -6867,7 +6928,7 @@ shared dependency can run in parallel by different people.
 | B36                                    | Takeoff Detail model, assemblies, mechanical piping templates                                                                                                                               | B34                     | 8.2, 8.6, 7.4b T4                                                                              | Assembly expands to linked component lines                                              |
 | B37                                    | QA runner (fourteen checks) and READY FOR QUOTING label                                                                                                                                     | B36                     | 8.4, 8.5 label rules                                                                           | AT-T1 passes                                                                            |
 | B38                                    | Takeoff workbook export (seven sheets, protected, \_bidsuite sheet)                                                                                                                         | B37                     | 8.5, 8.7 downloaded workbook                                                                   | Workbook opens in Excel with live formulas                                              |
-| B39                                    | Hand-takeoff upload: file checks, row checks, server recalculation, error report                                                                                                            | B38                     | 8.7 upload and validation                                                                      | AT-T4 passes                                                                            |
+| B39                                    | Hand-takeoff upload: file checks, row checks, server recalculation, error report; manual takeoff entry (form, grid, dimension calculator)                                                   | B38                     | 8.7 upload and validation, 8.7a                                                                | AT-T4 and AT-T25 to AT-T27 pass                                                         |
 | B40                                    | Import review, conflicts, Item ID issuance, fresh download                                                                                                                                  | B39                     | 8.7 review and after import                                                                    | AT-T3 and AT-T5 pass                                                                    |
 | B41                                    | AI tasks TKO-01 to TKO-03 (templates 1.1), cross-sheet legend list, package choice                                                                                                          | B28, B36                | 8.1, 8.4b, 10.2a                                                                               | Fixture drawings results match; AT-T16 and AT-T17 pass                                  |
 | B64                                    | Takeoff easy-to-miss checklist and AI task TKO-04                                                                                                                                           | B40, B41                | 8.4a, 10.2a                                                                                    | AT-T6 to AT-T10 pass                                                                    |
