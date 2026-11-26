@@ -1,0 +1,43 @@
+"""Production settings. Every secret comes from a file or the environment.
+
+The server refuses to start when the secret key, the allowed hosts or the
+database password is missing.
+"""
+
+import os
+
+from django.core.exceptions import ImproperlyConfigured
+
+from .base import *  # noqa: F403
+from .base import read_secret
+
+
+def _required(name: str) -> str:
+    value = read_secret(name)
+    if value is None:
+        raise ImproperlyConfigured(f"{name} (or {name}_FILE) must be set in production")
+    return value
+
+
+DEBUG = False
+SECRET_KEY = _required("DJANGO_SECRET_KEY")
+ALLOWED_HOSTS = [h.strip() for h in _required("DJANGO_ALLOWED_HOSTS").split(",") if h.strip()]
+
+# PostgreSQL 18 (design 4.1). The database driver is added with the db container (B02).
+DATABASES = {
+    "default": {
+        "ENGINE": "django.db.backends.postgresql",
+        "NAME": os.environ.get("POSTGRES_DB", "bidsuite"),
+        "USER": os.environ.get("POSTGRES_USER", "bidsuite"),
+        "PASSWORD": _required("POSTGRES_PASSWORD"),
+        "HOST": os.environ.get("POSTGRES_HOST", "db"),
+        "PORT": os.environ.get("POSTGRES_PORT", "5432"),
+    }
+}
+
+# Caddy terminates TLS in front of Gunicorn (design 4.4).
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+SESSION_COOKIE_SECURE = True
+CSRF_COOKIE_SECURE = True
+# TODO(design): session idle and absolute timeouts and HSTS come from 11.1 and the
+# install settings; they are set by the sign-in block (B11), not here.
