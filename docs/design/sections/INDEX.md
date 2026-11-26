@@ -5,10 +5,10 @@ One file per section of `docs/design/SDD_v10.1.md`. Open only the files a block 
 | Section | Title | File | Size (KB) |
 |---|---|---|---|
 | 00_front | Title page and document control | 00_front.md | 1.3 |
-| 1 | 1. Purpose, scope and status | 1.md | 61.8 |
-| 1A | 1A. Work types, company setup and example content (Generic Edition) | 1A.md | 7.8 |
+| 1 | 1. Purpose, scope and status | 1.md | 63.9 |
+| 1A | 1A. Work types, company setup and example content (Generic Edition) | 1A.md | 7.9 |
 | 2 | 2. Source traceability | 2.md | 7.0 |
-| 2.1 | 2.1 Extensions register (R-15) | 2.1.md | 37.2 |
+| 2.1 | 2.1 Extensions register (R-15) | 2.1.md | 37.7 |
 | 3 | 3. Architecture | 3.md | 0.6 |
 | 4 | 4. Platform, one-command install and dependency currency | 4.md | 0.8 |
 | 4.1 | 4.1 Components and version lines | 4.1.md | 9.1 |
@@ -16,8 +16,8 @@ One file per section of `docs/design/SDD_v10.1.md`. Open only the files a block 
 | 4.3 | 4.3 Keeping every dependency current | 4.3.md | 1.0 |
 | 4.4 | 4.4 Runtime layout | 4.4.md | 1.1 |
 | 4.5 | 4.5 Release hosting on GitHub (decided 2026-11-23) | 4.5.md | 2.8 |
-| 4A | 4A. Users, administrators and access | 4A.md | 4.7 |
-| 4B | 4B. Install-time and bid-start configuration | 4B.md | 11.8 |
+| 4A | 4A. Users, administrators and access | 4A.md | 4.8 |
+| 4B | 4B. Install-time and bid-start configuration | 4B.md | 14.8 |
 | 4C | 4C. Master library, uploads and downloads | 4C.md | 6.7 |
 | 4D | 4D. Bid-time and company capture | 4D.md | 0.8 |
 | 4D.1 | 4D.1 Classification of open items | 4D.1.md | 9.4 |
@@ -113,7 +113,7 @@ One file per section of `docs/design/SDD_v10.1.md`. Open only the files a block 
 | 10.6a | 10.6a Help assistant | 10.6a.md | 1.2 |
 | 10.7 | 10.7 AI evaluation kit | 10.7.md | 2.5 |
 | 11 | 11. Security, pages, testing and delivery | 11.md | 0.2 |
-| 11.1 | 11.1 Security | 11.1.md | 5.4 |
+| 11.1 | 11.1 Security | 11.1.md | 6.3 |
 | 11.2 | 11.2 Pages | 11.2.md | 3.9 |
 | 11.2a | 11.2a Interface standards | 11.2a.md | 6.5 |
 | 11.3 | 11.3 Testing | 11.3.md | 1.1 |
@@ -148,7 +148,7 @@ One file per section of `docs/design/SDD_v10.1.md`. Open only the files a block 
 | 11.3 AT-UI | 11.3 Testing – AT-UI tests | 11.3_AT-UI.md | 7.6 |
 | 11.3 AT-RP | 11.3 Testing – AT-RP tests | 11.3_AT-RP.md | 8.7 |
 | 11.4 | 11.4 Delivery plan | 11.4.md | 3.4 |
-| 11.5 | 11.5 Open items | 11.5.md | 9.7 |
+| 11.5 | 11.5 Open items | 11.5.md | 10.1 |
 | 11.6 | 11.6 Non-functional requirements | 11.6.md | 18.3 |
 | 12 | 12. Build plan in AI-sized blocks | 12.md | 0.6 |
 | 12.1 | 12.1 Rules every block follows | 12.1.md | 2.0 |
