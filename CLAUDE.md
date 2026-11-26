@@ -146,7 +146,7 @@ Each module's first block writes its `contracts.py`: typed Protocols, dataclasse
 - Ruff for lint and format.
 - pytest for tests, with Django's test client for pages.
 - Tests for every rule in Section 5 come first, before the features that depend on it.
-- Each acceptance test ID from 11.3 (AT-I, AT-W, AT-X, AT-E, AT-F, AT-S, AT-T, AT-P, AT-C, AT-A, AT-CP, AT-ST, AT-ROM, AT-SC, AT-Q, AT-R, AT-SQ, AT-V, AT-G, AT-AI, AT-SB, AT-LOS, AT-TM, AT-NP, AT-CY, AT-CC, AT-RET, AT-SQA, AT-UI) is one named test, so coverage can be traced from the design.
+- Each acceptance test ID from 11.3 (AT-I, AT-W, AT-X, AT-E, AT-F, AT-S, AT-T, AT-P, AT-C, AT-A, AT-CP, AT-ST, AT-ROM, AT-SC, AT-Q, AT-R, AT-SQ, AT-V, AT-G, AT-AI, AT-SB, AT-LOS, AT-TM, AT-NP, AT-CY, AT-CC, AT-RET, AT-SQA, AT-UI, AT-RP) is one named test, so coverage can be traced from the design.
 - Pages meet the non-functional targets in 11.6 where stated. They are accepted defaults (design Appendix B); treat them as targets, not verified facts.
 - Follow the interface standards in design 11.2a: plain-language labels with codes as secondary text, status in words first with the official status name in small type, one main action per page, and items that do not apply to the bid type collapsed into the "Not applicable to this bid" group, as in the proposed interface mock-up.
 
