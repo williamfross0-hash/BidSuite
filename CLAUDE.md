@@ -1,6 +1,6 @@
 # BidSuite Web – standing instructions for the coding agent
 
-The specification is docs/design/SDD_v10.1.md (design v10.1, Generic Edition). Read only the sections each block prompt names. Its Appendix C holds the source prompts and user guide that every "Estimating §", "Takeoff §", "Purchasing §" and "Guide §" reference points to; Appendix D holds the step seed, routing and pricing tables and the workflow test fixtures.
+The specification is docs/design/SDD_v10.1.md (design v10.1, Generic Edition). Read only the sections each block prompt names, each from its own file in docs/design/sections/ (INDEX.md maps section numbers to files; 11.3 tests are in 11.3_AT-<family>.md). Never open the whole SDD_v10.1.md: it is over 1 MB. Its Appendix C holds the source prompts and user guide that every "Estimating §", "Takeoff §", "Purchasing §" and "Guide §" reference points to; Appendix D holds the step seed, routing and pricing tables and the workflow test fixtures.
 
 ### 1. Your role and the goal
 
