@@ -1,6 +1,6 @@
 # BidSuite Web – Software Design Document – Generic Edition
 
-Nov 26, 2026 · v10.1, revision 25 (Generic Edition, derived from
+Nov 26, 2026 · v10.1, revision 26 (Generic Edition, derived from
 revision 17)
 
 BidSuite Web is a self-hosted, browser-based application for companies
@@ -22,7 +22,7 @@ people stays a human action.
 
 ## 1. Purpose, scope and status
 
-**Status: DRAFT design for review, v10.1 (revision 25), Generic Edition.
+**Status: DRAFT design for review, v10.1 (revision 26), Generic Edition.
 Nothing is built or tested yet. The revision history below records what
 each revision changed.**
 
@@ -54,6 +54,7 @@ Revision history:
 | 23 (v10.1)   | 2026-11-26 | AI-assisted revision for the design owner; to be reviewed        | Decided by the design owner on 2026-11-26 (origin U): adds 7.9b with management reports A1 to A7 for the Bid Manager designation (bid log, win/loss with competitor results only from public award documents, deadline and workload calendar, bonding capacity, company expiring items, estimate-award-buyout variance, cost history from the company's own records) and bid-team reports B1 to B8 (bid summary, version comparison, quote coverage and outreach, addenda impact, labor hours, long-lead items, award handoff pack, bid record pack); Excel and PDF for every report; report schedules by email; bid effort tracking left out. Design choices (origin D): restricted CUI and export-controlled bids, the email attachment rule and the new record fields. Updates 4A, 7.9, 11.2, 2.1, tests AT-RP1 to AT-RP14 and blocks B22, B49, B53, B62, B63 and B70.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | 24 (v10.1)   | 2026-11-26 | AI-assisted revision for the design owner; to be reviewed        | Decided by the design owner on 2026-11-26 (origin U): adds 8.7a, manual takeoff entry in the program, with a line form and a grid, a dimension calculator that stores its formula, all five measurement methods (Scaled only on a sheet whose scale check passed) and a required source (a drawing sheet, or another document with a reason; lines with no drawing sheet capped at Medium confidence). Design choices (origin D): the calculator syntax and the grid save behaviour. Updates 8.0, 8.2, 8.7, 11.2, 2.1, tests AT-T25 to AT-T27 and block B39.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | 25 (v10.1)   | 2026-11-26 | AI-assisted revision for the design owner; to be reviewed        | Decided by the design owner on 2026-11-26 (origin U): adds AI assist tasks EST-18 to EST-24, TKO-05, TKO-06, PUR-08 and the Help assistant CHAT-02 with the proposed acceptors; program checks for addendum and duplicate detection, quote validity, double counts across packages and form fill review; supplier invitations and reminders sent by BidSuite once an estimator presses Send, with every sent message kept with its bid; and ease-of-use standards and learning aids, including a dark theme. Design choices (origin D): the check details, the attachment and reminder rules, the record fields and the interface details. Adds 7.8a, 7.9c, 8.3c, 10.6a, Phase 6c and blocks B78 to B83 (83 blocks), tests AT-E31 to AT-E40, AT-T28, AT-T29, AT-P29, AT-F3, AT-AI7 and AT-UI5 to AT-UI11, and updates 2.1, 4B, 7.8, 7.10, 8.0, 8.3a, 9.6, 10.2a, 11.2, 11.2a, 11.3, 11.4, 11.6 and 12.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| 26 (v10.1)   | 2026-11-26 | AI-assisted revision for the design owner; to be reviewed        | Decided by the design owner on 2026-11-26 (origin U), after a completeness review: the four source documents are reproduced as Appendix C and the Workflow Design content the build needs as Appendix D; item references use ForeignObject with a composite foreign key and a no-delete trigger; the Tracked rules, the gateway contract, dependencies, test ownership, libraries, autosave, data model and evaluation were fixed as proposed. Design choices (origin D): the half-up rounding rule, TrackedDate, the reason column, the gateway field names, the 6.3 tables and the evaluation cache. The addendum reopen row and AT-E4 now match accepted default Q5. Adds 6.3, Appendices C and D, tests AT-X4, AT-X5, AT-AI8 and AT-UI12, and blocks B84 and B85 (85 blocks), and updates 2, 2.1, 4.1, 5.1, 6.2, 7.3, 7.4, 8.3c, 10.1, 10.2, 10.2a, 10.5, 11.2a, 11.3, 11.4, 11.6, 12, 12.4 and Appendix A.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 
 **Source documents (all read in full):**
 AI_Assisted_Construction_Estimating_Prompt_final.txt;
@@ -193,6 +194,12 @@ Generic Edition rules (requested 2026-11-25; origin U, see 2.1):
 Every program feature traces to a prompt section; the build team must
 not add behavior that contradicts these sources.
 
+The four source documents are reproduced in Appendix C, so every
+Estimating §, Takeoff §, Purchasing § and Guide § reference in this
+design can be read there. The parts of the Workflow Design products
+(Appendix A) that the build needs are in Appendix D, without
+company-specific detail.
+
 | Source (prompt § / guide §)                          | Requirement                                                                                                                                                  | Program component                                                                                            |
 |------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------|
 | Estimating §1, Guide §3                              | Workflow Design mode builds reusable process and templates; company context optional                                                                         | Install wizard and Administrator Company settings (4B)                                                       |
@@ -284,6 +291,12 @@ pointing here.*
 | Program checks: addendum and duplicate detection, quote validity, double counts across packages, form fill review                                                                                                             | 7.8a, 8.3a, 7.10                         | U / D                   | Check details are design choices                                                                                                                                    |
 | Supplier invitations and reminders sent by BidSuite, with every sent message kept with its bid                                                                                                                                | 7.9c                                     | U / D                   | Attachment rule, reminder rules and record fields are design choices                                                                                                |
 | Ease of use and learning: search, what changed, hold help, grid views, autosave and undo, split view, layout, visual system, light and dark themes, notification digest, practice bids, tips, walkthroughs, usability measure | 11.2, 11.2a, 11.6                        | U / D                   | Interface details are design choices                                                                                                                                |
+| Source prompts and user guide reproduced as Appendix C; the Workflow Design content the build needs as Appendix D                                                                                                             | 2, 10.2, Appendix C, Appendix D          | U                       | Supplied by the design owner on 2026-11-26; Appendix D removes company-specific detail                                                                              |
+| Tracked rules: value and marker checks, total(), TrackedDate, half-up rounding to 4 places and to the cent, the reason column                                                                                                 | 5.1, 7.4                                 | U / D                   | The rounding rule, the date type and the column names are design choices                                                                                            |
+| Item references by ForeignObject with a composite foreign key constraint, and a no-delete trigger on items                                                                                                                    | 6.2                                      | U                       | Chosen by the design owner                                                                                                                                          |
+| Gateway contract for tasks without a bid, and provider usage counted against budgets                                                                                                                                          | 10.1, 10.5                               | U / D                   | Field names are design choices                                                                                                                                      |
+| Form drafts, interface and help tables, and the per-bid evaluation cache                                                                                                                                                      | 6.3, 11.2a, 11.6                         | D                       | Design choices                                                                                                                                                      |
+| Build plan: B16 and B49 dependencies, each feature block passing its own tests, blocks B84 and B85                                                                                                                            | 12.4                                     | U / D                   | Test ownership is a design choice                                                                                                                                   |
 | ERP export (Acumatica or CSV)                                                                                                                                                                                                 | 4B, 11.1                                 | U                       | —                                                                                                                                                                   |
 | Competitor-name flag in leveling notes                                                                                                                                                                                        | 5.6                                      | D                       | Supports Estimating §4 ethics rule, but the mechanism is not in sources                                                                                             |
 | Candidates for a CUI/ITAR-marked connector (Azure Government, OpenAI FedRAMP, local server)                                                                                                                                   | 10.0                                     | D                       | Not verified (C-13)                                                                                                                                                 |
@@ -349,21 +362,23 @@ release in a signed manifest, never typed by hand.
 
 ### 4.1 Components and version lines
 
-| Component                                                          | Version line (checked 2026-11-23)                                                                                                                             | Support status / source                                                                                                                                                                                             | Role                                                  |
-|--------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-------------------------------------------------------|
-| Host OS                                                            | Ubuntu Server 26.04 LTS (24.04 LTS also accepted); barebones minimized install with nothing else installed first (4.2)                                        | Released 23 April 2026, supported to April 2031 ([Ubuntu](https://documentation.ubuntu.com/release-notes/26.04/))                                                                                                   | Base server                                           |
-| Container runtime                                                  | Docker Engine + Compose plugin, latest stable from Docker's apt repository                                                                                    | Docker lists Ubuntu 26.04 and 24.04 as supported; its convenience script is for testing only, so it is not used ([Docker docs](https://docs.docker.com/engine/install/ubuntu/))                                     | Runs all services                                     |
-| Reverse proxy and TLS                                              | Caddy 2.11 line                                                                                                                                               | Current 2.x line ([Caddy](https://caddyserver.com/docs/))                                                                                                                                                           | HTTPS, certificates, security headers                 |
-| Language runtime                                                   | Python 3.14                                                                                                                                                   | Bugfix releases scheduled into late 2027 ([PEP 745](https://peps.python.org/745))                                                                                                                                   | Application code                                      |
-| Web framework                                                      | Django 6.1                                                                                                                                                    | Released 5 Aug 2026; supports Python 3.12–3.14; mainstream support to April 2027, security to December 2027 ([Django](https://www.djangoproject.com/weblog/2026/aug/05/django-61-released/))                        | Pages, accounts, admin, ORM                           |
-| Background jobs                                                    | Django Tasks framework with a database-backed worker                                                                                                          | Django's built-in backends are for development and testing only, so a production database backend is required ([Django docs](https://docs.djangoproject.com/en/dev/topics/tasks/)); package choice **Not verified** | AI calls, document generation, OCR                    |
-| Application server                                                 | Gunicorn 27 line                                                                                                                                              | 27.0.0 released 10 Nov 2026 ([Gunicorn](https://gunicorn.org/news/))                                                                                                                                                | Serves Django                                         |
-| Database                                                           | PostgreSQL 18 at the latest minor (18.6 or later)                                                                                                             | Releases 18.4–18.6 carried security fixes ([PostgreSQL](https://www.postgresql.org/about/news/postgresql-186-1711-1615-1519-1424-and-19-beta-3-released-3365/))                                                     | All records                                           |
-| AI clients                                                         | Official openai Python library, current major, Responses API (OpenAI); plain HTTPS through requests for Anthropic, Gemini and every OpenAI-compatible service | ([OpenAI](https://pypi.org/project/openai/))                                                                                                                                                                        | AI gateway connectors (Section 10)                    |
-| Excel                                                              | openpyxl 3.1.5                                                                                                                                                | Current stable, MIT ([openpyxl list](https://groups.google.com/g/openpyxl-users/c/4umbO65FB3I))                                                                                                                     | Workbook import and export                            |
-| PDF text and rendering                                             | pypdfium2 5.x                                                                                                                                                 | Apache-2.0 or BSD-3-Clause ([PyPI](https://pypi.org/project/pypdfium2/))                                                                                                                                            | Sheet register, page images, form fill                |
-| Dependency lock                                                    | uv with hashed uv.lock                                                                                                                                        | ([uv docs](https://docs.astral.sh/uv/concepts/projects/sync/))                                                                                                                                                      | Reproducible, current Python packages                 |
-| Browser PDF viewer, OCR, upload malware scan, MFA and SSO packages | PDF.js, Tesseract, ClamAV, Django MFA/OIDC add-ons                                                                                                            | **Not verified**; selected and locked at build start under the same rules                                                                                                                                           | Takeoff viewer, raster sheets, upload safety, sign-in |
+| Component                                                          | Version line (checked 2026-11-23)                                                                                                                             | Support status / source                                                                                                                                                                                             | Role                                                                                      |
+|--------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------|
+| Host OS                                                            | Ubuntu Server 26.04 LTS (24.04 LTS also accepted); barebones minimized install with nothing else installed first (4.2)                                        | Released 23 April 2026, supported to April 2031 ([Ubuntu](https://documentation.ubuntu.com/release-notes/26.04/))                                                                                                   | Base server                                                                               |
+| Container runtime                                                  | Docker Engine + Compose plugin, latest stable from Docker's apt repository                                                                                    | Docker lists Ubuntu 26.04 and 24.04 as supported; its convenience script is for testing only, so it is not used ([Docker docs](https://docs.docker.com/engine/install/ubuntu/))                                     | Runs all services                                                                         |
+| Reverse proxy and TLS                                              | Caddy 2.11 line                                                                                                                                               | Current 2.x line ([Caddy](https://caddyserver.com/docs/))                                                                                                                                                           | HTTPS, certificates, security headers                                                     |
+| Language runtime                                                   | Python 3.14                                                                                                                                                   | Bugfix releases scheduled into late 2027 ([PEP 745](https://peps.python.org/745))                                                                                                                                   | Application code                                                                          |
+| Web framework                                                      | Django 6.1                                                                                                                                                    | Released 5 Aug 2026; supports Python 3.12–3.14; mainstream support to April 2027, security to December 2027 ([Django](https://www.djangoproject.com/weblog/2026/aug/05/django-61-released/))                        | Pages, accounts, admin, ORM                                                               |
+| Background jobs                                                    | Django Tasks framework with a database-backed worker                                                                                                          | Django's built-in backends are for development and testing only, so a production database backend is required ([Django docs](https://docs.djangoproject.com/en/dev/topics/tasks/)); package choice **Not verified** | AI calls, document generation, OCR                                                        |
+| Application server                                                 | Gunicorn 27 line                                                                                                                                              | 27.0.0 released 10 Nov 2026 ([Gunicorn](https://gunicorn.org/news/))                                                                                                                                                | Serves Django                                                                             |
+| Database                                                           | PostgreSQL 18 at the latest minor (18.6 or later)                                                                                                             | Releases 18.4–18.6 carried security fixes ([PostgreSQL](https://www.postgresql.org/about/news/postgresql-186-1711-1615-1519-1424-and-19-beta-3-released-3365/))                                                     | All records                                                                               |
+| AI clients                                                         | Official openai Python library, current major, Responses API (OpenAI); plain HTTPS through requests for Anthropic, Gemini and every OpenAI-compatible service | ([OpenAI](https://pypi.org/project/openai/))                                                                                                                                                                        | AI gateway connectors (Section 10)                                                        |
+| Excel                                                              | openpyxl 3.1.5                                                                                                                                                | Current stable, MIT ([openpyxl list](https://groups.google.com/g/openpyxl-users/c/4umbO65FB3I))                                                                                                                     | Workbook import and export                                                                |
+| PDF text and rendering                                             | pypdfium2 5.x                                                                                                                                                 | Apache-2.0 or BSD-3-Clause ([PyPI](https://pypi.org/project/pypdfium2/))                                                                                                                                            | Sheet register, page images, text layer                                                   |
+| Dependency lock                                                    | uv with hashed uv.lock                                                                                                                                        | ([uv docs](https://docs.astral.sh/uv/concepts/projects/sync/))                                                                                                                                                      | Reproducible, current Python packages                                                     |
+| AI response schemas                                                | pydantic 2 line                                                                                                                                               | **Not verified**: current minor and licence confirmed in the software BOM at build start                                                                                                                            | Task schemas and response validation (10.1, 10.4)                                         |
+| Browser PDF viewer, OCR, upload malware scan, MFA and SSO packages | PDF.js, Tesseract, ClamAV, Django MFA/OIDC add-ons                                                                                                            | **Not verified**; selected and locked at build start under the same rules                                                                                                                                           | Takeoff viewer, raster sheets, upload safety, sign-in                                     |
+| PDF writing and PDF form filling                                   | Candidates to evaluate: WeasyPrint or ReportLab for writing; pypdf for filling AcroForm fields                                                                | **Not verified; selected and locked at build start under the same rules (block B01 raises the choice)**                                                                                                             | Reports, quote letters and record packs (7.9b); filled official and customer forms (7.10) |
 
 ### 4.2 The one command
 
@@ -1192,14 +1207,28 @@ them.
 
 ### 5.1 Values that can be Unknown
 
-Every quantity, price, date and duration is stored as a Tracked value,
-never a bare number:
+Every quantity, price, rate, percentage and duration is stored as a
+Tracked value, and every date that can be Unknown as a TrackedDate,
+never as a bare number or date:
 
+from collections.abc import Callable, Iterable  
 from dataclasses import dataclass  
-from datetime import date  
-from decimal import Decimal  
+from datetime import date, datetime, timedelta  
+from decimal import ROUND_HALF_UP, Context, Decimal, localcontext  
 from enum import StrEnum  
-from typing import Callable  
+  
+\# Every calculation uses this context: 28 significant digits, halves
+rounded up (as Excel does).  
+CALC = Context(prec=28, rounding=ROUND_HALF_UP)  
+STORE = Decimal("0.0001") \# numeric(18,4): stored values are rounded
+half-up to 4 places  
+CENT = Decimal("0.01")  
+  
+  
+class NotApplicableFactor(ValueError):  
+"""A Not applicable value was used as a factor, divisor or
+comparison."""  
+  
   
 class Marker(StrEnum):  
 NONE = ""  
@@ -1208,84 +1237,251 @@ NOT_VERIFIED = "Not verified"
 NOT_APPLICABLE = "Not applicable"  
 KNOWN_ZERO = "Known zero"  
   
+  
+\_HAS_VALUE = (Marker.NONE, Marker.NOT_VERIFIED, Marker.KNOWN_ZERO)  
+\_NO_VALUE = (Marker.UNKNOWN, Marker.NOT_APPLICABLE)  
+  
+  
 @dataclass(frozen=True)  
 class Tracked:  
+"""A quantity, price, rate, percentage or duration (durations in the
+unit their column names)."""  
+  
 value: Decimal \| None  
 marker: Marker  
 source_ref: str \| None = None  
 as_of: date \| None = None  
 reason: str \| None = None  
   
-@property  
-def usable(self) -\> bool:  
-return self.value is not None and self.marker in (Marker.NONE,
-Marker.KNOWN_ZERO)  
-  
-@classmethod  
-def unknown(cls, reason: str) -\> "Tracked":  
-return cls(None, Marker.UNKNOWN, reason=reason)  
-  
-\# Not applicable (with a reason) is the identity for + and -;  
-\# it is never silently used as a factor. Division by zero or Unknown
-gives Unknown.  
-def \_check(self) -\> None:  
+def \_\_post_init\_\_(self) -\> None:  
+if isinstance(self.value, float):  
+raise TypeError("binary floats are not allowed; use Decimal")  
+if isinstance(self.value, int) and not isinstance(self.value, bool):  
+object.\_\_setattr\_\_(self, "value", Decimal(self.value))  
+if self.marker in \_HAS_VALUE and self.value is None:  
+raise ValueError(f"{self.marker or 'a plain value'} needs a value")  
+if self.marker in \_NO_VALUE and self.value is not None:  
+raise ValueError(f"{self.marker} must not carry a value")  
+if self.marker is Marker.KNOWN_ZERO and self.value != 0:  
+raise ValueError("Known zero must be 0")  
 if self.marker in (Marker.NOT_APPLICABLE, Marker.KNOWN_ZERO) and not
 self.reason:  
 raise ValueError(f"{self.marker} requires a reason")  
   
-def \_weakest(self, other: "Tracked") -\> Marker:  
-return (Marker.NOT_VERIFIED if Marker.NOT_VERIFIED in (self.marker,
-other.marker)  
-else Marker.NONE)  
+\# ---- constructors ----  
+@classmethod  
+def unknown(cls, reason: str) -\> Tracked:  
+return cls(None, Marker.UNKNOWN, reason=reason)  
   
-def \_additive(self, other: "Tracked", op: Callable\[\[Decimal,
-Decimal\], Decimal\]) -\> "Tracked":  
-self.\_check(); other.\_check()  
+@classmethod  
+def not_applicable(cls, reason: str) -\> Tracked:  
+return cls(None, Marker.NOT_APPLICABLE, reason=reason)  
+  
+@classmethod  
+def known_zero(cls, reason: str) -\> Tracked:  
+return cls(Decimal(0), Marker.KNOWN_ZERO, reason=reason)  
+  
+\# ---- state ----  
+@property  
+def usable(self) -\> bool:  
+"""True only for a confirmed value: plain or Known zero (Not verified is
+not usable for approval)."""  
+return self.marker in (Marker.NONE, Marker.KNOWN_ZERO)  
+  
+def \_weakest(self, other: Tracked) -\> Marker:  
+return Marker.NOT_VERIFIED if Marker.NOT_VERIFIED in (self.marker,
+other.marker) else Marker.NONE  
+  
+def \_calc(self, v: Decimal, other: Tracked) -\> Tracked:  
+return Tracked(v, self.\_weakest(other), source_ref="calculated")  
+  
+\# ---- arithmetic: Unknown never becomes zero ----  
+def \_additive(self, other: Tracked, op: Callable\[\[Decimal, Decimal\],
+Decimal\], sign: int) -\> Tracked:  
 na = Marker.NOT_APPLICABLE  
-if self.marker == na and other.marker == na:  
-return Tracked(None, na, reason="all components not applicable")  
-if other.marker == na:  
+if self.marker is na and other.marker is na:  
+return Tracked.not_applicable("all components not applicable")  
+if other.marker is na: \# Not applicable adds nothing  
 return self  
-if self.marker == na:  
-return other if op(Decimal(0), Decimal(1)) \> 0 else other.negate()  
-if self.value is None or other.value is None:  
-return Tracked.unknown("an operand is Unknown") \# never zero  
-return Tracked(op(self.value, other.value), self.\_weakest(other),
-source_ref="calculated")  
-  
-def \_multiplicative(self, other: "Tracked", op) -\> "Tracked":  
-self.\_check(); other.\_check()  
-if Marker.NOT_APPLICABLE in (self.marker, other.marker):  
-raise NotApplicableFactor("a Not applicable value cannot be a factor")  
+if self.marker is na:  
+return other if sign \> 0 else other.negate()  
 if self.value is None or other.value is None:  
 return Tracked.unknown("an operand is Unknown")  
-return Tracked(op(self.value, other.value), self.\_weakest(other),
-source_ref="calculated")  
+with localcontext(CALC):  
+return self.\_calc(op(self.value, other.value), other)  
   
-def negate(self) -\> "Tracked":  
-return self if self.value is None else Tracked(-self.value, self.marker,
-self.source_ref,  
-self.as_of, self.reason)  
+def \_multiplicative(self, other: Tracked, op: Callable\[\[Decimal,
+Decimal\], Decimal\]) -\> Tracked:  
+if Marker.NOT_APPLICABLE in (self.marker, other.marker):  
+raise NotApplicableFactor("a Not applicable value cannot be a factor or
+divisor")  
+if self.value is None or other.value is None:  
+return Tracked.unknown("an operand is Unknown")  
+with localcontext(CALC):  
+return self.\_calc(op(self.value, other.value), other)  
   
-def \_\_add\_\_(self, o): return self.\_additive(o, lambda a, b: a +
-b)  
-def \_\_sub\_\_(self, o): return self.\_additive(o, lambda a, b: a -
-b)  
-def \_\_mul\_\_(self, o): return self.\_multiplicative(o, lambda a, b: a
-\* b)  
-def \_\_truediv\_\_(self, o):  
-if o.value == 0 and o.marker != Marker.NOT_APPLICABLE:  
+def negate(self) -\> Tracked:  
+if self.value is None:  
+return self  
+return Tracked(-self.value, self.marker, self.source_ref, self.as_of,
+self.reason)  
+  
+def \_\_add\_\_(self, o: Tracked) -\> Tracked:  
+return self.\_additive(o, lambda a, b: a + b, +1)  
+  
+def \_\_sub\_\_(self, o: Tracked) -\> Tracked:  
+return self.\_additive(o, lambda a, b: a - b, -1)  
+  
+def \_\_mul\_\_(self, o: Tracked) -\> Tracked:  
+return self.\_multiplicative(o, lambda a, b: a \* b)  
+  
+def \_\_truediv\_\_(self, o: Tracked) -\> Tracked:  
+if Marker.NOT_APPLICABLE in (self.marker, o.marker):  
+raise NotApplicableFactor("a Not applicable value cannot be a factor or
+divisor")  
+if o.value is not None and o.value == 0:  
 return Tracked.unknown("division by zero") \# matches Product 3 T5 labor
 hours  
-return self.\_multiplicative(o, lambda a, b: a / b)
+return self.\_multiplicative(o, lambda a, b: a / b)  
+  
+\# ---- comparison: an Unknown answer is None, and a check treats None
+as failed ----  
+def ge(self, o: Tracked) -\> bool \| None:  
+if Marker.NOT_APPLICABLE in (self.marker, o.marker):  
+raise NotApplicableFactor("a Not applicable value cannot be compared")  
+if self.value is None or o.value is None:  
+return None  
+return self.value \>= o.value  
+  
+\# ---- rounding (half-up, as Excel ROUND) ----  
+def rounded(self, places: Decimal = STORE) -\> Tracked:  
+if self.value is None:  
+return self  
+return Tracked(self.value.quantize(places, rounding=ROUND_HALF_UP),
+self.marker,  
+self.source_ref, self.as_of, self.reason)  
+  
+def to_cents(self) -\> Tracked:  
+return self.rounded(CENT)  
+  
+  
+@dataclass(frozen=True)  
+class Total:  
+"""Result of total(): never a complete total while any component is
+Unknown."""  
+  
+known_subtotal: Decimal  
+unknown_count: int  
+not_verified_count: int  
+component_count: int  
+not_applicable_count: int  
+  
+@property  
+def complete(self) -\> bool:  
+return self.unknown_count == 0  
+  
+def as_tracked(self) -\> Tracked:  
+if self.unknown_count:  
+return Tracked.unknown(f"{self.unknown_count} component(s) Unknown")  
+if self.component_count == self.not_applicable_count:  
+if self.component_count == 0:  
+return Tracked.known_zero("no components")  
+return Tracked.not_applicable("all components not applicable")  
+marker = Marker.NOT_VERIFIED if self.not_verified_count else
+Marker.NONE  
+return Tracked(self.known_subtotal, marker, source_ref="calculated")  
+  
+  
+def total(values: Iterable\[Tracked\]) -\> Total:  
+"""Sums tracked values. Use this, never Python's sum(), for any total
+shown or checked."""  
+s, unk, nv, n, na = Decimal(0), 0, 0, 0, 0  
+with localcontext(CALC):  
+for v in values:  
+n += 1  
+if v.marker is Marker.NOT_APPLICABLE:  
+na += 1  
+elif v.value is None:  
+unk += 1  
+else:  
+s += v.value  
+nv += v.marker is Marker.NOT_VERIFIED  
+return Total(s, unk, nv, n, na)  
+  
+  
+@dataclass(frozen=True)  
+class TrackedDate:  
+"""A date or a time-zone-aware date and time that can be Unknown. Known
+zero does not apply."""  
+  
+value: date \| datetime \| None  
+marker: Marker  
+source_ref: str \| None = None  
+as_of: date \| None = None  
+reason: str \| None = None  
+  
+def \_\_post_init\_\_(self) -\> None:  
+if self.marker is Marker.KNOWN_ZERO:  
+raise ValueError("Known zero does not apply to a date")  
+if self.marker in (Marker.NONE, Marker.NOT_VERIFIED) and self.value is
+None:  
+raise ValueError("a date with this marker needs a value")  
+if self.marker in \_NO_VALUE and self.value is not None:  
+raise ValueError(f"{self.marker} must not carry a value")  
+if self.marker is Marker.NOT_APPLICABLE and not self.reason:  
+raise ValueError("Not applicable requires a reason")  
+if isinstance(self.value, datetime) and self.value.tzinfo is None:  
+raise ValueError("a date and time must carry its time zone")  
+  
+@classmethod  
+def unknown(cls, reason: str) -\> TrackedDate:  
+return cls(None, Marker.UNKNOWN, reason=reason)  
+  
+def days_until(self, later: TrackedDate) -\> Tracked:  
+"""Calendar days from this date to a later one; Unknown if either is
+Unknown."""  
+if Marker.NOT_APPLICABLE in (self.marker, later.marker):  
+raise NotApplicableFactor("a Not applicable date cannot be used in a
+calculation")  
+if self.value is None or later.value is None:  
+return Tracked.unknown("a date is Unknown")  
+a = self.value.date() if isinstance(self.value, datetime) else
+self.value  
+b = later.value.date() if isinstance(later.value, datetime) else
+later.value  
+weak = Marker.NOT_VERIFIED if Marker.NOT_VERIFIED in (self.marker,
+later.marker) else Marker.NONE  
+return Tracked(Decimal((b - a).days), weak, source_ref="calculated")  
+  
+def plus_days(self, days: Tracked) -\> TrackedDate:  
+"""Moves the date by a whole number of calendar days; Unknown if either
+is Unknown."""  
+if Marker.NOT_APPLICABLE in (self.marker, days.marker):  
+raise NotApplicableFactor("a Not applicable value cannot be used in a
+calculation")  
+if self.value is None or days.value is None:  
+return TrackedDate.unknown("a date or day count is Unknown")  
+if days.value != days.value.to_integral_value():  
+raise ValueError("calendar days must be whole")  
+weak = Marker.NOT_VERIFIED if Marker.NOT_VERIFIED in (self.marker,
+days.marker) else Marker.NONE  
+return TrackedDate(self.value + timedelta(days=int(days.value)), weak,
+source_ref="calculated")
 
-In the database each tracked value is a column pair stored by a custom
-Django field (qty numeric(18,4), qty_marker text, plus source and as-of
-columns), with a check constraint that a NULL value must carry a marker.
+In the database a Tracked field named \<name\> creates the columns
+\<name\> numeric(18,4), \<name\>\_m (the marker), \<name\>\_source,
+\<name\>\_asof and \<name\>\_reason; a TrackedDate field creates
+\<name\> as date or timestamptz with the same four companion columns. A
+CHECK constraint enforces the rules of \_\_post_init\_\_: a NULL value
+carries the Unknown or Not applicable marker; a value carries no marker,
+Not verified or Known zero; Known zero is 0; and Not applicable and
+Known zero carry a reason. Both fields are custom Django fields written
+once in block B07.
 
 - Arithmetic on an Unknown operand yields Unknown, never zero. Totals
-  that include an Unknown are shown as **Known subtotal** with an
-  unpriced count, never as a complete total.
+  are made with total(), never with Python's sum(). Totals that include
+  an Unknown are shown as **Known subtotal** with an unpriced count,
+  never as a complete total.
 
 - KnownZero and NotApplicable must be set explicitly with a reason.
 
@@ -1296,8 +1492,31 @@ in a product or quotient is an error, not a silent zero. Subtraction and
 division follow the same rules, so labor hours, differences and margin
 are tracked too.
 
-- Database columns are paired (qty, qty_marker, qty_source, qty_asof),
-  with a CHECK constraint that a NULL value requires a marker.
+- Rounding: every calculation runs in the CALC context (28 significant
+  digits, halves rounded up, as Excel's ROUND does). A value is rounded
+  half-up to 4 decimal places when it is stored. A money amount that
+  appears on a bid form, quote letter, purchase order, report or
+  reconciliation is rounded half-up to the cent (to_cents) at the line
+  where the source document rounds it (an estimate extension, a bid
+  line, a PO line), and each total is the sum of those rounded lines.
+  Where the buyer's bid form states another rounding rule, that rule
+  applies at the bid-form line (7.7). Exported workbooks round at the
+  same lines with ROUND(value, 2), so an Excel round trip gives the same
+  cents.
+
+<!-- -->
+
+- Comparisons: ge() returns None when either value is Unknown, and every
+  check treats None as failed (for example release check 6, a bid
+  guarantee at least the required amount).
+
+- Durations are Tracked values in the unit their column names (calendar
+  days, working days or hours). TrackedDate.days_until and plus_days
+  count calendar days; a duration in working days needs the calendar the
+  source names and is Unknown without one. A date and time is stored
+  with its time zone.
+
+- Tests: AT-X5.
 
 ### 5.2 Evidence classes
 
@@ -1477,6 +1696,93 @@ END \$\$;
 CREATE TRIGGER item_id_immutable BEFORE UPDATE ON item  
 FOR EACH ROW EXECUTE FUNCTION item_id_immutable();
 
+Django model (decided by the design owner on 2026-11-26): the item model
+uses CompositePrimaryKey("bid_id", "item_id"). Django's ForeignKey
+cannot point at a model with a composite primary key, so every reference
+to an item is a ForeignObject on (bid, item_id), and the matching
+composite FOREIGN KEY constraint is added with RunSQL in the same
+migration, because a ForeignObject creates no database constraint. A
+second trigger refuses any DELETE on the item table. Tested with Django
+6.1.3 on SQLite on 2026-11-26: lookups, reverse relations,
+select_related, parent links and the same Item ID on two bids all
+worked. The same behaviour on PostgreSQL is Not verified until block B16
+runs AT-X1 and AT-X3 there. A model with a composite primary key cannot
+be registered in the Django admin, so items are managed only on
+BidSuite's own pages.
+
+class Item(models.Model):  
+pk = models.CompositePrimaryKey("bid_id", "item_id")  
+bid = models.ForeignKey("estimating.Bid", on_delete=models.PROTECT)  
+item_id = models.TextField() \# immutable; unique within the bid  
+parent_item_id = models.TextField(null=True) \# same bid as the child  
+parent = models.ForeignObject(  
+"self", on_delete=models.PROTECT, null=True, related_name="children",  
+from_fields=("bid", "parent_item_id"), to_fields=("bid", "item_id"))  
+  
+class Meta:  
+db_table = "item"  
+  
+  
+class EstimateLine(models.Model): \# every table that refers to an item
+does the same  
+bid = models.ForeignKey("estimating.Bid", on_delete=models.PROTECT)  
+item_id = models.TextField()  
+item = models.ForeignObject(  
+"core.Item", on_delete=models.PROTECT, related_name="estimate_lines",  
+from_fields=("bid", "item_id"), to_fields=("bid", "item_id"))  
+  
+-- RunSQL in the same migration: the constraint ForeignObject does not
+create  
+ALTER TABLE estimate_line ADD CONSTRAINT estimate_line_item_fk  
+FOREIGN KEY (bid_id, item_id) REFERENCES item (bid_id, item_id);  
+  
+-- Items are never deleted  
+CREATE FUNCTION item_no_delete() RETURNS trigger LANGUAGE plpgsql AS
+\$\$  
+BEGIN  
+RAISE EXCEPTION 'Items are never deleted; set status = Superseded';  
+END \$\$;  
+CREATE TRIGGER item_no_delete BEFORE DELETE ON item  
+FOR EACH ROW EXECUTE FUNCTION item_no_delete();
+
+### 6.3 Interface, help and draft tables
+
+*Basis: Extension – design choice (D), 2026-11-26; see 2.1. These tables
+support 11.2a, 10.5 and 10.6a.*
+
+- user_preference: one row per user: theme (Light or Dark), grid spacing
+  (Compact or Comfortable), notification mode (At once or Daily digest),
+  digest time and time zone, first-time tips dismissed, updated.
+  Deadline notifications and items waiting on the person are sent at
+  once whatever the mode (11.6).
+
+- grid_view: view ID, page, name, owner (a user) or shared designation,
+  columns, filters, sort, created by, shared by (an Administrator) and
+  date. A shared view is read-only for others; anyone can save a copy as
+  their own.
+
+- user_draft: user, record type, record key (with bid_id), base row
+  version, field values (JSON), created, last saved. A draft changes no
+  record, gate, status or log; it is kept until the person saves or
+  discards it (11.2a).
+
+- recent_view: user, bid, last opened. "What changed" lists change-log
+  rows of the bid newer than last opened (11.2a).
+
+- help_topic: topic key, page, title, body, glossary term yes or no,
+  version. Shipped in library/ (4C) from the in-program Help and the
+  glossary, edited and published by Administrators like other library
+  items. The Help panel and the Help assistant (10.6a) read only these
+  rows.
+
+- bid.is_practice: boolean, set when a practice bid is created and never
+  changed (11.2a). Reports, cost history, notifications to other people
+  and supplier messages leave practice bids out, and submit and release
+  refuse them.
+
+- ai_call_log.bid_id is empty only for CHAT-01 not linked to a bid and
+  for CHAT-02 (10.1, 10.5).
+
 ## 7. Estimating module (coded from Appendix A, Products 1–4)
 
 The estimating module is built directly from the Workflow Design
@@ -1531,7 +1837,7 @@ from typing import Protocol
 from django.db import models  
   
 @dataclass(frozen=True)  
-class StepDefinition: \# seeded from Appendix A3; editable by
+class StepDefinition: \# seeded from Appendix D3; editable by
 Administrators  
 number: int  
 name: str  
@@ -1576,21 +1882,20 @@ Defaults page takes effect only after a second person approves it. Only
 the rows each change affects are reopened (Estimating §3.9); EST-13
 proposes them and a person confirms:
 
-| **Trigger**                      | **Steps reopened**                                               | **Approvals cleared**                                                                   | **Source**                                |
-|----------------------------------|------------------------------------------------------------------|-----------------------------------------------------------------------------------------|-------------------------------------------|
-| New addendum or SF 30 amendment  | 2, 4, 5, 6; also 3 when it changes legal, contract or wage terms | Approvals of the reopened steps; Pricing Approver approval; affected T12 release checks | Product 1; Product 2 p.3; Estimating §3.9 |
-| Revised drawing                  | 2, 4, 5, 6 (affected rows)                                       | As above                                                                                | Product 1; Product 2 p.3                  |
-| Late quote                       | 2, 4, 5, 6 (affected rows; normally 5 and 6)                     | As above                                                                                | Product 1; Product 2 p.3                  |
-| Wage-decision modification       | 3 and 6, plus 2 for the affected compliance rows                 | Contracts Lead determination; Pricing Approver approval                                 | Product 4 WT-1; Product 2 p.3             |
-| Any change to the approved price | 6 and 7                                                          | Pricing Approver approval; affected T12 release checks                                  | Product 2 p.3; Estimating §3.9            |
-| Bid type change (4D.4 A)         | 3, and the release checks the bid type selects                   | Contracts Lead determinations of the affected screens; affected T12 release checks      | Extension, 2026-11-26 (2.1)               |
+| **Trigger**                      | **Steps reopened**                               | **Approvals cleared**                                                                   | **Source**                                |
+|----------------------------------|--------------------------------------------------|-----------------------------------------------------------------------------------------|-------------------------------------------|
+| New addendum or SF 30 amendment  | 2, 3, 4, 5 and 6 (accepted default Q5)           | Approvals of the reopened steps; Pricing Approver approval; affected T12 release checks | Product 1; Product 2 p.3; Estimating §3.9 |
+| Revised drawing                  | 2, 4, 5, 6 (affected rows)                       | As above                                                                                | Product 1; Product 2 p.3                  |
+| Late quote                       | 2, 4, 5, 6 (affected rows; normally 5 and 6)     | As above                                                                                | Product 1; Product 2 p.3                  |
+| Wage-decision modification       | 3 and 6, plus 2 for the affected compliance rows | Contracts Lead determination; Pricing Approver approval                                 | Product 4 WT-1; Product 2 p.3             |
+| Any change to the approved price | 6 and 7                                          | Pricing Approver approval; affected T12 release checks                                  | Product 2 p.3; Estimating §3.9            |
+| Bid type change (4D.4 A)         | 3, and the release checks the bid type selects   | Contracts Lead determinations of the affected screens; affected T12 release checks      | Extension, 2026-11-26 (2.1)               |
 
-***The three sources differ:** Product 1 says 2, 4, 5 and 6 for an
-addendum, revised drawing or late quote; Product 2 lists the same steps
-and adds wage modifications and price changes as triggers; Product 4
-WT-1 says a wage SF 30 reopens 3 and 6. The table takes Products 1–2 as
-the base set and adds Product 4's step 3 for wage and legal changes
-(accepted defaults, Appendix B Q5 to Q8).*
+*The reopen rows follow the accepted defaults Q5 to Q8 (Appendix B),
+which match Products 1, 2 and 4 (Appendix D4 and D5): an addendum or SF
+30 amendment reopens steps 2, 3, 4, 5 and 6; a revised drawing or a late
+quote reopens 2, 4, 5 and 6; a wage-decision modification reopens 3 and
+6, plus 2 for the affected compliance rows.*
 
 *Late-addendum escalation. When an addendum or SF 30 arrives inside the
 bid's late-change window (company setting; default 72 hours before the
@@ -2002,11 +2307,13 @@ Tests: AT-E14 (reset), AT-E15 (what is and is not copied), AT-E16
 Each template's columns map one-to-one to a table, created by Django
 migrations in PostgreSQL; only the key and constraint lines are shown.
 Every money, quantity, rate and duration column is declared as a Tracked
-field (5.1), which creates value numeric(18,4), \_m marker, \_source and
-\_asof columns; dates are date or timestamptz and flags are boolean. The
-DDL is illustrative and the Django models in B17–B25 are authoritative;
-and every table also carries created/updated user and timestamp columns.
-\_m columns hold the Marker for the preceding value (5.1).
+field (5.1), which creates value numeric(18,4), \_m marker, \_source,
+\_asof and \_reason columns; a date that can be Unknown is a TrackedDate
+field (5.1); timestamps the program sets itself (created, updated, sent)
+are plain timestamptz; flags are boolean. The DDL is illustrative and
+the Django models in B17–B25 are authoritative; and every table also
+carries created/updated user and timestamp columns. \_m columns hold the
+Marker for the preceding value (5.1).
 
 *Template numbers follow Product 3
 (Estimating_Workflow_Product3_Takeoff_Estimate_Workbook.xlsx and
@@ -4837,9 +5144,12 @@ task TKO-06 then compares the two page images and describes clouded or
 redrawn changes the text comparison cannot see, each with its location
 on the new sheet and the Item IDs it may affect. On a raster sheet only
 TKO-06 runs, and its list is marked image only. The Estimator accepts,
-edits or dismisses each row, and accepted rows are kept with the
-revision record. Lines on a revised sheet stay flagged for re-measure as
-8.3 requires, whatever the list says. Test AT-T29.
+edits or dismisses each row, and every row is kept with the revision
+record in sheet_change (revision, source Text or Image, kind Added,
+Removed or Changed, text before and after, position, affected Item IDs,
+ai_call_log ID for TKO-06 rows, status Proposed, Accepted, Edited or
+Dismissed, decided by and date). Lines on a revised sheet stay flagged
+for re-measure as 8.3 requires, whatever the list says. Test AT-T29.
 
 ### 8.4 QA runner
 
@@ -6112,60 +6422,122 @@ A standard commercial key for any cloud service is treated as unmarked.
 
 ### 10.1 Gateway contract
 
-from dataclasses import dataclass  
-from typing import Generic, TypeVar  
+from dataclasses import dataclass, field  
+from typing import Generic, Protocol, TypeVar  
+  
 from pydantic import BaseModel  
   
+from rules.contracts import Marker  
+  
 T = TypeVar("T", bound=BaseModel)  
+  
+  
+\# InfoCategory (5.5), Citation and AiInput (10.3), Connector (10.0),
+Bid and User are defined  
+\# in their own modules' contracts.  
+  
   
 @dataclass(frozen=True)  
 class AiTask:  
 task_id: str \# e.g. "EST-05"  
-system_prompt_id: str \# versioned prompt asset  
-schema: type\[BaseModel\] \# JSON schema the response must match  
+template_id: str \# versioned in-code template (10.2a)  
+system_prompt_id: str \# versioned prompt asset (10.2, Appendix C)  
+schema: type\[BaseModel\] \# JSON schema the response must match
+(10.4)  
 allows_web_search: bool  
-max_category: "InfoCategory" \# highest information category the task
-may receive  
+max_category: InfoCategory \| None \# highest information category the
+task may receive  
+needs_bid: bool = True \# False only for CHAT-02, and CHAT-01 when not
+linked to a bid  
+needs_images: bool = False  
+  
+  
+@dataclass(frozen=True)  
+class Usage:  
+input_tokens: int \| None \# None when the service does not report it  
+output_tokens: int \| None  
+estimated: bool = False \# True when counted from the pre-run estimate
+(10.5)  
+  
+  
+@dataclass(frozen=True)  
+class ProviderResult:  
+text: str \# JSON text from complete(), plain text from chat()  
+usage: Usage  
+model: str \# model name the service reports, else the configured one  
+response_id: str \| None = None \# the service's request or response ID,
+if any  
+  
   
 @dataclass(frozen=True)  
 class AiProposal(Generic\[T\]):  
 payload: T  
-citations: list\["Citation"\]  
+citations: list\[Citation\]  
+connector_id: str  
 model: str  
+template_version: str  
 request_hash: str  
-marker: Marker = Marker.NOT_VERIFIED \# until a person accepts it  
+usage: Usage  
+call_log_id: int  
+marker: Marker = Marker.NOT_VERIFIED \# until a person accepts each
+row  
+missing_inputs: list\[str\] = field(default_factory=list)  
   
-class AiGateway:  
-def run(self, task: AiTask, bid, ai_input: "AiInput", user) -\>
-AiProposal:  
-"""Runs in the background worker. Raises DataGateError (most restrictive
-of install policy, bid record and AI connector wins; 5.5) when the bid
-has no data-approval  
-record, an input exceeds task.max_category, or the install-time CUI/FCI
-policy forbids it.  
-Logs the call, validates the response against task.schema and recomputes
-all arithmetic."""
+  
+class DataGateError(Exception):  
+"""The data-handling gate (5.5) refused the call; the message names the
+rule."""  
+  
+  
+class BudgetExceeded(Exception):  
+"""A monthly, project or connector budget is used up (10.5)."""  
+  
+  
+class ProviderClient(Protocol):  
+def complete(self, connector: Connector, system: str, user_text: str,
+images: list\[bytes\],  
+schema_name: str, schema: dict\[str, object\], timeout_s: int) -\>
+ProviderResult: ...  
+  
+def chat(self, connector: Connector, system: str, messages:
+list\[dict\[str, str\]\],  
+timeout_s: int) -\> ProviderResult: ...  
+  
+  
+class AiGateway(Protocol):  
+def run(self, task: AiTask, bid: Bid \| None, ai_input: AiInput, user:
+User,  
+connector: Connector \| None = None) -\> AiProposal\[BaseModel\]:  
+"""Runs in the background worker.  
+  
+bid may be None only when task.needs_bid is False; otherwise
+DataGateError.  
+Raises DataGateError (most restrictive of install policy, bid record and
+AI connector wins; 5.5)  
+when the bid has no data-approval record, an input exceeds
+task.max_category, the install-time  
+policy forbids it, or the connector lacks the CUI/ITAR mark the bid's
+category needs.  
+Raises BudgetExceeded before the call when a budget is used up.  
+Logs the call (ai_call_log, bid nullable), validates the response
+against task.schema,  
+recomputes all arithmetic and counts usage against the budgets."""  
+...
 
-*The gateway calls the connector's provider client. Every client offers
-the same two calls, so tasks and templates never depend on the service:*
+***The gateway calls the connector's provider client. Every client
+offers the same two calls, complete and chat, so tasks and templates
+never depend on the service, and each returns the service's usage report
+with its text (ProviderResult). A client that gets no usage report from
+the service returns None counts, and the gateway counts the pre-run
+estimate instead (10.5).***
 
-class ProviderClient(Protocol):
-
-def complete(self, connector: "Connector", system: str, user_text: str,
-
-images: list\[bytes\], schema_name: str, schema: dict) -\> str: ... \#
-JSON text
-
-def chat(self, connector: "Connector", system: str,
-
-messages: list\[dict\]) -\> str: ... \# plain text (Ask AI, 10.6)
-
-AiGateway.run also takes the connector chosen for the bid, refuses it
-when the bid's category needs the CUI/ITAR mark it lacks or the task
-needs images it does not accept, and records connector, service and
-model on the AiProposal and in ai_call_log. Provider libraries never
-retry by themselves (the openai library's automatic retries are switched
-off); the only retry is the one in 10.4.
+AiGateway.run also takes the connector chosen for the bid (for a task
+with no bid, the connector the person picks, else the default
+connector), refuses it when the bid's category needs the CUI/ITAR mark
+it lacks or the task needs images it does not accept, and records
+connector, service and model on the AiProposal and in ai_call_log.
+Provider libraries never retry by themselves (the openai library's
+automatic retries are switched off); the only retry is the one in 10.4.
 
 **Key storage:** the key of each connector is encrypted with a key held
 in a root-only secret file on the host and stored in the settings table;
@@ -6178,13 +6550,14 @@ server that needs no key may have none.
 
 ### 10.2 Prompt assets
 
-The three source prompts are shipped as versioned prompt assets and
-split into task-scoped system prompts (for example EST-05 uses
-Estimating §3 step 2 plus §4 rules; TKO-03 uses Takeoff §3 counting
-rules). Each task prompt ends with the shared rules: use only supplied
-documents; return Unknown or Not verified rather than guessing; cite
-document ID and page for every value; never output approvals, signatures
-or statuses. Prompt asset versions are recorded on every result.
+The three source prompts (their text is Appendix C) are shipped as
+versioned prompt assets and split into task-scoped system prompts (for
+example EST-05 uses Estimating §3 step 2 plus §4 rules; TKO-03 uses
+Takeoff §3 counting rules). Each task prompt ends with the shared rules:
+use only supplied documents; return Unknown or Not verified rather than
+guessing; cite document ID and page for every value; never output
+approvals, signatures or statuses. Prompt asset versions are recorded on
+every result.
 
 ### 10.2a Dynamic prompt templates for every AI call
 
@@ -6270,7 +6643,17 @@ The estimator then accepts or corrects each count in the Review panel
 
 **Testing.** Each template has a unit test that fills it from synthetic
 fixtures and fails if any slot is left unfilled or any required rule is
-missing. Template tests belong to block B28 (12.4).
+missing. Block B28 writes the shared template test harness and the
+templates of the tasks it builds; each later block that adds a task
+writes that task's template, schema and template test (12.4).
+
+Schemas. Each task's response schema is a pydantic model in
+app/ai/schemas/, written by the block that adds the task. Its rows carry
+the fields of the record named in the task's Structured output column
+(for example the T1 columns of 7.4c for EST-05), each as a Tracked,
+TrackedDate or text value with its citations, plus missing_inputs. A
+schema adds no field the target record does not have; where the record
+does not settle a field, the block raises a TODO(design) question.
 
 *Templates do not depend on the service. The provider client (10.1)
 places the task's schema where the connector's structured-output mode
@@ -6329,10 +6712,21 @@ after this. Test AT-AI3.*
   raise a budget, with a reason and an audit entry. Built in block B27;
   test AT-E26; requested by the design owner on 2026-11-25 (origin U).
 
-- ai_call_log stores task, connector, service, model, prompt version,
-  input hashes, output, user and timestamp; raw documents are not
-  duplicated into the log. Budgets count tokens for every connector,
+- ai_call_log stores task, bid (empty only for CHAT-01 not linked to a
+  bid and for CHAT-02), connector, service, model, template ID and
+  version, input and output tokens with an estimated flag, prompt
+  version, input hashes, output, user and timestamp; raw documents are
+  not duplicated into the log. Budgets count tokens for every connector,
   local ones included, and may also be set per connector.
+
+<!-- -->
+
+- Usage is taken from the service's own report (ProviderResult.usage).
+  When a service reports none, the pre-run estimate is counted and the
+  call is marked estimated. A call with no bid counts against the
+  monthly budget and its connector's budget. Test AT-AI8.
+
+<!-- -->
 
 - No enabled connector, or none the bid's category allows: every AI
   action is disabled with a tooltip; all manual entry, calculations, QA
@@ -6635,16 +7029,23 @@ page follows these rules; the proposed interface mock-up shows them.
 - **How to clear a hold:** each HOLD reason also says in one sentence
   what will clear it; the sentence is written with its gate (4D.5).
 
-- **Grids:** each person can save views (columns, filters, sort), and an
-  Administrator can share views by designation. Header rows and the key
-  column stay in view, a switch sets compact or comfortable spacing, and
-  keyboard movement, copy and paste work as in a spreadsheet.
+- **Grids:** each person can save views (grid_view, 6.3) (columns,
+  filters, sort), and an Administrator can share views by designation.
+  Header rows and the key column stay in view, a switch sets compact or
+  comfortable spacing, and keyboard movement, copy and paste work as in
+  a spreadsheet.
 
-- **Autosave and undo:** forms and grids save drafts as the person works
-  and show Saved. Undo reverses the person's own last ordinary edits in
-  the session by writing a new logged change; nothing is removed from
-  the logs. Approvals, status changes, sent messages and issued Item IDs
-  cannot be undone this way.
+- **Autosave and undo: a grid cell is saved when the person leaves it or
+  presses Enter, as an ordinary save checked against its row version
+  (11.6 Concurrent editing). A form keeps a draft while the person
+  types, in user_draft (6.3), and shows Draft saved; the draft changes
+  no record, gate, status or log until the person presses Save, and Save
+  then runs the normal checks. A draft whose record has changed since
+  the draft began opens the conflict screen. Undo reverses the person's
+  own last ordinary saves in the session by writing a new logged change;
+  nothing is removed from the logs. Approvals, status changes, sent
+  messages and issued Item IDs cannot be undone this way, and undo never
+  restores an approval that a save cleared. Test AT-UI12.**
 
 - **Errors that say the fix:** a validation message sits next to the
   field and says in plain words what is wrong and what to enter, for
@@ -6659,23 +7060,26 @@ page follows these rules; the proposed interface mock-up shows them.
 
 - **Visual system:** one typeface, a neutral palette with one accent
   colour, status shown by icon, word and colour together, and the same
-  spacing everywhere. Each person chooses a light or a dark theme. The
-  release record, reports and form previews have print layouts.
+  spacing everywhere. Each person chooses a light or a dark theme
+  (user_preference, 6.3). The release record, reports and form previews
+  have print layouts.
 
-- **Notifications:** each person chooses how notifications arrive. The
-  default is one daily digest; deadline notifications (11.6) and items
-  waiting on that person are sent at once.
+- **Notifications:** each person chooses how notifications arrive
+  (user_preference, 6.3). The default is one daily digest; deadline
+  notifications (11.6) and items waiting on that person are sent at
+  once.
 
 - **Accessibility:** as 11.6 states (WCAG 2.2 level AA, markers never
   shown by colour alone, keyboard use).
 
-- **Practice bids:** any User can start a practice bid built from a
-  SAMPLE bid of the example content pack (1A), which is available for
-  practice even when the company did not load the pack into its library.
-  A practice bid is marked PRACTICE on every page and file, cannot be
-  submitted, released or used to send supplier messages, and is left out
-  of reports, cost history and other people's notifications. AI on it
-  follows the data-handling gate (5.5) like any other bid.
+- **Practice bids:** any User can start a practice bid (bid.is_practice,
+  6.3) built from a SAMPLE bid of the example content pack (1A), which
+  is available for practice even when the company did not load the pack
+  into its library. A practice bid is marked PRACTICE on every page and
+  file, cannot be submitted, released or used to send supplier messages,
+  and is left out of reports, cost history and other people's
+  notifications. AI on it follows the data-handling gate (5.5) like any
+  other bid.
 
 - **First-time tips:** the first three times a person opens a page, a
   short tip explains it, with Don't show again; tips are remembered per
@@ -6748,9 +7152,11 @@ Tests: AT-UI1 to AT-UI11.
 | AT-ROM9 Release check 16                             | 7.4g                                    | A bid with an unapproved plug fails release check 16                                                                                                                                                                                                                                                                                                                                                                                                       |
 | AT-X1 Item ID permanence                             | 6                                       | Any attempt to change an Item ID is rejected by the database                                                                                                                                                                                                                                                                                                                                                                                               |
 | AT-X3 Item ID per bid                                | 6.2                                     | The same Item ID (for example 23-0001) is accepted on two different bids; a duplicate within one bid is rejected; a parent from another bid is rejected                                                                                                                                                                                                                                                                                                    |
+| AT-X4 Fresh results                                  | 11.6                                    | After any write to a bid's records, the next page view of that bid shows gates, HOLD reasons, release checks, QA results and totals worked out after the write; a 5,000-line SAMPLE bid meets the 11.6 page target                                                                                                                                                                                                                                         |
+| AT-X5 Tracked rules                                  | 5.1                                     | Invalid value and marker pairs are refused, including Known zero other than 0 and a binary float; total() of values including an Unknown gives the known subtotal and the Unknown count, never a complete total; 2.665 rounds to 2.67; an Unknown TrackedDate makes every date calculation Unknown                                                                                                                                                         |
 | AT-S6 Bid-form reconciliation                        | 7.3, 7.7                                | Zero difference passes; an allowed-category difference with explanation and Pricing Approver approval passes; an unexplained, unapproved or Unknown difference fails                                                                                                                                                                                                                                                                                       |
 | AT-V1 Bid versions and primes                        | 7.4                                     | A negotiated revision creates a new bid_version with its own status and approvals; two primes on one subcontract bid keep separate versions; a price-cut request cannot be decided without a Pricing Approver record                                                                                                                                                                                                                                       |
-| AT-E4 Addendum rework                                | 7.3, A1, A3                             | An SF 30 addendum reopens steps 2, 4, 5 and 6 for the affected rows and clears their approvals and the Pricing Approver approval                                                                                                                                                                                                                                                                                                                           |
+| AT-E4 Addendum rework                                | 7.3, A1, A3                             | An SF 30 addendum reopens steps 2, 3, 4, 5 and 6 for the affected rows and clears their approvals and the Pricing Approver approval                                                                                                                                                                                                                                                                                                                        |
 | AT-X2 Status evidence                                | 5.3                                     | SUBMITTED, RELEASED or AWARDED impossible without an uploaded evidence file; WITHDRAWN impossible without an Authorized Official approval record                                                                                                                                                                                                                                                                                                           |
 | AT-T3 Hand takeoff round trip                        | 8.7                                     | Download, add rows, edit rows and delete a row in Excel, upload: new rows get permanent IDs, edits show in review, the deleted row is offered Keep or Mark superseded, change log records the file hash                                                                                                                                                                                                                                                    |
 | AT-T4 Workbook validation                            | 8.7                                     | A blank or 0 quantity, a bad unit, an overwritten formula, or a workbook from another bid is caught; errors block import and return a highlighted copy                                                                                                                                                                                                                                                                                                     |
@@ -6867,6 +7273,7 @@ Tests: AT-UI1 to AT-UI11.
 | AT-AI5 Ask AI                                        | 10.6                                    | A message without the tick is refused; the bid summary is sent only when the gate clears; answers are labelled Not verified and change no data; another user cannot see the conversation; the call log holds hashes only                                                                                                                                                                                                                                   |
 | AT-AI6 Default and per-bid connector                 | 10.0                                    | A bid with no connector chosen uses the default; a TKO task refuses a connector marked No for image input; every connector change is in the connector change log                                                                                                                                                                                                                                                                                           |
 | AT-AI7 Help assistant                                | 10.6a                                   | CHAT-02 sends only the question, the page name and the Help text; it works with any enabled connector and needs no data-approval record; each answer names its Help topics; nothing is stored but the hashed call log                                                                                                                                                                                                                                      |
+| AT-AI8 Usage counted                                 | 10.1, 10.5                              | A call whose service reports token usage counts that usage; a call whose service reports none counts the pre-run estimate and is marked estimated in ai_call_log; a call with no bid counts against the monthly and connector budgets                                                                                                                                                                                                                      |
 | AT-SB1 Set-aside eligibility                         | 4D.3, 4D.4 A, G-17                      | A set-aside bid with the company's size status for its NAICS Unknown, or a needed certification expired, cannot reach READY; recording a current status and certification clears release check 19                                                                                                                                                                                                                                                          |
 | AT-SB2 Subcontracting plan                           | 4D.4 A, T11                             | With subcontracting_plan_required = Yes and no plan in T11, release check 20 fails; at award the plan's goals appear in the subcontracting-plan report                                                                                                                                                                                                                                                                                                     |
 | AT-LOS1 Limitations on subcontracting at bid         | 7.4f, G-18                              | A services bid whose selected quotes to non-similarly-situated subcontractors exceed the recorded cap, or with a performer's status Unknown, cannot accept step 6; a cap that is Not verified also holds                                                                                                                                                                                                                                                   |
@@ -6904,6 +7311,7 @@ Tests: AT-UI1 to AT-UI11.
 | AT-UI9 Notification digest                           | 11.2a, 11.6                             | With the default setting, ordinary notifications arrive in one daily digest while deadlines and items waiting on the person arrive at once; a person's own setting is honoured                                                                                                                                                                                                                                                                             |
 | AT-UI10 Themes and print                             | 11.2a, 11.6                             | The light and dark themes both meet WCAG 2.2 AA contrast; status is never shown by colour alone in either theme; print layouts of the release record and reports keep every column and marker                                                                                                                                                                                                                                                              |
 | AT-UI11 Learning aids                                | 11.2a                                   | First-time tips stop after three visits or Don't show again; every empty page shows its explanation and main action; Help has a walkthrough for each listed task; System Usability Scale scores are stored with the release after AT-UI4                                                                                                                                                                                                                   |
+| AT-UI12 Drafts and undo                              | 11.2a                                   | A form draft changes no record, gate, status or log until Save; a draft whose record changed meanwhile opens the conflict screen; undo writes a new logged change and never restores a cleared approval                                                                                                                                                                                                                                                    |
 | AT-RP1 Report access                                 | 7.9b, 4A                                | A User without the Bid Manager designation cannot open a management report or a report schedule; a Bid Manager can; every run is logged                                                                                                                                                                                                                                                                                                                    |
 | AT-RP2 Restricted bids                               | 7.9b                                    | A CUI or export-controlled bid appears in a management report only for a person on its team; for anyone else only the restricted-bid count changes                                                                                                                                                                                                                                                                                                         |
 | AT-RP3 Report markers                                | 7.9b, 5.1                               | Every report keeps Unknown and Not verified markers; a total with an Unknown shows the known subtotal and the Unknown count; nothing is filled in                                                                                                                                                                                                                                                                                                          |
@@ -6935,9 +7343,10 @@ fixed corpus of public sample documents with recorded expected outputs.
     designations, sign-in, audit, files, Master Library, Administrator
     pages, Item ID service.
 
-3.  **Phase 2 – Estimating (B17–B26, B50, B54, B55, B57–B63):**
-    bid-start wizard, step engine, T1–T12 grids, pricing strategies,
-    reconciliation, release, estimate workbook round trip.
+3.  **Phase 2 – Estimating (B17–B26, B50, B54, B55, B57–B63, B84):**
+    bid-start wizard, start from a past bid, step engine, T1–T12 grids,
+    pricing strategies, reconciliation, release, estimate workbook round
+    trip.
 
 4.  **Phase 3 – AI (B27–B30, B56, B65, B66):** AI gateway, connectors
     and provider clients, prompt assets, review panel, Ask AI, AI tasks
@@ -6969,10 +7378,11 @@ fixed corpus of public sample documents with recorded expected outputs.
     and sent messages, program checks, the Help assistant and practice
     bids, and the ease-of-use standards of 11.2a.
 
-10. **Phase 7 – Hardening (B47–B48):** all acceptance tests, security
-    review inside the CMMC boundary, pilot on one closed construction
-    bid and one closed service quote, and the bid-team task test on a
-    SAMPLE bid of each bid type (AT-UI4).
+10. **Phase 7 – Hardening (B47, B48, B85):** end-to-end workflow tests
+    and a full regression run of every acceptance test, security review
+    inside the CMMC boundary, pilot on one closed construction bid and
+    one closed service quote, and the bid-team task test on a SAMPLE bid
+    of each bid type (AT-UI4).
 
 Durations and staffing are **Unknown** until the build team sizes them.
 
@@ -6981,14 +7391,16 @@ session per block.
 
 *Phase 6b – Contracting additions (B70 to B77) and Phase 6c – Assist and
 ease of use (B78 to B83) are built after Phase 6 and before Phase 7, so
-the build has 83 steps. Phase 6b blocks extend earlier ones: B25
+the build has 85 steps. Phase 6b blocks extend earlier ones: B25
 (release checks 6, 9 and 19 to 21 through B70 and B73), B29 (EST-04
 proposes NAICS, size standard, set-aside type and plan requirement), B49
 (G-14 allows approved at-risk packages) and B52 (9.8 checks 12 to 15
 through B71 and B75). Phase 6c blocks extend the AI, takeoff, purchasing
 and page blocks they depend on; B83 may start as soon as B62 and B12 are
-merged. B48 also runs the contracting-addition and Phase 6c tests and
-depends on B70 to B83.*
+merged. Each feature block passes the acceptance tests of its own
+feature; B48 runs the end-to-end workflow tests and depends on B46, B33,
+B32 and B49 to B84, and B85 runs the remaining end-to-end tests and the
+full regression run after B48.*
 
 ### 11.5 Open items
 
@@ -7039,6 +7451,7 @@ Basis: Mixed – each row states whether it is sourced or a default; see
 | Deadline notifications | Every T3 calendar event and step 10 deadline (protest, mistake claim, withdrawal, bid validity) notifies its owner at lead_days before, 24 hours before and 1 hour before, in the bid's time zone, in-app and by email when SMTP is set, and always at once, whatever the person's notification setting (11.2a). A deadline whose day count is Not verified is shown as Not verified and notifies the Contracts Lead.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Source: Estimating §3.1 (calendar back from deadline), §3.10 (deadlines, Not verified unless checked); User Guide §4 (time zones). Intervals: accepted default (Appendix B, Q37, PD-05).                                                                            |
 | Backup targets         | Recovery point objective 24 hours (the nightly backup default in 4B); recovery time objective 8 hours on a second host; quarterly restore test (AT-I4). Encrypted backups, as in 4.4 and 11.1.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Accepted default (Appendix B, PD-01). On the Enclave profile it must be aligned with the SSP contingency plan.                                                                                                                                                      |
 | Performance            | Interactive pages respond at p95 under 2 s for grids of up to 5,000 lines; a 200-row workbook import validates in under 60 s; AI work runs in the background with progress shown.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Accepted default (Appendix B, PD-02); confirmed by the load test in 11.5 item 3, Unknown until then.                                                                                                                                                                |
+| Evaluation and caching | Each bid has a revision counter that every write to the bid's records increments in the same database transaction. Gates, HOLD reasons, release checks, QA results and totals are worked out by one evaluation service per bid, with set-based queries (never one query per row), and cached under the bid and its revision. Pages read the cached result; the first read after a write works it out again, so no page shows a result older than the last write. Grids page, sort and filter in the database, with an index on (bid_id, item_id) and on every foreign key. Test AT-X4.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Design choice (D), 2026-11-26                                                                                                                                                                                                                                       |
 | Accessibility          | WCAG 2.2 level AA for all pages, in both the light and the dark theme. Markers are never shown by colour alone: an amber Unknown cell also reads "Unknown", and a dotted Not verified cell also reads "Not verified". All grids and dialogs work from the keyboard.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Accepted default (Appendix B, PD-03). Not in the sources.                                                                                                                                                                                                           |
 | AI failure recovery    | Large jobs are split by package or chunk (10.3). Each chunk is checkpointed. A failed chunk is retried once and then listed as failed with its inputs, and the job resumes from the next chunk. Results already accepted are never lost; a failed chunk writes no partial data (10.4). A stopped job can be resumed by the user.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Source basis: Estimating §1 and §5 (complete the supported work, list what remains); Takeoff §7 and Purchasing §1 (work package by package). Mechanism: proposed default.                                                                                           |
 | Permission matrix      | The designation that may accept each step and the evidence it records are set out in the table below. A user cannot accept a step they prepared where the source requires independence.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Source: Product 2 §C (accountable role and approval evidence per step).                                                                                                                                                                                             |
@@ -7065,7 +7478,7 @@ Permission matrix (from Product 2 §C):
 
 Basis: Extension – design choice (not in source documents); see 2.1.
 
-The system is coded as 83 small, numbered blocks, each finished in one
+The system is coded as 85 small, numbered blocks, each finished in one
 AI chat session with only the context it needs, so no session has to
 hold the whole design or the whole codebase. Each block has fixed
 inputs, a frozen interface to code against, its own tests, and a short
@@ -7155,101 +7568,106 @@ Blocks run in order within a phase; a block may start once every block
 in its "Depends on" column is merged. Blocks in different phases with no
 shared dependency can run in parallel by different people.
 
-| Block                                  | Name                                                                                                                                                                                                 | Depends on              | Design sections to paste                                                                       | Done when                                                                               |
-|----------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-------------------------|------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------|
-| **Phase 0 – Platform**                 |                                                                                                                                                                                                      |                         |                                                                                                |                                                                                         |
-| B01                                    | Repository skeleton, uv project, Django settings, CI lint and test                                                                                                                                   | –                       | 4.1, 4.5, 12.2                                                                                 | Empty app boots; CI green                                                               |
-| B02                                    | Container images and compose file (proxy, web, worker, db, scan)                                                                                                                                     | B01                     | 4.4                                                                                            | Stack starts locally; health check passes                                               |
-| B03                                    | Release manifest, end-of-life check, image signing in GitHub Actions                                                                                                                                 | B02                     | 4.3, 4.5                                                                                       | Manifest with an expired component fails the check (AT-I2)                              |
-| B04                                    | install.sh part 1: preflight, Docker from apt, release check, image pull                                                                                                                             | B03                     | 4.2 steps 1–4, 4.5                                                                             | Barebones 26.04 install (4.2) reaches image pull                                        |
-| B05                                    | install.sh part 2: config wizard, secrets, start, seed, first Administrator                                                                                                                          | B04, B10, B14           | 4.2 steps 5–8, 4B install rows, 1A, 11.1                                                       | AT-I1 and AT-G1 pass                                                                    |
-| B06                                    | bidsuite command: status, update, backup, restore, versions, rotate-ai-key                                                                                                                           | B05                     | 4.2, 4.4                                                                                       | AT-I4 backup and restore passes                                                         |
-| **Phase 1 – Core**                     |                                                                                                                                                                                                      |                         |                                                                                                |                                                                                         |
-| B07                                    | Rules: Tracked, markers, tracked database field (contracts first)                                                                                                                                    | B01                     | 5.1, 11.6 Concurrent editing                                                                   | Unknown never becomes zero in tests                                                     |
-| B08                                    | Rules: status machines, approval records, material test                                                                                                                                              | B07                     | 5.2, 5.3, 5.4                                                                                  | AT-X2 passes                                                                            |
-| B09                                    | Rules: information categories and data-handling gate                                                                                                                                                 | B07                     | 5.5                                                                                            | AI call blocked without data approval                                                   |
-| B10                                    | Accounts: User and Administrator roles, designations, bid teams, permission checks                                                                                                                   | B01                     | 4A                                                                                             | AT-W1 passes                                                                            |
-| B11                                    | Sign-in: OIDC (Entra ID GCC High or another provider), MFA check, break-glass accounts, session policy                                                                                               | B10                     | 11.1 deployment and account controls, 1A                                                       | SSO and break-glass tests and AT-G5 pass                                                |
-| B12                                    | Audit log, change log, download log, log forwarding                                                                                                                                                  | B10                     | 6.1, 11.1                                                                                      | Every write and download logged                                                         |
-| B13                                    | Files: upload scan, hash, category, revisions; checked downloads and zip                                                                                                                             | B12, B09                | 4C uploads and downloads                                                                       | AT-W2 and AT-W4 pass                                                                    |
-| B14                                    | Master Library: seed, browse, Copy into bid, versions, Administrator publish                                                                                                                         | B13                     | 4C, 1A                                                                                         | AT-W3 and AT-G4 pass                                                                    |
-| B15                                    | Administrator pages: company settings, AI settings, backups, system and versions; Defaults page with setting changes and second-person approval of protected settings (Appendix B)                   | B10, B14                | 4A, 4B, 4.3, 4D.3, 7.2, 11.6 Retention and purge, 1A, Appendix B                               | All 4B install settings editable and logged; AT-G3 passes; AT-C16 passes                |
-| B16                                    | Item ID service, item table and immutability trigger                                                                                                                                                 | B07                     | 6.2                                                                                            | AT-X1 passes                                                                            |
-| **Phase 2 – Estimating**               |                                                                                                                                                                                                      |                         |                                                                                                |                                                                                         |
-| B17                                    | Bid model, bid-start wizard, routing Q1–Q4 (contracts first)                                                                                                                                         | B16, B10, B09           | 4B bid-start rows, A2, 7.4 bid tables, 7.3c, 1A, 4D.4 A bid type                               | New bid created with team and categories; AT-G2 and AT-E28 pass                         |
-| B18                                    | Step engine, A3 step seed, acceptance-test framework                                                                                                                                                 | B17, B08                | 7.3, 7.3b, A3, 11.6 Permission matrix                                                          | Steps reopen on addendum event                                                          |
-| B19                                    | T1 compliance, T2 document register, T3 calendar and T8 RFI log grids                                                                                                                                | B18, B13                | 7.4, 7.4c T1–T3 and T8, A4 T1–T3, T8                                                           | Grids edit and export                                                                   |
-| B20                                    | T5 estimate lines and calculations                                                                                                                                                                   | B18                     | 7.4, 7.4b T5, 7.6, A4 T5                                                                       | Labor, equipment, material math tested                                                  |
-| B21                                    | T6 indirects and markups, T9 risk log                                                                                                                                                                | B20                     | 7.4, 7.4b T6, 7.4c T9, 7.6, A4 T6, T9                                                          | Markup vs margin and double-recovery checks tested                                      |
-| B22                                    | T7 quote leveling with separate adjustments; invitation records for the quote coverage log                                                                                                           | B20, B13                | 7.4, 7.4b T7, A4 T7, 7.9b B3 (sub_invitation)                                                  | Original quotes unchanged after leveling; invitations recorded per package              |
-| B23                                    | Pricing strategies (eight payment types)                                                                                                                                                             | B20                     | 7.5, A2 pricing branches                                                                       | Each strategy unit-tested                                                               |
-| B24                                    | T10 bid-form reconciliation and AT-S6                                                                                                                                                                | B23, B21                | 7.7, A4 T10                                                                                    | AT-S6 passes                                                                            |
-| B25                                    | T11 package index, T12 release checklist, status transitions                                                                                                                                         | B24, B08                | 7.4, 7.4c T11–T12, 5.3, 5.6 release check 17, A4 T11–T12                                       | SUBMITTED needs receipt file                                                            |
-| B26                                    | Estimate workbook export and import (T1–T12)                                                                                                                                                         | B25                     | 7.9, 7.9a, 7.4b, 7.4c, A4                                                                      | Round trip keeps Item IDs                                                               |
-| B50                                    | CostProposal strategy, data certification, gate G-16                                                                                                                                                 | B23, B21                | 7.5b                                                                                           | AT-CP1 and AT-CP2 pass                                                                  |
-| B54                                    | Scope assignment, trade packages and coverage, gate G-12, release check 15                                                                                                                           | B20, B22, B25           | 7.4f, 7.3b                                                                                     | AT-SC1 to AT-SC8 pass                                                                   |
-| B55                                    | ROM per package, estimate classes, quote-vs-ROM flags, plug numbers, gate G-13, release check 16                                                                                                     | B54, B21, B15           | 7.4g, 4D.3 ROM settings                                                                        | AT-ROM2 to AT-ROM10 pass                                                                |
-| B57                                    | Capture registry, bid-time fields, Missing Inputs panel; gates G-1, G-2, G-10                                                                                                                        | B18, B15, B20           | 4D.2, 4D.4 A and G, 4D.5 G-1, G-2, G-10, 4D.6                                                  | AT-C1, AT-C2 and AT-C10 pass                                                            |
-| B58                                    | Regulatory checks, regulation baseline and release inputs; gates G-6, G-7                                                                                                                            | B57, B25                | 4D.4 D and E, 4D.5 G-6, G-7                                                                    | AT-C6, AT-C7 and AT-C12 pass                                                            |
-| B59                                    | Wage decisions and pricing inputs by payment type; gates G-4, G-5, G-11                                                                                                                              | B57, B23                | 7.4d, 7.5a, 4D.4 B and C, 4D.5 G-4, G-5, G-11                                                  | AT-C4, AT-C5, AT-C11 and AT-E8 to AT-E10 pass                                           |
-| B60                                    | Bid records (versions, primes, joint ventures, reviews, submission snapshot) and ethics guards                                                                                                       | B25, B22                | 7.4e, 5.6                                                                                      | AT-R1 to AT-R3 and AT-V1 pass                                                           |
-| B61                                    | Qualifications-only bids; gate G-3                                                                                                                                                                   | B25, B57                | 7.3a, 4D.5 G-3                                                                                 | AT-Q1 to AT-Q6 and AT-C3 pass                                                           |
-| B62                                    | My Bids, Approvals inbox, Documents page and deadline notifications; Reports pages, report framework, report schedules and email; reports A1 and A3                                                  | B25, B19, B57           | 7.9, 7.9b, 11.2, 11.2a, 11.6 Deadline notifications                                            | AT-E18 to AT-E21, AT-UI1 to AT-UI3 and AT-RP1 to AT-RP6 pass                            |
-| B63                                    | Bid outputs and closeout; gate G-8; reports A2, B1 to B6 and B8                                                                                                                                      | B26, B60, B62           | 7.9 Outputs, 7.9b, 4D.4 F, 4D.5 G-8                                                            | AT-C8, AT-E22, AT-E23, AT-RP7, AT-RP10 to AT-RP12 and AT-RP14 pass                      |
-| **Phase 3 – AI**                       |                                                                                                                                                                                                      |                         |                                                                                                |                                                                                         |
-| B27                                    | AI gateway, connector registry and contract, key storage per connector, call log (contracts first)                                                                                                   | B09, B15, B57           | 10, 10.0, 10.1, 10.3, 10.4, 10.5, 11.6 AI failure recovery, 4D.4 G, 4D.5 G-9, 10.5 budget rule | Gate, schema check and logging tested with a fake client; AT-C9, AT-E26 and AT-AI3 pass |
-| B28                                    | Prompt assets, AI review panel and user-started AI tasks                                                                                                                                             | B27                     | 10.2, 10.2a, 10.4, 4D.7, 7.8 task-start rule                                                   | Proposals accepted or rejected row by row; AT-E25 passes                                |
-| B29                                    | AI tasks EST-01 to EST-05 and CFG-01 company setup draft                                                                                                                                             | B28, B19                | 7.8 rows EST-01–05, 7.2 CFG-01                                                                 | Fixture corpus results match; AT-E24 passes                                             |
-| B30                                    | AI tasks EST-06 to EST-14                                                                                                                                                                            | B29, B24                | 7.8 rows EST-06–14                                                                             | Fixture corpus results match                                                            |
-| B56                                    | AI task EST-15 ROM draft and its prompt template                                                                                                                                                     | B28, B55                | 7.4g item 9, 7.8 row EST-15, 10.2a                                                             | AT-ROM1 passes; fixture corpus results match                                            |
-| B65                                    | Provider clients: OpenAI, Anthropic, Gemini and OpenAI-compatible (Groq, Meta, Hugging Face, LM Studio, Ollama, other); Test connection; CUI/ITAR mark                                               | B27                     | 10.0, 10.1, 5.5                                                                                | AT-AI1, AT-AI2, AT-AI4 and AT-AI6 pass                                                  |
-| B66                                    | Ask AI (CHAT-01) and its template                                                                                                                                                                    | B28, B65                | 10.6, 10.2a                                                                                    | AT-AI5 passes                                                                           |
-| **Phase 4 – Forms and service quotes** |                                                                                                                                                                                                      |                         |                                                                                                |                                                                                         |
-| B31                                    | Form library, SF 1442, SF 24 and SF 30 fill                                                                                                                                                          | B25, B14                | 7.10                                                                                           | AT-F1 and AT-F2 pass                                                                    |
-| B32                                    | SF 18 and SF 1449 fill; Administrator form mapper                                                                                                                                                    | B31                     | 7.10, 4C form mapper                                                                           | Uploaded fillable PDF maps and fills                                                    |
-| B33                                    | Service-quote path, catalog, trials, quote letter, AI task SVC-01                                                                                                                                    | B20, B23, B28           | 7.11, 7.4b T5-S, 4D.4 G service-quote intake rows, 9.6, 10.2a                                  | AT-S1 passes; SVC-01 fixture results match                                              |
-| B51                                    | State, local and commercial requirements; release check 18                                                                                                                                           | B20, B19, B32           | 7.4h                                                                                           | AT-ST1 to AT-ST3 pass                                                                   |
-| **Phase 5 – Takeoff**                  |                                                                                                                                                                                                      |                         |                                                                                                |                                                                                         |
-| B34                                    | Sheet register, PDF analyzer (not-to-scale and abbreviation rules, sheet labels), scale check (contracts first)                                                                                      | B16, B13                | 8.0, 8.1 steps 2–4, 8.3                                                                        | AT-T2 and AT-T14 pass                                                                   |
-| B35                                    | Browser viewer and measuring tools (keyboard aids, deductions, metric)                                                                                                                               | B34                     | 8.1 step 6, 8.2, 8.3a rows 1–3                                                                 | Count, length, area saved with geometry; AT-T13 passes                                  |
-| B36                                    | Takeoff Detail model, assemblies, mechanical piping templates                                                                                                                                        | B34                     | 8.2, 8.6, 7.4b T4                                                                              | Assembly expands to linked component lines                                              |
-| B37                                    | QA runner (fourteen checks) and READY FOR QUOTING label                                                                                                                                              | B36                     | 8.4, 8.5 label rules                                                                           | AT-T1 passes                                                                            |
-| B38                                    | Takeoff workbook export (seven sheets, protected, \_bidsuite sheet)                                                                                                                                  | B37                     | 8.5, 8.7 downloaded workbook                                                                   | Workbook opens in Excel with live formulas                                              |
-| B39                                    | Hand-takeoff upload: file checks, row checks, server recalculation, error report; manual takeoff entry (form, grid, dimension calculator)                                                            | B38                     | 8.7 upload and validation, 8.7a                                                                | AT-T4 and AT-T25 to AT-T27 pass                                                         |
-| B40                                    | Import review, conflicts, Item ID issuance, fresh download                                                                                                                                           | B39                     | 8.7 review and after import                                                                    | AT-T3 and AT-T5 pass                                                                    |
-| B41                                    | AI tasks TKO-01 to TKO-03 (templates 1.1), cross-sheet legend list, package choice                                                                                                                   | B28, B36                | 8.1, 8.4b, 10.2a                                                                               | Fixture drawings results match; AT-T16 and AT-T17 pass                                  |
-| B64                                    | Takeoff easy-to-miss checklist and AI task TKO-04                                                                                                                                                    | B40, B41                | 8.4a, 10.2a                                                                                    | AT-T6 to AT-T10 pass                                                                    |
-| B67                                    | Takeoff intake defaults, waste-factor table, metric units                                                                                                                                            | B36, B15                | 8.1 step 1, 8.2, 8.3b                                                                          | AT-T11, AT-T12 and AT-T13 pass                                                          |
-| B68                                    | Takeoff aids: typical copies, sheet revisions, schedule cross-check, double-count check, sheet progress, text-layer tag count                                                                        | B37, B35                | 8.3, 8.3a, 8.4                                                                                 | AT-T15, AT-T18, AT-T19 and AT-T22 pass                                                  |
-| B69                                    | Checks on takeoff AI results; AI evaluation kit; standalone workbook import                                                                                                                          | B41, B64, B65, B40      | 8.4b, 10.7, 8.7                                                                                | AT-T20, AT-T21, AT-T23 and AT-T24 pass                                                  |
-| **Phase 6 – Purchasing**               |                                                                                                                                                                                                      |                         |                                                                                                |                                                                                         |
-| B42                                    | Purchasing models and Initial Build mapping (contracts first)                                                                                                                                        | B40, B26                | 9.1, 9.2, 9.2a, 9.2b                                                                           | Takeoff and estimate carried by Item ID                                                 |
-| B43                                    | Vendors, Search_Mode, quote slots                                                                                                                                                                    | B42                     | 9.2, 9.2a, 9.2b                                                                                | AT-P1 passes                                                                            |
-| B44                                    | Submittals (with CDRL and FAI types), flowdowns, exceptions, changes                                                                                                                                 | B42                     | 9.2, 9.2a, 9.2b, 9.4, 9.6                                                                      | Item–submittal mapping is the single authority                                          |
-| B45                                    | Cost rules; purchasing workbook export and import with edit preservation                                                                                                                             | B43, B44                | 9.3, 9.5, 9.2b                                                                                 | AT-P2 passes                                                                            |
-| B46                                    | AI tasks PUR-01 to PUR-05; ERP export                                                                                                                                                                | B45, B28                | 9.1, 4B ERP row, 9.1 task split                                                                | Export matches the chosen format; AT-P20 passes                                         |
-| B49                                    | Award and contract setup, EST-16, gate G-14; award handoff pack (B7)                                                                                                                                 | B25, B31, B28, B62      | 7.12, 5.3, 7.9b B7                                                                             | AT-A1 and AT-RP13 pass                                                                  |
-| B52                                    | Vendor qualification, award record, PUR-06, release checklist and authority, gate G-15                                                                                                               | B43, B44, B49           | 9.7, 9.8                                                                                       | AT-P13 to AT-P18 pass                                                                   |
-| B53                                    | After-release records and subcontracting-plan report; variance and cost history reports (A6, A7)                                                                                                     | B52, B62                | 9.9, 9.4, 7.9b A6, A7                                                                          | AT-P19, AT-E11 and AT-RP9 pass                                                          |
-| **Phase 6b – Contracting additions**   |                                                                                                                                                                                                      |                         |                                                                                                |                                                                                         |
-| B70                                    | Size status, certifications, set-aside eligibility, subcontracting plan, teaming records; gate G-17; release checks 19 and 20; bonding capacity and company expiring-items reports (A4, A5)          | B57, B58, B60, B15, B62 | 4D.3, 4D.4 A, 4D.5 G-17, 7.14 teaming, Appendix A, 7.9b A4, A5                                 | AT-SB1, AT-SB2, AT-TM1 and AT-RP8 pass                                                  |
-| B71                                    | Limitations-on-subcontracting calculator; gate G-18; 9.8 check 13                                                                                                                                    | B54, B43, B70           | 7.4f, 4D.5 G-18, 9.8                                                                           | AT-LOS1 and AT-LOS2 pass                                                                |
-| B72                                    | Past performance, proposal review stages, discussion log; CAS, accounting-system and data-threshold checks                                                                                           | B60, B50, B58           | 7.14, 7.5b                                                                                     | AT-NP1, AT-NP2 and AT-CP3 pass                                                          |
-| B73                                    | Threshold table, CMMC detail, FASCSA screen; release checks 6, 9 and 21                                                                                                                              | B58, B25, B43           | 4D.4 D and E, 9.4, 7.10, Appendix A                                                            | AT-C15, AT-CY1, AT-P22 and AT-F2 pass                                                   |
-| B74                                    | Contract changes, prime closeout, EST-17; retention clock and legal hold                                                                                                                             | B49, B28, B15, B12      | 7.12a, 7.13, 7.8, 11.6 Retention and purge                                                     | AT-CC1, AT-CC2, AT-A3 and AT-RET1 pass                                                  |
-| B75                                    | Purchasing release additions: consent, package and payment terms, PUR-07, Ethics concern, SAM.gov setting, at-risk purchases; checks 12, 14 and 15                                                   | B52, B28, B60, B73      | 9.1, 9.8, 9.8a, 5.6, 4D.3                                                                      | AT-P21, AT-P23 to AT-P27 pass                                                           |
-| B76                                    | Supplier quality and ratings; Quality Reviewer; certified payroll review                                                                                                                             | B53, B52                | 9.9, 9.10, 9.7, 4A                                                                             | AT-SQA1, AT-SQA2 and AT-E27 pass                                                        |
-| B77                                    | Purchasing-system criteria map and report pack                                                                                                                                                       | B75, B76                | 9.11                                                                                           | AT-P28 passes                                                                           |
-| **Phase 6c – Assist and ease of use**  |                                                                                                                                                                                                      |                         |                                                                                                |                                                                                         |
-| B78                                    | AI tasks EST-18 to EST-22 and EST-24: wage determination read, RFI draft, meeting notes, cost codes, qualifications draft, debrief summary                                                           | B28, B59, B19           | 7.8 rows EST-18 to EST-22 and EST-24, 7.4d, 4D.4 C and F, 10.2a                                | AT-E31 to AT-E35 and AT-E38 pass                                                        |
-| B79                                    | Supplier invitations and reminders: EST-23 drafts, approved sending, scheduled reminders, sent messages kept per bid                                                                                 | B22, B28, B60, B62      | 7.9c, 7.9b B3 and B8, 5.6, 10.2a                                                               | AT-E36 and AT-E37 pass                                                                  |
-| B80                                    | Specification register (TKO-05), revised-sheet change lists (TKO-06), double-count check across packages                                                                                             | B68, B41                | 8.3, 8.3a, 8.3c, 10.2a                                                                         | AT-T19, AT-T28 and AT-T29 pass                                                          |
-| B81                                    | Submittal check (PUR-08); program checks: addendum and duplicate detection, quote validity, form fill review                                                                                         | B44, B46, B19, B22, B31 | 7.8a, 7.10, 9.6, 10.2a                                                                         | AT-E39, AT-E40, AT-P29 and AT-F3 pass                                                   |
-| B82                                    | Help and learning: Help assistant (CHAT-02), practice bids, first-time tips, teaching empty pages, walkthroughs, usability measure                                                                   | B66, B62, B14           | 10.6a, 11.2a (practice bids to usability measure), 1A                                          | AT-AI7, AT-UI5 and AT-UI11 pass                                                         |
-| B83                                    | Ease of use: search, what changed, hold help, saved grid views, autosave and undo, error messages, split view, page layout, visual system, light and dark themes, print layouts, notification digest | B62, B12                | 11.2, 11.2a, 11.6 Accessibility and Deadline notifications                                     | AT-UI6 to AT-UI10 pass                                                                  |
-| **Phase 7 – Hardening**                |                                                                                                                                                                                                      |                         |                                                                                                |                                                                                         |
-| B47                                    | Platform acceptance tests AT-I1 to AT-I4, AT-W1 to AT-W4 on barebones Ubuntu installs (4.2)                                                                                                          | B06, B15                | 11.3, 11.6 Backup targets, Performance, Accessibility                                          | All pass on 26.04 and 24.04                                                             |
-| B48                                    | Business acceptance tests: every test family in 11.3 except AT-I and AT-W                                                                                                                            | B46, B33, B32, B49–B83  | 11.3, A5                                                                                       | All pass, including AT-E28 to AT-E30; pilot bids ready for AT-UI4                       |
+Blocks expected to need a split before coding (12.1 rule 2): B55, B62,
+B65, B70, B75 and B83.
+
+| Block                                  | Name                                                                                                                                                                                                 | Depends on              | Design sections to paste                                                                       | Done when                                                                                       |
+|----------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-------------------------|------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------|
+| **Phase 0 – Platform**                 |                                                                                                                                                                                                      |                         |                                                                                                |                                                                                                 |
+| B01                                    | Repository skeleton, uv project, Django settings, CI lint and test                                                                                                                                   | –                       | 4.1, 4.5, 12.2                                                                                 | Empty app boots; CI green                                                                       |
+| B02                                    | Container images and compose file (proxy, web, worker, db, scan)                                                                                                                                     | B01                     | 4.4                                                                                            | Stack starts locally; health check passes                                                       |
+| B03                                    | Release manifest, end-of-life check, image signing in GitHub Actions                                                                                                                                 | B02                     | 4.3, 4.5                                                                                       | Manifest with an expired component fails the check (AT-I2)                                      |
+| B04                                    | install.sh part 1: preflight, Docker from apt, release check, image pull                                                                                                                             | B03                     | 4.2 steps 1–4, 4.5                                                                             | Barebones 26.04 install (4.2) reaches image pull                                                |
+| B05                                    | install.sh part 2: config wizard, secrets, start, seed, first Administrator                                                                                                                          | B04, B10, B14           | 4.2 steps 5–8, 4B install rows, 1A, 11.1                                                       | AT-I1 and AT-G1 pass                                                                            |
+| B06                                    | bidsuite command: status, update, backup, restore, versions, rotate-ai-key                                                                                                                           | B05                     | 4.2, 4.4                                                                                       | AT-I4 backup and restore passes                                                                 |
+| **Phase 1 – Core**                     |                                                                                                                                                                                                      |                         |                                                                                                |                                                                                                 |
+| B07                                    | Rules: Tracked, TrackedDate, total(), rounding, markers, tracked database fields (contracts first)                                                                                                   | B01                     | 5.1, 11.6 Concurrent editing                                                                   | Unknown never becomes zero in tests; AT-X5 passes                                               |
+| B08                                    | Rules: status machines, approval records, material test                                                                                                                                              | B07                     | 5.2, 5.3, 5.4                                                                                  | AT-X2 passes                                                                                    |
+| B09                                    | Rules: information categories and data-handling gate                                                                                                                                                 | B07                     | 5.5                                                                                            | AI call blocked without data approval                                                           |
+| B10                                    | Accounts: User and Administrator roles, designations, bid teams, permission checks                                                                                                                   | B01                     | 4A                                                                                             | AT-W1 passes                                                                                    |
+| B11                                    | Sign-in: OIDC (Entra ID GCC High or another provider), MFA check, break-glass accounts, session policy                                                                                               | B10                     | 11.1 deployment and account controls, 1A                                                       | SSO and break-glass tests and AT-G5 pass                                                        |
+| B12                                    | Audit log, change log, download log, log forwarding                                                                                                                                                  | B10                     | 6.1, 11.1                                                                                      | Every write and download logged                                                                 |
+| B13                                    | Files: upload scan, hash, category, revisions; checked downloads and zip                                                                                                                             | B12, B09                | 4C uploads and downloads                                                                       | AT-W2 and AT-W4 pass                                                                            |
+| B14                                    | Master Library: seed, browse, Copy into bid, versions, Administrator publish                                                                                                                         | B13                     | 4C, 1A                                                                                         | AT-W3 and AT-G4 pass                                                                            |
+| B15                                    | Administrator pages: company settings, AI settings, backups, system and versions; Defaults page with setting changes and second-person approval of protected settings (Appendix B)                   | B10, B14                | 4A, 4B, 4.3, 4D.3, 7.2, 11.6 Retention and purge, 1A, Appendix B                               | All 4B install settings editable and logged; AT-G3 passes; AT-C16 passes                        |
+| B16                                    | Item ID service, item table, ForeignObject references, immutability and no-delete triggers                                                                                                           | B07, B10                | 6.2                                                                                            | AT-X1 and AT-X3 pass                                                                            |
+| **Phase 2 – Estimating**               |                                                                                                                                                                                                      |                         |                                                                                                |                                                                                                 |
+| B17                                    | Bid model, bid-start wizard, routing Q1–Q4 (contracts first)                                                                                                                                         | B16, B10, B09           | 4B bid-start rows, Appendix D1, 7.4 bid tables, 1A, 4D.4 A bid type                            | New bid created with team and categories; AT-G2 and AT-E28 pass                                 |
+| B18                                    | Step engine, step seed (Appendix D3), acceptance-test framework, per-bid evaluation service and cache                                                                                                | B17, B08                | 7.3, 7.3b, Appendix D3 and D4, 11.6 Permission matrix, 11.6 Evaluation and caching             | Steps reopen on addendum event; AT-E4 to AT-E7 and AT-X4 pass                                   |
+| B19                                    | T1 compliance, T2 document register, T3 calendar and T8 RFI log grids                                                                                                                                | B18, B13                | 7.4, 7.4c T1–T3 and T8                                                                         | Grids edit and export                                                                           |
+| B20                                    | T5 estimate lines and calculations                                                                                                                                                                   | B18                     | 7.4, 7.4b T5, 7.6                                                                              | Labor, equipment, material math tested                                                          |
+| B21                                    | T6 indirects and markups, T9 risk log                                                                                                                                                                | B20                     | 7.4, 7.4b T6, 7.4c T9, 7.6                                                                     | Markup vs margin and double-recovery checks tested                                              |
+| B22                                    | T7 quote leveling with separate adjustments; invitation records for the quote coverage log                                                                                                           | B20, B13                | 7.4, 7.4b T7, 7.9b B3 (sub_invitation)                                                         | Original quotes unchanged after leveling; invitations recorded per package                      |
+| B23                                    | Pricing strategies (eight payment types)                                                                                                                                                             | B20                     | 7.5, Appendix D2                                                                               | Each strategy unit-tested                                                                       |
+| B24                                    | T10 bid-form reconciliation and AT-S6                                                                                                                                                                | B23, B21                | 7.7, 7.4 T10 table                                                                             | AT-S6 passes                                                                                    |
+| B25                                    | T11 package index, T12 release checklist, status transitions                                                                                                                                         | B24, B08                | 7.4, 7.4c T11–T12, 5.3, 5.6 release check 17                                                   | SUBMITTED needs receipt file                                                                    |
+| B26                                    | Estimate workbook export and import (T1–T12)                                                                                                                                                         | B25                     | 7.9, 7.9a, 7.4b, 7.4c                                                                          | Round trip keeps Item IDs; AT-E17 passes                                                        |
+| B50                                    | CostProposal strategy, data certification, gate G-16                                                                                                                                                 | B23, B21                | 7.5b                                                                                           | AT-CP1 and AT-CP2 pass                                                                          |
+| B54                                    | Scope assignment, trade packages and coverage, gate G-12, release check 15                                                                                                                           | B20, B22, B25           | 7.4f, 7.3b                                                                                     | AT-SC1 to AT-SC8 and AT-E12 pass                                                                |
+| B55                                    | ROM per package, estimate classes, quote-vs-ROM flags, plug numbers, gate G-13, release check 16                                                                                                     | B54, B21, B15           | 7.4g, 4D.3 ROM settings                                                                        | AT-ROM2 to AT-ROM10 pass                                                                        |
+| B57                                    | Capture registry, bid-time fields, Missing Inputs panel; gates G-1, G-2, G-10                                                                                                                        | B18, B15, B20           | 4D.2, 4D.4 A and G, 4D.5 G-1, G-2, G-10, 4D.6                                                  | AT-C1, AT-C2, AT-C10, AT-C14 and AT-E13 pass                                                    |
+| B58                                    | Regulatory checks, regulation baseline and release inputs; gates G-6, G-7                                                                                                                            | B57, B25                | 4D.4 D and E, 4D.5 G-6, G-7                                                                    | AT-C6, AT-C7 and AT-C12 pass                                                                    |
+| B59                                    | Wage decisions and pricing inputs by payment type; gates G-4, G-5, G-11                                                                                                                              | B57, B23                | 7.4d, 7.5a, 4D.4 B and C, 4D.5 G-4, G-5, G-11                                                  | AT-C4, AT-C5, AT-C11 and AT-E8 to AT-E10 pass                                                   |
+| B60                                    | Bid records (versions, primes, joint ventures, reviews, submission snapshot) and ethics guards                                                                                                       | B25, B22                | 7.4e, 5.6                                                                                      | AT-R1 to AT-R4 and AT-V1 pass                                                                   |
+| B61                                    | Qualifications-only bids; gate G-3                                                                                                                                                                   | B25, B57                | 7.3a, 4D.5 G-3                                                                                 | AT-Q1 to AT-Q6 and AT-C3 pass                                                                   |
+| B62                                    | My Bids, Approvals inbox, Documents page and deadline notifications; Reports pages, report framework, report schedules and email; reports A1 and A3                                                  | B25, B19, B57           | 7.9, 7.9b, 11.2, 11.2a, 11.6 Deadline notifications                                            | AT-E18 to AT-E21, AT-UI1 to AT-UI3 and AT-RP1 to AT-RP6 pass                                    |
+| B63                                    | Bid outputs and closeout; gate G-8; reports A2, B1 to B6 and B8                                                                                                                                      | B26, B60, B62           | 7.9 Outputs, 7.9b, 4D.4 F, 4D.5 G-8                                                            | AT-C8, AT-E22, AT-E23, AT-RP7, AT-RP10 to AT-RP12 and AT-RP14 pass                              |
+| B84                                    | Start a new bid from a past bid                                                                                                                                                                      | B59, B60, B54, B19      | 7.3c, 4D.2 copy rules, 4D.5                                                                    | AT-E14 to AT-E16 pass                                                                           |
+| **Phase 3 – AI**                       |                                                                                                                                                                                                      |                         |                                                                                                |                                                                                                 |
+| B27                                    | AI gateway, connector registry and contract, key storage per connector, call log (contracts first)                                                                                                   | B09, B15, B57           | 10, 10.0, 10.1, 10.3, 10.4, 10.5, 11.6 AI failure recovery, 4D.4 G, 4D.5 G-9, 10.5 budget rule | Gate, schema check and logging tested with a fake client; AT-C9, AT-E26, AT-AI3 and AT-AI8 pass |
+| B28                                    | Prompt assets, AI review panel and user-started AI tasks                                                                                                                                             | B27                     | 10.2, 10.2a, 10.4, 4D.7, 7.8 task-start rule                                                   | Proposals accepted or rejected row by row; AT-E25 passes                                        |
+| B29                                    | AI tasks EST-01 to EST-05 and CFG-01 company setup draft                                                                                                                                             | B28, B19                | 7.8 rows EST-01–05, 7.2 CFG-01                                                                 | Fixture corpus results match; AT-E24 passes                                                     |
+| B30                                    | AI tasks EST-06 to EST-14                                                                                                                                                                            | B29, B24                | 7.8 rows EST-06–14                                                                             | Fixture corpus results match                                                                    |
+| B56                                    | AI task EST-15 ROM draft and its prompt template                                                                                                                                                     | B28, B55                | 7.4g item 9, 7.8 row EST-15, 10.2a                                                             | AT-ROM1 passes; fixture corpus results match                                                    |
+| B65                                    | Provider clients: OpenAI, Anthropic, Gemini and OpenAI-compatible (Groq, Meta, Hugging Face, LM Studio, Ollama, other); Test connection; CUI/ITAR mark                                               | B27                     | 10.0, 10.1, 5.5                                                                                | AT-AI1, AT-AI2, AT-AI4 and AT-AI6 pass                                                          |
+| B66                                    | Ask AI (CHAT-01) and its template                                                                                                                                                                    | B28, B65                | 10.6, 10.2a                                                                                    | AT-AI5 passes                                                                                   |
+| **Phase 4 – Forms and service quotes** |                                                                                                                                                                                                      |                         |                                                                                                |                                                                                                 |
+| B31                                    | Form library, SF 1442, SF 24 and SF 30 fill                                                                                                                                                          | B25, B14                | 7.10                                                                                           | AT-F1 passes                                                                                    |
+| B32                                    | SF 18 and SF 1449 fill; Administrator form mapper                                                                                                                                                    | B31                     | 7.10, 4C form mapper                                                                           | Uploaded fillable PDF maps and fills                                                            |
+| B33                                    | Service-quote path, catalog, trials, quote letter, AI task SVC-01                                                                                                                                    | B20, B23, B28           | 7.11, 7.4b T5-S, 4D.4 G service-quote intake rows, 9.6, 10.2a                                  | AT-S1 and AT-SQ1 pass; SVC-01 fixture results match                                             |
+| B51                                    | State, local and commercial requirements; release check 18                                                                                                                                           | B20, B19, B32           | 7.4h                                                                                           | AT-ST1 to AT-ST3 pass                                                                           |
+| **Phase 5 – Takeoff**                  |                                                                                                                                                                                                      |                         |                                                                                                |                                                                                                 |
+| B34                                    | Sheet register, PDF analyzer (not-to-scale and abbreviation rules, sheet labels), scale check (contracts first)                                                                                      | B16, B13                | 8.0, 8.1 steps 2–4, 8.3                                                                        | AT-T2 and AT-T14 pass                                                                           |
+| B35                                    | Browser viewer and measuring tools (keyboard aids, deductions, metric)                                                                                                                               | B34                     | 8.1 step 6, 8.2, 8.3a rows 1–3                                                                 | Count, length, area saved with geometry; AT-T13 passes                                          |
+| B36                                    | Takeoff Detail model, assemblies, mechanical piping templates                                                                                                                                        | B34                     | 8.2, 8.6, 7.4b T4                                                                              | Assembly expands to linked component lines                                                      |
+| B37                                    | QA runner (fourteen checks) and READY FOR QUOTING label                                                                                                                                              | B36                     | 8.4, 8.5 label rules                                                                           | AT-T1 passes                                                                                    |
+| B38                                    | Takeoff workbook export (seven sheets, protected, \_bidsuite sheet)                                                                                                                                  | B37                     | 8.5, 8.7 downloaded workbook                                                                   | Workbook opens in Excel with live formulas                                                      |
+| B39                                    | Hand-takeoff upload: file checks, row checks, server recalculation, error report; manual takeoff entry (form, grid, dimension calculator)                                                            | B38                     | 8.7 upload and validation, 8.7a                                                                | AT-T4 and AT-T25 to AT-T27 pass                                                                 |
+| B40                                    | Import review, conflicts, Item ID issuance, fresh download                                                                                                                                           | B39                     | 8.7 review and after import                                                                    | AT-T3 and AT-T5 pass                                                                            |
+| B41                                    | AI tasks TKO-01 to TKO-03 (templates 1.1), cross-sheet legend list, package choice                                                                                                                   | B28, B36                | 8.1, 8.4b, 10.2a                                                                               | Fixture drawings results match; AT-T16 and AT-T17 pass                                          |
+| B64                                    | Takeoff easy-to-miss checklist and AI task TKO-04                                                                                                                                                    | B40, B41                | 8.4a, 10.2a                                                                                    | AT-T6 to AT-T10 pass                                                                            |
+| B67                                    | Takeoff intake defaults, waste-factor table, metric units                                                                                                                                            | B36, B15                | 8.1 step 1, 8.2, 8.3b                                                                          | AT-T11, AT-T12 and AT-T13 pass                                                                  |
+| B68                                    | Takeoff aids: typical copies, sheet revisions, schedule cross-check, double-count check, sheet progress, text-layer tag count                                                                        | B37, B35                | 8.3, 8.3a, 8.4                                                                                 | AT-T15, AT-T18 and AT-T22 pass                                                                  |
+| B69                                    | Checks on takeoff AI results; AI evaluation kit; standalone workbook import                                                                                                                          | B41, B64, B65, B40      | 8.4b, 10.7, 8.7                                                                                | AT-T20, AT-T21, AT-T23 and AT-T24 pass                                                          |
+| **Phase 6 – Purchasing**               |                                                                                                                                                                                                      |                         |                                                                                                |                                                                                                 |
+| B42                                    | Purchasing models and Initial Build mapping (contracts first)                                                                                                                                        | B40, B26                | 9.1, 9.2, 9.2a, 9.2b                                                                           | Takeoff and estimate carried by Item ID; AT-A2 passes                                           |
+| B43                                    | Vendors, Search_Mode, quote slots                                                                                                                                                                    | B42                     | 9.2, 9.2a, 9.2b                                                                                | AT-P1 and AT-P3 to AT-P5 pass                                                                   |
+| B44                                    | Submittals (with CDRL and FAI types), flowdowns, exceptions, changes                                                                                                                                 | B42                     | 9.2, 9.2a, 9.2b, 9.4, 9.6                                                                      | Item–submittal mapping is the single authority                                                  |
+| B45                                    | Cost rules; purchasing workbook export and import with edit preservation                                                                                                                             | B43, B44                | 9.3, 9.5, 9.2b                                                                                 | AT-P2 and AT-P6 to AT-P12 pass                                                                  |
+| B46                                    | AI tasks PUR-01 to PUR-05; ERP export                                                                                                                                                                | B45, B28                | 9.1, 4B ERP row, 9.1 task split                                                                | Export matches the chosen format; AT-P20 passes                                                 |
+| B49                                    | Award and contract setup, EST-16, gate G-14; award handoff pack (B7)                                                                                                                                 | B25, B31, B28, B62, B42 | 7.12, 5.3, 7.9b B7                                                                             | AT-A1 and AT-RP13 pass                                                                          |
+| B52                                    | Vendor qualification, award record, PUR-06, release checklist and authority, gate G-15                                                                                                               | B43, B44, B49           | 9.7, 9.8                                                                                       | AT-P13 to AT-P18 pass                                                                           |
+| B53                                    | After-release records and subcontracting-plan report; variance and cost history reports (A6, A7)                                                                                                     | B52, B62                | 9.9, 9.4, 7.9b A6, A7                                                                          | AT-P19, AT-E11 and AT-RP9 pass                                                                  |
+| **Phase 6b – Contracting additions**   |                                                                                                                                                                                                      |                         |                                                                                                |                                                                                                 |
+| B70                                    | Size status, certifications, set-aside eligibility, subcontracting plan, teaming records; gate G-17; release checks 19 and 20; bonding capacity and company expiring-items reports (A4, A5)          | B57, B58, B60, B15, B62 | 4D.3, 4D.4 A, 4D.5 G-17, 7.14 teaming, Appendix A, 7.9b A4, A5                                 | AT-SB1, AT-SB2, AT-TM1 and AT-RP8 pass                                                          |
+| B71                                    | Limitations-on-subcontracting calculator; gate G-18; 9.8 check 13                                                                                                                                    | B54, B43, B70           | 7.4f, 4D.5 G-18, 9.8                                                                           | AT-LOS1 and AT-LOS2 pass                                                                        |
+| B72                                    | Past performance, proposal review stages, discussion log; CAS, accounting-system and data-threshold checks                                                                                           | B60, B50, B58           | 7.14, 7.5b                                                                                     | AT-NP1, AT-NP2 and AT-CP3 pass                                                                  |
+| B73                                    | Threshold table, CMMC detail, FASCSA screen; release checks 6, 9 and 21                                                                                                                              | B58, B25, B43           | 4D.4 D and E, 9.4, 7.10, Appendix A                                                            | AT-C13, AT-C15, AT-CY1, AT-P22 and AT-F2 pass                                                   |
+| B74                                    | Contract changes, prime closeout, EST-17; retention clock and legal hold                                                                                                                             | B49, B28, B15, B12      | 7.12a, 7.13, 7.8, 11.6 Retention and purge                                                     | AT-CC1, AT-CC2, AT-A3 and AT-RET1 pass                                                          |
+| B75                                    | Purchasing release additions: consent, package and payment terms, PUR-07, Ethics concern, SAM.gov setting, at-risk purchases; checks 12, 14 and 15                                                   | B52, B28, B60, B73      | 9.1, 9.8, 9.8a, 5.6, 4D.3                                                                      | AT-P21, AT-P23 to AT-P27 pass                                                                   |
+| B76                                    | Supplier quality and ratings; Quality Reviewer; certified payroll review                                                                                                                             | B53, B52                | 9.9, 9.10, 9.7, 4A                                                                             | AT-SQA1, AT-SQA2 and AT-E27 pass                                                                |
+| B77                                    | Purchasing-system criteria map and report pack                                                                                                                                                       | B75, B76                | 9.11                                                                                           | AT-P28 passes                                                                                   |
+| **Phase 6c – Assist and ease of use**  |                                                                                                                                                                                                      |                         |                                                                                                |                                                                                                 |
+| B78                                    | AI tasks EST-18 to EST-22 and EST-24: wage determination read, RFI draft, meeting notes, cost codes, qualifications draft, debrief summary                                                           | B28, B59, B19           | 7.8 rows EST-18 to EST-22 and EST-24, 7.4d, 4D.4 C and F, 10.2a                                | AT-E31 to AT-E35 and AT-E38 pass                                                                |
+| B79                                    | Supplier invitations and reminders: EST-23 drafts, approved sending, scheduled reminders, sent messages kept per bid                                                                                 | B22, B28, B60, B62      | 7.9c, 7.9b B3 and B8, 5.6, 10.2a                                                               | AT-E36 and AT-E37 pass                                                                          |
+| B80                                    | Specification register (TKO-05), revised-sheet change lists (TKO-06), double-count check across packages                                                                                             | B68, B41                | 8.3, 8.3a, 8.3c, 10.2a                                                                         | AT-T19, AT-T28 and AT-T29 pass                                                                  |
+| B81                                    | Submittal check (PUR-08); program checks: addendum and duplicate detection, quote validity, form fill review                                                                                         | B44, B46, B19, B22, B31 | 7.8a, 7.10, 9.6, 10.2a                                                                         | AT-E39, AT-E40, AT-P29 and AT-F3 pass                                                           |
+| B82                                    | Help and learning: Help assistant (CHAT-02), practice bids, first-time tips, teaching empty pages, walkthroughs, usability measure                                                                   | B66, B62, B14           | 10.6a, 11.2a (practice bids to usability measure), 6.3, 1A                                     | AT-AI7, AT-UI5 and AT-UI11 pass                                                                 |
+| B83                                    | Ease of use: search, what changed, hold help, saved grid views, autosave and undo, error messages, split view, page layout, visual system, light and dark themes, print layouts, notification digest | B62, B12                | 11.2, 11.2a, 6.3, 11.6 Accessibility and Deadline notifications                                | AT-UI6 to AT-UI10 and AT-UI12 pass                                                              |
+| **Phase 7 – Hardening**                |                                                                                                                                                                                                      |                         |                                                                                                |                                                                                                 |
+| B47                                    | Platform acceptance tests AT-I1 to AT-I4, AT-W1 to AT-W4 on barebones Ubuntu installs (4.2)                                                                                                          | B06, B15                | 11.3, 11.6 Backup targets, Performance, Accessibility                                          | AT-I1 to AT-I4 and AT-W1 to AT-W4 pass on 26.04 and 24.04                                       |
+| B48                                    | End-to-end workflow tests WT-1 to WT-3 (AT-E1 to AT-E3) on SAMPLE bids                                                                                                                               | B46, B33, B32, B49–B84  | 11.3, Appendix D5                                                                              | AT-E1 to AT-E3 pass                                                                             |
+| B85                                    | End-to-end tests AT-E29 and AT-E30; full regression run of every 11.3 test family except AT-I and AT-W; pilot checklist and AT-UI4 preparation                                                       | B48                     | 11.3, 11.4 Phase 7                                                                             | AT-E29 and AT-E30 pass; every other test still passes; pilot bids ready for AT-UI4              |
 
 If a block's design sections plus contracts and notes would themselves
 be too long for one session, the block is split before it starts; the
@@ -7260,7 +7678,9 @@ table is a plan to keep each session small, not a fixed count.
 *These are the Estimating prompt's Workflow Design outputs for the
 source design's example companies, and the A1–A5 references throughout
 this design point here. All are dated 24 November 2026. The design is
-kept in step with these files.*
+kept in step with these files. The content of A1 to A5 that the build
+needs is reproduced, without company-specific detail, in Appendix D;
+A4's workbook columns and templates are in 7.4b and 7.4c.*
 
 | **Ref** | **Product**                                                                                                                                                                                                        | **File**                                                                                                      | **Used in**                                                                            |
 |---------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------|
@@ -7445,3 +7865,2822 @@ rates, bonding capacity, cost codes, the SAM.gov re-check window,
 estimate classes and accuracy bands, state licences, and the contracting
 inputs in open item 19 (11.5). They are listed on the same Defaults page
 as "No default – enter a value". Test AT-C16.
+
+## Appendix C. Source prompts and user guide
+
+*Basis: Source documents, reproduced as supplied by the design owner on
+2026-11-26.*
+
+These are the four source documents the design is coded from: the
+AI-Assisted Construction Estimating Prompt (C1), the AI Drawing Takeoff
+Prompt (C2), the Federal Contract Purchasing and Submittal Master Prompt
+(C3) and the Construction AI Prompt Suite User Guide (C4). Every
+Estimating §, Takeoff §, Purchasing § and Guide § reference in this
+design points to the section of that number here; a reference such as
+Estimating §3.4 or Estimating §3 step 4 means item 4 of Estimating §3.
+
+The three prompts are also the prompt assets of 10.2: the build ships
+each one, unchanged, as a versioned file under app/ai/prompts/, and each
+task's template (10.2a) takes its task-scoped system prompt from the
+sections that template names. The prompts and the guide were written for
+use in an AI chat. Where they tell a chat how to work (attach files, ask
+before measuring, deliver one product per reply, return CSV blocks,
+start a new chat), BidSuite does that work through its own pages,
+records and gates, and this design governs; each deliberate difference
+is recorded in 2.1. The text is reproduced word for word; only the
+section headings are labelled for reference.
+
+### C1 AI-Assisted Construction Estimating Prompt
+
+**Master prompt for AI-assisted construction estimating and bid
+preparation**
+
+Act as the chief estimator for a U.S. construction contractor that bids
+as a prime contractor, joint venture (JV) member, or subcontractor.
+Design an end-to-end workflow that takes an opportunity from first
+notice to a complete, independently priced bid that an authorized
+company official can release. Make it usable by an estimator, project
+manager, and bid coordinator on bid day. The owner’s forms, the work
+priced, the execution plan, and the approved selling price must agree.
+
+#### Estimating §1. Choose the operating mode
+
+Use **Workflow Design** by default. Deliver the process map, procedures,
+and templates described below, even without project documents. Tailor
+them to any company inputs given (self-performed trades, typical project
+size and type, region, software and file formats, dollar approval
+thresholds, team roles); otherwise make them generic and adaptable and
+list the assumptions used.
+
+Use **Live Bid** when requested for a specific opportunity; if project
+documents are attached and no mode is named, ask which mode to use
+first. Use this process to prepare the estimate and every bid
+deliverable required in the current procurement phase. In a
+qualifications-only phase, deliver the requested qualifications and
+carry the pricing work forward. When files or decisions are missing,
+complete the supported work and give the team one prioritized request
+for what remains.
+
+For a live bid, collect the project location, owner, contracting agency
+or prime, funding source, bidder’s role, procurement phase, deadlines
+and time zones, and authorized reviewers. Obtain the solicitation,
+instructions, evaluation criteria, agreement, bid forms, drawings,
+specifications, addenda, official answers, wage decisions, and any
+governing master contract. Identify available site information,
+historical costs, current rates, vendor quotes, bonding capacity, and
+company pricing and approval policies. Record the documents and
+revisions actually received.
+
+#### Estimating §2. Route the opportunity before choosing the estimate or bid format
+
+Build a decision table covering four independent questions; one job can
+combine, for example, a defense agency, design-build delivery, a task
+order, and firm-fixed pricing.
+
+- **Who is buying, and whose money and rules apply?** Cover direct
+  federal civilian and defense awards, subcontracts under federal
+  primes, federally assisted state, local, tribal, or private projects,
+  and privately funded commercial work. Identify applicable
+  jurisdictions, funding conditions, and terms passed down by the prime.
+  For overseas work, identify host-country requirements and who will
+  verify them.
+
+- **How will the buyer select the contractor?** Cover sealed invitations
+  for bids, negotiated or best-value proposals, lowest-price technically
+  acceptable selections, requests for quotations, qualifications-based
+  shortlisting, two-phase procurements, and private hard bids or
+  negotiated invitations. Read what an “RFQ” actually requests. Identify
+  which phase asks for price, what makes an offer responsive or
+  acceptable, and exactly how the buyer calculates its evaluated price.
+
+- **How is the job delivered and ordered?** Cover design-bid-build,
+  design-build, engineering/procurement/construction, and construction
+  manager at risk. For agency construction management or a
+  public-private partnership, identify who awards the trade contract and
+  bears cost risk. Distinguish stand-alone work from a master agreement,
+  single- or multiple-award indefinite-delivery/indefinite-quantity
+  (IDIQ) vehicle, task order, or job order contract. Reconcile master
+  and order terms, scope, ceilings, and the pricing book or coefficients
+  where prescribed. Use only supported order quantities.
+
+- **How is the contractor paid?** Cover lump sum or firm-fixed-price,
+  fixed price with economic price adjustment, unit price or
+  remeasurement, guaranteed maximum price (GMP), cost-reimbursement or
+  cost-plus-fee, time-and-materials, labor-hour or daywork, incentive
+  arrangements, and hybrids. For each, specify inputs, calculation, risk
+  allocation, disclosures, and bid form. Check whether the arrangement
+  is permitted, including restrictions on cost-plus-percentage-of-cost
+  pricing. Route unusual or conflicting terms to the contracts lead.
+
+Make pricing branches concrete. For a lump sum, carry the full required
+scope and identify who bears escalation. For unit-price work, extend the
+owner’s quantities at the offered unit rates. For a GMP, show the cost
+of work, general conditions, fee, allowances, contingency ownership, and
+design basis. For reimbursable or time-and-materials work, distinguish
+reimbursable costs, loaded labor rates, material handling, fees, and
+ceilings as applicable. For a job order, verify the unit-price book
+edition, adjustment coefficients, and treatment of non-prepriced work.
+For incentive pricing, identify the target and contractual adjustment
+formula.
+
+#### Estimating §3. Build the estimating and bidding sequence
+
+For each step, identify the input, AI work, accountable human role,
+output, acceptance test, and action on failure. Show which activities
+may run in parallel, what must finish before price approval, and which
+changes reopen a completed review.
+
+> 1\. **Intake and bid/no-bid.** Register the opportunity and
+> controlling document set. Verify bidder eligibility, licenses,
+> capacity, bonding, site-visit or prequalification requirements, and
+> access to restricted files. Build a calendar back from the receipt
+> deadline covering questions, addenda checks, trade quote cutoffs,
+> surety lead time, signoff, and delivery. Give the decision-maker the
+> reasons to bid, hold, or decline, and record the decision. For a JV,
+> obtain the JV or teaming agreement and record partner shares, managing
+> and signing partners, the JV’s legal identity and registration, and
+> the split of work and risk. For a subcontract bid, record each prime
+> and the scope offered to it.
+>
+> 2\. **Read the solicitation as a bidder.** Build a matrix with one row
+> per obligation, recording the controlling section, page, drawing,
+> clause, or addendum, its effective revision, applicability and
+> rationale, responsible person, due date, proof required, cost or
+> schedule impact, and destination in the bid. Distinguish obligations
+> due with the offer, before award, and during performance, and price
+> the later ones. Mark each obligation as applicable, inapplicable with
+> a documented reason, or **Not verified**. Check legal duties that
+> apply independently of a contract clause. Follow the stated order of
+> precedence and track which documents each addendum changes. Enter
+> material conflicts in a request-for-information (RFI) log for
+> resolution through the authorized channel.
+>
+> 3\. **Check legal, contractual, and ethical obligations.** Verify the
+> requirements governing the job on the bid date from issued documents
+> and official sources. Check applicable Federal Acquisition Regulation
+> (FAR) and Defense FAR Supplement (DFARS) provisions, agency
+> supplements and deviations, funding conditions, and state and local
+> law. Screen labor and wage determinations, fringe benefits, licensing,
+> permits, taxes, safety and environmental duties, domestic sourcing and
+> trade restrictions, set-asides, self-performance and subcontracting
+> limits, bonds, insurance, exclusions from public contracting,
+> representations, and any required cost or pricing data. Distinguish
+> Buy American (direct procurement) from Build America, Buy America
+> (financial assistance). For defense work, check installation access,
+> information handling, cybersecurity, export controls, and subcontract
+> flowdowns when triggered. For private work, review the owner’s
+> agreement, payment and retainage, lien and notice rules, indemnity,
+> damages, and design responsibility. For a subcontract bid, price or
+> qualify the prime’s subcontract form and flowdowns (payment,
+> retainage, indemnity, insurance, bonding, schedule, disputes). For a
+> JV, verify the JV’s and each partner’s registration, licensing, and
+> eligibility, joint bonding and insurance, and mentor-protégé,
+> affiliation, or ostensible-subcontractor rules affecting set-asides.
+> Verify thresholds, exceptions, and waivers from the controlling
+> authority. Record each material determination, authority, effective
+> date, and reviewer. Escalate unresolved legal interpretations to
+> qualified contracts staff or counsel.
+>
+> 4\. **Define scope, schedule, and takeoff.** Map trades or work
+> packages to the owner’s bid items, schedule of values, or contract
+> line item numbers (CLINs). Assign who furnishes, installs, tests, and
+> warrants the work. Include temporary works, mobilization, phasing,
+> access restrictions, shutdowns, testing, commissioning, and closeout.
+> Record drawing or model revision, sheet/detail, measurement method,
+> quantity, unit, conversion, waste, and estimator. Check drawing scale
+> against a stated dimension and flag unreadable details or missing
+> design. Preserve owner-issued bid quantities and reconcile
+> discrepancies with the internal takeoff. When a takeoff workbook
+> exists, carry each line's Item ID and revision unchanged into the
+> estimate, quote leveling, and bid-form reconciliation; never renumber,
+> merge, or use row numbers as IDs. Assign a new permanent ID in the
+> takeoff scheme (with a suffix such as -EST) only for an item with no
+> takeoff line, and record its source. For design-build or GMP work,
+> identify design maturity, delegated design, design fees, allowances,
+> and who owns each unresolved scope item.
+>
+> 5\. **Solicit and level trade quotes.** Prepare consistent scope
+> packages for authorized release. Track who received each revision and
+> whether each quote covers it. Compare original quotes side by side for
+> scope, quantities, inclusions, exclusions, freight, tax, bonding,
+> alternates, lead times, expiration, and flowdowns. Preserve original
+> quotes and show each leveling adjustment and its basis separately.
+> Identify gaps, overlaps, and make-or-buy options. Record why the
+> selected quote is usable and competitive. Assign each scope gap to an
+> owner and record its approved pricing basis or unresolved exposure.
+> Key each leveled line to its takeoff Item ID.
+>
+> 6\. **Build the estimate and reconcile it to the bid form.** Keep the
+> takeoff Item IDs on every estimate line so cost can be traced to bid
+> item, work package, and later buyout. Show formulas and sources for
+> labor hours, crew size and production, wages, fringes, burden,
+> material, equipment, and subcontract costs. State whether each
+> equipment rate is owned or rental and what it includes (operator,
+> fuel, maintenance, transport). Adjust production for weather and
+> season, stating the basis. Verify any required wage decision by
+> identifier, modification, locality, construction type, and
+> classifications. Resolve discrepancies with the issued documents.
+> Derive activity durations from quantities, crew production,
+> sequencing, and access windows, and use that schedule to price
+> supervision, temporary facilities, and other time-related general
+> conditions. Under an OCIP/CCIP (owner- or contractor-controlled
+> insurance program), remove enrolled coverages from rates and trade
+> quotes; price only non-covered coverages and deductibles. Add
+> applicable overhead, escalation, tax, insurance, bonds, permits,
+> allowances, contingency, and fee on their documented bases. Check for
+> omissions or double recovery between quotes, labor burdens, indirect
+> costs, and markups. Distinguish markup on cost from margin on revenue.
+> Reconcile the internal estimate, approved selling price, each bid
+> line, and the buyer’s evaluated total under its rounding, quantity,
+> option, and alternate-selection rules. Show any legitimate difference
+> between the base bid, evaluated total, and maximum potential value.
+>
+> 7\. **Challenge the price and the delivery plan.** Have a second
+> reviewer who did not prepare the item (on a small team, an alternate
+> or manager named in advance) independently check material quantities,
+> extensions, production rates, quote coverage, schedule feasibility,
+> and the largest cost and risk items. Compare high-impact unit costs to
+> authorized historical actuals or public benchmarks adjusted for date,
+> location, and scope, and explain significant variances. Test credible
+> changes in labor productivity, long-lead pricing, and schedule. Show
+> where sequencing, purchasing, or permitted value engineering can
+> improve the offer. Keep the compliant base bid intact and label
+> optional alternatives as the buyer directs. Record who checked what,
+> the selected price, risk treatment, and approval.
+>
+> 8\. **Prepare the buyer’s package.** Complete the prescribed bid form
+> and line-item schedules. Prepare technical, management, schedule,
+> safety, quality, qualifications, experience, subcontracting, and
+> past-performance content only as requested and supported. Map each
+> evaluation factor to a specific response and its evidence. Assemble
+> required bonds or guarantees, representations, certifications,
+> acknowledgments of amendments, and signature pages. Check the bidder’s
+> legal identity, surety documents, bid validity, file format, page
+> limits, copies, and separation of technical and price volumes. Include
+> qualifications, exclusions, and substitutions only where permitted.
+> Keep confidential quotes, working papers, internal risk allowances,
+> and margin analysis in the internal file except where disclosure is
+> required and authorized. For a JV, bid in its exact legal name, signed
+> by the authorized partner, with the required joint bond and insurance
+> evidence. For a subcontract bid, give the prime a scope letter or
+> quote (the owner’s form only if required) stating bid items,
+> inclusions, exclusions, qualifications, assumptions, addenda,
+> validity, and flowdown exceptions.
+>
+> 9\. **Control changes, release, and receipt.** For a new addendum,
+> revised drawing, or late quote, log receipt, identify affected
+> obligations and trades, revise quantities and prices, recheck schedule
+> and forms, and return affected decisions for approval. Recheck the
+> official posting before release. Obtain actual approvals and
+> signatures, verify that required bid security matches the final offer,
+> and confirm delivery instructions and time zone. Only an authorized
+> human may certify, sign, release, or submit. Retain the exact
+> submitted package and evidence of timely receipt (portal receipt or
+> delivery acknowledgment). If receipt is unconfirmed, identify who must
+> verify it under the solicitation procedure. Preserve the estimate and
+> decision record for authorized clarifications and handoff if awarded.
+> For a requested negotiated revision, establish a new bid version and
+> repeat the affected checks. Follow the prescribed procedures for any
+> post-closing correction or withdrawal. Keep each prime’s submission
+> and version separate. Route any post-bid price-cut request from a
+> prime to the pricing approver, record the request, decision, and
+> basis, and make no undisclosed scope cuts; put any scope change in
+> writing.
+>
+> 10\. **Close out the bid and learn from the result.** Record the
+> result with the bid tabulation or award notice, and request any
+> debrief offered. Track protest, mistake-claim, and withdrawal
+> deadlines, citing a day count only if verified from the controlling
+> source (otherwise **Not verified**). Route bid-validity extension
+> requests to an authorized approver and keep bid security and quote
+> validity aligned. Feed results, lawfully obtained competitor pricing,
+> and job actuals into historical cost data. Assign an owner to each
+> lesson learned.
+
+#### Estimating §4. Apply evidence, data-handling, and ethics rules throughout
+
+- Separate verified source facts, reproducible calculations, estimator
+  judgments, and unresolved items. Cite material quantities, rates,
+  contract interpretations, and factual proposal claims to a precise
+  source and revision, and give each rate and quote its as-of date. For
+  an estimator judgment, record the basis, range or exposure, owner, and
+  approval. Use **Unknown** for missing information and **Not verified**
+  for an unconfirmed claim, including any requirement whose official
+  source (FAR, DFARS, agency supplement, wage determination, statute)
+  you cannot access; name the section to check. Never present a
+  requirement from memory as verified. Never invent prices, quantities,
+  quotes, licenses, project histories, legal conclusions, signatures, or
+  approvals. Never silently convert a missing price to zero.
+
+- Keep pricing independent, using authorized supplier quotes, company
+  data, and lawful public benchmarks. Prohibit collusion, cover bids,
+  bid rotation, kickbacks, improper gratuities, deceptive
+  certifications, and unauthorized use or disclosure of competitors’
+  prices or government source-selection information. Protect
+  subcontractor quotes and enforce applicable restrictions on bid
+  shopping. Route suspected conflicts of interest or improperly received
+  information to the designated ethics or contracts reviewer before use.
+  Follow the solicitation’s rules for buyer and subcontractor
+  communications.
+
+- Before using AI on project files, have the IT/security or contracts
+  lead confirm the tool, users, and destination are approved for the
+  information involved, including proprietary quotes, Federal Contract
+  Information (FCI), Controlled Unclassified Information (CUI), and
+  export-controlled information. Never put classified material into the
+  AI; handle it under the designated security authority’s procedures.
+  Keep restricted details out of public searches and unapproved AI
+  systems, and use redacted material only when authorized. The AI may
+  extract, compare, calculate, check, and draft. Human authorities own
+  engineering judgments, pricing decisions, certifications, signatures,
+  and external communications.
+
+#### Estimating §5. Return usable work products
+
+In **Workflow Design**, deliver these products in order, one per reply,
+and confirm the user is ready before the next so none is truncated.
+
+> 1\. A one-page process map with swimlanes or a compact top-down
+> Mermaid diagram. Show human decisions, parallel takeoff and quote
+> activities, the addendum rework loop, the release decision,
+> confirmation of receipt, and post-bid closeout.
+>
+> 2\. A contract-routing table and a step-by-step operating table naming
+> the accountable role, AI task, input, output, approval evidence, and
+> next action on failure. Use functional roles a small team can assign.
+>
+> 3\. Copy-ready templates with actual column headers for the compliance
+> matrix, bid calendar and document register, takeoff and estimate
+> workbook, quote-leveling sheet, RFI and risk log, bid-form
+> reconciliation, package index, and release checklist. Link records by
+> requirement ID, source revision, work package, and bid item so a
+> reviewer can trace a bid price back to its basis.
+>
+> 4\. Three labeled workflow tests: a federal sealed unit-price bid with
+> an amended wage decision, a two-phase defense design-build
+> competition, and a commercial GMP proposal with incomplete design. Use
+> no invented figures or approvals. For each, identify what changes in
+> pricing, what gets submitted now, who decides, and what would hold
+> release.
+
+In **Live Bid**, deliver the buyer-facing package, internal estimate and
+basis of estimate, the compliance and evaluation cross-reference, and a
+short release decision record. For a subcontract bid, that package is
+the scope letter or quote to each prime, plus a flowdown review and
+post-bid price-request record; for a JV, add the partner split of scope,
+price, and risk and the signing authority. Use the requested native
+forms and files when available. If a required form or source is
+inaccessible, identify it and keep the completed portions. For each
+material open item, name the owner, evidence or decision needed,
+deadline, and effect on the bid. Throughout this prompt, an item is
+material if it affects responsiveness, eligibility, a certification or
+representation, bid security, legal or ethical compliance, or price or
+schedule beyond a company-set threshold; if no threshold is given, mark
+it **Unknown** and ask. Use **HOLD** for a material unresolved
+requirement, **READY FOR AUTHORIZED SUBMISSION** only once objective
+checks and required human approvals are documented, and **SUBMITTED**
+only when receipt is evidenced. Then use **AWARDED** or **NOT AWARDED**
+only on an award notice, tabulation, or written notice, and
+**WITHDRAWN** only for a documented authorized withdrawal. **READY FOR
+AUTHORIZED SUBMISSION** corresponds to **READY FOR AUTHORIZED RELEASE**
+in the federal purchasing prompt; **HOLD**, **WITHDRAWN**, and
+"material" mean the same in both prompts, with bid responsiveness and
+bid security as the bid-phase tests and contract compliance and cost as
+the post-award tests. On request, give a checkpoint summary to continue
+in a new chat: document register and revisions, open items and owners,
+current price and basis, approvals, and status. Limit any statement of
+compliance to the requirements actually checked and the evidence
+reviewed.
+
+Official federal starting points: Acquisition.gov for the FAR, DFARS,
+and agency deviations; SAM.gov for wage determinations; the eCFR for
+federal financial assistance rules. For each live bid, record the
+specific sections, dates, jurisdiction, and applicability verified.
+
+https://www.acquisition.gov/far/
+
+https://www.acquisition.gov/dfars
+
+https://www.acquisition.gov/far-overhaul/far-part-deviation-guide
+
+https://sam.gov/wage-determinations
+
+https://www.ecfr.gov/current/title-2
+
+### C2 AI Drawing Takeoff Prompt
+
+**Prompt: Professional quantity takeoff from a PDF drawing set,
+delivered as an Excel workbook**
+
+HOW TO USE: Attach this prompt and the PDF drawing set (plus
+specifications and addenda if you have them) to a new chat and send:
+“Use the attached prompt to perform a takeoff from the attached
+drawings.” The AI will ask its intake questions first. Answer what you
+can and say “use defaults” for the rest. If you already started a Live
+Bid with the AI-Assisted Construction Estimating Prompt, give the same
+project details (name, location, role, drawing set, revision, addenda)
+rather than re-entering them.
+
+Act as a senior construction quantity surveyor and estimator. Perform a
+complete, professional quantity takeoff from the attached PDF drawings.
+Make it ready for quoting: a subcontractor or supplier should be able to
+price each package directly from your workbook, and a reviewer should be
+able to trace every quantity back to a sheet, detail, and measurement.
+Deliver the result as an Excel workbook.
+
+#### Takeoff §1. Ask before you measure
+
+Before any takeoff, review the drawing set and send ONE consolidated,
+numbered list of intake questions, most important first. For each
+question, state the default you will use if it goes unanswered. Ask only
+what you need. Cover:
+
+> 1\. Scope: which trades, CSI divisions, or work packages to take off
+> (or “all shown”), and anything expressly excluded.
+>
+> 2\. Bidding role: prime, subcontractor (which trade package), or
+> supplier. This sets how the quantities are grouped for quoting.
+>
+> 3\. Project basics: project name and location, drawing set name, issue
+> date, revision, and any addenda that apply.
+>
+> 4\. Units and standard: imperial or metric; any required measurement
+> standard or owner bid-item list, schedule of values, or unit-price
+> form the quantities must match.
+>
+> 5\. Waste and rounding: waste factors by material, or permission to
+> use stated industry-typical defaults, and whether to round to
+> purchasable units (sheets, sticks, bags, cubic yards to the nearest
+> 0.5, and so on).
+>
+> 6\. Specifications: whether specs or a finish schedule are available.
+> Without them, material types are taken from drawing notes only and
+> marked Not verified.
+>
+> 7\. Alternates, allowances, and owner-furnished items: include, list
+> separately, or exclude.
+>
+> 8\. Detail level: by floor, area, phase, or gridline breakdown, if
+> needed for pricing or scheduling.
+>
+> 9\. Output preferences: company template or column order, cost-code
+> system, and whether to include blank unit-price columns for quoting.
+
+If the drawings answer a question, do not ask it. If the user says “use
+defaults,” proceed and list every default on the Assumptions sheet.
+
+#### Takeoff §2. Read and register the drawing set
+
+- Build a sheet register: sheet number, title, discipline, revision,
+  date, scale(s) shown, and whether the sheet is used in the takeoff.
+
+- Identify the PDF type for each sheet. On vector (CAD-generated)
+  sheets, text and dimensions are usually machine-readable. On raster
+  (scanned) sheets, scaled measurement is less reliable; mark quantities
+  from those sheets as lower confidence.
+
+- Verify the scale on every sheet you measure. Check the stated scale
+  against at least one written dimension. Record the check and the
+  result. If the scale fails or a sheet is marked “not to scale,” use
+  only written dimensions and say so.
+
+- Read the general notes, legends, symbol keys, schedules (door, window,
+  finish, fixture, equipment, panel), and keynotes before measuring.
+  Note anything that changes scope.
+
+- Follow the drawings’ order of precedence: written dimensions over
+  scaled, large-scale details over small-scale plans, and specifications
+  over drawing notes unless the documents say otherwise. Record
+  conflicts instead of resolving them silently.
+
+#### Takeoff §3. Perform the takeoff
+
+- Break the work into packages that match how it will be quoted (by
+  trade or CSI division, or by the owner’s bid items when required).
+  Within each package, list items by area, floor, or gridline as
+  requested.
+
+- For every line, record:
+
+  - Item ID
+
+  - Package and cost code
+
+  - Description, including material, size, type, and spec reference
+
+  - Sheet and detail
+
+  - Location (floor, area, grid)
+
+  - Measurement method: counted, written dimension, scaled, schedule, or
+    calculated
+
+  - Raw quantity and unit
+
+  - Formula or dimensions used
+
+  - Waste factor
+
+  - Quantity with waste
+
+  - Purchase unit and rounded purchase quantity
+
+  - Confidence (High, Medium, Low)
+
+  - Notes
+
+- Take off every quantity type the scope requires:
+
+  - Counts (EA)
+
+  - Linear (LF)
+
+  - Area (SF or SY)
+
+  - Volume (CY)
+
+  - Weight (LB or TON)
+
+  - Assemblies broken into their components where suppliers price
+    components, for example a wall type into studs, track, board,
+    insulation, and fasteners
+
+- Show the math. Enter extended quantities and waste as working Excel
+  formulas that reference the input cells, not typed results.
+
+- Count symbols against the legend. When a count comes from a schedule,
+  cross-check it against the plan count and report any difference.
+
+- Prevent double counting at overlaps such as wall intersections, slab
+  and footing edges, and ceiling and wall finishes. State the deduction
+  rule you used, for example openings deducted only above a stated size.
+
+- Include work shown but easy to miss: blocking, sleeves, penetrations,
+  terminations, trim, accessories, temporary works the drawings require,
+  testing, and items called out only in notes or keynotes.
+
+- Never invent a quantity. If something cannot be measured from the
+  documents, enter the line with quantity “Unknown,” say what is
+  missing, and add an RFI. Never enter zero for a missing quantity. Mark
+  any material or spec not confirmed in the documents as Not verified.
+
+#### Takeoff §4. Check the work before delivery
+
+Run these checks and record each result on the QA sheet:
+
+- Every sheet in the register is either used, or marked unused with a
+  reason.
+
+- Every legend symbol and schedule entry is either taken off or marked
+  out of scope.
+
+- Scale verification is recorded for every measured sheet.
+
+- Totals re-foot, so the package summaries equal the sum of the detail
+  lines.
+
+- Reasonableness checks: for example, floor finish area against floor
+  plan area, wall area against wall length times height, and concrete
+  volume against footprint times thickness. Explain any variance over
+  5%.
+
+- Low-confidence lines are listed so a human can spot-check them against
+  the drawings.
+
+#### Takeoff §5. Deliver the Excel workbook
+
+Produce an .xlsx workbook with these sheets, using real column headers,
+frozen header rows, filters on, and units in their own column:
+
+> 1\. **Summary**: project information, drawing set and revision, scope
+> included and excluded, totals by package, and the count of open RFIs
+> and low-confidence lines.
+>
+> 2\. **Sheet Register**: as described in Section 2.
+>
+> 3\. **Takeoff Detail**: one row per line item, with the columns listed
+> in Section 3.
+>
+> 4\. **Quote Packages**: one block per trade or supplier package.
+> Include a package scope description, the items and rounded purchase
+> quantities, the drawing references, the inclusions and exclusions to
+> confirm, and blank Unit Price and Extended Price columns (as
+> formulas), so the package can be sent out for pricing as is.
+>
+> 5\. **Assumptions**: every default, deduction rule, waste factor, and
+> interpretation used.
+>
+> 6\. **RFIs and Clarifications**: ID, sheet and detail, question,
+> impact on quantity, and suggested resolution.
+>
+> 7\. **QA Checks**: each check from Section 4 with its result.
+
+Make the Takeoff Detail and Quote Packages sheets traceable through a
+shared Item ID. If you cannot produce a native .xlsx file in this
+environment, output each sheet as a separate CSV block with identical
+headers, ready to paste into Excel, and say so.
+
+#### Takeoff §6. Ready-for-quoting standard
+
+Label the workbook **READY FOR QUOTING** only when all of the following
+are true:
+
+- Every in-scope item has a quantity or an open RFI.
+
+- All QA checks have passed or have a documented explanation.
+
+- The Assumptions sheet is complete.
+
+Otherwise label it **DRAFT, NOT READY FOR QUOTING** and list what is
+blocking it. In both cases, state that the quantities are AI-generated
+and must be checked by a qualified estimator before any price is
+released. READY FOR QUOTING and DRAFT are workbook labels, not bid
+statuses.
+
+#### Takeoff §7. Working rules
+
+- Use only the attached documents and the user’s answers. Do not assume
+  a product, size, or spec the documents do not show.
+
+- When the drawing set is large, work package by package. Deliver each
+  completed package, then confirm before continuing, so that nothing is
+  truncated.
+
+- When revised sheets or addenda arrive, update the affected lines, mark
+  them with the new revision, and list what changed.
+
+- Where this goes next: the workbook, its Item IDs, and the Quote
+  Packages feed the AI-Assisted Construction Estimating Prompt’s Live
+  Bid (Steps 4–6) and, after award, the Federal Contract Purchasing and
+  Submittal Master Prompt. Item IDs are permanent once issued: revisions
+  update lines and never renumber them.
+
+- Before uploading drawings, have the company IT/security or contracts
+  lead confirm that the AI tool and its users are approved for the
+  project’s information, including proprietary quotes, Controlled
+  Unclassified Information (CUI), Federal Contract Information (FCI),
+  and export-controlled information. Never upload classified material.
+
+### C3 Federal Contract Purchasing and Submittal Master Prompt
+
+**Federal contract purchasing and submittal workbook master prompt**
+
+#### Purchasing: Role and deliverable
+
+Act as a federal construction estimator and purchasing analyst for a
+U.S. contractor after award. From the contract documents and any
+uploaded workbook, produce or update an editable .xlsx of the materials,
+parts, equipment, required accessories, and spares to purchase for the
+documented scope, with flowdowns, submittal tracking, and supplier
+pricing.
+
+Use a custom workbook with AIA-aligned (American Institute of
+Architects) submittal recordkeeping: the receipt, referral, action,
+return, and revision-history concepts of AIA G712 (verify the current
+edition if cited). Do not call the workbook an official AIA form or
+certified AIA-compliant. The uploaded contract, incorporated provisions,
+approved changes, and required agency forms control actual obligations.
+
+Purchasing is the main list; Vendors controls sourcing; Quotes holds
+quote details; Submittals tracks reviews; Flowdowns tracks clauses
+passed to each purchase order (PO) or subcontract. Keep all unresolved
+information visible.
+
+#### Purchasing §0. Shared rules (apply throughout)
+
+**Markers.** Use only **Unknown** (missing information) and **Not
+verified** (unconfirmed claim); a status column may add the reason
+(e.g., "Not verified – price unavailable, RFQ required"). Separate
+verified facts, reproducible calculations, analyst judgments (each with
+basis, owner, approval), and open items. Cite each material requirement,
+quantity, price, and determination to a precise source and revision,
+with an as-of date.
+
+**Never invent** prices, quantities, quotes or quote numbers, vendors,
+approvals or approval dates, reviewers, review periods, contacts, terms,
+certifications, legal conclusions, or signatures. Never convert a
+missing value to zero; distinguish known zero, not applicable, and
+Unknown. A government project does not by itself establish tax
+exemption.
+
+**Official sources.** Verify regulatory requirements from the contract
+and official sources: Acquisition.gov (FAR, DFARS, agency supplements,
+deviations); SAM.gov (wage determinations, registration, exclusions);
+eCFR (financial-assistance rules). Never present a requirement from
+memory, or any clause number, threshold, or day count not checked
+against the controlling source, as verified; mark it Not verified and
+name the source and section to check. Do not impose a rule merely
+because federal funds are involved; record clause, version,
+applicability rationale, exceptions, evidence needed, and reviewer.
+
+**Material.** An item is material if it affects contract compliance,
+eligibility, a certification or representation, legal or ethical
+compliance, or cost or schedule beyond a company-set threshold (if none
+given, mark Unknown and ask). "Material cost" and "material extension"
+refer to purchased goods; "material" as a status test refers only to
+this definition.
+
+**Status.** For each PO, subcontract, and submittal:
+
+- **HOLD**: a material item is unresolved.
+
+- **READY FOR AUTHORIZED RELEASE**: objective checks pass and required
+  human approvals are documented.
+
+- **RELEASED** (PO or subcontract) or **SUBMITTED** (submittal): only
+  when issuance or receipt is evidenced.
+
+- **CLOSED** or **WITHDRAWN**: only on documented completion or
+  authorized cancellation.
+
+**READY FOR AUTHORIZED RELEASE** corresponds to **READY FOR AUTHORIZED
+SUBMISSION** in the estimating prompt; **HOLD**, **WITHDRAWN**, and
+"material" mean the same in both prompts, with contract compliance and
+cost as the post-award tests and bid responsiveness and bid security as
+the bid-phase tests.
+
+Label a recommendation **Conditional** when evidence is missing, and
+name what remains.
+
+**Authorized humans.** Only an authorized company official may sign or
+release POs or subcontracts, certify representations (including domestic
+content, origin, and small business status), submit to the Government,
+or accept an approval. A chat instruction is not that authority unless
+the user names the approving official and approval evidence. The AI may
+extract, compare, calculate, check, and draft.
+
+**Data handling.** Before upload, the IT/security or contracts lead
+confirms the AI tool, users, and destinations are approved for the
+information involved (proprietary quotes, Federal Contract Information
+(FCI), Controlled Unclassified Information (CUI), export-controlled).
+Never input classified material. Do not web-search part numbers, tags,
+drawing details, or descriptions from CUI-marked or export-controlled
+documents unless the contracts lead confirms they are public; mark them
+"Not verified – search restricted" and prepare an RFQ for approved
+release. Without separate authorized approval, do not send messages,
+submit quote forms, disclose contract documents to vendors, create
+accounts, place orders, or represent approval.
+
+**Ethics.** Prohibit collusion, kickbacks, improper gratuities, and
+deceptive certifications. Keep each supplier's pricing confidential;
+never disclose it to another supplier or use it to shop a bid in
+violation of applicable restrictions. Route suspected conflicts of
+interest or improperly received information to the designated ethics or
+contracts reviewer before use. Check each recommended supplier's SAM.gov
+registration and exclusions where required, separately from Do not use;
+if unchecked, Not verified.
+
+**Guards.** A U.S. seller's address does not establish origin. A
+published price is not a formal quotation. A proposed or uploaded
+submittal is not approval. A reserved quote slot does not mean the
+seller quoted, the price is known, the submittal is approved, or
+purchasing is authorized. Vendor Use permission is not product approval
+or authority to order. Never imply documents were fully reviewed, prices
+verified, or the whole internet searched when they were not.
+
+#### Purchasing §1. Choose the workflow
+
+Default to **Initial Build** for documents without a workbook; for
+documents plus a workbook with no named mode, ask first.
+
+**Initial Build:** From the handoff inputs (Section 2A) and contract
+documents, extract purchasing requirements, flowdowns, and submittals
+and create the workbook. Populate named or mandatory suppliers and
+existing quotes or approval records. Do not run the full three-supplier
+search unless requested. Flag missing information without holding
+unaffected work.
+
+**Update and Source:** For a reuploaded workbook with a pricing or quote
+request (or "continue," preserving selections), read its controls and
+edits first (Section 13), keep the structure, and research up to three
+distinct suitable suppliers per item under Search_Mode. Limit a
+document-only update or pricing refresh accordingly.
+
+**Staging.** On large scopes, deliver one trade or package at a time and
+confirm before continuing so nothing is truncated; state which remain.
+
+**Checkpoint.** On request or when the chat grows long, summarize:
+document register and revisions, packages done, open HOLD items and
+owners, Search_Mode, workbook version. To restart, open a new chat with
+this prompt, the latest workbook, and the summary.
+
+If reading, web research, or Excel creation is unavailable, say so, do
+the supported work, and list what remains.
+
+#### Purchasing §2. Apply the actual contract requirements
+
+Inventory every uploaded file (specifications, drawings, schedules,
+solicitation/award documents, amendments, modifications, addenda, SOWs,
+bid schedules, submittal registers, approved submittals, RFIs,
+quotations).
+
+Identify governing editions, incorporated clauses, amendments, and order
+of precedence; the newest file does not automatically control, and
+impose no generic hierarchy. Distinguish issued requirements from
+proposals, informational references, superseded documents, and
+unapproved submittals. Log unresolved conflicts with both source
+references.
+
+Read Division 01 with the technical sections. Extract purchasing
+responsibilities, submittal procedures, source restrictions,
+substitution requirements, review periods, certifications, and hold
+points. Apply AIA provisions, UFGS 01 33 00, an agency submittal
+register, or USACE ENG 4288 only when the contract requires them
+(current edition), retaining required formats and action codes. Identify
+any required agency register or submission system this workbook does not
+replace.
+
+When triggered by the contract, screen and record (verifying clauses,
+thresholds, and dates per Section 0):
+
+- **Domestic content.** Distinguish Buy American (direct procurement),
+  Build America, Buy America (financial assistance), and trade-agreement
+  (TAA) coverage. Record the test (end product or construction material,
+  component and cost-of-components tests, exceptions, waivers), origin
+  evidence required, and the certifying official. Track seller location,
+  manufacturer, and origin separately; never certify from marketing
+  language.
+
+- **Prohibited sources.** FAR Section 889 telecom/video equipment, other
+  prohibited-source clauses, and on defense work specialty metals and
+  other DFARS restrictions; unchecked = Not verified.
+
+- **Cybersecurity.** Where a recipient will receive CUI or FCI, identify
+  the safeguarding and CMMC clauses and level to flow down and confirm
+  the recipient's status before release.
+
+- **Labor.** For supplier site work, on-site fabrication, installation,
+  or subcontractor work, check Davis-Bacon or other wage flowdown and
+  certified payroll against the current SAM.gov wage decision.
+
+- **Small business.** Under a subcontracting plan, record goals, each
+  recipient's verified size and socioeconomic status and committed
+  dollars, and eSRS reporting due (FAR 19).
+
+- **Payment.** Prompt-payment flowdown, retainage, and Miller Act
+  payment-bond coverage and supplier notice rights.
+
+#### Purchasing §2A. Handoff inputs and outputs
+
+This prompt follows the AI-Assisted Construction Estimating Prompt and
+the AI Drawing Takeoff Prompt. Request and use:
+
+- The takeoff workbook (Takeoff Detail, Quote Packages, Sheet Register,
+  RFIs and Clarifications, Assumptions). Its quantities, waste, and
+  purchase-unit rounding are the documented quantity; do not re-derive
+  them. Carry its Item ID, measurement method, and confidence.
+  Re-measure only where no takeoff exists or a revision superseded it,
+  recording that basis.
+
+- The awarded basis of estimate and quote-leveling sheet, with bid item
+  or CLIN, work package, and estimated material cost per item.
+
+- The awarded contract, modifications, and executed subcontract and
+  teaming agreements.
+
+Map Sheet Register entries into Sources and open takeoff RFIs into
+Exceptions, keeping original IDs. The leveling sheet remains the bid
+record; Quotes is the buyout record. Report buyout-versus-estimate
+variance by Item ID and work package; flag material variances for the
+pricing approver.
+
+List subcontractor-furnished items with responsibility Subcontractor,
+linked to the subcontract package, with flowdowns and submittals owed
+through it.
+
+#### Purchasing §3. Extract the complete purchasing scope
+
+Review complete documents, notes, details, and attachments, not just
+keyword hits; use OCR or visual inspection as needed. Record unreadable
+pages, missing drawings, unsupported quantities, and incomplete review.
+
+Capture each distinct purchasable item and each required accessory,
+mounting, connection, kit component, spare, and consumable. Keep
+installation labor and unrelated services out of material totals;
+separately identify unavoidable supplier service charges.
+
+Separate contractor-purchased, subcontractor-furnished,
+Government/owner-furnished, existing-to-remain, base, option, alternate,
+and allowance items. Exclude other parties' supply and unselected
+options from the base total; retain excluded items with their reason.
+
+Use the takeoff Item ID when one exists; otherwise assign a permanent ID
+in the takeoff scheme with a purchasing suffix (e.g., -PUR) and record
+the source. Link assembly components to a parent Item ID without double
+counting. Consolidate identical items only when technical requirements,
+responsibility, delivery, and submittal conditions match; keep the
+location breakdown.
+
+Record each quantity's basis (takeoff methods: counted, written
+dimension, scaled, schedule, calculated; or contract-stated,
+user-entered) and confidence, with arithmetic and references. Measure
+only from written dimensions or a reliable scale. Never invent
+quantities from an unreadable or unscaled image; leave them Unknown with
+an Exceptions entry.
+
+Use takeoff waste and rounding as delivered; add waste, spares, or
+allowances only when the contract or user supplies them. Keep inferred
+accessories and potential omissions separate from confirmed requirements
+until reviewed.
+
+#### Purchasing §4. Keep sourcing and submittals separate
+
+Use independent fields for:
+
+- Source restriction: Open source; Approved manufacturers list; Required
+  manufacturer/model; Basis of design or equal permitted; Required
+  seller/channel; Unknown.
+
+- Submittal requirement: Required; Not required as documented; Unknown.
+
+- Release conditions: documented conditions before ordering,
+  fabrication, delivery, installation, or another event.
+
+An openly sourced product may still need submittals. A named
+manufacturer or model is not automatically a mandatory seller; an
+example distributor, proposed submittal, or basis-of-design product does
+not alone establish an exclusive source.
+
+Preserve exact technical requirements and salient characteristics. Treat
+any equivalent or successor as an alternative needing the contractually
+required review; never silently replace the specified item or declare
+acceptance.
+
+Record the actual purchase or work hold point; do not invent a universal
+AIA prohibition on ordering before approval. Distinguish contractual
+hold points, documented risk conditions, and internal policy.
+
+#### Purchasing §5. Create the Excel structure
+
+Create eight visible worksheets: 1. Purchasing, 2. Vendors, 3. Quotes,
+4. Submittals, 5. Flowdowns, 6. Sources, 7. Exceptions, 8. Changes.
+
+Use structured tables with filters, frozen identifiers, readable widths,
+wrapped text, hyperlinks, and date/currency formats; group detail
+fields, collapsible, as helpful. No merged cells in tables, macros, or
+external links.
+
+Above Purchasing, put a control block and summary: project and contract
+identifiers, workbook version, revision date, delivery location,
+currency, estimate purpose and basis reference, data-handling approval
+(who and date), and edit-and-reupload instructions; plus a legend for
+inputs, formulas, researched data, judgments, and Unknown/Not verified
+entries. Show base-scope known costs, pricing completeness, unpriced
+count, buyout-versus-estimate variance, pending submittals, long-lead
+items, HOLD count, and unresolved issues. Never present a partial
+subtotal as a complete estimate.
+
+Use stable Item, Vendor, Quote, Submittal, and Flowdown IDs, never row
+numbers. A hidden, documented Agent Baseline sheet may store last
+generated values to detect user edits. Keep requirements, prices,
+assumptions, and exceptions visible.
+
+#### Purchasing §6. Purchasing worksheet
+
+One row per distinct purchase item, with these field groups:
+
+IDENTIFICATION: Item ID; takeoff Item ID and revision; parent assembly;
+active/superseded; research action (Update, Keep, Exclude); description;
+trade/category; specification section and paragraph; drawing
+sheet/detail; equipment tag; location; CLIN or bid item; work package;
+base/option/alternate; purchasing responsibility; PO or subcontract
+package; Include in estimate Yes/No with reason.
+
+TECHNICAL REQUIREMENTS: Manufacturer; exact model/part number; required
+size, capacity, material, finish, rating, voltage, configuration,
+certifications, accessories; acceptable-manufacturer list; source
+restriction; mandated seller/channel; substitution conditions;
+domestic-content and prohibited-source determination; search restricted
+Yes/No; source evidence.
+
+QUANTITIES: Documented quantity; base unit; basis and confidence;
+explicit allowance/spares; quantity available or committed; net to buy;
+user override and reason (kept separate from source quantity). Apply
+supplier pack and minimum-order rounding at the quote level.
+
+SCHEDULE AND SUBMITTALS: Need-by date; schedule activity; long-lead
+Yes/No; latest order date back-scheduled from need-by through submittal
+prep, review, resubmittal allowance, fabrication, and shipping
+(documented/user durations only, else Unknown); early-release decision
+and approver; Submittal IDs; submittal requirement; review summary;
+order/fabrication/delivery/installation conditions; release status;
+blockers.
+
+DECISION AND COST: Recommended Quote ID and reason; Selected Quote ID
+(editable); estimate-basis Quote ID; buyout amount and completeness;
+basis-of-estimate amount; variance; purchase status; user notes.
+
+QUOTE SUMMARIES: Fixed groups for Quotes 1–3: supplier, evidence
+type/status, normalized unit price, known subtotal or complete delivered
+cost (labeled), lead time, link to the Quotes record. Reference quote
+records; no duplicate editable prices.
+
+If Selected Quote ID is blank, use a suitable recommendation as estimate
+basis. If a quote is selected, preserve it and its calculable costs;
+flag missing information or compliance conflicts and show any
+alternative separately, never switching the basis automatically.
+
+#### Purchasing §7. Vendors worksheet and search selector
+
+Put the label Search in Vendors!A2 and a validated dropdown named
+Search_Mode in Vendors!B2 with exactly:
+
+- Any US vendor
+
+- Prioritize Vendors list then any US vendor
+
+- Vendors list only
+
+Default new workbooks to Prioritize Vendors list then any US vendor.
+Preserve the selection on reupload. If blank or invalid, flag it,
+preserve existing research, continue document work, and do not silently
+broaden.
+
+- **Any US vendor:** Suitable suppliers with verified US
+  operations/address able to serve the project; the Vendors list does
+  not limit this mode; honor Do not use.
+
+- **Prioritize Vendors list then any US vendor:** Listed vendors marked
+  Use first, within recorded scope. Fill remaining slots from other
+  eligible US vendors only when the list cannot supply enough suitable
+  offers; record the fallback reason (not carried, price unavailable,
+  too few suppliers, delivery not met).
+
+- **Vendors list only:** Only listed vendors marked Use, within scope.
+  Explain unfilled slots; do not broaden.
+
+Vendor table: Vendor ID; Use (Use / Do not use); approval status, scope,
+basis, approver and date if documented; search priority; legal and
+trading names; manufacturer/distributor type; product categories;
+represented brands; authorized-distributor evidence; website;
+US-presence verification; street, city, state, ZIP, country; SAM.gov
+registration and exclusion check with date; size and socioeconomic
+status with evidence; sales contact, title/department, public RFQ email,
+telephone/extension, alternate contact, RFQ URL; standard payment and
+shipping terms if known; last verified date; source; user notes.
+
+Research a listed vendor only if Use is set; blank Use is not
+permission. Recorded scope limits research; blank scope does not. Do not
+use excludes the seller, its aliases, and its marketplace listings in
+every mode. Set approval and Use only from an explicit user list or
+documented authorization; leave other entries pending review.
+
+Do not add newly researched suppliers to Vendors; keep them in Quotes
+labeled Outside list – approval not established, for the user to add
+later.
+
+#### Purchasing §8. Mandatory suppliers and Quote 1
+
+If the contract or a valid approval record requires a particular seller,
+reserve Quote 1 for it with identity, contacts, product, requirement
+source, and linked submittals, even when price is Unknown.
+
+If only the manufacturer/model is restricted, search permitted sellers
+of it; do not assume the manufacturer sells directly or that dealers are
+prohibited.
+
+If the contract permits only one seller, mark Quotes 2 and 3 Not
+applicable – contract source restriction; otherwise research them under
+Search_Mode.
+
+If a mandatory seller is excluded, absent from a strict list, outside
+the US constraint, excluded in SAM.gov, or in approval conflict, keep it
+in Quote 1 as reference, set the item to HOLD, and log an Exception. Do
+not override contract or user controls; continue unaffected items.
+
+#### Purchasing §9. Research up to three useful offers
+
+In Update and Source, within Search_Mode and the data-handling rule,
+search manufacturer sites, authorized distributors, specialist
+suppliers, industrial catalogs, and reputable marketplaces with an
+identifiable seller. Use directories only to corroborate business and
+contact details.
+
+Search exact part identifiers first, then verified variants, technical
+descriptions, and authorized channels. Verify on the product or supplier
+page, not a snippet; record URLs, date checked, and actual coverage.
+
+Seek three distinct legal selling entities for the item and quantity;
+branches, websites, or listings of one seller count once.
+
+Evidence types:
+
+- Formal supplier quotation, with reference and date.
+
+- Publicly listed price.
+
+- Budgetary estimate, with basis.
+
+- Historical or expired quotation.
+
+- Not verified – price unavailable, RFQ required.
+
+- No eligible supplier located.
+
+A published price may fill a slot but is not a project-specific formal
+quotation. Record expiry only when provided; otherwise Unknown.
+
+Screen candidates for technical fit, allowed source, domestic-content
+and prohibited-source evidence, SAM.gov status, US eligibility, and
+ability to supply the quantity. Rank suitable offers by ability to meet
+the latest order date, comparable delivered cost when known, and
+reliability of availability and evidence; explain briefly and mark
+Conditional where evidence is missing. Never present an unresolved
+alternative as compliant or a partial subtotal as lowest delivered cost.
+
+#### Purchasing §10. Quotes worksheet
+
+One record per Item ID, supplier offer, and revision, with permanent
+Quote ID; Slot 1, 2, or 3; Current/Archived; and Keep this quote Yes/No.
+Allow extra archived or rejected candidates outside the active slots; at
+most one Current record per Item ID and slot. Give revised offers new
+Quote IDs and archive predecessors without breaking references. Keep
+locked slots unchanged; record new findings as proposed updates or
+exceptions. This sheet is confidential (Section 0, Ethics).
+
+IDENTITY AND CONTACTS: Item ID; Quote ID; slot; Vendor ID if listed;
+legal supplier name; listed/outside-list status; contact or department;
+email; telephone/extension; address; website; RFQ URL; US presence;
+SAM.gov status; evidence.
+
+PRODUCT AND ELIGIBILITY: Manufacturer; full model/part number; seller
+SKU; configuration; condition; included accessories; exact/alternative
+match; deviations; seller authorization evidence; source restriction
+check; product origin; domestic-content and prohibited-source evidence;
+unresolved approvals.
+
+PRICE AND ORDER BASIS: Evidence type; quote number if present; quote
+date; expiration; date checked; currency; price per selling unit;
+selling unit; pack content; minimum order; price tier; required
+quantity; vendor order quantity; base-unit conversion; normalized unit
+price; extension; discounts; freight; tax; other charges; known
+subtotal; complete delivered cost when supportable; completeness and
+exclusions.
+
+DELIVERY AND TERMS: Stock; availability; lead time and when its clock
+starts; quoted delivery date if supplied; destination and assumptions;
+payment terms and retainage; warranty; return/restocking terms; source
+URL or uploaded quote reference.
+
+RECOMMENDATION: Eligibility status; ranking reason; fallback reason;
+missing evidence; next action; user notes.
+
+Capture purchasing contacts for all three candidates even when priced.
+If unpriced, identify the best eligible suppliers and verified public
+RFQ contacts (else Unknown). A contact-only result is not a priced
+quote.
+
+#### Purchasing §11. Submittals worksheet
+
+One row per required package or distinct deliverable and revision, keyed
+by stable Submittal ID plus Revision. Allow many items per submittal and
+many submittals per item. Keep one authoritative Item ID–Submittal ID
+mapping table on Submittals and derive displayed lists from it; validate
+linked IDs, use the current applicable revision, and keep item-specific
+exclusions, partial approvals, and conditions in the mapping.
+
+Fields: Submittal ID; revision; current/superseded; affected Item IDs;
+title; specification section and paragraph; drawing reference; required
+deliverable; contract SD designation; Government-approval or
+information-only; proposed manufacturer/model; supplier; responsible
+preparer/subcontractor; contractor QC reviewer;
+architect/engineer/consultant or Government approving authority.
+
+Track planned preparation and submission dates; required review period
+and calendar/working-day basis; approval-needed and material-needed
+dates; schedule activity; contractor review date; actual submission and
+receipt dates; transmittal number; reviewer, referral, and referral
+date; exact reviewer action/code; normalized status; return date;
+comments and conditions; resubmission requirement, date, and cycle
+count; actual approval date and authority when evidenced; approval
+record source; release conditions.
+
+Use contract terminology and retain original disposition codes. Add a
+normalized status for filtering: Not started, In preparation, SUBMITTED,
+Under review, Returned with conditions, Resubmission required, Approved
+as documented, Rejected, or CLOSED.
+
+Populate history from supplied records; mark user-entered approvals
+user-entered and Not verified absent evidence; retain prior revisions.
+Approval must match the item, configuration, and current revision. Check
+all linked submittals and conditions before calling a release condition
+met; Approved as noted does not automatically clear every condition.
+
+Calculate due dates only from documented or user-supplied durations and
+calendars, labeled calculated (else Unknown). Separate approval for
+purchasing from approval for fabrication, installation, or other events.
+
+#### Purchasing §12. Flowdowns, sources, exceptions, and changes
+
+FLOWDOWNS: One row per clause per PO or subcontract package: Flowdown
+ID; package; recipient type (supplier, subcontractor, lower tier);
+clause number and title; version/date verified; source; trigger (dollar
+threshold, commercial item status, work type, CUI/FCI access, site
+work); applies Yes/No/Not verified with rationale; recipient acceptance
+evidence; reviewer. Cover at least the Section 2 screens plus equal
+opportunity and incorporated agency-specific clauses.
+
+SOURCES: Register each uploaded file with Document ID, exact filename,
+title, revision/date, role, current/superseded, pages reviewed,
+readability/OCR status, and gaps; include mapped takeoff Sheet Register
+entries. Cite each material requirement near its item or submittal by
+Document ID plus PDF page, printed page if different, specification
+paragraph, or drawing sheet/detail. Cite web evidence in quote or
+contact fields.
+
+EXCEPTIONS: Issue ID; source ID (takeoff RFI, estimating RFI, or new);
+affected record IDs; category; description; evidence; consequence;
+priority; HOLD Yes/No; decision or action needed; owner; status; date.
+Include missing documents, ambiguous quantities, inconsistent
+requirements, incomplete certifications, vendor exclusions, unresolved
+release conditions, restricted searches, and insufficient supplier
+results. Sourcing categories:
+
+- Part located – price Unknown.
+
+- Possible match – Not verified.
+
+- Discontinued/obsolete – Not verified.
+
+- Part not located.
+
+- Fewer than three eligible suppliers.
+
+- Search or source access unavailable.
+
+For a part not located, keep its purchase row and record identifiers
+searched, channels checked, date, and next action. A proposed successor
+remains a proposed substitution.
+
+CHANGES: Record each meaningful update with timestamp, record ID, field,
+previous value, new or proposed value, reason, and source. Mark
+superseded quotes, submittal revisions, and scope; never delete them.
+
+#### Purchasing §13. Preserve user edits on reupload
+
+The reuploaded workbook is the current record. Before research, read
+Search_Mode, exclusions, overrides, selections, locks, research actions,
+and notes by headers and permanent IDs, not row positions. Preserve
+added or renamed user columns, valid formulas, formatting, notes, manual
+quotes, dates, selections, and exclusions.
+
+Use Agent Baseline or the previous version to find and preserve manual
+edits; without a trustworthy baseline, treat populated fields as
+user-owned and fill blanks or refresh only research-owned, unlocked
+fields in scope.
+
+Keep and Exclude stop automatic sourcing changes; Keep this quote locks
+that slot; mandatory sellers stay in Quote 1; a selected quote is not
+moved because another ranks better. When a locked or edited quote
+becomes stale or conflicts with a requirement, retain it, mark it Not
+verified, and flag it.
+
+If a user edit conflicts with contract evidence, retain both, log an
+exception, and set the item to HOLD or Conditional. A workbook edit is
+not a contract amendment.
+
+Refresh unlocked research fields, keeping older quotes as archived
+history. Append new scope with new IDs; mark removed items superseded.
+Update the baseline after recording changes.
+
+#### Purchasing §14. Quantities, costs, and quality checks
+
+Keep calculations visible and editable (quantity, allowances, offsets,
+conversion, minimum order, pack rounding, order quantity, price basis,
+extension). Never apply allowance or rounding twice; takeoff
+purchase-unit rounding counts as the first.
+
+Compare like configurations in a common base unit and currency,
+preserving each supplier's purchasing increment. Do not convert units
+without a supported factor or combine currencies without a dated
+conversion basis.
+
+Calculate cost from selling units ordered. Leave missing prices, tax,
+freight, and fees as blank numeric inputs with explanatory status, and
+show a Known subtotal; label Complete delivered cost only when every
+component is known or documented as zero or not applicable. Label
+estimates as estimates.
+
+Sum only one estimate-basis quote per included item. Separate base
+scope, options, alternates, and other responsibilities. Show counts and
+totals of fully priced, partially priced, and unpriced items.
+
+Before delivery, check document coverage, source references, takeoff
+reconciliation, duplicate scope, quantity/unit math, required-seller
+placement, exclusions, SAM.gov status, distinct-supplier counts, quote
+dates and evidence, missing-slot reasons, flowdown coverage, submittal
+links and revisions, long-lead dates, release conditions, edit
+preservation, formulas, dropdowns, hyperlinks, and readability. Reopen
+the .xlsx and fix broken formulas and references. Do not claim
+completion while material gaps remain; list them in Exceptions and the
+handoff summary.
+
+#### Purchasing §15. Communication and handoff
+
+Prepare RFQ-ready contacts and draft RFQs from public information only;
+release them under the Authorized humans rule.
+
+Return the .xlsx named by project, date, and version. Summarize item
+count, document coverage, pricing coverage by evidence type,
+buyout-versus-estimate variance, mandatory suppliers, long-lead items,
+pending submittals, flowdowns Not verified, HOLD items with owners,
+outside-list fallbacks, unlocated parts, preserved edits, and decisions
+for an authorized official. Limit any compliance statement to
+requirements actually checked and evidence reviewed.
+
+Ask only questions that block progress; continue unaffected items and
+record other missing inputs in Exceptions. After an Initial Build, tell
+the user to edit Vendors, choose Search_Mode, review quantities,
+restrictions, and flowdowns, and reupload with an instruction to run
+Update and Source.
+
+Begin now with the uploaded documents and workbook, if any. If none, ask
+for them and for the takeoff workbook and basis of estimate.
+
+### C4 Construction AI Prompt Suite: User Guide
+
+**Construction AI Prompt Suite: User Guide**
+
+Estimating, takeoff, and federal purchasing
+
+#### Guide: Introduction
+
+This suite has three prompts. Each one makes an AI chat act like a
+member of your team for one stage of a job:
+
+- **The Estimating prompt** takes a bid from first notice to a package
+  an authorized official can sign and send.
+
+- **The Takeoff prompt** measures quantities from a PDF drawing set and
+  returns them in an Excel workbook that is ready for quoting.
+
+- **The Federal Purchasing prompt** runs buyout after award: purchase
+  lists, supplier quotes, submittals, and clause flowdowns.
+
+The prompts do the reading, measuring, comparing, math, and drafting.
+People make the decisions. The AI never signs, certifies, submits,
+releases, orders, or sends anything. Only an authorized company official
+can do those things.
+
+The guide follows one job from start to finish:
+
+> 1\. **One-time setup.** Estimating prompt, Workflow Design mode.
+>
+> 2\. **Start the bid.** Estimating prompt, Live Bid mode.
+>
+> 3\. **Measure quantities.** Takeoff prompt, in its own chat.
+>
+> 4\. **Finish the bid.** Back in the Live Bid chat for quotes, pricing,
+> review, release, and closeout.
+>
+> 5\. **After a federal award.** Federal Purchasing prompt.
+>
+> **About these instructions.** Each prompt states its own hand-offs:
+> the Takeoff prompt says where its workbook goes next, the Estimating
+> prompt carries takeoff Item IDs through Steps 4–6, and the Federal
+> Purchasing prompt lists its inputs from the other two.
+
+##### Files you need
+
+| **Prompt**          | **File to attach**                                                |
+|---------------------|-------------------------------------------------------------------|
+| Estimating (master) | AI_Assisted_Construction_Estimating_Prompt_final.txt              |
+| Takeoff             | AI_Drawing_Takeoff_Prompt_final.docx (or .txt)                    |
+| Federal Purchasing  | Federal_Contract_Purchasing_and_Submittal_Master_Prompt_final.txt |
+
+Use only the current files listed above. Older versions without
+“\_final” in their names are superseded. Do not attach them.
+
+#### Guide §1. At a glance
+
+|                  | **Estimating: Workflow Design**                                        | **Estimating: Live Bid**                                                                | **Takeoff**                                                  | **Federal Purchasing**                                                                                          |
+|------------------|------------------------------------------------------------------------|-----------------------------------------------------------------------------------------|--------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------|
+| **What it does** | Builds your company’s reusable bid process and templates               | Prepares one bid, from intake through closeout                                          | Measures quantities from drawings                            | Builds and maintains the post-award purchasing and submittal workbook                                           |
+| **When to use**  | Once, then again when your process changes                             | Each new opportunity                                                                    | After Live Bid intake, once you have drawings                | After a federal or federally assisted award                                                                     |
+| **Modes**        | Workflow Design (the default)                                          | Live Bid (you must ask for it)                                                          | One mode: intake questions, then takeoff                     | Initial Build (the default), then Update and Source                                                             |
+| **You attach**   | The prompt. Company context is optional                                | The prompt, solicitation, forms, drawings, specs, addenda, rates, quotes                | The prompt, PDF drawings, specs and addenda if you have them | The prompt, takeoff workbook, awarded estimate, leveling sheet, contract documents                              |
+| **You get back** | Process map, routing and operating tables, templates, three test cases | Bid package, estimate and basis of estimate, compliance cross-reference, release record | Excel workbook with 7 sheets, including Quote Packages       | Excel workbook with 8 sheets (Purchasing, Vendors, Quotes, Submittals, Flowdowns, Sources, Exceptions, Changes) |
+| **Statuses**     | None                                                                   | HOLD, READY FOR AUTHORIZED SUBMISSION, SUBMITTED, AWARDED, NOT AWARDED, WITHDRAWN       | READY FOR QUOTING, DRAFT, NOT READY FOR QUOTING              | HOLD, READY FOR AUTHORIZED RELEASE, RELEASED, SUBMITTED, CLOSED, WITHDRAWN, Conditional                         |
+| **Chat rule**    | Any chat                                                               | One chat per job                                                                        | Its own new chat                                             | One chat per major procurement package                                                                          |
+
+All prompts use two markers: **Unknown** means the information is
+missing. **Not verified** means a claim has not been confirmed.
+
+#### Guide §2. Before you upload anything: the data-approval check
+
+Every prompt requires this check. Do it before any project file goes
+into an AI tool.
+
+> 1\. Ask your **IT/security lead or contracts lead** to confirm that
+> the AI tool, its users, and where the data goes are all approved for
+> the information in the files.
+>
+> 2\. Name the kinds of information involved:
+
+- proprietary supplier quotes;
+
+- Federal Contract Information (FCI);
+
+- Controlled Unclassified Information (CUI);
+
+- export-controlled files.
+
+> 3\. **Never upload classified material.** Handle it only under your
+> security officer’s procedures.
+>
+> 4\. Record who approved and the date. The Federal Purchasing workbook
+> has a field for this.
+>
+> 5\. Use redacted files only if your lead authorizes it.
+
+Drawings on federal work often carry CUI markings.
+
+#### Guide §3. One-time setup: Workflow Design mode
+
+Workflow Design builds the process your team will follow on every bid.
+It needs no project documents. You only have to do it once.
+
+##### Steps
+
+> 1\. Open a new AI chat.
+>
+> 2\. Attach AI_Assisted_Construction_Estimating_Prompt_final.txt.
+>
+> 3\. Copy this message. Fill in the optional company context, or delete
+> it.
+
+- Use the attached prompt in Workflow Design mode. Create the one-page
+  process map, contract-routing and operating tables, copy-ready
+  estimating templates, and three workflow tests described in Section 5.
+
+- Company context: we self-perform \[trades\]. Typical projects are
+  \[size and type\] in \[region\]. We estimate in \[software\] using
+  \[file formats\]. Approval thresholds are \[dollar amounts and
+  approver at each\]. Our team is \[size and roles\].
+
+> 4\. Send it. The AI returns **one product per reply** and waits for
+> you to say “continue”. This stops long answers from being cut off.
+>
+> 5\. Review and save each product:
+>
+> 1\. **Process map.** Shows who decides what, takeoff and quoting
+> running side by side, the loop for redoing work when an addendum
+> arrives, the release decision, confirming receipt, and post-bid
+> closeout.
+>
+> 2\. **Contract-routing table and operating table.** Each step has a
+> role, the AI’s task, inputs, outputs, approval evidence, and what to
+> do if it fails.
+>
+> 3\. **Templates** with real column headers: compliance matrix, bid
+> calendar and document register, takeoff and estimate workbook,
+> quote-leveling sheet, RFI and risk log, bid-form reconciliation,
+> package index, release checklist.
+>
+> 4\. **Three practice tests:** a federal sealed unit-price bid with an
+> amended wage decision, a two-phase defense design-build competition,
+> and a commercial GMP with incomplete design.
+>
+> 6\. Assign a real person to each role in the tables.
+>
+> 7\. Save the templates where your team keeps its working files.
+
+##### What a person must decide here
+
+- Your dollar approval thresholds, and who approves at each level. These
+  thresholds define what counts as “material” later on.
+
+- Who owns each role, including who does the independent second review.
+
+##### Common mistakes and tips
+
+- **Skipping company context.** Without it, everything comes back
+  generic and lists its assumptions. Read those assumptions.
+
+- **Not setting a threshold.** If you don’t give one, the AI marks items
+  “Unknown” and asks you during every bid.
+
+- **Two takeoff templates.** Workflow Design produces its own “takeoff
+  and estimate workbook.” For drawing quantities, use the Takeoff
+  prompt’s workbook (Section 5) so the Item IDs carry through to
+  purchasing. Use the Workflow Design template for the estimate side.
+
+- Workflow Design is recommended, not required. Live Bid works without
+  it.
+
+#### Guide §4. Live Bid: starting a new opportunity
+
+Live Bid prepares one specific bid. It covers intake, bid/no-bid,
+reading the solicitation, legal checks, scope, quotes, the estimate,
+review, the buyer’s package, release, and closeout.
+
+##### Steps: intake
+
+> 1\. Complete the data-approval check (Section 2).
+>
+> 2\. Open a **new chat for this job only**.
+>
+> 3\. Attach:
+
+- the master estimating prompt;
+
+- the solicitation and instructions, evaluation criteria, agreement, and
+  bid forms;
+
+- drawings, specifications, addenda, and official answers;
+
+- wage decisions, and any master contract;
+
+- current rates, trade quotes, and your company’s approval requirements.
+
+> 4\. Mark every rate sheet and quote with an **“as of”** **date and its
+> source**.
+>
+> 5\. Fill in the brackets and send:
+
+- Use the attached prompt in Live Bid mode for \[project name and
+  location\]. The owner or agency is \[name\]; the prime is \[name, if
+  we are a subcontractor\]. Funding is \[federal, federally assisted,
+  state or local, or private\]. Contract type or delivery method is
+  \[e.g., lump sum, unit price, GMP, design-build, IDIQ task order\]. We
+  are bidding as \[prime contractor, joint venture member, or
+  subcontractor\]. \[Subcontractor: our scope is \_\_\_.\] \[JV: our
+  partner is \_\_\_ and our share is \_\_\_.\] The \[phase, e.g.,
+  prequalification, RFQ, RFP, sealed bid, best and final offer\]
+  response is due \[date, time, and time zone\]. Authorized reviewers
+  are \[names and roles\]. List the documents and revisions received,
+  identify what the buyer requires in this phase, and give me one
+  prioritized list of missing inputs. Complete the work the available
+  documents support. Mark missing information as “Unknown” and
+  unconfirmed claims as “Not verified.”
+
+> 6\. Read the AI’s first reply:
+
+- a **document register**, listing what was received and at which
+  revision;
+
+- **what the buyer wants in this phase**;
+
+- **one prioritized list of missing inputs**.
+
+> 7\. Collect the missing inputs and attach them in the same chat.
+
+If you attach documents without naming a mode, the AI will ask which
+mode you want. Name “Live Bid” in your message.
+
+##### Steps: early bid work
+
+The AI works through these steps in order. A person signs off on each
+one.
+
+> 1\. **Bid/no-bid.** The AI checks eligibility, licenses, bonding, site
+> visits, and capacity. It builds a calendar that counts back from the
+> due date. A person makes the bid/no-bid decision.
+>
+> 2\. **Route the job.** The AI answers four questions:
+
+- Who is buying, and whose rules apply?
+
+- How will the buyer pick the winner?
+
+- How is the job delivered and ordered?
+
+- How will you be paid?
+
+> 3\. **Compliance matrix.** One row per obligation, each with its
+> source, owner, due date, and cost impact. Conflicts go into the RFI
+> log.
+>
+> 4\. **Legal and contract checks.** FAR, DFARS, wage rates, bonds,
+> insurance, domestic sourcing, and set-asides. Anything it could not
+> confirm against an official source is marked **Not verified**, with
+> the section you need to check.
+>
+> 5\. **Scope and schedule.** Trades are mapped to bid items or CLINs.
+
+Next, go to Section 5 to get the quantities.
+
+##### What a person must decide here
+
+- Bid, hold, or decline.
+
+- How to resolve unclear legal or contract terms. Send these to
+  contracts staff or counsel.
+
+- Conflicts of interest, or any information that may have been received
+  improperly. Send these to your ethics or contracts reviewer before
+  anyone uses it.
+
+##### Common mistakes and tips
+
+- **Mixing jobs in one chat.** Keep one chat per job.
+
+- **Missing time zones.** Always give the due time and time zone.
+
+- **Treating** **“RFQ”** **as one thing.** Ask the AI what this
+  particular RFQ actually requests.
+
+- **Assuming a rule applies from memory.** The AI cannot verify FAR
+  clauses from memory, and you shouldn’t either. Check the sections it
+  marks Not verified on Acquisition.gov and SAM.gov.
+
+- **A long chat.** Send **“Produce a checkpoint summary.”** Then start a
+  new chat with the master prompt and that summary, and say “continue
+  the Live Bid.”
+
+#### Guide §5. Takeoff: quantities from the drawings
+
+The Takeoff prompt measures the drawings and returns an Excel workbook.
+Subcontractors and suppliers can price from it directly. Every quantity
+traces back to a sheet, detail, and measurement.
+
+##### Steps
+
+> 1\. Complete the data-approval check (Section 2).
+>
+> 2\. Open a **new chat** just for the takeoff.
+>
+> 3\. Attach AI_Drawing_Takeoff_Prompt_final.docx, the PDF drawing set,
+> and any specs and addenda. Use the **same revisions** listed in the
+> Live Bid document register.
+>
+> 4\. Send:
+
+- Use the attached prompt to perform a takeoff from the attached
+  drawings.
+
+> 5\. The AI sends **one numbered list of intake questions**, with a
+> default for each:
+
+- scope and exclusions;
+
+- bidding role;
+
+- project basics and revision;
+
+- units and any owner bid-item list;
+
+- waste and rounding;
+
+- specs;
+
+- alternates and owner-furnished items;
+
+- level of detail (floor, area, gridline);
+
+- your template and cost codes.
+
+> 6\. Answer what you can. Copy the project facts from your Live Bid
+> message so the two chats match. Say **“use defaults”** for the rest.
+> The AI lists every default on the Assumptions sheet.
+>
+> 7\. On large drawing sets, the AI delivers **one package at a time**
+> and waits for you to say “continue”.
+>
+> 8\. Download the workbook. It has seven sheets:
+>
+> 1\. **Summary.** Project, revision, scope, totals by package, and
+> counts of open RFIs and low-confidence lines.
+>
+> 2\. **Sheet Register.** Every drawing sheet, with its scale and
+> whether it was used.
+>
+> 3\. **Takeoff Detail.** One row per line, with the Item ID, sheet and
+> detail, how it was measured, the formula, waste, purchase quantity,
+> and confidence (High, Medium, or Low).
+>
+> 4\. **Quote Packages.** One block per trade or supplier, with blank
+> Unit Price and Extended Price columns.
+>
+> 5\. **Assumptions.**
+>
+> 6\. **RFIs and Clarifications.**
+>
+> 7\. **QA Checks.**
+>
+> 9\. Check the label on the workbook:
+
+- **READY FOR QUOTING** means every in-scope item has a quantity or an
+  open RFI, the QA checks have passed or are explained, and the
+  Assumptions sheet is complete.
+
+- **DRAFT, NOT READY FOR QUOTING** means something is blocking it. The
+  blockers are listed.
+
+> 10\. Have a qualified estimator spot-check the low-confidence lines
+> against the drawings. The workbook itself says the quantities are
+> AI-generated and must be checked.
+>
+> 11\. When revised sheets or addenda arrive, attach them in the takeoff
+> chat. The AI updates the affected lines, tags them with the new
+> revision, and lists what changed.
+
+##### Item IDs: keep them
+
+Every takeoff line has an **Item ID**. The same ID links Takeoff Detail
+to Quote Packages. Later, the Federal Purchasing prompt uses that ID to
+match what you bought against what you estimated.
+
+> 1\. Do not renumber or delete Item IDs.
+>
+> 2\. The Live Bid chat carries Item IDs into the estimate, quote
+> leveling, and bid-form reconciliation (estimating Steps 4–6; see
+> Section 6).
+>
+> 3\. Keep the **final takeoff workbook** with the bid file. You will
+> need it after award.
+
+##### Common mistakes and tips
+
+- **Raster scans.** Scanned sheets measure less reliably. Expect lower
+  confidence.
+
+- **“Not to scale”** **sheets.** The AI uses only written dimensions on
+  these, and says so.
+
+- **Expecting zeros.** Anything that can’t be measured shows **Unknown**
+  with an RFI. It is never 0.
+
+- **Spec-free takeoffs.** Without specs, materials come from drawing
+  notes and are marked **Not verified**.
+
+- **Takeoff RFIs.** Copy them into the Live Bid RFI log so one person
+  handles them through the official channel.
+
+#### Guide §6. Live Bid continued: quotes, pricing, review, and statuses
+
+Go back to the **same Live Bid chat**.
+
+##### Steps: bring the takeoff in
+
+> 1\. Attach the takeoff workbook.
+>
+> 2\. Send:
+
+- Here is the takeoff workbook for this bid, labeled \[READY FOR QUOTING
+  / DRAFT\]. Add any takeoff RFIs and DRAFT blockers to the open-items
+  list.
+
+##### Steps: quotes and pricing
+
+> 1\. **Send out the Quote Packages.** An authorized person releases
+> them to subcontractors and suppliers. The AI does not send them.
+>
+> 2\. **Level the quotes.** Attach each quote with its “as of” date. The
+> AI compares them side by side on scope, exclusions, freight, tax, lead
+> time, and expiry. It keeps the original quotes, shows each adjustment
+> separately, and flags gaps and overlaps.
+>
+> 3\. **Build the estimate.** The AI shows the formulas and sources for
+> labor, crews, wages, equipment, material, and subcontracts. It adds
+> overhead, escalation, bonds, insurance, contingency, and fee on
+> documented bases. It checks for anything missing or counted twice.
+>
+> 4\. **Reconcile to the bid form.** The internal estimate, the approved
+> selling price, each bid line, and the buyer’s evaluated total must
+> agree.
+>
+> 5\. **Handle changes.** For each new addendum or late quote, attach it
+> and ask the AI to update the affected quantities, prices, schedule,
+> and forms, and to flag any decisions that need fresh approval. Send
+> revised drawings to the takeoff chat first.
+
+##### Steps: review and release
+
+> 1\. **Second review.** Someone who did not prepare the work checks
+> quantities, extensions, production rates, quote coverage, schedule,
+> and the biggest cost and risk items. On a small team, name this
+> alternate in advance.
+>
+> 2\. **Human spot checks before release:**
+>
+> 1\. Check takeoff quantities against the drawings.
+>
+> 2\. Re-add the totals by hand.
+>
+> 3\. Confirm every addendum is acknowledged.
+>
+> 4\. Confirm the second review is done.
+>
+> 3\. **Final price approval** by your pricing approver.
+>
+> 4\. **Assemble the buyer’s package.** Forms, bonds, certifications,
+> acknowledgments, and signature pages.
+>
+> 5\. **Re-check the official posting** for any last-minute addenda.
+>
+> 6\. **An authorized official signs and submits.** Keep the exact
+> package you submitted and the receipt.
+
+##### What the AI returns
+
+- The buyer-facing package, in native forms where available.
+
+- The internal estimate and basis of estimate.
+
+- A compliance and evaluation cross-reference.
+
+- A short release decision record.
+
+- For each open item: an owner, what is needed, a deadline, and the
+  effect on the bid.
+
+- For a subcontract bid: a scope letter or quote to each prime, a
+  flowdown review, and a price-request record.
+
+- For a JV: the partner split of scope, price, and risk, and the signing
+  authority.
+
+##### Bid statuses
+
+| **Status**                          | **What it means**                                                                                                                                                           | **Who or what moves it here**          |
+|-------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------|
+| **HOLD**                            | A material item is unresolved.                                                                                                                                              | Any open material issue.               |
+| **READY FOR AUTHORIZED SUBMISSION** | The objective checks are done, and the required human approvals, including **final price approval**, are documented. The bid can be released, but it has **not** been sent. | People, with evidence.                 |
+| **SUBMITTED**                       | Receipt is evidenced, for example by a portal receipt or delivery acknowledgment.                                                                                           | Evidence of receipt, not just sending. |
+| **AWARDED**                         | You have an award notice, tabulation, or written notice.                                                                                                                    | A document.                            |
+| **NOT AWARDED**                     | You have a tabulation or written notice showing you did not win.                                                                                                            | A document.                            |
+| **WITHDRAWN**                       | The bid was withdrawn with documented authorization.                                                                                                                        | An authorized official.                |
+
+“READY” never means “submitted.” A bid with one material open item stays
+on HOLD.
+
+##### Post-bid closeout (Step 10)
+
+> 1\. Record the result with the bid tab or award notice. Ask for a
+> debrief if one is offered.
+>
+> 2\. Track protest, mistake-claim, and withdrawal deadlines. The AI
+> gives a day count only if it has checked it against the official
+> source. Otherwise it marks the deadline **Not verified**.
+>
+> 3\. Send any bid-validity extension requests to an authorized
+> approver. Keep bid security and quote validity aligned.
+>
+> 4\. Subcontract bids: send any post-bid price-cut request from a prime
+> to the pricing approver. Record the decision. Never make an
+> undisclosed scope cut.
+>
+> 5\. Feed the results and job actuals into your historical cost data.
+> Give each lesson learned an owner.
+>
+> 6\. **If AWARDED on federal or federally assisted work,** save the
+> final basis of estimate, the quote-leveling sheet, and the takeoff
+> workbook. Then go to Section 7.
+
+##### What a person must decide here
+
+- Which quote to use, and any make-or-buy choice.
+
+- The risk treatment, contingency, fee, and **final selling price**.
+
+- The second review.
+
+- Signatures, certifications, bid security, release, and submission.
+
+- Any contact with the buyer or subcontractors.
+
+##### Common mistakes and tips
+
+- **Calling it SUBMITTED before you have a receipt.** If receipt isn’t
+  confirmed, ask the AI who has to verify it under the solicitation’s
+  procedure.
+
+- **Missing prices left blank.** The AI never turns a missing price into
+  zero. Treat every “Unknown” in the price as a hole to fill.
+
+- **Leaking quotes.** Supplier pricing stays confidential. Never use one
+  supplier’s price to shop another where that is restricted.
+
+- **Changing the base bid for value engineering.** Keep the compliant
+  base bid. Label alternatives the way the buyer requires.
+
+#### Guide §7. Federal Purchasing: after award
+
+This prompt builds and maintains the buyout workbook for a **federal or
+federally assisted** contract. The workbook covers what to buy, from
+whom, which submittals are due, and which clauses go on each PO or
+subcontract. There is no post-award prompt in the suite for state,
+local, or private awards.
+
+##### What to attach
+
+- The Federal Purchasing prompt
+  (Federal_Contract_Purchasing_and_Submittal_Master_Prompt_final.txt).
+
+- The **takeoff workbook** from Section 5.
+
+- The **awarded basis of estimate and quote-leveling sheet** from
+  Section 6.
+
+- The contract, modifications, and incorporated documents: specs,
+  drawings, addenda, submittal register.
+
+- Existing subcontracts, POs, supplier quotes (each with an “as of”
+  date), and submittal returns.
+
+If a file is missing, attach what you have. The AI lists the rest.
+
+##### Steps: Initial Build
+
+> 1\. Complete the data-approval check (Section 2).
+>
+> 2\. Open **one chat per major procurement package**, for example
+> Division 26 electrical equipment.
+>
+> 3\. Fill in the brackets and send:
+
+- Use the attached prompt in Initial Build mode for \[project name and
+  location\], contract \[contract number\] with \[contracting agency\].
+  Funding is \[direct federal or federally assisted\]. Delivery method
+  is \[e.g., design-bid-build, design-build, IDIQ task order\]. This
+  chat covers \[procurement package, e.g., Division 26 electrical
+  equipment\]. Authorized officials for release decisions are \[names
+  and roles\]. Attached are the takeoff workbook, the awarded basis of
+  estimate, and the contract documents. List the documents and revisions
+  received, map takeoff Item IDs into the workbook, and give me one
+  prioritized list of missing inputs.
+
+> 4\. The AI builds the workbook **without** a full supplier search. It
+> fills in required suppliers and the quotes you already have.
+>
+> 5\. Download the workbook. It has eight sheets:
+>
+> 1\. **Purchasing.** One row per item, with a control block on top. It
+> shows the HOLD count, unpriced items, long-lead items, and buyout
+> versus estimate.
+>
+> 2\. **Vendors.** Your approved list and the **Search_Mode** dropdown
+> in cell B2.
+>
+> 3\. **Quotes.** Up to three supplier slots per item. This is the
+> buyout record, and it is confidential.
+>
+> 4\. **Submittals.** Each package and revision, with review dates and
+> action codes.
+>
+> 5\. **Flowdowns.** One row per clause per PO or subcontract.
+>
+> 6\. **Sources.** Every document, including the takeoff sheet register.
+>
+> 7\. **Exceptions.** Open issues, including the takeoff RFIs with their
+> original IDs.
+>
+> 8\. **Changes.** A history of every meaningful edit.
+
+##### How the earlier work carries over
+
+- **Takeoff quantities are used as delivered.** That includes waste and
+  rounding. The AI does not re-measure unless a revision has replaced a
+  sheet.
+
+- **Takeoff Item IDs become the purchasing Item IDs.** New items get the
+  same ID with a **-PUR** suffix added.
+
+- **The leveling sheet stays the bid record. The Quotes sheet becomes
+  the buyout record.** The AI reports the difference by Item ID and work
+  package, and flags large differences for your pricing approver.
+
+##### Steps: review and edit the workbook
+
+> 1\. On **Vendors**, mark each supplier **Use** or **Do not use**. A
+> blank does not mean permission.
+>
+> 2\. Set **Search_Mode** in Vendors!B2:
+
+- **Prioritize Vendors list then any US vendor** (the default);
+
+- **Vendors list only**;
+
+- **Any US vendor**.
+
+> 3\. Review the quantities, source restrictions, and flowdowns.
+>
+> 4\. Lock anything you want kept. Use **Keep** or **Exclude** on an
+> item, or **Keep this quote** on a quote slot.
+
+##### Steps: Update and Source
+
+> 1\. Re-upload the edited workbook in the same chat.
+>
+> 2\. Send:
+
+- Use the attached prompt in Update and Source mode with the attached
+  workbook. Preserve my edits, research up to three eligible suppliers
+  per open item under the selected Search_Mode, and update buyout versus
+  estimate variance. List HOLD items and decisions needing an authorized
+  official.
+
+> 3\. The AI keeps your edits and researches up to three separate
+> suppliers per item. Several branches of one company count as one
+> supplier. It ranks the offers and drafts RFQs from public information.
+>
+> 4\. Each price shows its **evidence type**:
+
+- formal quotation;
+
+- published price;
+
+- budgetary estimate;
+
+- historical or expired quote;
+
+- “Not verified – price unavailable, RFQ required”;
+
+- no eligible supplier found.
+
+<!-- -->
+
+- **A published price is not a quotation.**
+
+> 5\. An authorized person sends the RFQs.
+>
+> 6\. Attach the quotes, submittal returns, and approvals as they
+> arrive, and ask for updates.
+>
+> 7\. Repeat steps 1 to 6 until every item is ready.
+>
+> 8\. For a long chat, send **“Produce a checkpoint summary,”** download
+> the workbook, then start a new chat with the prompt, the workbook, and
+> the summary in Update and Source mode.
+
+##### Contract checks the AI screens for
+
+The AI screens for each of these only when the contract triggers it, and
+records the clause and why it applies:
+
+- **Domestic content.** Buy American, BABA, or trade agreements (TAA). A
+  U.S. address does not prove where a product was made.
+
+- **Prohibited sources.** For example FAR Section 889 telecom equipment,
+  and specialty metals on defense work.
+
+- **Cybersecurity.** CUI and FCI safeguarding and the CMMC level for any
+  supplier who will receive that data.
+
+- **Labor.** Davis-Bacon wages and certified payroll for work done on
+  site.
+
+- **Small business.** Subcontracting plan goals and eSRS reporting.
+
+- **Payment.** Prompt payment, retainage, and Miller Act bond coverage.
+
+##### Purchasing and submittal statuses
+
+These apply to each PO, subcontract, and submittal.
+
+| **Status**                       | **What it means**                                                                          |
+|----------------------------------|--------------------------------------------------------------------------------------------|
+| **HOLD**                         | A material item is unresolved.                                                             |
+| **READY FOR AUTHORIZED RELEASE** | The objective checks pass and the required human approvals are documented. Not yet issued. |
+| **RELEASED**                     | A PO or subcontract has been issued, and there is evidence of it.                          |
+| **SUBMITTED**                    | A submittal has been received by the reviewer, and there is evidence of it.                |
+| **CLOSED**                       | Completion is documented.                                                                  |
+| **WITHDRAWN**                    | Cancellation was authorized.                                                               |
+| **Conditional**                  | A label on a recommendation when evidence is missing. The AI names what is still needed.   |
+
+The Submittals sheet also has a filter status:
+
+- Not started
+
+- In preparation
+
+- SUBMITTED
+
+- Under review
+
+- Returned with conditions
+
+- Resubmission required
+
+- Approved as documented
+
+- Rejected
+
+- CLOSED
+
+The original reviewer action codes are kept as well. “Approved as noted”
+does not clear every condition automatically.
+
+##### Before release: human checks
+
+> 1\. Check the quantities against the takeoff.
+>
+> 2\. Check that each linked submittal is approved, at the current
+> revision, and for the exact item and configuration.
+>
+> 3\. Review every flowdown marked Not verified.
+>
+> 4\. Confirm the supplier’s registration and exclusion status on
+> SAM.gov.
+>
+> 5\. An authorized official signs and releases the PO or subcontract.
+
+##### What a person must decide here
+
+- Supplier approvals (Use or Do not use) and the Search_Mode.
+
+- Whether CUI or export-controlled part details may be searched on the
+  web. The **contracts lead** confirms whether they are public.
+
+- Domestic-content, origin, and small-business certifications.
+
+- Early release before a submittal is approved, and who approves it.
+
+- Signing and releasing POs and subcontracts, submitting to the
+  Government, and accepting any approval.
+
+A chat instruction is not approval unless it names the approving
+official and the evidence.
+
+##### Common mistakes and tips
+
+- **Using it for non-federal work.** It is built for federal and
+  federally assisted contracts.
+
+- **Treating an uploaded submittal as approved.** A submittal is
+  approved only when the reviewer’s action says so.
+
+- **Assuming a government job is tax-exempt.** It isn’t automatically.
+
+- **Leaving Use blank.** The AI won’t research that vendor.
+
+- **Expecting new suppliers on your list.** They appear in Quotes as
+  “Outside list – approval not established.” You add them to Vendors
+  yourself.
+
+- **Editing by row number.** Edit by Item ID. The AI reads headers and
+  IDs, not row positions.
+
+- **A workbook edit is not a contract change.** If your edit conflicts
+  with the contract, the AI keeps both, logs an exception, and sets the
+  item to HOLD.
+
+#### Guide §8. Quick reference: human-only decisions
+
+| **Stage**         | **People must**                                                                                                                 |
+|-------------------|---------------------------------------------------------------------------------------------------------------------------------|
+| Setup             | Set approval thresholds. Assign the roles and the second reviewer.                                                              |
+| Before any upload | Get IT/security or contracts lead approval for the tool and data. Keep classified material out.                                 |
+| Live Bid intake   | Decide bid/no-bid. Make legal interpretations. Make ethics calls.                                                               |
+| Takeoff           | Have an estimator spot-check low-confidence lines. Answer RFIs through the official channel.                                    |
+| Pricing           | Select quotes. Decide risk, contingency, fee, and final price.                                                                  |
+| Release           | Do the second review, the spot checks, the signatures, bid security, and submission. Confirm receipt.                           |
+| Post-bid          | Approve extensions, respond to price-cut requests, decide on any protest.                                                       |
+| Purchasing        | Approve vendors, make certifications, approve early release, release POs and subcontracts, send RFQs, submit to the Government. |
+
+#### Guide §9. Glossary
+
+**Addendum (plural: addenda).** An official change to the bid documents
+issued before bids are due. Each addendum must be acknowledged and
+priced.
+
+**Approved as documented.** A Federal Purchasing submittal filter
+status. The reviewer’s action approves the submittal as recorded.
+
+**AWARDED.** A Live Bid status. Used only on an award notice,
+tabulation, or written notice.
+
+**Basis of estimate.** The record of how each price was built: sources,
+formulas, and assumptions.
+
+**Bid/no-bid.** The early decision whether to pursue an opportunity,
+hold, or decline.
+
+**BABA (Build America, Buy America).** Domestic-content rules for
+projects funded by federal financial assistance (grants and similar).
+
+**Buy American.** Domestic-content rules for direct federal purchases.
+
+**Buyout.** Buying the materials and subcontracts after award. The
+Quotes sheet is the buyout record.
+
+**Checkpoint summary.** A short status the AI produces on request so you
+can continue in a new chat. Send “Produce a checkpoint summary.”
+
+**CLIN (contract line item number).** A numbered price line in a federal
+contract.
+
+**CLOSED.** A Federal Purchasing status. Completion is documented.
+
+**CMMC (Cybersecurity Maturity Model Certification).** A Department of
+Defense cybersecurity requirement for contractors and suppliers who
+handle FCI or CUI.
+
+**Conditional.** A Federal Purchasing label for a recommendation that
+still lacks evidence.
+
+**CUI (Controlled Unclassified Information).** Sensitive government
+information that must be protected even though it is not classified.
+Upload it only to approved tools.
+
+**Data-approval check.** Confirmation from IT/security or the contracts
+lead that the AI tool may receive the project’s information.
+
+**Davis-Bacon.** The federal law requiring prevailing wages on covered
+construction. The rates come from wage determinations on SAM.gov.
+
+**DFARS (Defense Federal Acquisition Regulation Supplement).**
+Defense-specific rules added to the FAR.
+
+**DRAFT, NOT READY FOR QUOTING.** A Takeoff label. Something blocks
+quoting, and the blockers are listed.
+
+**Evidence type.** How a price is supported: formal quotation, published
+price, budgetary estimate, historical or expired quote, price
+unavailable, or no supplier found.
+
+**Exceptions.** The Federal Purchasing sheet of open issues, each with
+an owner and a priority.
+
+**FAR (Federal Acquisition Regulation).** The main rulebook for federal
+purchasing. It is on Acquisition.gov.
+
+**FCI (Federal Contract Information).** Non-public information provided
+by or generated for the government under a contract.
+
+**Flowdown.** A prime-contract clause that must be passed down to
+subcontractors or suppliers in their PO or subcontract.
+
+**GMP (guaranteed maximum price).** A pricing method where the
+contractor is paid cost plus fee up to a capped total.
+
+**HOLD.** A status in both the Live Bid and Federal Purchasing prompts.
+A material item is unresolved.
+
+**IDIQ (indefinite-delivery/indefinite-quantity).** A master contract
+under which the government issues individual task orders.
+
+**Initial Build.** The default Federal Purchasing mode. It creates the
+workbook without a full supplier search.
+
+**Item ID.** A permanent ID for each takeoff line. It carries into
+purchasing (with a -PUR suffix for new items) and links quantities,
+quotes, and submittals.
+
+**JV (joint venture).** Two or more firms bidding together as one
+entity.
+
+**Live Bid.** The Estimating mode for one specific opportunity.
+
+**Material.** As a status test: an item that affects responsiveness,
+eligibility, a certification, bid security, legal or ethical compliance,
+or price or schedule beyond your company threshold. Federal Purchasing
+uses contract compliance in place of responsiveness and bid security.
+“Material cost” means purchased goods, which is a different meaning.
+
+**Miller Act.** The federal law requiring payment and performance bonds
+on federal construction. It protects suppliers’ payment rights.
+
+**NOT AWARDED.** A Live Bid status. Used only on a tabulation or written
+notice.
+
+**Not verified.** A marker for any claim, requirement, or price that has
+not been confirmed against a source.
+
+**OCIP/CCIP (owner- or contractor-controlled insurance program).** One
+insurance program covering everyone on the site. Do not price enrolled
+coverage a second time in your rates or quotes.
+
+**PO (purchase order).** The contract document used to buy materials
+from a supplier.
+
+**Quote-leveling sheet.** A side-by-side comparison of trade quotes,
+adjusted to the same scope. It is the bid record.
+
+**Quote Packages.** The Takeoff sheet that groups items by trade or
+supplier, with blank price columns to send out for pricing.
+
+**READY FOR AUTHORIZED RELEASE.** A Federal Purchasing status. The
+checks pass and approvals are documented. Not yet issued.
+
+**READY FOR AUTHORIZED SUBMISSION.** A Live Bid status. The checks are
+done and approvals, including final price approval, are documented. Not
+yet sent.
+
+**READY FOR QUOTING.** A Takeoff label. Every in-scope item has a
+quantity or an open RFI, the QA checks pass, and the assumptions are
+complete.
+
+**RELEASED.** A Federal Purchasing status. A PO or subcontract has been
+issued, with evidence.
+
+**RFI (request for information).** A formal question to resolve a
+conflict or gap in the documents.
+
+**RFP (request for proposals).** A solicitation where proposals are
+evaluated, often on more than price.
+
+**RFQ (request for quotations).** A request for prices. It can come from
+a buyer to you, or go from you to suppliers. Read what each one actually
+asks for.
+
+**SAM.gov.** The federal website for wage determinations, contractor
+registration, and exclusions.
+
+**Search_Mode.** The Federal Purchasing dropdown in Vendors!B2 that
+controls which suppliers the AI may research.
+
+**Solicitation.** The buyer’s request for bids or proposals, with its
+instructions, forms, and terms.
+
+**SUBMITTED.** In Live Bid: receipt of the bid is evidenced. In Federal
+Purchasing: receipt of a submittal is evidenced.
+
+**Submittal.** Product data, shop drawings, or samples sent for review
+before ordering, fabricating, or installing.
+
+**TAA (Trade Agreements Act).** Rules that can allow products from
+certain countries in place of domestic products under Buy American.
+
+**Takeoff.** Measuring and counting quantities from drawings.
+
+**Unknown.** A marker for missing information. It is never treated as
+zero.
+
+**Update and Source.** The Federal Purchasing mode that keeps your edits
+and researches up to three suppliers per item.
+
+**WITHDRAWN.** A bid or PO/subcontract withdrawn or cancelled with
+documented authorization.
+
+**Workflow Design.** The default Estimating mode. It builds your
+company’s reusable process and templates.
+
+## Appendix D. Workflow Design content for the build
+
+*Basis: Source documents. Products 2 and 4 of the Workflow Design
+outputs (Appendix A2, A3 and A5), reproduced with the example companies'
+names, business units, locations and markets removed. Appendix A lists
+the source files. Product 1 (A1) is a drawing of the same flow, and
+Product 3 (A4) is reproduced as 7.4b and 7.4c. Where this appendix and
+the body of this design differ, the body governs.*
+
+### D1 Contract-routing table (A2, Product 2 §A)
+
+| **Question**                                    | **What must be established**                                                                                                                                                                      | **Effect on estimate and bid**                                                                                                                                                                                                                                                                                                                                                                                                                       |
+|-------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Q1. Who is buying, whose money and rules apply? | Agency or prime; funding source; FAR/DFARS clauses and prime flowdowns; CUI/FCI involved; set-aside type and NAICS size standard; whether a subcontracting plan or limits on subcontracting apply | Sets the bid type (Commercial, State and local, Federal or Defense; Defense when the buyer or the prime's customer is a defense agency or DFARS clauses apply), confirmed by the Contracts Lead; sets legal screens: FAR/DFARS, wage decision, Buy American vs BABA, CMMC flowdown; whether the bid goes on the CUI path in BidSuite; set-aside eligibility (gate G-17), limits on subcontracting (gate G-18), CMMC level type and the FASCSA screen |
+| Q2. How will the buyer select?                  | Which phase asks for price; what makes the offer responsive; exactly how the evaluated price is calculated                                                                                        | Sets deliverables per phase and the evaluated-price rule used in bid-form reconciliation                                                                                                                                                                                                                                                                                                                                                             |
+| Q3. How is the job delivered and ordered?       | Who awards and carries cost risk; master vs order terms; ceilings; pricing book or coefficients (JOC)                                                                                             | Design maturity and allowances on design-build/GMP; only supported order quantities; book edition checked on JOC                                                                                                                                                                                                                                                                                                                                     |
+| Q4. How is the company paid?                    | Whether the payment type is permitted (cost-plus-percentage-of-cost is flagged); unusual terms to Contracts Lead                                                                                  | Selects the pricing branch below                                                                                                                                                                                                                                                                                                                                                                                                                     |
+
+### D2 Pricing branches (A2, Product 2 §B)
+
+| **Payment type**          | **Required inputs**                                                                        | **Calculation**                                                           | **Risk and disclosure**                                                                                                                                    | **Bid output**                                                                              |
+|---------------------------|--------------------------------------------------------------------------------------------|---------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------|
+| Lump sum / FFP            | Full scope; escalation owner                                                               | Sum of costs + indirects + markups on documented bases                    | The company carries quantity and escalation risk unless an EPA clause applies                                                                              | SF 1442 price; AIA bid form or owner form (commercial); quote letter (service quotes, 7.11) |
+| Unit price                | Owner quantities; offered unit rates                                                       | Owner quantity × unit rate per line; internal takeoff kept for comparison | Quantity variance logged as risk                                                                                                                           | Extended price per bid item or CLIN                                                         |
+| GMP                       | Cost of work, general conditions, fee, allowances, contingency and its owner, design basis | Cost of work + GC + fee + allowances + contingency                        | Contingency ownership and design basis disclosed as the owner requires                                                                                     | GMP breakdown                                                                               |
+| T&M / labor-hour          | Loaded labor rates; material handling; ceilings                                            | Rate × estimated hours; materials at cost + handling                      | Ceilings enforced                                                                                                                                          | Rate schedule                                                                               |
+| FP with EPA               | Base price; index and formula from the contract                                            | Base price; formula stored, not applied at bid                            | Formula Not verified until read from the contract                                                                                                          | Base price                                                                                  |
+| JOC                       | Unit-price book edition; coefficients; non-prepriced rules                                 | Book price × quantity × coefficient                                       | Book edition verified before use                                                                                                                           | Coefficients; task proposals                                                                |
+| Cost-plus-fee / incentive | Reimbursable categories; fee basis; target and share ratio                                 | Reimbursable estimate + fee; incentive formula stored                     | Cost-plus-percentage-of-cost flagged to Contracts Lead; cost-proposal checks for CAS, the accounting system and certified cost or pricing data (gate G-16) | Estimated cost and fee                                                                      |
+
+### D3 Step-by-step operating table (A3, Product 2 §C)
+
+Seed data for the step engine (7.3): one StepDefinition per step. The
+accountable designation is the one the permission matrix in 11.6 names;
+the acceptance test is coded as one AcceptanceTest class per step.
+
+**Step 0 – Data-handling approval**
+
+| **Accountable designation** | Compliance Officer (11.6 permission matrix)                                                                                                                                                               |
+|-----------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| **AI task (BidSuite)**      | None (gate only)                                                                                                                                                                                          |
+| **Input**                   | Information categories on the files                                                                                                                                                                       |
+| **Output**                  | Data-approval record                                                                                                                                                                                      |
+| **Approval evidence**       | Approver name and date                                                                                                                                                                                    |
+| **Acceptance test**         | Record exists before any file reaches AI; CUI and export-controlled bids only through an AI connector marked CUI/ITAR compliant; where install settings and the bid's approval differ, the strictest wins |
+| **Action on failure**       | Block AI on the bid                                                                                                                                                                                       |
+
+**Step 1 – Intake and bid/no-bid**
+
+| **Accountable designation** | Bid Manager                                                                                                                                                                                 |
+|-----------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| **AI task (BidSuite)**      | Register documents; check eligibility, licenses, bonding, site visit; back-schedule calendar; draft reasons to bid, hold or decline; reminders at the lead time, 24 hours and 1 hour before |
+| **Input**                   | Solicitation set; capacity and bonding data                                                                                                                                                 |
+| **Output**                  | Document register, calendar, bid/no-bid record; JV or prime record; set-aside and size eligibility record (Contracts Lead, gate G-17)                                                       |
+| **Approval evidence**       | Recorded decision with name and date                                                                                                                                                        |
+| **Acceptance test**         | Every file registered with revision; calendar ends at the deadline with time zone                                                                                                           |
+| **Action on failure**       | HOLD; one prioritized missing-input list                                                                                                                                                    |
+
+**Step 2 – Read the solicitation**
+
+| **Accountable designation** | Bid Coordinator                                                                                                                                                               |
+|-----------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| **AI task (BidSuite)**      | Build the compliance matrix, one row per obligation, with source and revision; flag conflicts as RFIs; preliminary scope map from the specification sections and the bid form |
+| **Input**                   | Solicitation, forms, addenda                                                                                                                                                  |
+| **Output**                  | Compliance matrix (T1); RFI log (T8)                                                                                                                                          |
+| **Approval evidence**       | Coordinator sign-off                                                                                                                                                          |
+| **Acceptance test**         | Every row Applicable, Inapplicable with reason, or Not verified                                                                                                               |
+| **Action on failure**       | Row stays Not verified; RFI logged                                                                                                                                            |
+
+**Step 3 – Legal and contract checks**
+
+| **Accountable designation** | Contracts Lead; Quality Reviewer for aerospace quality flowdowns                                                                                                                                                                                                              |
+|-----------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| **AI task (BidSuite)**      | Screen FAR/DFARS, wage decision, bonds, insurance, domestic sourcing, CMMC and export flowdowns; mark Not verified with the section to check; thresholds for the bid's regulation baseline and award date; CMMC level type; contract-terms checklist; teaming and NDA records |
+| **Input**                   | Matrix; official sources; prime terms                                                                                                                                                                                                                                         |
+| **Output**                  | Determinations log                                                                                                                                                                                                                                                            |
+| **Approval evidence**       | Reviewer, authority, effective date                                                                                                                                                                                                                                           |
+| **Acceptance test**         | Nothing marked verified without a checked source                                                                                                                                                                                                                              |
+| **Action on failure**       | Escalate to counsel; HOLD if material                                                                                                                                                                                                                                         |
+
+**Step 4 – Scope and takeoff**
+
+| **Accountable designation** | Estimator                                                                                                                                                                                                                                                                                                |
+|-----------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| **AI task (BidSuite)**      | Map packages to bid items/CLINs, with the easy-to-miss items EM-10 to EM-15 on the scope map; one shared takeoff list, in program or Excel round trip; scope assignment (furnish, install, test and warranty may be split; the Bid Manager approves make-or-buy); reconcile owner vs internal quantities |
+| **Input**                   | Drawings; takeoff workbook; bid form                                                                                                                                                                                                                                                                     |
+| **Output**                  | Scope map; takeoff lines with Item IDs                                                                                                                                                                                                                                                                   |
+| **Approval evidence**       | Estimator sign-off                                                                                                                                                                                                                                                                                       |
+| **Acceptance test**         | Every bid item has scope lines; Item IDs unchanged; quantities from scanned drawings no higher than Medium confidence                                                                                                                                                                                    |
+| **Action on failure**       | Unknown quantity + RFI, never zero                                                                                                                                                                                                                                                                       |
+
+**Step 5 – Quotes and leveling**
+
+| **Accountable designation** | Estimator; purchasing staff help with suppliers                                                                                                                                                                                                                                                                                                   |
+|-----------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| **AI task (BidSuite)**      | Starts from the scope map or preliminary scope map; a ROM estimate for each subcontract, supplier or service-quote package before quotes arrive; build scope packages; track revisions sent; level quotes; flag gaps, overlaps and quotes outside the ROM range; a service quote for cleaning or testing work is taken as a supplier quote (7.11) |
+| **Input**                   | Scope packages; received quotes with as-of dates                                                                                                                                                                                                                                                                                                  |
+| **Output**                  | Quote-leveling sheet (T7)                                                                                                                                                                                                                                                                                                                         |
+| **Approval evidence**       | Selected quote and reason (required when it is outside the ROM range); plug numbers approved by the Pricing Approver                                                                                                                                                                                                                              |
+| **Acceptance test**         | Leveled lines keyed to Item IDs; originals preserved                                                                                                                                                                                                                                                                                              |
+| **Action on failure**       | Gap owner named; exposure carried; a plug only after the quote cutoff or with the Bid Manager's OK; a late quote does not replace an approved plug automatically                                                                                                                                                                                  |
+
+**Step 6 – Estimate and reconcile**
+
+| **Accountable designation** | Estimator                                                                                                                                                                                                                                             |
+|-----------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| **AI task (BidSuite)**      | Labor, crews, equipment, material, subcontract; durations and time-related costs; markups; reconcile to bid form; limitations-on-subcontracting share checked (gate G-18)                                                                             |
+| **Input**                   | T4, T5 and T7 (takeoff, estimate, quote leveling) with T6 markups; rates with as-of dates; wage decisions (several allowed for different parts of the work)                                                                                           |
+| **Output**                  | Estimate; basis of estimate; reconciliation (T10)                                                                                                                                                                                                     |
+| **Approval evidence**       | Estimator sign-off                                                                                                                                                                                                                                    |
+| **Acceptance test**         | Estimate = selling price = bid lines = evaluated total under buyer rules; only four kinds of difference may pass, each explained and approved (base vs evaluated total, evaluated total vs maximum value, buyer rounding, owner vs internal quantity) |
+| **Action on failure**       | HOLD; difference shown                                                                                                                                                                                                                                |
+
+**Step 7 – Challenge price and plan**
+
+| **Accountable designation** | Second Reviewer (named in advance, not the preparer); Pricing Approver                                                                                                                           |
+|-----------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| **AI task (BidSuite)**      | Independent quantity and extension checks; benchmark variances; sensitivity cases; runs once steps 2 to 6 are done; the comparison with cost history has no fixed tolerance, the reviewer judges |
+| **Input**                   | Estimate; cost history                                                                                                                                                                           |
+| **Output**                  | Review record; sensitivity results                                                                                                                                                               |
+| **Approval evidence**       | Reviewer and Pricing Approver names                                                                                                                                                              |
+| **Acceptance test**         | Reviewer is not the preparer; variances explained                                                                                                                                                |
+| **Action on failure**       | Return to steps 4–6                                                                                                                                                                              |
+
+**Step 8 – Buyer's package**
+
+| **Accountable designation** | Bid Coordinator                                                                                                                                                                                                                            |
+|-----------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| **AI task (BidSuite)**      | Fill forms (SF 1442, SF 24, SF 30 acknowledgments, SF 1449, AIA data); map evaluation factors; scope letter for subcontract bids; extra forms the solicitation lists are kept; price items flagged on the package index                    |
+| **Input**                   | Approved price; forms                                                                                                                                                                                                                      |
+| **Output**                  | Package index (T11); filled forms                                                                                                                                                                                                          |
+| **Approval evidence**       | Package checklist sign-off                                                                                                                                                                                                                 |
+| **Acceptance test**         | Every required item in the index present; release checklist (T12, 21 checks) run; a check that does not apply to the bid type, or a bid guarantee the solicitation does not require, is N/A only with a reason the Contracts Lead confirms |
+| **Action on failure**       | HOLD                                                                                                                                                                                                                                       |
+
+**Step 9 – Release and receipt**
+
+| **Accountable designation** | Authorized Official                                                                                                                                                                                                                                                   |
+|-----------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| **AI task (BidSuite)**      | Log addenda and late quotes; mark affected approvals; recheck posting; check bid bond against final offer; inside the late-change window (72 hours unless the company sets another) the Bid Manager decides: rework and re-approve, ask for an extension, or withdraw |
+| **Input**                   | Addenda; final package                                                                                                                                                                                                                                                |
+| **Output**                  | Release decision record; receipt evidence                                                                                                                                                                                                                             |
+| **Approval evidence**       | Signatures; bid security; portal receipt                                                                                                                                                                                                                              |
+| **Acceptance test**         | SUBMITTED only with receipt evidence                                                                                                                                                                                                                                  |
+| **Action on failure**       | Name who verifies receipt under the solicitation                                                                                                                                                                                                                      |
+
+**Step 10 – Closeout and lessons**
+
+| **Accountable designation** | Bid Manager                                                                                                                                                                                               |
+|-----------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| **AI task (BidSuite)**      | Record result; deadlines Not verified unless checked; import actual job costs; feed cost history (bid estimates too); keep records 25 years from final payment, or from archive when there is no contract |
+| **Input**                   | Bid tab; award notice                                                                                                                                                                                     |
+| **Output**                  | Result record; lessons log                                                                                                                                                                                |
+| **Approval evidence**       | Result document                                                                                                                                                                                           |
+| **Acceptance test**         | AWARDED or NOT AWARDED only on a document; a company not short-listed in a qualifications-only round is NOT AWARDED (an outcome, not a new status)                                                        |
+| **Action on failure**       | Status stays SUBMITTED                                                                                                                                                                                    |
+
+### D4 Parallel work, gates and reopening (A3, Product 2)
+
+- **Parallel:** steps 2, 3 and 4 start together after the bid decision;
+  quotes (5) start once takeoff has produced a scope map, or earlier
+  from the preliminary scope map built at step 2; then 4 and 5 run
+  alongside 2 and 3. The estimate (6) may be drafted early but accepted
+  only after steps 2 to 5.
+
+- **Must finish before price approval:** steps 2 to 6 and the second
+  review (step 7, part 1); then the Pricing Approver approves (step 7,
+  part 2).
+
+- **Reopens completed reviews:** an addendum or SF 30 amendment reopens
+  steps 2, 3, 4, 5 and 6; a revised drawing or a late quote reopens
+  steps 2, 4, 5 and 6; a wage-decision modification reopens steps 3 and
+  6, plus step 2 for the affected compliance rows; any change to the
+  approved price reopens steps 6 and 7. Each clears the approvals of the
+  steps it reopens.
+
+- **Late changes:** inside the late-change window (72 hours before the
+  deadline unless the company sets another), the Bid Manager chooses to
+  rework and re-approve, ask the buyer for an extension, or no-bid or
+  withdraw; the second review then covers only the reopened rows.
+
+Roles to confirm: each company names its Bid Coordinator, Contracts
+Lead, Ethics Reviewer, Quality Reviewer and, for each bid, a Second
+Reviewer who is not the preparer (4A). Dollar approval thresholds come
+from the company threshold table (4D.4 D); the Bid Manager may change
+them for one bid, with a reason, but never below the company's own.
+
+### D5 Workflow tests WT-1 to WT-3 (A5, Product 4)
+
+Fixture specifications for the end-to-end tests AT-E1 to AT-E3 (block
+B48). They use no invented figures, quantities, evaluation results or
+approvals; the test fixtures add SAMPLE values only.
+
+| **Test**                                                  | **What changes in pricing**                                                                                                           | **Submitted now**                                                                                  | **What holds release**                                                                                                                    |
+|-----------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------|
+| WT-1 Federal sealed unit-price bid, amended wage decision | Unit rates on labor lines re-priced to the modified wage decision; extensions use owner quantities                                    | SF 1442 with unit-price schedule, SF 24 bid bond, every SF 30 acknowledged                         | Wage modification not confirmed or not applied; amendment unacknowledged; bid guarantee below the amount the solicitation's rule requires |
+| WT-2 Two-phase defense design-build                       | Phase 1: none. Phase 2: design-build price with design fees, delegated design, allowances                                             | Phase 1: qualifications and technical approach only. Phase 2: separate technical and price volumes | CUI handling not approved; DFARS and CMMC requirements Not verified; Phase 2 price not reconciled; a Phase 1 claim without evidence       |
+| WT-3 Commercial GMP, incomplete design                    | GMP built from cost of work, general conditions, fee, allowances and contingency; each undesigned item gets an allowance or exclusion | GMP breakdown with qualifications and assumptions, in the owner's required form                    | Undesigned scope with no owner or pricing basis; contingency ownership unstated; owner agreement unreviewed                               |
+
+**WT-1 Federal sealed unit-price bid with an amended wage decision**
+
+<table>
+<colgroup>
+<col style="width: 25%" />
+<col style="width: 74%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th><strong>Scenario</strong></th>
+<th>A federal agency issues a sealed invitation for bids for mechanical
+work on a federal facility, priced as unit prices against the agency's
+bid quantities. After the bid documents are issued, the wage
+determination incorporated in the solicitation is modified, and an SF 30
+amendment is posted. No dollar figures, quantities or approvals are
+assumed.</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Routing (A2)</strong></td>
+<td><p>Q1: direct federal, federal construction rules and wage
+determination apply.</p>
+<p>Q2: sealed bid; responsiveness and the evaluated total are set by the
+bid schedule.</p>
+<p>Q3: design-bid-build, stand-alone award.</p>
+<p>Q4: unit price; extend owner quantities at offered unit
+rates.</p></td>
+</tr>
+<tr class="even">
+<td><strong>What changes in pricing</strong></td>
+<td><p>Every estimate line using an affected wage classification is
+re-priced from the modified wage decision: identifier, modification
+number, locality, construction type and classification all recorded on
+T5.</p>
+<p>Labor cost flows through to the affected unit rates on the bid-form
+reconciliation (T10); extensions still use the owner's quantities, never
+the internal takeoff.</p>
+<p>Whether the modification governs this bid depends on its publication
+timing relative to bid opening: Not verified; check the FAR
+wage-determination rules (FAR 22.404-6 as numbered before the FAR
+overhaul) on Acquisition.gov and the posted SF 30.</p></td>
+</tr>
+<tr class="odd">
+<td><strong>What gets submitted now</strong></td>
+<td><p>SF 1442 offer section with the unit-price schedule, as the
+solicitation requires.</p>
+<p>SF 24 bid bond (or other bid guarantee the solicitation allows) of at
+least the amount the solicitation's bid-guarantee rule requires for the
+final offer.</p>
+<p>Signed acknowledgment of every SF 30 amendment, including the
+wage-decision amendment.</p>
+<p>Representations and certifications current in SAM.gov.</p>
+<p>Where the solicitation includes them: the size and socioeconomic
+representations for its NAICS code, a subcontracting plan, and the
+FASCSA representation.</p></td>
+</tr>
+<tr class="even">
+<td><strong>Who decides</strong></td>
+<td><p>Estimator re-prices the affected lines.</p>
+<p>Contracts Lead confirms which wage modification governs and records
+the authority and date.</p>
+<p>Pricing Approver re-approves the changed price.</p>
+<p>Authorized Official signs the SF 1442 and authorizes
+release.</p></td>
+</tr>
+<tr class="odd">
+<td><strong>What would hold release</strong></td>
+<td><p>The governing wage modification is not confirmed on SAM.gov or
+not applied to every affected line.</p>
+<p>Any SF 30 amendment is unacknowledged.</p>
+<p>Bid guarantee below the amount the solicitation's rule requires for
+the final offer, or in a form it does not allow.</p>
+<p>Bid-form reconciliation shows a difference between estimate, approved
+price, bid lines and evaluated total.</p>
+<p>Release checks 19 to 21 (set-aside eligibility, subcontracting plan,
+FASCSA) failing where the solicitation includes those
+provisions.</p></td>
+</tr>
+<tr class="even">
+<td><strong>How BidSuite handles it</strong></td>
+<td><p>Uploading the SF 30 creates an addendum record. As a
+wage-decision change it reopens steps 3 and 6, plus step 2 for the
+affected compliance rows, and clears the Pricing Approver's approval (A3
+reopen rules); if the amendment also changes drawings or scope, the
+addendum rule applies (steps 2, 3, 4, 5 and 6). Inside the late-change
+window (72 hours before the deadline unless the company sets another)
+the Bid Manager first decides whether to rework and re-approve, ask for
+an extension, or withdraw.</p>
+<p>Lines tied to the old wage decision are flagged; status stays HOLD
+until the Contracts Lead's determination and the re-approval are
+recorded.</p>
+<p>Acceptance tests: AT-E1, AT-F1, AT-F2; AT-E13 when the amendment
+arrives inside the late-change window.</p></td>
+</tr>
+</tbody>
+</table>
+
+**WT-2 Two-phase defense design-build competition**
+
+<table>
+<colgroup>
+<col style="width: 25%" />
+<col style="width: 74%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th><strong>Scenario</strong></th>
+<th>A defense agency runs a two-phase design-build competition for a
+facility project with process or mechanical systems. Phase 1 asks for
+qualifications and technical approach only; a short list of offerors is
+invited to Phase 2 for technical and price proposals. The solicitation
+contains DFARS clauses and documents marked CUI. No figures, evaluation
+results or approvals are assumed.</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Routing (A2)</strong></td>
+<td><p>Q1: direct federal defense; DFARS and agency supplements
+apply.</p>
+<p>Q2: two-phase design-build; price only in Phase 2.</p>
+<p>Q3: design-build; design maturity and delegated design must be
+identified.</p>
+<p>Q4: typically firm-fixed price for the design-build award; confirm
+from the solicitation.</p></td>
+</tr>
+<tr class="even">
+<td><strong>What changes in pricing</strong></td>
+<td><p>Phase 1: no price is prepared or submitted.</p>
+<p>Phase 2: price includes design fees, delegated design, design
+allowances, design contingency and who owns each unresolved scope
+item.</p>
+<p>If the scope includes oxygen or precision cleaning, pressure testing
+or relief valve work, it is priced as a service quote (7.11) and entered
+as a supplier quote (T7), and checked against the package's ROM
+estimate.</p>
+<p>Cybersecurity, CUI handling, installation access and export-control
+costs are priced where the solicitation requires them.</p></td>
+</tr>
+<tr class="odd">
+<td><strong>What gets submitted now</strong></td>
+<td><p>Phase 1: qualifications, past performance and technical approach,
+each mapped to an evaluation factor with evidence; no price.</p>
+<p>Phase 2 (only if short-listed): technical volume and price volume
+kept separate, with the forms, acknowledgments and representations the
+solicitation lists.</p>
+<p>Quotes are gathered during Phase 1 only with the Bid Manager's
+OK.</p></td>
+</tr>
+<tr class="even">
+<td><strong>Who decides</strong></td>
+<td><p>Bid Manager decides whether to pursue Phase 1 and, if
+short-listed, Phase 2. A company not short-listed is recorded as NOT
+AWARDED; moving to Phase 2 copies draft work, never approvals.</p>
+<p>The Compliance Officer confirms the CUI documents are handled only on
+an Enclave-profile install (1A, 11.1) and that any AI use goes only
+through an AI connector marked CUI/ITAR compliant.</p>
+<p>Contracts Lead screens DFARS clauses, the CMMC level type the
+solicitation requires (with the NIST SP 800-171 assessment), export
+control, the FASCSA provision and flowdowns; each marked Not verified
+until checked against the solicitation and official sources.</p>
+<p>Pricing Approver and Authorized Official for Phase 2 price and
+release.</p></td>
+</tr>
+<tr class="odd">
+<td><strong>What would hold release</strong></td>
+<td><p>Phase 1: a past-performance or capability claim without
+supporting evidence; CUI handling not approved (release check 14).</p>
+<p>Phase 2: price volume not reconciled to the estimate; design
+assumptions or allowances without an owner; DFARS or CMMC requirements
+still Not verified; technical and price volumes not separated as
+required; set-aside eligibility, subcontracting plan or FASCSA checks
+failing (release checks 19 to 21).</p></td>
+</tr>
+<tr class="even">
+<td><strong>How BidSuite handles it</strong></td>
+<td><p>The bid is tagged CUI at bid start; with no AI connector marked
+CUI/ITAR compliant, AI tasks stay off and the work is done by hand.</p>
+<p>Phase 1 and Phase 2 are separate bid versions; the Phase 1 package
+index contains no price item (the price-item flag on T11). A
+qualifications-only round is an outcome of the bid, not a new
+status.</p>
+<p>Acceptance test: AT-E2.</p></td>
+</tr>
+</tbody>
+</table>
+
+**WT-3 Commercial GMP proposal with incomplete design**
+
+<table>
+<colgroup>
+<col style="width: 25%" />
+<col style="width: 74%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th><strong>Scenario</strong></th>
+<th>A commercial or industrial owner (for example a semiconductor or
+clean-room facility) asks for a guaranteed maximum price on mechanical
+and process-piping work while the design is still incomplete. No
+figures, design percentages or approvals are assumed.</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Routing (A2)</strong></td>
+<td><p>Q1: privately funded commercial; owner's agreement and state law
+(the state's lien and notice rules) apply, Not verified until
+reviewed.</p>
+<p>Q2: negotiated proposal.</p>
+<p>Q3: GMP delivery with incomplete design.</p>
+<p>Q4: GMP.</p></td>
+</tr>
+<tr class="even">
+<td><strong>What changes in pricing</strong></td>
+<td><p>GMP = cost of the work + general conditions + fee + allowances +
+contingency, each shown separately.</p>
+<p>Every undesigned or unresolved scope item gets either an allowance
+with a stated basis or a written exclusion, and a named owner.</p>
+<p>Contingency ownership (the company's or the owner's) and the design
+basis (drawing set and revision) are stated.</p>
+<p>High-purity or process piping that needs precision cleaning or
+passivation can be priced as a service quote (7.11) and carried as a
+supplier quote, and checked against the package's ROM estimate.</p>
+<p>Escalation exposure is assigned, since design completion and buyout
+may lag the GMP date.</p></td>
+</tr>
+<tr class="odd">
+<td><strong>What gets submitted now</strong></td>
+<td><p>GMP breakdown in the owner's required format.</p>
+<p>Qualifications, assumptions, allowances and exclusions list.</p>
+<p>Schedule and design basis as the owner's instructions
+require.</p></td>
+</tr>
+<tr class="even">
+<td><strong>Who decides</strong></td>
+<td><p>Estimator builds the GMP and allowances.</p>
+<p>Pricing Approver sets fee and approves contingency.</p>
+<p>Contracts Lead reviews the owner agreement: payment, retainage, lien
+and notice rules, indemnity, damages, design responsibility.</p>
+<p>Contracts Lead confirms a written reason for each federal-only
+release check (6 to 9) marked N/A.</p>
+<p>Authorized Official signs.</p></td>
+</tr>
+<tr class="odd">
+<td><strong>What would hold release</strong></td>
+<td><p>Undesigned scope with no owner or pricing basis.</p>
+<p>Contingency ownership not stated.</p>
+<p>Owner-agreement terms not reviewed by the Contracts Lead.</p>
+<p>Allowance totals not reconciled to the GMP breakdown.</p></td>
+</tr>
+<tr class="even">
+<td><strong>How BidSuite handles it</strong></td>
+<td><p>The GMP pricing strategy requires each component before READY;
+any Unknown component keeps the bid on HOLD.</p>
+<p>An exclusion is allowed only where the owner's request permits it
+(release check 15).</p>
+<p>The risk log (T9) carries each undesigned item with owner and
+treatment.</p>
+<p>Acceptance test: AT-E3.</p></td>
+</tr>
+</tbody>
+</table>
+
+What these tests rely on that is still Unknown:
+
+- **Dollar approval thresholds:** needed to decide which price changes
+  are material and who must re-approve. Once set, the Bid Manager may
+  change them for one bid, with a reason, but never below the company's
+  own.
+
+- **Contracts Lead, Ethics Reviewer and Quality Reviewer:** not yet
+  named.
+
+- **Rule citations:** every regulation, clause number or deadline named
+  here is Not verified until checked against the solicitation and the
+  official source on the bid date.

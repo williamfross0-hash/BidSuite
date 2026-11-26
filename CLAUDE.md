@@ -1,6 +1,6 @@
 # BidSuite Web – standing instructions for the coding agent
 
-The specification is docs/design/SDD_v10.1.md (design v10.1, Generic Edition). Read only the sections each block prompt names.
+The specification is docs/design/SDD_v10.1.md (design v10.1, Generic Edition). Read only the sections each block prompt names. Its Appendix C holds the source prompts and user guide that every "Estimating §", "Takeoff §", "Purchasing §" and "Guide §" reference points to; Appendix D holds the step seed, routing and pricing tables and the workflow test fixtures.
 
 ### 1. Your role and the goal
 
@@ -36,7 +36,8 @@ BidSuite replaces three chat prompts (Estimating, Takeoff, Federal Purchasing) w
 | Excel / PDF | openpyxl 3.1.5; pypdfium2 5.x |
 | Dependencies | uv with a hashed `uv.lock` |
 | Release signing (decided 2026-11-25, design 4.5) | Sigstore cosign keyless signing in GitHub Actions with the workflow's GitHub OIDC identity; the installer verifies offline against the release workflow identity, the issuer https://token.actions.githubusercontent.com and a Sigstore trusted root file shipped with each release |
-| To select at build start (Not verified) | PDF.js viewer, Tesseract OCR, ClamAV scanning, Django MFA/OIDC add-ons |
+| AI response schemas | pydantic 2 line (current minor Not verified) |
+| To select at build start (Not verified) | PDF.js viewer, Tesseract OCR, ClamAV scanning, Django MFA/OIDC add-ons, a PDF writer for reports and letters, a PDF form-filling library (design 4.1) |
 
 **Runtime (design 4.4):**
 
@@ -76,8 +77,9 @@ Each module's first block writes its `contracts.py`: typed Protocols, dataclasse
 
 **Values and arithmetic (Section 5.1)**
 
-- Every quantity, price, date and duration is a `Tracked` value with a `Marker`: none, Unknown, Not verified, Not applicable, or Known zero. Build it exactly as the 5.1 dataclass defines it.
-- In the database, each tracked value is a column pair (value, marker, source, as-of), with a CHECK constraint that a NULL value must carry a marker.
+- Every quantity, price, rate, percentage and duration is a `Tracked` value, and every date that can be Unknown a `TrackedDate`, each with a `Marker`: none, Unknown, Not verified, Not applicable, or Known zero. Build them exactly as the 5.1 code defines them.
+- In the database, each tracked value has the columns `<name>`, `<name>_m` (marker), `<name>_source`, `<name>_asof` and `<name>_reason`, with a CHECK constraint enforcing the 5.1 value and marker rules.
+- Totals use `total()`, never Python's `sum()`. Calculations run in the 5.1 CALC context (halves rounded up); stored values round half-up to 4 places, and money on forms, letters, POs, reports and reconciliations rounds half-up to the cent at the line where the source rounds it (design 5.1).
 - **Unknown never becomes zero.** Any arithmetic with an Unknown operand gives Unknown. A total that includes an Unknown is shown as the known subtotal plus a count of unpriced items.
 - Not applicable and Known zero each require a reason. Not applicable adds nothing to a sum, and is an error when used as a factor.
 - Division by zero gives Unknown.
@@ -102,12 +104,13 @@ Each module's first block writes its `contracts.py`: typed Protocols, dataclasse
 - Fields tagged CUI or export-controlled are `SearchRestricted`, and the gateway refuses web-search tools for them.
 - One supplier's quote is never sent in a request about another supplier.
 - Provider libraries never retry by themselves; the only retry is the one schema retry in design 10.4.
+- Provider clients return the service's token usage with the text; when a service reports none, the pre-run estimate is counted (design 10.1, 10.5).
 - With no enabled connector (or none the bid's category allows), every AI action is disabled. Manual entry, calculations, QA and exports still work.
 - The Help assistant (CHAT-02) sends no bid data and is the only AI task that runs without a bid's data-approval record (design 10.6a).
 
 **Records and integrity**
 
-- Item IDs are permanent and never renumbered, enforced by a database trigger (6.2).
+- Item IDs are permanent and never renumbered, enforced by a database trigger (6.2). Every item reference is a `ForeignObject` on (bid, item_id) with the composite foreign key added by `RunSQL`, and a trigger refuses deleting an item (design 6.2).
 - Every write and download is logged. Superseded records are marked as superseded, never deleted.
 - Original supplier quotes are never edited. Adjustments are separate rows with a basis.
 - On Excel re-import, user edits are preserved (9.5). The estimate workbook round trip (7.9) is the only Excel import. Bid Raw Data (7.9a) is export-only.
@@ -161,4 +164,3 @@ Each module's first block writes its `contracts.py`: typed Protocols, dataclasse
 4. **Migrations**, if any.
 5. **BLOCKNOTES entry.**
 6. **Open questions** (`TODO(design)`), each quoting the design section.
-
