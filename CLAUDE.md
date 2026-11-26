@@ -103,6 +103,7 @@ Each module's first block writes its `contracts.py`: typed Protocols, dataclasse
 - One supplier's quote is never sent in a request about another supplier.
 - Provider libraries never retry by themselves; the only retry is the one schema retry in design 10.4.
 - With no enabled connector (or none the bid's category allows), every AI action is disabled. Manual entry, calculations, QA and exports still work.
+- The Help assistant (CHAT-02) sends no bid data and is the only AI task that runs without a bid's data-approval record (design 10.6a).
 
 **Records and integrity**
 
@@ -112,6 +113,8 @@ Each module's first block writes its `contracts.py`: typed Protocols, dataclasse
 - On Excel re-import, user edits are preserved (9.5). The estimate workbook round trip (7.9) is the only Excel import. Bid Raw Data (7.9a) is export-only.
 - Generated forms fill fields only. Signature, certification and bond-execution fields are always left blank.
 - Ethics guards (5.6): there is no feature that shares one supplier's price with another, competitor names in leveling notes are flagged, and possible-conflict items are routed to the Ethics Reviewer.
+- No message leaves BidSuite until a person presses Send. Every sent or scheduled supplier message is kept with its bid and is never edited or deleted. A supplier message never carries another supplier's price, quote number or name, and never attaches a CUI or export-controlled file (design 7.9c, 5.6).
+- Practice bids hold SAMPLE data only; they can never be submitted, released or used to send supplier messages, and they are left out of reports and cost history (design 11.2a).
 
 **Security (11.1, 4.5)**
 
