@@ -1,0 +1,11 @@
+# BidSuite proxy (design 4.4): HTTPS on 443, redirects 80, in front of web.
+# Caddy redirects HTTP to HTTPS by itself for a named site.
+# TODO(design): 4.4 names "security headers" and an "upload size limit" but gives
+#   neither the header list nor the limit; add them when the design settles them.
+# TODO(design): 4.4 keeps "Certificates" but does not say where production
+#   certificates come from (ACME, company CA or imported file). localhost uses
+#   Caddy's built-in local authority.
+
+{$BIDSUITE_HOSTNAME} {
+	reverse_proxy web:8000
+}

@@ -1,0 +1,35 @@
+# syntax=docker/dockerfile:1
+# BidSuite web and worker image (design 4.4): one image, two commands.
+# TODO(design): 4.3 "Keeping every dependency current" decides how images are pinned
+# (tag or digest); B02 uses version tags until that section is applied.
+FROM ghcr.io/astral-sh/uv:0.11.32 AS uv
+
+FROM python:3.14-slim-trixie
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy \
+    UV_PYTHON_DOWNLOADS=never \
+    UV_PROJECT_ENVIRONMENT=/opt/venv \
+    PATH="/opt/venv/bin:$PATH" \
+    DJANGO_SETTINGS_MODULE=app.config.settings.prod
+
+WORKDIR /srv/app
+
+# Dependencies come only from the hashed uv.lock. The optional build secret
+# "extra_ca" is for networks that re-sign TLS; it is never written into the image.
+COPY pyproject.toml uv.lock ./
+RUN --mount=from=uv,source=/uv,target=/bin/uv \
+    --mount=type=secret,id=extra_ca,required=false \
+    if [ -s /run/secrets/extra_ca ]; then export SSL_CERT_FILE=/run/secrets/extra_ca; fi; \
+    uv sync --locked --no-dev --no-install-project
+
+COPY manage.py ./
+COPY app ./app
+
+RUN useradd --system --uid 10001 --user-group --no-create-home --shell /usr/sbin/nologin bidsuite
+USER bidsuite
+
+EXPOSE 8000
+CMD ["gunicorn", "--bind", "0.0.0.0:8000", "app.config.wsgi:application"]

@@ -1,0 +1,128 @@
+# BidSuite runtime (design 4.4): five containers on one host.
+# Run from the repository: docker compose -f deploy/compose.yaml up -d --wait
+# Required environment (the installer writes these later, B04+):
+#   BIDSUITE_HOSTNAME     name the proxy serves, also Django's allowed host
+#   BIDSUITE_SECRETS_DIR  folder holding django_secret_key and postgres_password
+# TODO(design): 4.4 does not say where secret files live on the host; the installer
+#   block decides. TODO(design): image tags vs digests per 4.3.
+name: bidsuite
+
+x-app: &app
+  image: bidsuite-app:local
+  restart: unless-stopped
+  environment:
+    DJANGO_SETTINGS_MODULE: app.config.settings.prod
+    DJANGO_ALLOWED_HOSTS: ${BIDSUITE_HOSTNAME:?set BIDSUITE_HOSTNAME}
+    DJANGO_SECRET_KEY_FILE: /run/secrets/django_secret_key
+    POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    POSTGRES_HOST: db
+    POSTGRES_DB: bidsuite
+    POSTGRES_USER: bidsuite
+  secrets: [django_secret_key, postgres_password]
+  depends_on:
+    db:
+      condition: service_healthy
+
+services:
+  proxy:
+    image: caddy:2.11
+    restart: unless-stopped
+    environment:
+      BIDSUITE_HOSTNAME: ${BIDSUITE_HOSTNAME:?set BIDSUITE_HOSTNAME}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - proxy_certificates:/data
+      - proxy_config:/config
+    depends_on:
+      web:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2019/config/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  web:
+    <<: *app
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    volumes:
+      - /srv/bidsuite/files:/srv/bidsuite/files
+    healthcheck:
+      # Sends the first allowed host so Django's host check accepts the request.
+      test:
+        - CMD
+        - python
+        - -c
+        - >-
+          import os, urllib.request as u;
+          h = os.environ["DJANGO_ALLOWED_HOSTS"].split(",")[0].strip();
+          r = u.urlopen(u.Request("http://127.0.0.1:8000/healthz", headers={"Host": h}), timeout=5);
+          raise SystemExit(0 if r.read() == b"ok" else 1)
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+  worker:
+    <<: *app
+    init: true
+    # TODO(design): the worker runs django-tasks-db's db_worker (design 4.1) once the
+    # background-jobs block installs it; until then it idles so the stack is complete.
+    command: ["python", "-c", "import time\nwhile True: time.sleep(3600)"]
+    volumes:
+      - /srv/bidsuite/files:/srv/bidsuite/files
+      - /srv/bidsuite/backups:/srv/bidsuite/backups
+    healthcheck:
+      # Proves the image, the settings and the database connection.
+      test: ["CMD", "python", "manage.py", "check", "--database", "default"]
+      interval: 60s
+      timeout: 30s
+      retries: 3
+      start_period: 30s
+
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: bidsuite
+      POSTGRES_USER: bidsuite
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets: [postgres_password]
+    volumes:
+      # The postgres:18 image keeps its versioned data folder under /var/lib/postgresql.
+      - /srv/bidsuite/db:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "bidsuite", "-d", "bidsuite"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+
+  scan:
+    image: clamav/clamav:stable
+    restart: unless-stopped
+    volumes:
+      - scan_signatures:/var/lib/clamav
+    healthcheck:
+      test: ["CMD", "clamdcheck.sh"]
+      interval: 60s
+      timeout: 20s
+      retries: 3
+      start_period: 300s
+
+volumes:
+  proxy_certificates:
+  proxy_config:
+  scan_signatures:
+
+secrets:
+  django_secret_key:
+    file: ${BIDSUITE_SECRETS_DIR:?set BIDSUITE_SECRETS_DIR}/django_secret_key
+  postgres_password:
+    file: ${BIDSUITE_SECRETS_DIR:?set BIDSUITE_SECRETS_DIR}/postgres_password
