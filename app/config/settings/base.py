@@ -125,3 +125,11 @@ SESSION_SAVE_EVERY_REQUEST = True
 # B12a writes one JSON line per audit, change and download row on bidsuite.audit; B12b sends
 # them to stdout (and, in prod, to BIDSUITE_LOG_FORWARD's syslog collector).
 LOGGING = audit_logging(None)
+
+# Files (B13a, design 4C, 4.4). Files live outside the containers; the scan container's
+# clamd checks every upload. BIDSUITE_BID_FILES names the BidFilesHook class (bid access,
+# data state, data approval); the default refuses every bid until the Bid block's hook.
+BIDSUITE_FILES_ROOT = os.environ.get("BIDSUITE_FILES_ROOT", "/srv/bidsuite/files")
+BIDSUITE_SCAN_ADDRESS = os.environ.get("BIDSUITE_SCAN_ADDRESS", "scan:3310")
+BIDSUITE_SCAN_TIMEOUT_SECONDS = 120.0
+BIDSUITE_BID_FILES = "app.core.files.NoBids"
