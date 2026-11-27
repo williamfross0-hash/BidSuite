@@ -26,6 +26,16 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    # BidSuite modules (design 12.2); each is empty until its first block.
+    "app.rules",
+    "app.core",
+    "app.estimating",
+    "app.forms",
+    "app.servicequote",
+    "app.takeoff",
+    "app.purchasing",
+    "app.ai",
+    "app.exports",
 ]
 
 MIDDLEWARE = [
