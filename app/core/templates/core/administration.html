@@ -5,6 +5,24 @@
 <main>
   <h1>Administration</h1>
   <p>Signed in as an Administrator.</p>
+  <section>
+    <h2>Export a log</h2>
+    <form method="get" action="{% url 'audit_export' %}">
+      <label>Log
+        <select name="log" required>
+          <option value="change">Change log</option>
+          <option value="audit">Audit log</option>
+          <option value="download">Download log</option>
+        </select>
+      </label>
+      <label>From <input type="date" name="from" required></label>
+      <label>To <input type="date" name="to" required></label>
+      <button type="submit">Export as CSV</button>
+    </form>
+    <p>Both dates are included, as whole days in UTC. A cell that starts with =, +, -, @, a tab
+      or a carriage return starts with an extra ' in the file, so a spreadsheet does not run it
+      as a formula. Each export is recorded in the download log.</p>
+  </section>
 </main>
 </body>
 </html>
