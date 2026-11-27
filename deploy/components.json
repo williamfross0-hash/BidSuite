@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "about": "Release manifest inputs (design 4.3). Every Not verified value must be replaced by a person, with its source, before a release can be built. Package versions marked uv.lock are read from the lockfile at build time.",
+  "components": [
+    {
+      "name": "bidsuite-app",
+      "kind": "image",
+      "image": "built",
+      "version": "release",
+      "supported_until": "Not verified",
+      "supported_until_source": "Not verified"
+    },
+    {
+      "name": "python",
+      "kind": "runtime",
+      "in_image": "bidsuite-app",
+      "version": "Not verified",
+      "supported_until": "Not verified",
+      "supported_until_source": "Not verified"
+    },
+    {
+      "name": "django",
+      "kind": "package",
+      "in_image": "bidsuite-app",
+      "version": "uv.lock",
+      "supported_until": "Not verified",
+      "supported_until_source": "Not verified"
+    },
+    {
+      "name": "gunicorn",
+      "kind": "package",
+      "in_image": "bidsuite-app",
+      "version": "uv.lock",
+      "supported_until": "Not verified",
+      "supported_until_source": "Not verified"
+    },
+    {
+      "name": "psycopg",
+      "kind": "package",
+      "in_image": "bidsuite-app",
+      "version": "uv.lock",
+      "supported_until": "Not verified",
+      "supported_until_source": "Not verified"
+    },
+    {
+      "name": "caddy",
+      "kind": "image",
+      "image": "caddy:2.11",
+      "version": "Not verified",
+      "supported_until": "Not verified",
+      "supported_until_source": "Not verified"
+    },
+    {
+      "name": "postgres",
+      "kind": "image",
+      "image": "postgres:18",
+      "version": "Not verified",
+      "supported_until": "Not verified",
+      "supported_until_source": "Not verified"
+    },
+    {
+      "name": "clamav",
+      "kind": "image",
+      "image": "clamav/clamav:stable",
+      "version": "Not verified",
+      "supported_until": "Not verified",
+      "supported_until_source": "Not verified"
+    }
+  ]
+}
