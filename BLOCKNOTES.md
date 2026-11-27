@@ -15,3 +15,13 @@ TODO(design): task backend package (4.1 "package choice Not verified"; needed by
 TODO(design): PDF writer and PDF form-filling library (4.1 "block B01 raises the choice"; needed by B31, B63).
 TODO(design): session timeouts and HSTS values (11.1); set in B11, not here.
 Decided 2026-11-26 by the design owner: static type checker = mypy with django-stubs.
+
+## B01b
+Built: nine empty apps app.rules, app.core, app.estimating, app.forms, app.servicequote, app.takeoff, app.purchasing, app.ai, app.exports, registered in base settings INSTALLED_APPS (labels = folder names).
+Each has __init__.py (docstring citing its 12.2 design sections) and contracts.py (docstring only: no imports, classes or functions). No apps.py: Django's default AppConfig is used. No models, so no migrations.
+Tests: tests/test_b01b_apps.py (29 pass; 37 in the suite): apps load, docstrings cite 12.2 sections, contracts.py holds only a docstring, system check, no missing migrations. Run: `uv run pytest`.
+Also: untracked 8 __pycache__/*.pyc files that the revision 29 design commit had added by mistake (.gitignore already excludes them).
+Size: 19 small files, above the ~6-file guide; accepted because the design owner's B01 split made B01b exactly this scope.
+Built locally with no GitHub push or pull request (design owner, 2026-11-26); CI ran as local commands.
+Gaps: the full-repository secret scan (CI step) runs past 5 minutes locally because of docs/; only changed files were scanned here.
+TODO(design): none raised; 12.2 now names every app's sections.
