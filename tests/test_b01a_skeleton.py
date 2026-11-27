@@ -26,8 +26,23 @@ def test_healthz_refuses_post() -> None:
     assert Client().post("/healthz").status_code == 405
 
 
+# SAMPLE sign-in install values (B11a); prod refuses to start without them.
+SAMPLE_SIGNIN = {
+    "BIDSUITE_SECURITY_PROFILE": "Standard",
+    "BIDSUITE_SIGNIN_MODE": "local",
+    "BIDSUITE_LOCKOUT_FAILURES": "5",
+    "BIDSUITE_SESSION_IDLE_MINUTES": "15",
+    "BIDSUITE_SESSION_END_MINUTES": "480",
+}
+
+
 def _import_prod(env: dict[str, str]) -> subprocess.CompletedProcess[str]:
-    clean = {k: v for k, v in os.environ.items() if not k.startswith(("DJANGO_", "POSTGRES_"))}
+    clean = {
+        k: v
+        for k, v in os.environ.items()
+        if not k.startswith(("DJANGO_", "POSTGRES_", "BIDSUITE_"))
+    }
+    clean.update(SAMPLE_SIGNIN)
     clean.update(env)
     return subprocess.run(  # noqa: S603  (fixed arguments, test only)
         [sys.executable, "-c", "import app.config.settings.prod"],
@@ -65,6 +80,18 @@ def test_prod_reads_secret_from_file(tmp_path: Path) -> None:
         }
     )
     assert result.returncode == 0, result.stderr
+
+
+def test_prod_refuses_to_start_without_sign_in_values() -> None:
+    env = {
+        "DJANGO_SECRET_KEY": "SAMPLE-not-a-real-key",
+        "DJANGO_ALLOWED_HOSTS": "bidsuite.sample.test",
+        "POSTGRES_PASSWORD": "SAMPLE-not-a-real-password",
+        "BIDSUITE_SIGNIN_MODE": "",
+    }
+    result = _import_prod(env)
+    assert result.returncode != 0
+    assert "BIDSUITE_SIGNIN_MODE" in result.stderr
 
 
 def test_lockfile_is_hashed() -> None:

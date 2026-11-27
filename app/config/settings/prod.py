@@ -8,6 +8,8 @@ import os
 
 from django.core.exceptions import ImproperlyConfigured
 
+from app.config.signin import load_policy
+
 from .base import *  # noqa: F403
 from .base import read_secret
 
@@ -39,5 +41,7 @@ DATABASES = {
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 SESSION_COOKIE_SECURE = True
 CSRF_COOKIE_SECURE = True
-# TODO(design): session idle and absolute timeouts and HSTS come from 11.1 and the
-# install settings; they are set by the sign-in block (B11), not here.
+# Sign-in values from the install (4B, 11.1); refuses to start if any is missing (B11a).
+BIDSUITE_SIGNIN = load_policy(os.environ)
+SESSION_COOKIE_AGE = BIDSUITE_SIGNIN.session_end_minutes * 60
+# TODO(design): HSTS (11.1 "Transport and browser") is not set here; the proxy block decides.

@@ -111,3 +111,16 @@ TODO(design): 4A "Authorized Official designation on that bid" reads per-bid; ho
 TODO(design): 4A Administrator "View any bid read-only for support (every view logged); reassign a bid's owner; reopen an archived bid": needs the Bid record and audit log. can_open_bid() is False for Administrators.
 TODO(design): 4A "SSO mapping department groups ... to designations" and sign-in pages, lockout, MFA (B11). 4A "Manage users (create, disable, reset password and MFA ...)" screens: later core block.
 TODO(design): "Every write ... is logged": grants and revokes are not yet audit-logged (no audit log yet). 4A Bid Manager report access (7.9b): later.
+
+## B11a
+Built (split of B11, design owner 2026-11-27): django-allauth 65.23.0 [mfa,socialaccount] added to pyproject/uv.lock (allowed for B11a); account + mfa (authenticator app only) on; socialaccount not yet installed (B11b).
+app/config/signin.py: SignInPolicy, load_policy(env). Install values BIDSUITE_SECURITY_PROFILE, _SIGNIN_MODE, _PASSWORD_MIN_LENGTH (>=16, default 16), _LOCKOUT_FAILURES, _SESSION_IDLE_MINUTES, _SESSION_END_MINUTES, _SSP_LOCAL_ACCOUNTS_CONFIRMED; prod refuses to start if missing or invalid, and on Enclave with local/both unless confirmed (4B). settings.BIDSUITE_SIGNIN; test/dev use SAMPLE values.
+Models (migration core 0002): User.account_kind (Local/SSO), break_glass (CHECK: local Administrator only), failed_sign_ins, locked_at.
+app/core/signin.py: PasswordRuleValidator, password_sign_in_allowed(), LocalAccountBackend, AccountAdapter (no sign-up, lockout count incl. wrong codes, break-glass WARNING on logger bidsuite.security), unlock_account(admin, user), SignInPolicyMiddleware (unused allauth pages 404, idle/end timeouts, enrolment before any page).
+URLs: /accounts/login/, /accounts/logout/, /accounts/2fa/ (authenticate, TOTP activate). /administration/ now redirects signed-out visitors to sign-in.
+Tests: tests/test_b11a_signin.py (test_at_g5_local_clauses; full AT-G5 is B11b). B01a, B10 tests and tests/compose.test.yaml updated for SAMPLE sign-in values and TOTP.
+Gaps: deploy/compose.yaml does not pass the BIDSUITE_* sign-in values to web/worker (outside B11a folders): a real stack's web will refuse to start until the installer/compose block adds them. TOTP secrets stored unencrypted by allauth's default MFA adapter. No admin screens for users, unlock, MFA reset.
+TODO(design): 11.1 "idle session lock" treated as session end. 11.1 "special character" undefined (any non-letter, non-number). First authenticator enrolment at first password sign-in (not designed).
+TODO(design): 11.1 break-glass "alert and an audit entry": log line only (alert channel undesigned; audit log B12). Sign-in/failure events also only logged.
+TODO(design): 11.1 Standard "two local Administrator accounts recommended": may they sign in in SSO-only mode? Here no. Lockout unlock by Administrator only (no timed unlock).
+TODO(design): 11.1 "flagged after a set period without sign-in", account-review report, never-changing account kind: later blocks. Login redirect target (no home page): mfa_index.

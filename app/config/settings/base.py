@@ -36,6 +36,11 @@ INSTALLED_APPS = [
     "app.purchasing",
     "app.ai",
     "app.exports",
+    # Sign-in (B11a; design 4.1 "django-allauth with its mfa and socialaccount parts").
+    # After app.core so BidSuite's templates override allauth's.
+    "allauth",
+    "allauth.account",
+    "allauth.mfa",
 ]
 
 MIDDLEWARE = [
@@ -44,6 +49,8 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "allauth.account.middleware.AccountMiddleware",
+    "app.core.signin.SignInPolicyMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
@@ -75,3 +82,30 @@ TIME_ZONE = "UTC"
 USE_I18N = True
 USE_TZ = True
 STATIC_URL = "static/"
+
+# Sign-in (B11a; design 4A sign-in security, 11.1). Each settings file sets
+# BIDSUITE_SIGNIN (app.config.signin.SignInPolicy); prod reads it from the install values.
+AUTHENTICATION_BACKENDS = ["app.core.signin.LocalAccountBackend"]
+AUTH_PASSWORD_VALIDATORS = [{"NAME": "app.core.signin.PasswordRuleValidator"}]
+LOGIN_URL = "account_login"
+# TODO(design): no home page exists yet; after sign-in people land on the MFA page.
+LOGIN_REDIRECT_URL = "mfa_index"
+ACCOUNT_ADAPTER = "app.core.signin.AccountAdapter"
+ACCOUNT_LOGIN_METHODS = {"username"}
+ACCOUNT_SIGNUP_FIELDS = ["username*", "password1*"]
+ACCOUNT_EMAIL_VERIFICATION = "none"
+ACCOUNT_SESSION_REMEMBER = False  # no "remember me": sessions end by the 11.1 times
+ACCOUNT_LOGOUT_REDIRECT_URL = "account_login"
+# Lockout is counted on the account in the database (accepted proposal, B11 question 8),
+# so allauth's cache-based throttles are off.
+ACCOUNT_RATE_LIMITS = False
+MFA_SUPPORTED_TYPES = ["totp"]  # authenticator app only (4A, 11.1)
+MFA_TOTP_ISSUER = "BidSuite"
+SESSION_COOKIE_HTTPONLY = True
+SESSION_SAVE_EVERY_REQUEST = True
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {"console": {"class": "logging.StreamHandler"}},
+    "loggers": {"bidsuite.security": {"handlers": ["console"], "level": "INFO"}},
+}

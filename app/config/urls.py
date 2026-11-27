@@ -1,7 +1,7 @@
 """Top-level URLs."""
 
 from django.http import HttpRequest, HttpResponse
-from django.urls import URLPattern, path
+from django.urls import URLPattern, URLResolver, include, path
 from django.views.decorators.http import require_GET
 
 from app.core.views import administration
@@ -13,7 +13,10 @@ def healthz(request: HttpRequest) -> HttpResponse:
     return HttpResponse("ok", content_type="text/plain")
 
 
-urlpatterns: list[URLPattern] = [
+urlpatterns: list[URLPattern | URLResolver] = [
     path("healthz", healthz, name="healthz"),
     path("administration/", administration, name="administration"),
+    # Sign-in pages (B11a). app.core.signin.SignInPolicyMiddleware answers 404 for the
+    # allauth pages BidSuite does not use.
+    path("accounts/", include("allauth.urls")),
 ]

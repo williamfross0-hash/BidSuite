@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from datetime import date
 
 import pytest
+from allauth.mfa.totp.internal.auth import TOTP, generate_totp_secret
 from django.db import IntegrityError, transaction
 from django.test import Client
 from django.utils import timezone
@@ -27,11 +28,14 @@ ADMIN_URL = "/administration/"
 
 
 def _user(name: str, role: Role = Role.USER, active: bool = True) -> User:
-    return User.objects.create_user(
+    user = User.objects.create_user(
         username=f"sample-{name}",
         role=role.value,
         is_active=active,
     )
+    # B11a: a local account reaches pages only after enrolling an authenticator app.
+    TOTP.activate(user, generate_totp_secret())
+    return user
 
 
 @dataclass
@@ -82,8 +86,11 @@ def _record(person: str, designation: Designation) -> ApprovalRecord:
 
 
 @pytest.mark.django_db
-def test_signed_out_visitor_gets_403() -> None:
-    assert Client().get(ADMIN_URL).status_code == 403
+def test_signed_out_visitor_goes_to_sign_in() -> None:
+    # B11a: signed-out visitors are sent to the sign-in page instead of a 403.
+    response = Client().get(ADMIN_URL)
+    assert response.status_code == 302
+    assert response["Location"].startswith("/accounts/login/")
 
 
 @pytest.mark.django_db
