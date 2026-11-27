@@ -1,8 +1,11 @@
-"""Accounts and designation grants (design 4A)."""
+"""Accounts and designation grants (design 4A); audit, change and download logs (6.1, 11.1)."""
+
+from typing import Any, NoReturn
 
 from django.contrib.auth.models import AbstractUser
 from django.db import models
 from django.db.models import Q
+from django.utils import timezone
 
 from app.core.contracts import Designation, Role
 
@@ -111,3 +114,117 @@ class DesignationGrant(models.Model):
 
     def __str__(self) -> str:
         return f"{self.designation} for person {self.user_id}"
+
+
+class LogRowChanged(Exception):
+    """B12: log rows are append-only; changing or deleting one is refused (11.1)."""
+
+
+class AppendOnly(models.Model):
+    """Base for the three logs. Rows are only ever added: save() refuses an existing row
+    and delete() always refuses. Database triggers (migration core 0004) refuse UPDATE,
+    DELETE and TRUNCATE as well, so the rule also holds outside the app (11.1 "not
+    deletable by Administrators"). Person IDs are plain strings, not foreign keys.
+    """
+
+    class Meta:
+        abstract = True
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if not self._state.adding:
+            raise LogRowChanged(f"{self._meta.label} rows are never changed")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args: Any, **kwargs: Any) -> NoReturn:
+        raise LogRowChanged(f"{self._meta.label} rows are never deleted")
+
+
+class ChangeLog(AppendOnly):
+    """6.1 change_log: one row per changed field of a logged record.
+
+    person is an accepted addition to the 6.1 columns (B12 plan Q2). A created record
+    gets one row per field (old empty); a deleted one a single row with field "(deleted)".
+    """
+
+    change_id = models.BigAutoField(primary_key=True)
+    timestamp = models.DateTimeField(default=timezone.now)
+    person = models.CharField(max_length=20, blank=True)
+    record = models.CharField(max_length=200)
+    field = models.CharField(max_length=100)
+    # NULL means "no value" (a created record's old, a deleted one's new), unlike "".
+    old = models.TextField(null=True, blank=True)  # noqa: DJ001
+    new = models.TextField(null=True, blank=True)  # noqa: DJ001
+    reason = models.TextField(blank=True)
+    source = models.CharField(max_length=40)
+    bid_id = models.CharField(max_length=64, blank=True)
+    record_type = models.CharField(max_length=100)
+    record_id = models.CharField(max_length=64)
+
+    def __str__(self) -> str:
+        return f"change {self.change_id}: {self.record_type} {self.record_id} {self.field}"
+
+
+class AuditKind(models.TextChoices):
+    """11.1 Evidence events and Administrator actions (kinds are a build choice, B12 Q3)."""
+
+    SIGN_IN = "Sign-in", "Sign-in"
+    SIGN_IN_FAILED = "Failed sign-in", "Failed sign-in"
+    LOCKOUT = "Lockout", "Lockout"
+    BREAK_GLASS = "Break-glass use", "Break-glass use"
+    SESSION_END = "Session ended", "Session ended"
+    SSO_REFUSED = "SSO sign-in refused", "SSO sign-in refused"
+    ACCOUNT_CHANGE = "Account change", "Account change"
+    ADMIN_ACTION = "Administrator action", "Administrator action"
+    ADMIN_VIEW = "Administrator bid view", "Administrator bid view"
+
+
+class Outcome(models.TextChoices):
+    ALLOWED = "Allowed", "Allowed"
+    REFUSED = "Refused", "Refused"
+
+
+class AuditEvent(AppendOnly):
+    """11.1 audit log: sign-in, failed sign-in, break-glass use, account changes,
+    Administrator actions (columns accepted in B12 plan Q3)."""
+
+    event_id = models.BigAutoField(primary_key=True)
+    at = models.DateTimeField(default=timezone.now)
+    kind = models.CharField(max_length=40, choices=AuditKind.choices)
+    person = models.CharField(max_length=20, blank=True)
+    outcome = models.CharField(max_length=10, choices=Outcome.choices, default=Outcome.ALLOWED)
+    detail = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(kind__in=AuditKind.values), name="core_auditevent_kind_valid"
+            ),
+            models.CheckConstraint(
+                condition=Q(outcome__in=Outcome.values), name="core_auditevent_outcome_valid"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"event {self.event_id}: {self.kind} ({self.outcome})"
+
+
+class DownloadLog(AppendOnly):
+    """11.1 download log: every download, allowed or refused (columns: B12 plan Q3)."""
+
+    download_id = models.BigAutoField(primary_key=True)
+    at = models.DateTimeField(default=timezone.now)
+    person = models.CharField(max_length=20, blank=True)
+    bid_id = models.CharField(max_length=64, blank=True)
+    file_ref = models.CharField(max_length=300)
+    outcome = models.CharField(max_length=10, choices=Outcome.choices)
+    detail = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(outcome__in=Outcome.values), name="core_downloadlog_outcome_valid"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"download {self.download_id}: {self.file_ref} ({self.outcome})"

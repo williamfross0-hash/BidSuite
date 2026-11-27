@@ -11,7 +11,8 @@ provider has returned a valid ID token and before anyone is signed in. It refuse
 - a person in no BidSuite group (an existing account is disabled, never deleted), or in
   the Administrators group and a department group (accepted proposals, B11b Q4, Q5).
 Otherwise it sets the role from the groups and syncs designations from the groups
-(grants marked revoked, never deleted). Events go to the bidsuite.security log until B12.
+(grants marked revoked, never deleted). Events go to the audit log (B12), writes carry the
+change-log source "SSO groups".
 
 TODO(design): 11.1 "disabling a user in Entra ID ends their BidSuite access at next
 sign-in": groups are read only at sign-in; a session already open runs until its idle or
@@ -20,7 +21,6 @@ TODO(design): 11.1 "flagged after a set period without sign-in": not built (late
 """
 
 import hashlib
-import logging
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any
@@ -35,11 +35,12 @@ from django.urls import reverse
 from django.utils import timezone
 
 from app.config.signin import SsoSettings
+from app.core.audit import audit_context, record_event
 from app.core.contracts import Designation, Role
-from app.core.models import AccountKind, DesignationGrant, GrantSource, User
+from app.core.models import AccountKind, AuditKind, DesignationGrant, GrantSource, Outcome, User
 from app.core.signin import policy
 
-security_log = logging.getLogger("bidsuite.security")
+SSO_SOURCE = "SSO groups"
 
 
 def sso_settings() -> SsoSettings | None:
@@ -101,24 +102,38 @@ def sync_designations(user: User, wanted: frozenset[Designation]) -> None:
     for grant in active:
         if Designation(grant.designation) not in wanted:
             grant.revoked_at = now
-            grant.save(update_fields=["revoked_at"])
-            security_log.info(
-                "designation %s removed by SSO groups: person %s", grant.designation, user.pk
-            )
+            with audit_context(source=SSO_SOURCE):
+                grant.save(update_fields=["revoked_at"])
+            _account_change(user, f"designation {grant.designation} removed by SSO groups")
     have = {Designation(g.designation) for g in active.all()}
     for designation in sorted(wanted - have):
-        DesignationGrant.objects.create(
-            user=user, designation=designation.value, source=GrantSource.SSO_GROUPS, granted_at=now
-        )
-        security_log.info("designation %s from SSO groups: person %s", designation.value, user.pk)
+        with audit_context(source=SSO_SOURCE):
+            DesignationGrant.objects.create(
+                user=user,
+                designation=designation.value,
+                source=GrantSource.SSO_GROUPS,
+                granted_at=now,
+            )
+        _account_change(user, f"designation {designation.value} from SSO groups")
+
+
+def _account_change(user: User, change: str, *, warning: bool = False) -> None:
+    record_event(
+        AuditKind.ACCOUNT_CHANGE,
+        f"{change}: person {user.pk}",
+        person=user.pk,
+        detail={"change": change, "source": SSO_SOURCE},
+        warning=warning,
+    )
 
 
 def disable_account(user: User, reason: str) -> None:
     """11.1: disabled, never deleted, when the person leaves the groups."""
     user.is_active = False
-    user.save(update_fields=["is_active"])
+    with audit_context(source=SSO_SOURCE, reason=reason):
+        user.save(update_fields=["is_active"])
     sync_designations(user, frozenset())
-    security_log.warning("SSO account disabled (%s): person %s", reason, user.pk)
+    _account_change(user, f"SSO account disabled ({reason})", warning=True)
 
 
 def sso_username(uid: str) -> str:
@@ -127,8 +142,14 @@ def sso_username(uid: str) -> str:
 
 
 def _refuse(request: HttpRequest, reason: str, uid: str = "") -> ImmediateHttpResponse:
-    # TODO(design): 11.1 Evidence "failed sign-in ... events go to the audit log" (B12).
-    security_log.warning("SSO sign-in refused (%s) for subject hash %s", reason, sso_username(uid))
+    subject = sso_username(uid)
+    record_event(
+        AuditKind.SSO_REFUSED,
+        f"SSO sign-in refused ({reason}) for subject hash {subject}",
+        outcome=Outcome.REFUSED,
+        detail={"reason": reason, "subject_hash": subject},
+        warning=True,
+    )
     messages.error(
         request, "Single sign-on was refused: " + reason + ". Ask a BidSuite Administrator."
     )
@@ -179,18 +200,19 @@ class SocialAccountAdapter(DefaultSocialAccountAdapter):  # type: ignore[misc]  
             raise _refuse(request, f"the account is {access.refusal}", uid)
         with transaction.atomic():
             if user.role != access.role.value:
-                security_log.info("role %s from SSO groups: person %s", access.role.value, user.pk)
                 user.role = access.role.value
-                user.save(update_fields=["role"])
+                with audit_context(source=SSO_SOURCE):
+                    user.save(update_fields=["role"])
+                _account_change(user, f"role {access.role.value} from SSO groups")
             sync_designations(user, access.designations)
 
     def save_user(self, request: HttpRequest, sociallogin: Any, form: Any = None) -> Any:
         """First SSO sign-in: the account is created, then given its group designations."""
-        with transaction.atomic():
+        with transaction.atomic(), audit_context(source=SSO_SOURCE):
             user = super().save_user(request, sociallogin, form)
             wanted = frozenset(
                 Designation(v) for v in sociallogin.state.get("bidsuite_designations", [])
             )
             sync_designations(user, wanted)
-        security_log.info("SSO account created: person %s, role %s", user.pk, user.role)
+            _account_change(user, f"SSO account created with role {user.role}")
         return user

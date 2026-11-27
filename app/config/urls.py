@@ -1,5 +1,6 @@
 """Top-level URLs."""
 
+from django.db import transaction
 from django.http import HttpRequest, HttpResponse
 from django.urls import URLPattern, URLResolver, include, path
 from django.views.decorators.http import require_GET
@@ -7,6 +8,7 @@ from django.views.decorators.http import require_GET
 from app.core.views import administration
 
 
+@transaction.non_atomic_requests  # B12: no database transaction (needs no database)
 @require_GET
 def healthz(request: HttpRequest) -> HttpResponse:
     """Liveness check for the proxy and the installer; needs no sign-in, returns no data."""
