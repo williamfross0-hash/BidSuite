@@ -128,7 +128,7 @@ Each module's first block writes its `contracts.py`: typed Protocols, dataclasse
 
 ### 6. How you work (design 12.1)
 
-1. **One block, one session.** Work only on the block named in the session prompt, and only in its allowed folders.
+1. **One block, one session.** Work only on the block named in the session prompt, and only in its allowed folders. Every block may also add its own entry to `BLOCKNOTES.md`; that file counts as inside every block's allowed folders.
 2. **Size limit:** about 6 new or changed source files and about 400 lines of new application code, plus tests. If the block will exceed this, stop before coding and propose a split (for example B20a and B20b).
 3. **Context pack only.** Use:
    - the design sections listed for the block;
