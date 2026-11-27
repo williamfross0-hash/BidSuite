@@ -8,6 +8,7 @@ import os
 
 from django.core.exceptions import ImproperlyConfigured
 
+from app.config.logforward import audit_logging, load_forward
 from app.config.signin import load_policy, load_sso, provider_settings
 
 from .base import *  # noqa: F403
@@ -47,4 +48,6 @@ SESSION_COOKIE_AGE = BIDSUITE_SIGNIN.session_end_minutes * 60
 # SSO values from the install when the mode is sso or both (B11b); refuses to start otherwise.
 BIDSUITE_SSO = load_sso(os.environ, BIDSUITE_SIGNIN.mode)
 SOCIALACCOUNT_PROVIDERS = provider_settings(BIDSUITE_SSO)
+# Audit JSON lines to stdout, plus syslog when BIDSUITE_LOG_FORWARD is set (B12b, 11.1).
+LOGGING = audit_logging(load_forward(os.environ))
 # TODO(design): HSTS (11.1 "Transport and browser") is not set here; the proxy block decides.

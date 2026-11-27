@@ -7,6 +7,7 @@ Secrets are never written here. read_secret() takes them from a file named by
 import os
 from pathlib import Path
 
+from app.config.logforward import audit_logging
 from app.config.signin import SsoSettings
 
 REPO_DIR = Path(__file__).resolve().parents[3]
@@ -121,13 +122,6 @@ SOCIALACCOUNT_STORE_TOKENS = False
 SOCIALACCOUNT_LOGIN_ON_GET = False
 SESSION_COOKIE_HTTPONLY = True
 SESSION_SAVE_EVERY_REQUEST = True
-LOGGING = {
-    "version": 1,
-    "disable_existing_loggers": False,
-    "handlers": {"console": {"class": "logging.StreamHandler"}},
-    "loggers": {
-        "bidsuite.security": {"handlers": ["console"], "level": "INFO"},
-        # B12: one JSON line per audit, change and download row (forwarded by B12b).
-        "bidsuite.audit": {"handlers": ["console"], "level": "INFO"},
-    },
-}
+# B12a writes one JSON line per audit, change and download row on bidsuite.audit; B12b sends
+# them to stdout (and, in prod, to BIDSUITE_LOG_FORWARD's syslog collector).
+LOGGING = audit_logging(None)
