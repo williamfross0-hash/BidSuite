@@ -39,3 +39,16 @@ TODO(design): 4.4 "Certificates": production certificate source not given; local
 TODO(design): worker command; django-tasks-db db_worker (4.1) arrives with the background-jobs block.
 TODO(design): image pinning by tag or digest (4.3, not read in B02).
 TODO(design): where secret files live on the host (4.4 silent; installer block).
+
+## B03
+Built: deploy/release_manifest.py (standard library only): `build` (components.json + uv.lock + `--digest NAME=sha256:…` → release-manifest.json), `check` (AT-I2: refuses a component whose supported-until date is before today's UTC date, or whose date, exact version or sha256 digest is missing; exit 1 lists each), `images` (third-party image refs). Fields per 4.3: name, kind, version, image_digest, supported_until (+ its source).
+deploy/components.json: the 4 images, Python, Django, Gunicorn, psycopg. Package versions come from uv.lock; every other version and every supported-until date is "Not verified", so `build` refuses until a person enters each with its source. No date was filled from memory.
+.github/workflows/release.yml: on v* tags (or by hand on a tag): reuses ci.yml (now has workflow_call; mypy also checks the tool), builds amd64+arm64 app image to ghcr.io/<owner>/bidsuite-app, resolves third-party digests, builds and checks the manifest, then cosign keyless signs the image by digest and the manifest (bundle), copies Sigstore's trusted_root.json, and attaches manifest, bundle and trusted root to the GitHub Release. Signer identity: …/.github/workflows/release.yml@refs/tags/<tag>.
+Tests: tests/test_b03_release.py (21 pass; 67 in the suite) incl. test_at_i2_end_of_life_refusal and workflow structure (keyless, check before sign/publish). actionlint 1.7.12 + shellcheck: 0 errors (run with uvx, not a project dependency).
+Not verified until the first tagged run on GitHub: keyless signing, the imagetools digest format, the trusted_root.json cache path, cosign-installer version, arm64 image build.
+Decisions (design owner, 2026-11-26, B03 plan): only BidSuite's image is pushed and signed; third-party images are pinned by digest in the signed manifest.
+Gaps for B04: run `check` and offline `cosign verify`/`verify-blob` before anything runs; python3 on a minimized Ubuntu install is Not verified; install-side uv lock --check; compose still pulls by tag (pull by manifest digest).
+TODO(design): 4.3 "weekly and on any security advisory", lockfile refresh, vulnerability scan, SBOM: tools not named; deferred to a later block (B03b).
+TODO(design): 4.3 "supported-until date" for BidSuite's own image: the company's support policy is Unknown.
+TODO(design): 4.5 "offline bundle attached to each GitHub Release": not built here (installer blocks).
+TODO(design): pin actions to commit SHAs at review (as B01a).

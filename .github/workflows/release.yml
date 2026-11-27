@@ -1,0 +1,107 @@
+# Release pipeline (design 4.3, 4.5): build, end-of-life check, keyless signing, publish.
+# The installer pins the signer identity to this file:
+#   https://github.com/<org>/<repo>/.github/workflows/release.yml@refs/tags/<tag>
+#   issuer https://token.actions.githubusercontent.com
+# No signing key is stored anywhere (design 4.5).
+# TODO(design): 4.3 "weekly and on any security advisory", lockfile refresh, vulnerability
+#   scan and SBOM: tools not named in the design; left for a later block (B03 plan item 7).
+# TODO(design): pin every action below to a full commit SHA at review (as in ci.yml).
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:  # run by hand on an existing v* tag
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    if: startsWith(github.ref, 'refs/tags/v')
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    needs: test
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # create the GitHub Release
+      packages: write   # push the image to ghcr.io
+      id-token: write   # GitHub OIDC token for cosign keyless signing
+    env:
+      IMAGE: ghcr.io/${{ github.repository_owner }}/bidsuite-app
+      RELEASE: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@v3  # cosign version line: Not verified
+
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Sign in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push the app image (amd64 and arm64, design 4.1)
+        id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ env.IMAGE }}:${{ github.ref_name }}
+
+      - name: Resolve third-party image digests
+        run: |
+          set -euo pipefail
+          : > digests.txt
+          python3 -I deploy/release_manifest.py images --components deploy/components.json |
+          while read -r name ref; do
+            digest=$(docker buildx imagetools inspect "$ref" --format '{{json .Manifest}}' |
+              python3 -I -c 'import json, sys; print(json.load(sys.stdin)["digest"])')
+            echo "--digest ${name}=${digest}" >> digests.txt
+          done
+          cat digests.txt
+
+      - name: Build the release manifest
+        env:
+          APP_DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          set -euo pipefail
+          # shellcheck disable=SC2046
+          python3 -I deploy/release_manifest.py build \
+            --components deploy/components.json --lock uv.lock --release "$RELEASE" \
+            --digest "bidsuite-app=${APP_DIGEST}" $(cat digests.txt) \
+            --out release-manifest.json
+
+      - name: End-of-life check (design 4.3, AT-I2)
+        run: python3 -I deploy/release_manifest.py check release-manifest.json
+
+      - name: Sign the app image by digest (keyless)
+        env:
+          APP_DIGEST: ${{ steps.build.outputs.digest }}
+        run: cosign sign --yes "${IMAGE}@${APP_DIGEST}"
+
+      - name: Sign the release manifest (keyless)
+        run: cosign sign-blob --yes --bundle release-manifest.sigstore.json release-manifest.json
+
+      - name: Copy Sigstore's trusted root for offline verification
+        run: |
+          set -euo pipefail
+          cosign initialize
+          # Default cosign TUF cache path; Not verified until the first release run.
+          cp "$HOME/.sigstore/root/tuf-repo-cdn.sigstore.dev/targets/trusted_root.json" \
+            sigstore-trusted-root.json
+
+      - name: Publish the GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "$RELEASE" --verify-tag --title "$RELEASE" \
+            release-manifest.json release-manifest.sigstore.json sigstore-trusted-root.json

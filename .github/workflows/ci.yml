@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_call:  # reused by release.yml (B03)
 
 permissions:
   contents: read
@@ -29,6 +30,6 @@ jobs:
       - name: Ruff format
         run: uv run ruff format --check .
       - name: Type check (mypy + django-stubs)
-        run: uv run mypy app tests manage.py
+        run: uv run mypy app tests manage.py deploy/release_manifest.py
       - name: Tests
         run: uv run pytest
