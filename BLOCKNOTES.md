@@ -74,3 +74,16 @@ TODO(design): 11.6 "Every editable record carries a row version. A save against 
 TODO(design): 5.1 states the CHECK only for Tracked ("a NULL value carries the Unknown or Not applicable marker…"); TrackedDate's CHECK mirrors TrackedDate.__post_init__.
 TODO(design): 5.1 code refuses floats but not bool ("not isinstance(self.value, bool)"): Tracked(True, Marker.NONE) is accepted as written.
 TODO(design): 5.1 "a duration in working days needs the calendar the source names": no calendar defined; not built.
+
+## B08
+Built (pure rules, no models, no migrations; contracts.py untouched): app/rules/evidence.py EvidenceClass (5.2 names), EvidenceTag (Judgment needs basis, owner, approver), ai_output() → NotVerified, accept(tag, *, person, cited_source, as_class), ConditionalFlag (must list missing evidence). app/rules/approvals.py ApprovalRecord (action, person, official_name, designation, on, evidence_file; value object), AuthorityLookup Protocol (role table, app.core implements), has_authority(), AUTHORIZED_OFFICIAL.
+app/rules/status.py BidStatus, TakeoffStatus, PoStatus, SubmittalStatus (5.3 names), Machine, EvidenceKind, EvidenceFile, TransitionEvidence; check_transition(machine, current, target, evidence, authority) → TransitionResult(allowed, reasons); require_transition() raises TransitionRefused. Owning modules call it before every status change. app/rules/material.py is_material(factors, *, cost/schedule impact and threshold, post_award) → MaterialResult(True/False/None, reasons, threshold_needed).
+Tests: tests/test_b08_status.py (test_at_x2_status_evidence; every state pair of each machine), tests/test_b08_evidence_material.py. 220 pass, 1 skipped. Also ruff's import-order fix in tests/b07/pg_check.py (I001 was on main).
+Size: 4 app files, 346 code lines (515 with docstrings).
+Decisions (design owner, B08 plan 2026-11-27): ApprovalRecord DB model, person, designation and file records come with app.core; WITHDRAWN from any non-final state; READY → HOLD allowed, SUBMITTED never goes back; takeoff READY not reversible; WITHDRAWN needs an Authorized Official record on bid, PO, submittal (AT-X2), withdrawal file on bids only (5.3); "beyond" threshold = strictly greater; separate cost and schedule thresholds from the caller; evidence files are references the caller supplies.
+TODO(design): 5.3 no condition for PO/submittal CLOSED or submittal READY FOR AUTHORIZED RELEASE; none enforced.
+TODO(design): 5.3 submittal "(+ normalized filter status)" and "approval only from a reviewer action record" not built.
+TODO(design): 5.3 "Any open material item forces HOLD" is stated for the bid only; applied to the bid only.
+TODO(design): 5.4 "Human-only actions (Guide §8)": action names not read; plain strings from the caller. 4D.3/4D.4 A threshold names and units not read.
+TODO(design): 5.2 field rules for VerifiedSource, Calculation, OpenItem not stated; only Judgment's enforced. New public types live outside the frozen contracts.py (as B07's tracked.py); whether they need a contract block is undecided.
+Gaps: B02 stack test and B04 tests errored in 2 of 3 full runs on block/B08 (each passed alone). In the fresh-clone run the B02 error was Docker Hub "429 Too Many Requests" on the python:3.14-slim-trixie manifest lookup (the build checks it even when cached); the other two errors' cause was not captured: Unknown.

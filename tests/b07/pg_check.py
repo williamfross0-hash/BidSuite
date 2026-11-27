@@ -31,8 +31,9 @@ settings.configure(
 )
 django.setup()
 
-from b07.tracked_cases import define_model, run_cases  # noqa: E402
 from django.db import connection  # noqa: E402
+
+from b07.tracked_cases import define_model, run_cases  # noqa: E402
 
 model = define_model()
 with connection.schema_editor() as editor:
