@@ -1,4 +1,7 @@
-"""B01b: the nine empty BidSuite apps load, each with an empty contracts.py."""
+"""B01b: the nine BidSuite apps load; contracts.py stays empty until a module's first block.
+
+B07 wrote app/rules/contracts.py, so rules is no longer checked for an empty file.
+"""
 
 import ast
 import importlib
@@ -38,7 +41,10 @@ def test_docstring_cites_design_sections(name: str) -> None:
     assert EXPECTED[name] in module.__doc__
 
 
-@pytest.mark.parametrize("name", sorted(EXPECTED))
+CONTRACTS_WRITTEN = {"rules"}  # B07
+
+
+@pytest.mark.parametrize("name", sorted(set(EXPECTED) - CONTRACTS_WRITTEN))
 def test_contracts_module_is_empty(name: str) -> None:
     module = importlib.import_module(f"app.{name}.contracts")
     assert module.__file__ is not None
