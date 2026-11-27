@@ -160,3 +160,17 @@ Gaps: deploy/compose.yaml does not pass BIDSUITE_LOG_FORWARD to web and worker (
 TODO(design): 11.1 "logging to the SIEM" / "the enclave's log collector": receiver, TLS, message format (RFC 5424?) and resending are not designed.
 TODO(design): 11.1 "exportable": time zone for date ranges (UTC here; no company time zone designed); export of approval records and the AI call log (11.1 Audit lists them) belongs to the blocks that build those tables.
 TODO(design): 11.1 "quarterly account-review report ... exportable for the SSP" is not this export (later core block).
+
+## B13a
+Built (split of B13, design owner 2026-11-27, "approved" plan Q1–Q12; B13b = Documents page, checked downloads, zip, AT-W2): model BidFile (migration core 0005: bid_ref, name, revision, superseded, sha256, size, categories, uploaded_by/at, path; one current revision per bid and name; delete() raises FileDeleteRefused) = the 4C document register. New audit kind "Upload refused".
+app/core/scan.py: scan_stream(chunks) → ScanResult (clamd INSTREAM at BIDSUITE_SCAN_ADDRESS, default scan:3310), parse_answer(); unreachable, timeout or no verdict → ScanUnavailable, upload refused (fail closed).
+app/core/files.py: store_upload(user, bid_ref, file, categories, attested) → BidFile. Order: can_open, require_not_classified, categories (zero or more 5.5 values), require_upload_allowed (B09, DbRoleTable), then one pass through SHA-256, a temp file and clamd. Clean file stored once, read-only, at <BIDSUITE_FILES_ROOT>/<bid_ref>/<sha256>; same name re-uploaded = next revision, earlier marked superseded. Each refusal: record_event(UPLOAD_REFUSED, detail bid_id, name, reason, + signature/sha256 or gate reasons), UploadRefused(status 400/403/404/503).
+Hook (Q1): BIDSUITE_BID_FILES names a BidFilesHook class (can_open, data_state, approval); default NoBids refuses every bid. The Bid block must supply the real one.
+URL: /bids/<bid_ref>/files/upload/ (name bid_file_upload; GET form with attestation and category ticks, POST stores; signed out → sign-in).
+Tests: tests/test_b13a_upload.py (21). Done when = test_at_w4_upload_scan (SAMPLE clamd) and test_at_w4_real_clamav (clamav/clamav:stable in Docker: bundled signatures reject EICAR on port 3310; freshclam cannot update from the workspace; BIDSUITE_SKIP_STACK=1 skips).
+Found: on SQLite, changing a log table's constraint rebuilds it and drops B12a's append-only triggers; 0005 recreates core_auditevent's. Any later migration that alters a log table must do the same.
+Size: 4 new app files (files.py 226 lines, scan.py 76, documents.py 48, upload.html), 3 changed (models, urls, settings base): about 410 lines with docstrings.
+Gaps: a file is written before the register row commits; a rolled-back request leaves an unregistered stored file (same name = its hash, harmless, not cleaned). Generated outputs are not registered yet (B13b / generating blocks).
+TODO(design): 4C "registered in the document register (T2)": table only; the T2 sheet is the exports block's. 4C "drag-and-drop on any bid page": plain form until bid pages exist.
+TODO(design): 4C sets no upload size limit (clamd StreamMaxLength, Not verified). Hash method SHA-256 is a build choice (Q4). A file's categories are not checked against the bid's categories (5.5 silent).
+TODO(design): BidFilesHook is outside the frozen contracts (as B08, B09); contract block needed?

@@ -176,6 +176,7 @@ class AuditKind(models.TextChoices):
     ACCOUNT_CHANGE = "Account change", "Account change"
     ADMIN_ACTION = "Administrator action", "Administrator action"
     ADMIN_VIEW = "Administrator bid view", "Administrator bid view"
+    UPLOAD_REFUSED = "Upload refused", "Upload refused"  # B13a (4C, AT-W4)
 
 
 class Outcome(models.TextChoices):
@@ -228,3 +229,57 @@ class DownloadLog(AppendOnly):
 
     def __str__(self) -> str:
         return f"download {self.download_id}: {self.file_ref} ({self.outcome})"
+
+
+class FileDeleteRefused(Exception):
+    """B13a: an uploaded file's register row is never deleted (4C "kept unchanged")."""
+
+
+class BidFile(models.Model):
+    """One revision of a file uploaded to a bid: the document register (4C, T2).
+
+    The file itself is stored once, unchanged, at <BIDSUITE_FILES_ROOT>/<path>. A
+    re-upload with the same name on the same bid is the next revision; the earlier one is
+    marked superseded and kept (4C "re-uploads create a new revision, never an overwrite").
+    categories is a sorted list of 5.5 InformationCategory values, empty when untagged
+    (B13a plan Q5). bid_ref is the Bid block's identifier as a string (no Bid record yet).
+    TODO(design): 4C "registered in the document register (T2)": this table is the
+    register; the T2 workbook sheet is the exports block's.
+    """
+
+    file_id = models.BigAutoField(primary_key=True)
+    bid_ref = models.CharField(max_length=64)
+    name = models.CharField(max_length=255)
+    revision = models.PositiveIntegerField()
+    superseded = models.BooleanField(default=False)
+    sha256 = models.CharField(max_length=64)
+    size = models.BigIntegerField()
+    categories = models.JSONField(default=list, blank=True)
+    uploaded_by = models.CharField(max_length=20)
+    uploaded_at = models.DateTimeField(default=timezone.now)
+    path = models.CharField(max_length=200)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["bid_ref", "name", "revision"], name="core_bidfile_revision_unique"
+            ),
+            models.UniqueConstraint(
+                fields=["bid_ref", "name"],
+                condition=Q(superseded=False),
+                name="core_bidfile_one_current",
+            ),
+            models.CheckConstraint(condition=Q(revision__gte=1), name="core_bidfile_revision_1"),
+            models.CheckConstraint(condition=Q(size__gte=0), name="core_bidfile_size_valid"),
+        ]
+
+    def __str__(self) -> str:
+        return f"file {self.file_id}: {self.bid_ref} {self.name} rev {self.revision}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        """B12a: fills the change log's bid_id."""
+        return self.bid_ref
+
+    def delete(self, *args: Any, **kwargs: Any) -> NoReturn:
+        raise FileDeleteRefused("uploaded files are superseded, never deleted")

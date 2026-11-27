@@ -2,9 +2,10 @@
 
 from django.db import transaction
 from django.http import HttpRequest, HttpResponse
-from django.urls import URLPattern, URLResolver, include, path
+from django.urls import URLPattern, URLResolver, include, path, re_path
 from django.views.decorators.http import require_GET
 
+from app.core.documents import upload
 from app.core.export import audit_export
 from app.core.views import administration
 
@@ -20,6 +21,12 @@ urlpatterns: list[URLPattern | URLResolver] = [
     path("healthz", healthz, name="healthz"),
     path("administration/", administration, name="administration"),
     path("administration/audit/export/", audit_export, name="audit_export"),  # B12b
+    # B13a: upload to a bid (4C). The pattern matches app.core.files.BID_REF.
+    re_path(
+        r"^bids/(?P<bid_ref>[A-Za-z0-9][A-Za-z0-9._-]{0,63})/files/upload/$",
+        upload,
+        name="bid_file_upload",
+    ),
     # Sign-in pages (B11a). app.core.signin.SignInPolicyMiddleware answers 404 for the
     # allauth pages BidSuite does not use.
     path("accounts/", include("allauth.urls")),
