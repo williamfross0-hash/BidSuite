@@ -5,13 +5,13 @@ One file per section of `docs/design/SDD_v10.1.md`. Open only the files a block 
 | Section | Title | File | Size (KB) |
 |---|---|---|---|
 | 00_front | Title page and document control | 00_front.md | 1.3 |
-| 1 | 1. Purpose, scope and status | 1.md | 63.9 |
+| 1 | 1. Purpose, scope and status | 1.md | 66.1 |
 | 1A | 1A. Work types, company setup and example content (Generic Edition) | 1A.md | 7.9 |
 | 2 | 2. Source traceability | 2.md | 7.0 |
-| 2.1 | 2.1 Extensions register (R-15) | 2.1.md | 37.7 |
+| 2.1 | 2.1 Extensions register (R-15) | 2.1.md | 38.1 |
 | 3 | 3. Architecture | 3.md | 0.6 |
 | 4 | 4. Platform, one-command install and dependency currency | 4.md | 0.8 |
-| 4.1 | 4.1 Components and version lines | 4.1.md | 9.1 |
+| 4.1 | 4.1 Components and version lines | 4.1.md | 16.9 |
 | 4.2 | 4.2 The one command | 4.2.md | 3.5 |
 | 4.3 | 4.3 Keeping every dependency current | 4.3.md | 1.0 |
 | 4.4 | 4.4 Runtime layout | 4.4.md | 1.1 |
@@ -113,46 +113,46 @@ One file per section of `docs/design/SDD_v10.1.md`. Open only the files a block 
 | 10.6a | 10.6a Help assistant | 10.6a.md | 1.2 |
 | 10.7 | 10.7 AI evaluation kit | 10.7.md | 2.5 |
 | 11 | 11. Security, pages, testing and delivery | 11.md | 0.2 |
-| 11.1 | 11.1 Security | 11.1.md | 6.3 |
+| 11.1 | 11.1 Security | 11.1.md | 6.5 |
 | 11.2 | 11.2 Pages | 11.2.md | 3.9 |
 | 11.2a | 11.2a Interface standards | 11.2a.md | 6.5 |
 | 11.3 | 11.3 Testing | 11.3.md | 1.1 |
-| 11.3 AT-I | 11.3 Testing – AT-I tests | 11.3_AT-I.md | 3.3 |
-| 11.3 AT-W | 11.3 Testing – AT-W tests | 11.3_AT-W.md | 3.3 |
-| 11.3 AT-E | 11.3 Testing – AT-E tests | 11.3_AT-E.md | 22.5 |
+| 11.3 AT-I | 11.3 Testing – AT-I tests | 11.3_AT-I.md | 3.4 |
+| 11.3 AT-W | 11.3 Testing – AT-W tests | 11.3_AT-W.md | 3.4 |
+| 11.3 AT-E | 11.3 Testing – AT-E tests | 11.3_AT-E.md | 22.8 |
 | 11.3 AT-F | 11.3 Testing – AT-F tests | 11.3_AT-F.md | 2.8 |
 | 11.3 AT-S | 11.3 Testing – AT-S tests | 11.3_AT-S.md | 2.3 |
-| 11.3 AT-T | 11.3 Testing – AT-T tests | 11.3_AT-T.md | 16.6 |
-| 11.3 AT-P | 11.3 Testing – AT-P tests | 11.3_AT-P.md | 16.6 |
+| 11.3 AT-T | 11.3 Testing – AT-T tests | 11.3_AT-T.md | 16.8 |
+| 11.3 AT-P | 11.3 Testing – AT-P tests | 11.3_AT-P.md | 16.8 |
 | 11.3 AT-SC | 11.3 Testing – AT-SC tests | 11.3_AT-SC.md | 5.5 |
-| 11.3 AT-ROM | 11.3 Testing – AT-ROM tests | 11.3_AT-ROM.md | 6.5 |
+| 11.3 AT-ROM | 11.3 Testing – AT-ROM tests | 11.3_AT-ROM.md | 6.6 |
 | 11.3 AT-X | 11.3 Testing – AT-X tests | 11.3_AT-X.md | 3.9 |
-| 11.3 AT-V | 11.3 Testing – AT-V tests | 11.3_AT-V.md | 1.7 |
-| 11.3 AT-C | 11.3 Testing – AT-C tests | 11.3_AT-C.md | 9.7 |
+| 11.3 AT-V | 11.3 Testing – AT-V tests | 11.3_AT-V.md | 1.8 |
+| 11.3 AT-C | 11.3 Testing – AT-C tests | 11.3_AT-C.md | 9.8 |
 | 11.3 AT-A | 11.3 Testing – AT-A tests | 11.3_AT-A.md | 2.8 |
 | 11.3 AT-CP | 11.3 Testing – AT-CP tests | 11.3_AT-CP.md | 2.8 |
 | 11.3 AT-ST | 11.3 Testing – AT-ST tests | 11.3_AT-ST.md | 2.8 |
-| 11.3 AT-R | 11.3 Testing – AT-R tests | 11.3_AT-R.md | 3.3 |
-| 11.3 AT-SQ | 11.3 Testing – AT-SQ tests | 11.3_AT-SQ.md | 1.7 |
-| 11.3 AT-Q | 11.3 Testing – AT-Q tests | 11.3_AT-Q.md | 4.4 |
+| 11.3 AT-R | 11.3 Testing – AT-R tests | 11.3_AT-R.md | 3.4 |
+| 11.3 AT-SQ | 11.3 Testing – AT-SQ tests | 11.3_AT-SQ.md | 1.8 |
+| 11.3 AT-Q | 11.3 Testing – AT-Q tests | 11.3_AT-Q.md | 4.5 |
 | 11.3 AT-G | 11.3 Testing – AT-G tests | 11.3_AT-G.md | 3.9 |
 | 11.3 AT-AI | 11.3 Testing – AT-AI tests | 11.3_AT-AI.md | 5.5 |
 | 11.3 AT-SB | 11.3 Testing – AT-SB tests | 11.3_AT-SB.md | 2.3 |
 | 11.3 AT-LOS | 11.3 Testing – AT-LOS tests | 11.3_AT-LOS.md | 2.3 |
-| 11.3 AT-TM | 11.3 Testing – AT-TM tests | 11.3_AT-TM.md | 1.7 |
+| 11.3 AT-TM | 11.3 Testing – AT-TM tests | 11.3_AT-TM.md | 1.8 |
 | 11.3 AT-NP | 11.3 Testing – AT-NP tests | 11.3_AT-NP.md | 2.3 |
-| 11.3 AT-CY | 11.3 Testing – AT-CY tests | 11.3_AT-CY.md | 1.7 |
+| 11.3 AT-CY | 11.3 Testing – AT-CY tests | 11.3_AT-CY.md | 1.8 |
 | 11.3 AT-CC | 11.3 Testing – AT-CC tests | 11.3_AT-CC.md | 2.3 |
-| 11.3 AT-RET | 11.3 Testing – AT-RET tests | 11.3_AT-RET.md | 1.7 |
+| 11.3 AT-RET | 11.3 Testing – AT-RET tests | 11.3_AT-RET.md | 1.8 |
 | 11.3 AT-SQA | 11.3 Testing – AT-SQA tests | 11.3_AT-SQA.md | 2.3 |
-| 11.3 AT-UI | 11.3 Testing – AT-UI tests | 11.3_AT-UI.md | 7.6 |
-| 11.3 AT-RP | 11.3 Testing – AT-RP tests | 11.3_AT-RP.md | 8.7 |
+| 11.3 AT-UI | 11.3 Testing – AT-UI tests | 11.3_AT-UI.md | 7.7 |
+| 11.3 AT-RP | 11.3 Testing – AT-RP tests | 11.3_AT-RP.md | 8.8 |
 | 11.4 | 11.4 Delivery plan | 11.4.md | 3.4 |
-| 11.5 | 11.5 Open items | 11.5.md | 10.1 |
+| 11.5 | 11.5 Open items | 11.5.md | 10.4 |
 | 11.6 | 11.6 Non-functional requirements | 11.6.md | 18.3 |
 | 12 | 12. Build plan in AI-sized blocks | 12.md | 0.6 |
 | 12.1 | 12.1 Rules every block follows | 12.1.md | 2.0 |
-| 12.2 | 12.2 Repository layout (each block lives in one or two folders) | 12.2.md | 1.0 |
+| 12.2 | 12.2 Repository layout (each block lives in one or two folders) | 12.2.md | 1.1 |
 | 12.3 | 12.3 Block prompt (paste at the start of each coding chat) | 12.3.md | 0.9 |
 | 12.4 | 12.4 The blocks | 12.4.md | 44.7 |
 | Appendix A | Appendix A. Workflow Design products (source documents) | Appendix_A.md | 6.2 |

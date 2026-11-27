@@ -30,14 +30,14 @@ BidSuite replaces three chat prompts (Estimating, Takeoff, Federal Purchasing) w
 | Proxy / TLS | Caddy 2.11 line |
 | Language | Python 3.14 |
 | Web framework | Django 6.1, Gunicorn 27 line |
-| Background jobs | Django Tasks framework with a production database-backed worker (package Not verified; choose and lock at build start) |
+| Background jobs | Django Tasks framework with the django-tasks-db database backend, run by its `db_worker` command (chosen 2026-11-26; lock the version at build start, design 4.1) |
 | Database | PostgreSQL 18, latest minor (18.6 or later) |
 | AI clients | Official `openai` Python library (Responses API) for OpenAI; `requests` for Anthropic, Gemini and OpenAI-compatible services (Groq, Meta, Hugging Face, LM Studio, Ollama, other); all only inside the AI gateway's provider clients (design 10.0, 10.1) |
 | Excel / PDF | openpyxl 3.1.5; pypdfium2 5.x |
 | Dependencies | uv with a hashed `uv.lock` |
 | Release signing (decided 2026-11-25, design 4.5) | Sigstore cosign keyless signing in GitHub Actions with the workflow's GitHub OIDC identity; the installer verifies offline against the release workflow identity, the issuer https://token.actions.githubusercontent.com and a Sigstore trusted root file shipped with each release |
 | AI response schemas | pydantic 2 line (current minor Not verified) |
-| To select at build start (Not verified) | PDF.js viewer, Tesseract OCR, ClamAV scanning, Django MFA/OIDC add-ons, a PDF writer for reports and letters, a PDF form-filling library (design 4.1) |
+| Chosen 2026-11-26 (lock exact versions at build start) | django-allauth with its mfa and socialaccount parts (local accounts, authenticator-app MFA, OpenID Connect SSO); PDF.js viewer, served by BidSuite; Tesseract OCR from Ubuntu packages; ClamAV in the scan container (clamd INSTREAM); WeasyPrint for PDF reports and letters; pypdf for PDF form filling (design 4.1) |
 
 **Runtime (design 4.4):**
 
@@ -58,14 +58,14 @@ bidsuite/
   app/
     config/        Django settings, URLs
     rules/         Tracked values, markers, status machines, gates (Section 5)
-    core/          accounts, designations, audit, files, library, admin pages
+    core/          accounts, designations, audit, files, library, admin pages (4A, 4B, 4C, 4D.3, 6.1, 11.1)
     estimating/    bids, step engine, T1–T12, pricing, reconciliation (Section 7)
     forms/         form library, fillers, form mapper (7.10)
     servicequote/  service quotes (7.11)
     takeoff/       register, viewer, detail, QA, workbook round trip (Section 8)
     purchasing/    eight-sheet buyout workbook (Section 9)
-    ai/            gateway, prompt templates, task schemas (Section 10)
-    exports/       Excel and PDF writers shared by all modules (incl. Bid Raw Data, 7.9a)
+    ai/            gateway, prompt assets and prompt templates, task schemas (Section 10: 10.2, 10.2a)
+    exports/       Excel and PDF writers shared by all modules (7.9, 7.9a Bid Raw Data, 7.9b, 8.5, 9.5)
   library/     master templates and forms shipped at install (4C)
   tests/       acceptance tests (11.3) and synthetic fixtures
   BLOCKNOTES.md
@@ -124,7 +124,7 @@ Each module's first block writes its `contracts.py`: typed Protocols, dataclasse
 - No bid data, customer documents, CUI, FCI or keys ever go into the repository, test fixtures, logs or AI coding sessions. Enforce this with secret scanning and a pre-commit check.
 - Each AI connector's key is stored encrypted and decrypted only inside the worker. It is never shown again or written to logs, exports or backups.
 - Downloads are permission-checked. CUI/FCI files carry the marking banner.
-- Follow the 11.1 account controls (sign-in mode, SSO with MFA, local accounts with authenticator-app MFA, break-glass accounts, session policy) exactly as written.
+- Follow the 11.1 account controls (sign-in mode, SSO with MFA, local accounts with authenticator-app MFA and passwords of at least 16 characters with upper-case, lower-case, number and special characters, break-glass accounts, session policy) exactly as written.
 
 ### 6. How you work (design 12.1)
 
@@ -148,7 +148,7 @@ Each module's first block writes its `contracts.py`: typed Protocols, dataclasse
 
 ### 7. Quality bar (proposed for this build; tools other than pytest are not named in the design)
 
-- Type hints everywhere, checked with a static type checker (tool chosen in B01).
+- Type hints everywhere, checked with mypy and django-stubs (chosen 2026-11-26).
 - Ruff for lint and format.
 - pytest for tests, with Django's test client for pages.
 - Tests for every rule in Section 5 come first, before the features that depend on it.
