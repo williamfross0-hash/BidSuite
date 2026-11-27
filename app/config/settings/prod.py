@@ -8,7 +8,7 @@ import os
 
 from django.core.exceptions import ImproperlyConfigured
 
-from app.config.signin import load_policy
+from app.config.signin import load_policy, load_sso, provider_settings
 
 from .base import *  # noqa: F403
 from .base import read_secret
@@ -44,4 +44,7 @@ CSRF_COOKIE_SECURE = True
 # Sign-in values from the install (4B, 11.1); refuses to start if any is missing (B11a).
 BIDSUITE_SIGNIN = load_policy(os.environ)
 SESSION_COOKIE_AGE = BIDSUITE_SIGNIN.session_end_minutes * 60
+# SSO values from the install when the mode is sso or both (B11b); refuses to start otherwise.
+BIDSUITE_SSO = load_sso(os.environ, BIDSUITE_SIGNIN.mode)
+SOCIALACCOUNT_PROVIDERS = provider_settings(BIDSUITE_SSO)
 # TODO(design): HSTS (11.1 "Transport and browser") is not set here; the proxy block decides.

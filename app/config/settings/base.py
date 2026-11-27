@@ -7,6 +7,8 @@ Secrets are never written here. read_secret() takes them from a file named by
 import os
 from pathlib import Path
 
+from app.config.signin import SsoSettings
+
 REPO_DIR = Path(__file__).resolve().parents[3]
 
 
@@ -41,6 +43,9 @@ INSTALLED_APPS = [
     "allauth",
     "allauth.account",
     "allauth.mfa",
+    # B11b: SSO through OpenID Connect (4A, 11.1).
+    "allauth.socialaccount",
+    "allauth.socialaccount.providers.openid_connect",
 ]
 
 MIDDLEWARE = [
@@ -71,6 +76,7 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                "app.core.signin.signin_context",
             ],
         },
     },
@@ -101,6 +107,16 @@ ACCOUNT_LOGOUT_REDIRECT_URL = "account_login"
 ACCOUNT_RATE_LIMITS = False
 MFA_SUPPORTED_TYPES = ["totp"]  # authenticator app only (4A, 11.1)
 MFA_TOTP_ISSUER = "BidSuite"
+# SSO (B11b). BIDSUITE_SSO is app.config.signin.SsoSettings, or None when the sign-in mode
+# is local; prod reads it from the install values. SOCIALACCOUNT_PROVIDERS follows it.
+BIDSUITE_SSO: SsoSettings | None = None
+SOCIALACCOUNT_PROVIDERS: dict[str, object] = {}
+SOCIALACCOUNT_ADAPTER = "app.core.sso.SocialAccountAdapter"
+SOCIALACCOUNT_AUTO_SIGNUP = True  # 11.1: SSO accounts are created on first sign-in
+SOCIALACCOUNT_EMAIL_AUTHENTICATION = False  # never sign in to an account by matching e-mail
+SOCIALACCOUNT_EMAIL_AUTHENTICATION_AUTO_CONNECT = False
+SOCIALACCOUNT_STORE_TOKENS = False
+SOCIALACCOUNT_LOGIN_ON_GET = False
 SESSION_COOKIE_HTTPONLY = True
 SESSION_SAVE_EVERY_REQUEST = True
 LOGGING = {
