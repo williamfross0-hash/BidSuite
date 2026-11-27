@@ -1,0 +1,13 @@
+#!/bin/sh
+# SAMPLE stand-in for systemctl in the B04 container tests only (the Ubuntu container
+# images have no systemd). "enable --now docker" starts dockerd, trusting the plain-HTTP
+# SAMPLE registry reached through the Docker host gateway; every other call is recorded
+# and ignored.
+echo "$*" >> /var/log/sample-systemctl.log
+case "$*" in
+  "enable --now docker")
+    nohup dockerd --insecure-registry=sample-registry.test:"$(cat /etc/sample-registry-port)" \
+      > /var/log/sample-dockerd.log 2>&1 &
+    ;;
+esac
+exit 0

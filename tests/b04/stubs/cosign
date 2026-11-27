@@ -1,0 +1,11 @@
+#!/bin/sh
+# SAMPLE stand-in for cosign in the B04 container tests only (no signed release exists yet).
+# Records every call; fails when the test creates /etc/sample-cosign-fail (any verify)
+# or /etc/sample-cosign-fail-image (image verify only). Real signature checking is
+# Not verified until the first tagged release.
+echo "$*" >> /var/log/sample-cosign.log
+if [ -e /etc/sample-cosign-fail ]; then echo "SAMPLE: signature check failed" >&2; exit 1; fi
+if [ "$1" = verify ] && [ -e /etc/sample-cosign-fail-image ]; then
+  echo "SAMPLE: image signature check failed" >&2; exit 1
+fi
+echo "SAMPLE: Verified OK" >&2

@@ -265,7 +265,7 @@ def test_image_signed_by_digest_and_release_carries_offline_materials() -> None:
     publish = _release_steps()[_step_index("gh release create")]["run"]
     for asset in (
         "release-manifest.json",
-        "release-manifest.sigstore.json",
+        "release-manifest.json.sigstore.json",  # renamed in B04: <file>.sigstore.json
         "sigstore-trusted-root.json",
     ):
         assert asset in publish

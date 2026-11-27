@@ -86,10 +86,20 @@ jobs:
       - name: Sign the app image by digest (keyless)
         env:
           APP_DIGEST: ${{ steps.build.outputs.digest }}
-        run: cosign sign --yes "${IMAGE}@${APP_DIGEST}"
+        run: cosign sign --yes --new-bundle-format "${IMAGE}@${APP_DIGEST}"
 
-      - name: Sign the release manifest (keyless)
-        run: cosign sign-blob --yes --bundle release-manifest.sigstore.json release-manifest.json
+      - name: Stamp install.sh for this release (B04)
+        run: |
+          installer/stamp.sh --repo "$GITHUB_REPOSITORY" --tag "$RELEASE" \
+            --app-image "$IMAGE" installer/install.sh install.sh
+          cp deploy/release_manifest.py release_manifest.py
+
+      - name: Sign the release manifest, install.sh and the check tool (keyless)
+        run: |
+          set -euo pipefail
+          for f in release-manifest.json install.sh release_manifest.py; do
+            cosign sign-blob --yes --new-bundle-format --bundle "$f.sigstore.json" "$f"
+          done
 
       - name: Copy Sigstore's trusted root for offline verification
         run: |
@@ -104,4 +114,5 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release create "$RELEASE" --verify-tag --title "$RELEASE" \
-            release-manifest.json release-manifest.sigstore.json sigstore-trusted-root.json
+            release-manifest.json release-manifest.json.sigstore.json sigstore-trusted-root.json \
+            install.sh install.sh.sigstore.json release_manifest.py release_manifest.py.sigstore.json

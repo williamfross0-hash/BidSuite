@@ -1,0 +1,10 @@
+#!/bin/sh
+# SAMPLE stand-in for timedatectl in the B04 container tests only (no systemd).
+# Answers "show --property=NTPSynchronized --value" with the content of
+# /etc/sample-ntp (default: yes).
+if [ "$*" = "show --property=NTPSynchronized --value" ]; then
+  if [ -r /etc/sample-ntp ]; then cat /etc/sample-ntp; else echo yes; fi
+  exit 0
+fi
+echo "SAMPLE timedatectl: unsupported call: $*" >&2
+exit 1
