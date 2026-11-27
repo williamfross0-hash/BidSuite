@@ -10,6 +10,7 @@ from functools import wraps
 
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.contrib.auth.models import AnonymousUser
+from django.contrib.auth.views import redirect_to_login
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.http import HttpRequest, HttpResponse
@@ -115,13 +116,14 @@ def can_open_bid(
 def administrator_required(
     view: Callable[[HttpRequest], HttpResponse],
 ) -> Callable[[HttpRequest], HttpResponse]:
-    """Page guard: 403 for anyone who is not an active Administrator.
-
-    Signed-out visitors also get 403 until sign-in pages exist (B11).
+    """Page guard: signed-out visitors go to the sign-in page (B11a); a signed-in
+    account that is not an active Administrator gets 403.
     """
 
     @wraps(view)
     def guarded(request: HttpRequest) -> HttpResponse:
+        if not request.user.is_authenticated:
+            return redirect_to_login(request.get_full_path())
         if not is_administrator(request.user):
             raise PermissionDenied
         return view(request)

@@ -11,9 +11,17 @@ services:
       network: host
       args: [HTTPS_PROXY, NO_PROXY]
       secrets: [extra_ca]
+    environment: &sample_signin
+      # SAMPLE sign-in install values (B11a); the installer writes real ones later.
+      BIDSUITE_SECURITY_PROFILE: Standard
+      BIDSUITE_SIGNIN_MODE: local
+      BIDSUITE_LOCKOUT_FAILURES: "5"
+      BIDSUITE_SESSION_IDLE_MINUTES: "15"
+      BIDSUITE_SESSION_END_MINUTES: "480"
     volumes: !override
       - ${BIDSUITE_TEST_ROOT:?}/files:/srv/bidsuite/files
   worker:
+    environment: *sample_signin
     volumes: !override
       - ${BIDSUITE_TEST_ROOT:?}/files:/srv/bidsuite/files
       - ${BIDSUITE_TEST_ROOT:?}/backups:/srv/bidsuite/backups

@@ -1,0 +1,15 @@
+{% extends "account/base_entrance.html" %}
+{% comment %}B11a: BidSuite sign-in page. No self sign-up and no e-mail password reset (4A: an Administrator creates accounts and resets passwords and MFA).{% endcomment %}
+{% block head_title %}Sign in{% endblock head_title %}
+{% block content %}
+<h1>Sign in to BidSuite</h1>
+<form method="post" action="{% url 'account_login' %}">
+  {% csrf_token %}
+  {{ form.non_field_errors }}
+  <p><label for="{{ form.login.id_for_label }}">User name</label> {{ form.login }}</p>
+  <p><label for="{{ form.password.id_for_label }}">Password</label> {{ form.password }}</p>
+  {% if redirect_field_value %}<input type="hidden" name="{{ redirect_field_name }}" value="{{ redirect_field_value }}">{% endif %}
+  <button type="submit">Sign in</button>
+</form>
+<p>Forgotten password or lost authenticator app: ask a BidSuite Administrator.</p>
+{% endblock content %}

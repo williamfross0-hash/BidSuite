@@ -1,0 +1,20 @@
+{% load i18n %}<!DOCTYPE html>
+{% comment %}B11a: plain layout for the sign-in and authenticator pages. allauth's own layout links to self sign-up and e-mail management, which BidSuite does not offer (4A).{% endcomment %}
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block head_title %}{% endblock head_title %} – BidSuite</title>
+    {% block extra_head %}{% endblock extra_head %}
+  </head>
+  <body>
+    {% block body %}
+      {% if messages %}<ul>{% for message in messages %}<li>{{ message }}</li>{% endfor %}</ul>{% endif %}
+      {% if user.is_authenticated %}
+        <form method="post" action="{% url 'account_logout' %}">{% csrf_token %}<button type="submit">Sign out</button></form>
+      {% endif %}
+      {% block content %}{% endblock content %}
+    {% endblock body %}
+    {% block extra_body %}{% endblock extra_body %}
+  </body>
+</html>
