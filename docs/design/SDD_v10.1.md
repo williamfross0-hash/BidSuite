@@ -23,9 +23,9 @@ people stays a human action.
 ## 1. Purpose, scope and status
 
 **Status: DRAFT design for review, v10.1 (revision 29), Generic Edition.
-Building has started: block B01a (repository skeleton) is merged;
-nothing else is built yet. The revision history below records what each
-revision changed.**
+Building has started with block B01a (repository skeleton); nothing else
+is built yet. The revision history below records what each revision
+changed.**
 
 Revision history:
 
