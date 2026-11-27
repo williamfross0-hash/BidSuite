@@ -17,7 +17,7 @@ from django.http import HttpRequest, HttpResponse
 from django.utils import timezone
 
 from app.core.contracts import BidTeamLookup, Designation, NotPermitted, Role
-from app.core.models import DesignationGrant, User
+from app.core.models import AccountKind, DesignationGrant, GrantSource, User
 
 _DESIGNATIONS = frozenset(d.value for d in Designation)
 
@@ -75,6 +75,9 @@ def grant_designation(by: User, to: User, designation: Designation) -> Designati
         raise NotPermitted("only an Administrator grants designations")
     if to.role != Role.USER:
         raise NotPermitted("designations are granted to User accounts only")
+    if to.account_kind == AccountKind.SSO:
+        # B11b (accepted proposal Q6; 11.1): SSO accounts get designations from groups only.
+        raise NotPermitted("SSO accounts get designations from their SSO groups")
     if not to.is_active:
         raise NotPermitted("the account is disabled")
     with transaction.atomic():
@@ -93,6 +96,8 @@ def revoke_designation(by: User, grant: DesignationGrant) -> DesignationGrant:
         raise NotPermitted("only an Administrator revokes designations")
     if grant.revoked_at is not None:
         raise NotPermitted("the grant is already revoked")
+    if grant.source == GrantSource.SSO_GROUPS:
+        raise NotPermitted("grants from SSO groups change only with the account's groups")
     grant.revoked_by = by
     grant.revoked_at = timezone.now()
     grant.save(update_fields=["revoked_by", "revoked_at"])

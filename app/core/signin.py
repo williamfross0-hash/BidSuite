@@ -49,6 +49,17 @@ ALLOWED_ACCOUNT_PAGES = frozenset(
         "mfa_activate_totp",
     }
 )
+# B11b: SSO pages, reachable only when the sign-in mode is sso or both. allauth's
+# connections page (linking a provider to an existing account) stays 404: 11.1 "a person
+# never has both kinds".
+SSO_PAGES = frozenset(
+    {
+        "openid_connect_login",
+        "openid_connect_callback",
+        "socialaccount_login_error",
+        "socialaccount_login_cancelled",
+    }
+)
 # Pages a signed-in local account without an authenticator app may still open.
 ENROLMENT_PAGES = frozenset(
     {"account_logout", "account_reauthenticate", "mfa_activate_totp", "mfa_index"}
@@ -185,6 +196,11 @@ def unlock_account(admin: Any, user: Any) -> None:
     security_log.info("account unlocked: person %s by person %s", user.pk, admin.pk)
 
 
+def signin_context(request: HttpRequest) -> dict[str, Any]:
+    """Template context: the install's sign-in policy (which sign-in choices to show)."""
+    return {"bidsuite_signin": policy()}
+
+
 def _page_name(request: HttpRequest) -> str | None:
     try:
         return resolve(request.path_info).url_name
@@ -207,7 +223,8 @@ class SignInPolicyMiddleware:
     def __call__(self, request: HttpRequest) -> HttpResponse:
         name = _page_name(request)
         accounts_prefix = request.path_info.startswith("/accounts/")
-        if accounts_prefix and name not in ALLOWED_ACCOUNT_PAGES:
+        allowed = name in ALLOWED_ACCOUNT_PAGES or (name in SSO_PAGES and policy().sso_sign_in)
+        if accounts_prefix and not allowed:
             raise Http404
         user = request.user
         if user.is_authenticated:

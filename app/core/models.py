@@ -51,15 +51,28 @@ class User(AbstractUser):
         ]
 
 
+class GrantSource(models.TextChoices):
+    """B11b: who gave a grant. SSO accounts get designations only from their groups."""
+
+    ADMINISTRATOR = "Administrator", "Administrator"
+    SSO_GROUPS = "SSO groups", "SSO groups"
+
+
 class DesignationGrant(models.Model):
-    """One designation granted to one User account by an Administrator.
+    """One designation granted to one User account by an Administrator, or (B11b) from
+    the account's SSO groups, synced at each SSO sign-in (granted_by/revoked_by empty).
 
     Revoking marks the grant revoked; grants are never deleted.
     """
 
     user = models.ForeignKey(User, on_delete=models.PROTECT, related_name="designation_grants")
     designation = models.CharField(max_length=40, choices=DESIGNATION_CHOICES)
-    granted_by = models.ForeignKey(User, on_delete=models.PROTECT, related_name="+")
+    source = models.CharField(
+        max_length=20, choices=GrantSource.choices, default=GrantSource.ADMINISTRATOR
+    )
+    granted_by = models.ForeignKey(
+        User, on_delete=models.PROTECT, related_name="+", null=True, blank=True
+    )
     granted_at = models.DateTimeField()
     revoked_by = models.ForeignKey(
         User, on_delete=models.PROTECT, related_name="+", null=True, blank=True
@@ -73,9 +86,21 @@ class DesignationGrant(models.Model):
                 name="core_grant_designation_valid",
             ),
             models.CheckConstraint(
+                condition=Q(source=GrantSource.ADMINISTRATOR, granted_by__isnull=False)
+                | Q(source=GrantSource.SSO_GROUPS, granted_by__isnull=True),
+                name="core_grant_source_granted_by",
+            ),
+            models.CheckConstraint(
                 condition=Q(revoked_at__isnull=True, revoked_by__isnull=True)
-                | Q(revoked_at__isnull=False, revoked_by__isnull=False),
-                name="core_grant_revoked_pair",
+                | Q(
+                    source=GrantSource.ADMINISTRATOR,
+                    revoked_at__isnull=False,
+                    revoked_by__isnull=False,
+                )
+                | Q(
+                    source=GrantSource.SSO_GROUPS, revoked_at__isnull=False, revoked_by__isnull=True
+                ),
+                name="core_grant_revoked_pair_by_source",
             ),
             models.UniqueConstraint(
                 fields=["user", "designation"],

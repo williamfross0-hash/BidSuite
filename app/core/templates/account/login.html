@@ -1,8 +1,15 @@
 {% extends "account/base_entrance.html" %}
-{% comment %}B11a: BidSuite sign-in page. No self sign-up and no e-mail password reset (4A: an Administrator creates accounts and resets passwords and MFA).{% endcomment %}
+{% comment %}B11a, B11b (SSO button in the sso and both modes; password form when local accounts or Enclave break-glass accounts may sign in): BidSuite sign-in page. No self sign-up and no e-mail password reset (4A: an Administrator creates accounts and resets passwords and MFA).{% endcomment %}
 {% block head_title %}Sign in{% endblock head_title %}
 {% block content %}
 <h1>Sign in to BidSuite</h1>
+{% if bidsuite_signin.sso_sign_in %}
+<form method="post" action="{% url 'openid_connect_login' provider_id='sso' %}">
+  {% csrf_token %}
+  <button type="submit">Sign in with single sign-on</button>
+</form>
+{% endif %}
+{% if bidsuite_signin.password_form_shown %}
 <form method="post" action="{% url 'account_login' %}">
   {% csrf_token %}
   {{ form.non_field_errors }}
@@ -11,5 +18,6 @@
   {% if redirect_field_value %}<input type="hidden" name="{{ redirect_field_name }}" value="{{ redirect_field_value }}">{% endif %}
   <button type="submit">Sign in</button>
 </form>
+{% endif %}
 <p>Forgotten password or lost authenticator app: ask a BidSuite Administrator.</p>
 {% endblock content %}
