@@ -98,3 +98,16 @@ TODO(design): new public types live outside the frozen contracts.py (as B08); co
 TODO(design): 5.5 "A bid-team member ticks them": no team table; ticked_by is recorded, not checked. C1–C7 wording changes do not make a record stale (only ids are fingerprinted).
 TODO(design): 5.5 supplier quotes "never included in AI requests about another supplier": a request about no single supplier is refused every quote (most restrictive reading).
 TODO(design): AT-AI2 "the Standard profile shows no mark" (10.0 screen rule); 8.1 step 2 per-drawing marking tick (takeoff); CHAT-02 runs without a data approval (10.6a, gateway); a bid with no connector can still be approved and upload.
+
+## B10
+Built: app/core/contracts.py (frozen): Role (User, Administrator), Designation (the 8 of 4A, spelled as 4A), NotPermitted, Protocols RoleTable and BidTeamLookup. Person ID = account primary key as a decimal string.
+Models (migration core 0001): core.User (AUTH_USER_MODEL; AbstractUser + role, CHECK role valid); DesignationGrant (user, designation, granted_by/at, revoked_by/at; CHECKs: valid designation, revoked pair; one active grant per user and designation). Revoke marks, never deletes.
+app/core/access.py: person_id(), is_administrator(), is_user(), DbRoleTable (holds/role_of/designations_of; satisfies rules AuthorityLookup), grant_designation(), revoke_designation(), can_open_bid(user, creator, bid_ref, teams), administrator_required.
+Rules: only an active Administrator grants or revokes; designations go to active User accounts only; holds() is False for Administrator accounts, disabled accounts, revoked grants and unknown persons/designations. is_staff/is_superuser are not used for access.
+URL: GET /administration/ (Administrators only; everyone else, signed-out included, gets 403).
+Tests: tests/test_b10_accounts.py (test_at_w1_role_separation = "Done when"; 10 tests). Migration also applied and constraints checked on a throwaway PostgreSQL 18 container.
+Decisions (design owner, 2026-11-27, "use your proposals"): custom user model; person ID = primary key; bid team table built by the Bid block (only the BidTeamLookup Protocol here); designations company-wide; signed-out 403 until B11.
+TODO(design): 4A "Authorized Official designation on that bid" reads per-bid; holds() is company-wide (no bid argument).
+TODO(design): 4A Administrator "View any bid read-only for support (every view logged); reassign a bid's owner; reopen an archived bid": needs the Bid record and audit log. can_open_bid() is False for Administrators.
+TODO(design): 4A "SSO mapping department groups ... to designations" and sign-in pages, lockout, MFA (B11). 4A "Manage users (create, disable, reset password and MFA ...)" screens: later core block.
+TODO(design): "Every write ... is logged": grants and revokes are not yet audit-logged (no audit log yet). 4A Bid Manager report access (7.9b): later.

@@ -4,6 +4,8 @@ from django.http import HttpRequest, HttpResponse
 from django.urls import URLPattern, path
 from django.views.decorators.http import require_GET
 
+from app.core.views import administration
+
 
 @require_GET
 def healthz(request: HttpRequest) -> HttpResponse:
@@ -13,4 +15,5 @@ def healthz(request: HttpRequest) -> HttpResponse:
 
 urlpatterns: list[URLPattern] = [
     path("healthz", healthz, name="healthz"),
+    path("administration/", administration, name="administration"),
 ]
