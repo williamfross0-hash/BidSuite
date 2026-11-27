@@ -1,8 +1,7 @@
 """Role table and permission checks (design 4A).
 
-Every grant and revoke is a write that design rule "every write is logged"
-covers; the audit log is a later core block. TODO(design): log these writes
-once the audit log exists (4A "audit log", 11.1).
+Every grant and revoke is logged (B12): change-log rows naming the Administrator and an
+"Administrator action" audit event (11.1 "Administrator actions").
 """
 
 from collections.abc import Callable
@@ -16,8 +15,9 @@ from django.db import transaction
 from django.http import HttpRequest, HttpResponse
 from django.utils import timezone
 
+from app.core.audit import audit_context, record_event
 from app.core.contracts import BidTeamLookup, Designation, NotPermitted, Role
-from app.core.models import AccountKind, DesignationGrant, GrantSource, User
+from app.core.models import AccountKind, AuditKind, DesignationGrant, GrantSource, User
 
 _DESIGNATIONS = frozenset(d.value for d in Designation)
 
@@ -80,14 +80,25 @@ def grant_designation(by: User, to: User, designation: Designation) -> Designati
         raise NotPermitted("SSO accounts get designations from their SSO groups")
     if not to.is_active:
         raise NotPermitted("the account is disabled")
-    with transaction.atomic():
+    with transaction.atomic(), audit_context(person=person_id(by)):
         if DesignationGrant.objects.filter(
             user=to, designation=designation.value, revoked_at__isnull=True
         ).exists():
             raise NotPermitted("the account already holds this designation")
-        return DesignationGrant.objects.create(
+        grant = DesignationGrant.objects.create(
             user=to, designation=designation.value, granted_by=by, granted_at=timezone.now()
         )
+        _admin_action(by, "grant designation", to, designation.value)
+        return grant
+
+
+def _admin_action(by: User, action: str, account: User, designation: str) -> None:
+    record_event(
+        AuditKind.ADMIN_ACTION,
+        f"{action} {designation}: person {account.pk} by person {by.pk}",
+        person=by.pk,
+        detail={"action": action, "account": str(account.pk), "designation": designation},
+    )
 
 
 def revoke_designation(by: User, grant: DesignationGrant) -> DesignationGrant:
@@ -100,7 +111,9 @@ def revoke_designation(by: User, grant: DesignationGrant) -> DesignationGrant:
         raise NotPermitted("grants from SSO groups change only with the account's groups")
     grant.revoked_by = by
     grant.revoked_at = timezone.now()
-    grant.save(update_fields=["revoked_by", "revoked_at"])
+    with transaction.atomic(), audit_context(person=person_id(by)):
+        grant.save(update_fields=["revoked_by", "revoked_at"])
+        _admin_action(by, "revoke designation", grant.user, grant.designation)
     return grant
 
 

@@ -135,3 +135,15 @@ Gaps: deploy/compose.yaml passes no BIDSUITE_SSO_* value or secret file (outside
 TODO(design): 11.1 GCC High endpoints and the MFA claim mechanism Not verified: both are install values; Entra group claim content (IDs, many-group overage) Not verified.
 TODO(design): 11.1 "ends their BidSuite access at next sign-in": groups read only at sign-in; an open session runs to its idle or end time (no provider sync).
 TODO(design): 4A "SSO mapping department groups ... to designations": which department gets which designation is not designed. 11.1 "flagged after a set period without sign-in": not built. SSO events only on bidsuite.security (B12).
+
+## B12a
+Built (split of B12, design owner 2026-11-27; B12b = log forwarding and export): models (migration core 0004) ChangeLog (6.1 columns + person), AuditEvent (kind, person, outcome, detail), DownloadLog (person, bid_id, file_ref, outcome, detail). Append-only: save of an existing row and delete() raise LogRowChanged; triggers refuse UPDATE/DELETE (SQLite, PostgreSQL) and TRUNCATE (PostgreSQL).
+app/core/audit.py: model signals write one change row per changed field for every app.* model plus mfa.Authenticator and socialaccount.SocialAccount (password, TOTP data, SSO extra_data redacted; last_login, failed_sign_ins left out). audit_context(person, source, reason), is_logged(), record_event(kind, message, ...), record_download(person, file_ref, allowed=..., bid_id=...). Optional model attribute audit_bid_ref fills bid_id.
+AuditMiddleware (after AuthenticationMiddleware): one transaction per request, source "web", person = signed-in account; views marked transaction.non_atomic_requests (/healthz) skip it. app/core/apps.py connects the signals.
+Every log row is also one JSON line on logger bidsuite.audit after commit (for B12b). B11a/B11b bidsuite.security lines are now audit events (sign-in, failed sign-in, lockout, break-glass, session end, SSO refusal, SSO account changes); the human log line stays. Grant, revoke, unlock: "Administrator action" events, change rows name the Administrator.
+Tests: tests/test_b12a_audit.py (13; test_every_write_and_download_logged = Done when; PostgreSQL 18 migrate + trigger check in Docker, BIDSUITE_SKIP_STACK=1 skips; source scan for bulk/raw writes).
+Size: 9 app files incl. new audit.py (261 lines with docstrings) and apps.py; ~500 app lines in all, above the ~400 guide.
+Decisions (design owner, 2026-11-27, "Approved" plan Q1–Q8): as above; source values web, sign-in flows (person), "SSO groups", system.
+Gaps: the DB owner role can still drop triggers (separate DB role: installer/compose block). Nothing calls record_download yet (files block B13) or ADMIN_VIEW (Bid block). Background jobs must set audit_context and a transaction (jobs block).
+TODO(design): 6.1 "checked per record type (9.2b)" not built (9.2b not read). Bulk writes bypass signals: forbidden by test, only failed_sign_ins counter uses update().
+TODO(design): 11.1 break-glass "alert": channel undesigned. 11.1 "exportable" and "log collector" transport: B12b. Retention of log rows (11.6, 25 years) not read; rows are never deleted.

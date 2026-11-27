@@ -9,7 +9,6 @@ Built on django-allauth (account + mfa, authenticator app only). This module add
   session-end timeouts, and authenticator-app enrolment before any other page.
 """
 
-import logging
 import time
 from collections.abc import Callable
 from typing import Any
@@ -30,9 +29,8 @@ from django.utils import timezone
 
 from app.config.signin import SecurityProfile, SignInMode, SignInPolicy
 from app.core.access import is_administrator
-from app.core.models import AccountKind
-
-security_log = logging.getLogger("bidsuite.security")
+from app.core.audit import audit_context, record_event
+from app.core.models import AccountKind, AuditKind, Outcome
 
 # allauth pages BidSuite uses. Every other allauth page (self sign-up, e-mail password
 # reset, e-mail management, login by code, removing the authenticator) answers 404:
@@ -149,8 +147,14 @@ def _record_failure(user_ids: Any) -> None:
     for user in users.filter(failed_sign_ins__gte=limit, locked_at__isnull=True):
         user.locked_at = timezone.now()
         user.save(update_fields=["locked_at"])
-        # TODO(design): 11.1 Evidence "failed sign-in ... events go to the audit log" (B12).
-        security_log.warning("account locked after failed sign-ins: person %s", user.pk)
+        record_event(
+            AuditKind.LOCKOUT,
+            f"account locked after failed sign-ins: person {user.pk}",
+            person=user.pk,
+            outcome=Outcome.REFUSED,
+            detail={"failures": limit},
+            warning=True,
+        )
 
 
 class AccountAdapter(DefaultAccountAdapter):  # type: ignore[misc]  # allauth is untyped
@@ -159,10 +163,18 @@ class AccountAdapter(DefaultAccountAdapter):  # type: ignore[misc]  # allauth is
 
     def authentication_failed(self, request: HttpRequest, **credentials: Any) -> None:
         username = credentials.get("username")
+        person = ""
         if username:
             ids = get_user_model().objects.filter(username__iexact=username).values("pk")
+            person = ",".join(str(row["pk"]) for row in ids)
             _record_failure(ids)
-        security_log.info("failed password sign-in for %r", username)
+        record_event(
+            AuditKind.SIGN_IN_FAILED,
+            f"failed password sign-in for {username!r}",
+            person=person,
+            outcome=Outcome.REFUSED,
+            detail={"method": "password", "username": username or ""},
+        )
 
     def login(self, request: HttpRequest, user: AbstractBaseUser) -> None:
         super().login(request, user)
@@ -170,18 +182,32 @@ class AccountAdapter(DefaultAccountAdapter):  # type: ignore[misc]  # allauth is
         now = int(time.time())
         request.session["bidsuite_signed_in_at"] = now
         request.session["bidsuite_last_seen"] = now
+        kind = str(getattr(user, "account_kind", ""))
         if getattr(user, "break_glass", False):
-            # TODO(design): 11.1 "every use raises an alert and an audit entry": the alert
-            # channel is not designed and the audit log is B12; a warning log line for now.
-            security_log.warning("BREAK-GLASS sign-in: person %s", user.pk)
-        security_log.info("sign-in: person %s", user.pk)
+            # TODO(design): 11.1 "every use raises an alert and an audit entry": the audit
+            # entry is written; the alert channel is not designed (WARNING log line only).
+            record_event(
+                AuditKind.BREAK_GLASS,
+                f"BREAK-GLASS sign-in: person {user.pk}",
+                person=user.pk,
+                warning=True,
+            )
+        record_event(
+            AuditKind.SIGN_IN, f"sign-in: person {user.pk}", person=user.pk, detail={"kind": kind}
+        )
 
 
 @receiver(mfa_authentication_failed)
 def _mfa_code_failed(sender: Any, user: AbstractBaseUser, **kwargs: Any) -> None:
     """A wrong authenticator-app code is a failed sign-in (11.1 lockout)."""
     _record_failure([user.pk])
-    security_log.info("failed authenticator code: person %s", user.pk)
+    record_event(
+        AuditKind.SIGN_IN_FAILED,
+        f"failed authenticator code: person {user.pk}",
+        person=user.pk,
+        outcome=Outcome.REFUSED,
+        detail={"method": "authenticator code"},
+    )
 
 
 def unlock_account(admin: Any, user: Any) -> None:
@@ -190,10 +216,16 @@ def unlock_account(admin: Any, user: Any) -> None:
 
     if not is_administrator(admin):
         raise NotPermitted("only an active Administrator unlocks an account")
-    user.locked_at = None
-    user.failed_sign_ins = 0
-    user.save(update_fields=["locked_at", "failed_sign_ins"])
-    security_log.info("account unlocked: person %s by person %s", user.pk, admin.pk)
+    with audit_context(person=str(admin.pk)):
+        user.locked_at = None
+        user.failed_sign_ins = 0
+        user.save(update_fields=["locked_at", "failed_sign_ins"])
+        record_event(
+            AuditKind.ADMIN_ACTION,
+            f"account unlocked: person {user.pk} by person {admin.pk}",
+            person=admin.pk,
+            detail={"action": "unlock account", "account": str(user.pk)},
+        )
 
 
 def signin_context(request: HttpRequest) -> dict[str, Any]:
@@ -236,8 +268,14 @@ class SignInPolicyMiddleware:
                 now - last > rules.idle_minutes * 60
                 or now - started > rules.session_end_minutes * 60
             ):
+                who = user.pk
                 logout(request)
-                security_log.info("session ended by timeout")
+                record_event(
+                    AuditKind.SESSION_END,
+                    f"session ended by timeout: person {who}",
+                    person=who,
+                    detail={"reason": "idle or end time"},
+                )
                 return HttpResponseRedirect(f"{reverse('account_login')}?next={request.path}")
             request.session["bidsuite_signed_in_at"] = started
             request.session["bidsuite_last_seen"] = now

@@ -54,6 +54,8 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    # B12: one transaction per request; change-log rows name the signed-in person.
+    "app.core.audit.AuditMiddleware",
     "allauth.account.middleware.AccountMiddleware",
     "app.core.signin.SignInPolicyMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
@@ -123,5 +125,9 @@ LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
     "handlers": {"console": {"class": "logging.StreamHandler"}},
-    "loggers": {"bidsuite.security": {"handlers": ["console"], "level": "INFO"}},
+    "loggers": {
+        "bidsuite.security": {"handlers": ["console"], "level": "INFO"},
+        # B12: one JSON line per audit, change and download row (forwarded by B12b).
+        "bidsuite.audit": {"handlers": ["console"], "level": "INFO"},
+    },
 }
