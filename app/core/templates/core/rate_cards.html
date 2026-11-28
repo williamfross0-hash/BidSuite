@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>{{ title }} – BidSuite</title></head>
+<body>
+<main>
+  <p><a href="{% url 'administration' %}">Administration</a></p>
+  <h1>{{ title }}</h1>
+  <p>Rates with no value read Unknown, never zero; estimate lines that need them read Unknown.
+    A card with no business unit applies to all units; a unit's own card wins for that unit.
+    A new bid copies the rows in effect on its start day.</p>
+  <p><a href="{% url 'rate_card_new' slug %}">Save a new card version</a></p>
+  {% for card, lines in cards %}
+    <section>
+      <h2>{{ card.name }} <small>{% if card.unit_id %}{{ card.unit_id }}{% else %}All units{% endif %}</small></h2>
+      <p>In effect {{ card.effective_from|date:"Y-m-d" }} to {% if card.effective_to %}{{ card.effective_to|date:"Y-m-d" }}{% else %}open{% endif %}
+        {% if card.effective_from <= today and not card.effective_to or card.effective_from <= today and card.effective_to >= today %}<strong>(in effect today)</strong>{% endif %}.
+        Saved by Person {{ card.changed_by }} on {{ card.changed_at|date:"Y-m-d H:i e" }}: {{ card.reason }}{% if card.source_ref %} (source: {{ card.source_ref }}){% endif %}</p>
+      <table>
+        <thead><tr>{% if slug == "labor" %}<th scope="col">Classification</th><th scope="col">Unit</th>
+          <th scope="col">Base rate ($/hr)</th><th scope="col">Fringe ($/hr)</th><th scope="col">Burden</th>
+          {% else %}<th scope="col">Process | Test</th><th scope="col">Unit</th><th scope="col">Rate ($)</th>{% endif %}</tr></thead>
+        <tbody>
+        {% for key, unit, base, fringe, burden in lines %}
+          <tr><td>{{ key }}</td><td>{{ unit }}</td><td>{{ base }}</td>
+            {% if slug == "labor" %}<td>{{ fringe }}</td><td>{{ burden }}</td>{% endif %}</tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </section>
+  {% empty %}
+    <p>Unknown – no rate card entered. No default (Appendix B, B.3).</p>
+  {% endfor %}
+</main>
+</body>
+</html>

@@ -2,7 +2,7 @@
 
 from django.urls import URLPattern, path, re_path
 
-from app.core import companypages, defaultspages, librarypages, thresholdpages
+from app.core import companypages, defaultspages, librarypages, ratecardpages, thresholdpages
 
 BID = r"(?P<bid_ref>[A-Za-z0-9][A-Za-z0-9._-]{0,63})"  # matches app.core.files.BID_REF
 
@@ -63,5 +63,16 @@ urlpatterns: list[URLPattern] = [
         "administration/company/production-mode/",
         thresholdpages.production_mode,
         name="production_mode",
+    ),
+    # B15c2: labor and service process rate cards (4D.3, AT-C14 company part)
+    re_path(
+        r"^administration/company/rate-cards/(?P<slug>labor|service)/$",
+        ratecardpages.rate_cards_page,
+        name="rate_cards",
+    ),
+    re_path(
+        r"^administration/company/rate-cards/(?P<slug>labor|service)/new/$",
+        ratecardpages.rate_card_new,
+        name="rate_card_new",
     ),
 ]

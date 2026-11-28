@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>New version – {{ title }} – BidSuite</title></head>
+<body>
+<main>
+  <p><a href="{% url 'rate_cards' slug %}">{{ title }}</a></p>
+  <h1>{{ title }}: save a new card version</h1>
+  {% if error %}<p role="alert">Not saved: {{ error }}</p>{% endif %}
+  <form method="post">
+    {% csrf_token %}
+    <p>A card is saved whole, with every line. Its dates must not overlap another card of the
+      same business unit; a new card closes the open card before it on the day before it starts.
+      Leave a rate blank if it is not known: it reads Unknown. Enter 0 only for a known zero.</p>
+    <label>Card name <input name="name" maxlength="120" required value="{{ entered.name }}"></label>
+    <label>Business unit <select name="unit">
+      <option value="">All units</option>
+      {% for code, label in units %}<option value="{{ code }}"{% if entered.unit == code %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select></label>
+    <label>Effective from <input name="effective_from" type="date" required value="{{ entered.effective_from }}"></label>
+    <label>Effective to (optional) <input name="effective_to" type="date" value="{{ entered.effective_to }}"></label>
+    <label>Source (optional) <input name="source_ref" value="{{ entered.source_ref }}"></label>
+    <table>
+      <thead><tr><th scope="col">Row</th>
+        {% if slug == "labor" %}<th scope="col">Labor classification</th><th scope="col">Base rate ($/hr)</th>
+          <th scope="col">Fringe ($/hr)</th><th scope="col">Burden (%)</th>
+        {% else %}<th scope="col">Process <small>Lists J</small></th><th scope="col">Test type <small>Lists K</small></th>
+          <th scope="col">Unit</th><th scope="col">Rate ($)</th>{% endif %}</tr></thead>
+      <tbody>
+      {% for n in rows %}
+        <tr><td>{{ n }}</td>
+        {% if slug == "labor" %}
+          <td><input name="key_{{ n }}" maxlength="120" aria-label="Row {{ n }} classification"></td>
+          <td><input name="base_{{ n }}" inputmode="decimal" aria-label="Row {{ n }} base rate"></td>
+          <td><input name="fringe_{{ n }}" inputmode="decimal" aria-label="Row {{ n }} fringe"></td>
+          <td><input name="burden_{{ n }}" inputmode="decimal" aria-label="Row {{ n }} burden percent"></td>
+        {% else %}
+          <td><select name="process_{{ n }}" aria-label="Row {{ n }} process"><option value="">–</option>
+            {% for p in processes %}<option>{{ p }}</option>{% endfor %}</select></td>
+          <td><select name="test_{{ n }}" aria-label="Row {{ n }} test type"><option value="">–</option>
+            {% for t in tests %}<option>{{ t }}</option>{% endfor %}</select></td>
+          <td><select name="unit_{{ n }}" aria-label="Row {{ n }} unit"><option value="">–</option>
+            {% for u in service_units %}<option>{{ u }}</option>{% endfor %}</select></td>
+          <td><input name="base_{{ n }}" inputmode="decimal" aria-label="Row {{ n }} rate"></td>
+        {% endif %}</tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <label>Reason <textarea name="reason" required>{{ entered.reason }}</textarea></label>
+    <button type="submit">Save card</button>
+  </form>
+</main>
+</body>
+</html>

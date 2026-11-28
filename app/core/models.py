@@ -968,3 +968,119 @@ class InstanceMode(SettingVersion):
 
     def __str__(self) -> str:
         return f"instance mode v{self.version} ({self.mode})"
+
+
+# --- B15c2: labor and service process rate cards (4D.3, 4D.6 rate_card, rate_card_line) ---
+
+RATE_UNITS = ("EA", "LF", "SF", "SY", "CY", "LB", "TON", "LS", "HR")  # 7.4b Lists "Unit" (Q3)
+
+
+class RateCardKind(models.TextChoices):
+    """4D.6 rate_card.kind. Equipment is in the CHECK but not built (B15c2 plan Q2)."""
+
+    LABOR = "Labor", "Labor"
+    SERVICE_PROCESS = "ServiceProcess", "Service process"
+    EQUIPMENT = "Equipment", "Equipment"
+
+
+class RateCard(models.Model):
+    """One version of a company rate card (4D.6 rate_card; B15c2 plan Q4, Q5).
+
+    unit is null for a card that applies to all units. A change is a whole new card with all
+    its lines, a reason and an effective_from; effective dates of cards of one kind and one
+    scope never overlap (checked in app.core.ratecards). A card is never edited or deleted,
+    except that an open-ended card's effective_to is set once when the next version closes it.
+    """
+
+    card_id = models.BigAutoField(primary_key=True)
+    unit = models.ForeignKey(
+        BusinessUnit, on_delete=models.PROTECT, null=True, blank=True, related_name="rate_cards"
+    )
+    kind = models.CharField(max_length=16, choices=RateCardKind.choices)
+    name = models.CharField(max_length=120)
+    effective_from = models.DateField()
+    effective_to = models.DateField(null=True, blank=True)
+    source_ref = models.TextField(blank=True)
+    reason = models.TextField()
+    changed_by = models.CharField(max_length=20)
+    changed_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(kind__in=RateCardKind.values), name="core_ratecard_kind"
+            ),
+            models.CheckConstraint(
+                condition=~Q(name="") & ~Q(reason="") & ~Q(changed_by=""),
+                name="core_ratecard_filled",
+            ),
+            models.CheckConstraint(
+                condition=Q(effective_to__isnull=True)
+                | Q(effective_to__gte=models.F("effective_from")),
+                name="core_ratecard_dates",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.kind} rate card {self.name!r} #{self.card_id}"
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if not self._state.adding:
+            old = RateCard.objects.get(pk=self.pk)
+            fixed = [f.attname for f in self._meta.concrete_fields if f.name != "effective_to"]
+            if any(getattr(old, a) != getattr(self, a) for a in fixed) or (
+                old.effective_to is not None and old.effective_to != self.effective_to
+            ):
+                raise CompanySettingChangeRefused("a rate card is never changed")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args: Any, **kwargs: Any) -> NoReturn:
+        raise CompanySettingChangeRefused("rate cards are never deleted")
+
+
+class RateCardLine(models.Model):
+    """One line of a rate card (4D.6 rate_card_line), values Tracked (5.1).
+
+    Labor: key = the classification, unit HR, base rate and fringe in dollars per hour, burden
+    a fraction 0 to 1 (0.35 = 35 %, plan Q1). Service process: key = "<process> | <test>"
+    from the 7.4b Lists J and K, base_rate = the rate per unit, fringe and burden Not
+    applicable (plan Q6). A blank value is Unknown, never zero. Never changed or deleted.
+    """
+
+    line_id = models.BigAutoField(primary_key=True)
+    card = models.ForeignKey(RateCard, on_delete=models.PROTECT, related_name="lines")
+    key = models.CharField(max_length=120)
+    unit = models.CharField(max_length=4, choices=[(u, u) for u in RATE_UNITS])
+    base_rate = TrackedField()
+    fringe = TrackedField()
+    burden_pct = TrackedField()
+    as_of = models.DateField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["card", "key"], name="core_rateline_unique"),
+            models.CheckConstraint(
+                condition=~Q(key="") & Q(unit__in=RATE_UNITS), name="core_rateline_key"
+            ),
+            models.CheckConstraint(
+                condition=(Q(base_rate_value__isnull=True) | Q(base_rate_value__gte=0))
+                & (Q(fringe_value__isnull=True) | Q(fringe_value__gte=0)),
+                name="core_rateline_rates",
+            ),
+            models.CheckConstraint(
+                condition=Q(burden_pct_value__isnull=True)
+                | Q(burden_pct_value__gte=0, burden_pct_value__lte=1),
+                name="core_rateline_burden",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"rate line {self.key!r} of card {self.card_id}"
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if not self._state.adding:
+            raise CompanySettingChangeRefused("a rate card line is never changed")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args: Any, **kwargs: Any) -> NoReturn:
+        raise CompanySettingChangeRefused("rate card lines are never deleted")
