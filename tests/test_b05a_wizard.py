@@ -382,6 +382,8 @@ set -u
 rel=/etc/bidsuite/release/v0.0.0-sample
 mkdir -p "$rel"
 cp /opt/repo/installer/answers.py /opt/repo/deploy/compose.yaml /opt/repo/deploy/Caddyfile "$rel/"
+# Stand-in age-keygen (B06a: step 6 makes the backup key; this image has no age package).
+age-keygen() { [[ "$1" == -o ]] && printf 'SAMPLE-AGE-IDENTITY\n' > "$2"; }
 run() { (BIDSUITE_INSTALL_SOURCED=1; set -euo pipefail; source /tmp/install.sh;
          ANSWERS_FILE="$1"; configure; make_secrets) >> /tmp/run.log 2>&1; echo "rc=$?"; }
 echo ---ENCLAVE; run /opt/answers/enclave
@@ -451,6 +453,7 @@ def test_steps_5_and_6_write_settings_and_secrets_on_the_host(tmp_path: Path) ->
     assert modes[f"{secrets}/postgres_password"] == ("400", "10001")
     assert modes[f"{secrets}/db_postgres_password"] == ("400", "999")
     assert modes[f"{secrets}/first_admin_password"] == ("400", "0")
+    assert modes[f"{secrets}/backup_key"] == ("400", "0")  # B06a
     assert f"{secrets}/sso_client_secret" not in modes  # local mode
     for name in ("bidsuite.env", "app.env", "answers"):
         assert modes[f"/etc/bidsuite/{name}"] == ("600", "0")
@@ -488,6 +491,7 @@ def test_barebones_install_reaches_secrets(env: b04.Env, tmp_path: Path) -> None
     assert "400 10001 /etc/bidsuite/secrets/django_secret_key" in state
     assert "400 999 /etc/bidsuite/secrets/db_postgres_password" in state
     assert "600 0 /etc/bidsuite/app.env" in state
+    assert "400 0 /etc/bidsuite/secrets/backup_key" in state  # B06a: real age-keygen
     assert f"\n{len(b04.RELEASE_FILES) + 1}\n" in state  # every signed file + the app image
     assert "BIDSUITE_IMAGE_APP='sample-registry.test:" in state and "@sha256:" in state
     assert SAMPLE_PASSWORD not in out

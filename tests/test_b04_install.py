@@ -33,6 +33,7 @@ import pytest
 REPO = Path(__file__).resolve().parents[1]
 INSTALL = REPO / "installer" / "install.sh"
 STAMP = REPO / "installer" / "stamp.sh"
+BIDSUITE = REPO / "installer" / "bidsuite.sh"  # B06a
 STUBS = REPO / "tests" / "b04" / "stubs"
 RELEASE_WF = REPO / ".github" / "workflows" / "release.yml"
 TAG = "v0.0.0-sample"
@@ -46,6 +47,7 @@ RELEASE_FILES = (
     "answers.py",
     "compose.yaml",
     "Caddyfile",
+    "bidsuite.sh",  # B06a: the bidsuite command
 )
 SOURCE_LINES = [
     line
@@ -60,11 +62,11 @@ def _run(*args: str, timeout: int = 120) -> subprocess.CompletedProcess[str]:
 
 # ---- Static checks ----------------------------------------------------------------------
 def test_scripts_parse_and_pass_shellcheck() -> None:
-    for script in (INSTALL, STAMP, *STUBS.iterdir()):
+    for script in (INSTALL, STAMP, BIDSUITE, *STUBS.iterdir()):
         assert _run("bash", "-n", str(script)).returncode == 0, script
     if shutil.which("shellcheck") is None:
         pytest.skip("shellcheck not installed (run: uvx --from shellcheck-py shellcheck ...)")
-    result = _run("shellcheck", "-s", "bash", str(INSTALL), str(STAMP))
+    result = _run("shellcheck", "-s", "bash", str(INSTALL), str(STAMP), str(BIDSUITE))
     assert result.returncode == 0, result.stdout
 
 
@@ -115,11 +117,12 @@ def test_release_workflow_stamps_signs_and_attaches_installer_files() -> None:
     text = RELEASE_WF.read_text(encoding="utf-8")
     assert "installer/stamp.sh" in text
     assert "for f in release-manifest.json install.sh release_manifest.py" in text
-    assert "answers.py compose.yaml Caddyfile; do" in text  # B05a: signed with the rest
+    assert "answers.py compose.yaml Caddyfile bidsuite.sh; do" in text  # B05a, B06a
     for asset in (
         "answers.py.sigstore.json",
         "compose.yaml.sigstore.json",
         "Caddyfile.sigstore.json",
+        "bidsuite.sh.sigstore.json",
         "install.sh.sigstore.json",
         "release_manifest.py.sigstore.json",
         "release-manifest.json.sigstore.json",
@@ -175,7 +178,8 @@ def _write_release(folder: Path, components: list[dict[str, str]]) -> None:
     manifest = {"schema": 1, "release": TAG, "created": "2026-11-26", "components": components}
     (folder / "release-manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
     shutil.copy(REPO / "deploy" / "release_manifest.py", folder / "release_manifest.py")
-    for source in ("installer/answers.py", "deploy/compose.yaml", "deploy/Caddyfile"):  # B05a
+    sources = ("installer/answers.py", "deploy/compose.yaml", "deploy/Caddyfile")  # B05a
+    for source in (*sources, "installer/bidsuite.sh"):  # B06a
         shutil.copy(REPO / source, folder / Path(source).name)
     for name in RELEASE_FILES:
         (folder / f"{name}.sigstore.json").write_text('{"SAMPLE": "bundle"}', encoding="utf-8")

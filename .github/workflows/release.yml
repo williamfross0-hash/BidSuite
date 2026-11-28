@@ -95,12 +95,14 @@ jobs:
           cp deploy/release_manifest.py release_manifest.py
           # Installer steps 5-6 and the deploy files it installs (B05a, B05 plan Q3).
           cp installer/answers.py deploy/compose.yaml deploy/Caddyfile .
+          # The bidsuite command, installed by install.sh step 8 (B06a, approved exception Q2).
+          cp installer/bidsuite.sh .
 
       - name: Sign the release manifest, install.sh and the files it verifies (keyless)
         run: |
           set -euo pipefail
           for f in release-manifest.json install.sh release_manifest.py \
-                   answers.py compose.yaml Caddyfile; do
+                   answers.py compose.yaml Caddyfile bidsuite.sh; do
             cosign sign-blob --yes --new-bundle-format --bundle "$f.sigstore.json" "$f"
           done
 
@@ -120,4 +122,4 @@ jobs:
             release-manifest.json release-manifest.json.sigstore.json sigstore-trusted-root.json \
             install.sh install.sh.sigstore.json release_manifest.py release_manifest.py.sigstore.json \
             answers.py answers.py.sigstore.json compose.yaml compose.yaml.sigstore.json \
-            Caddyfile Caddyfile.sigstore.json
+            Caddyfile Caddyfile.sigstore.json bidsuite.sh bidsuite.sh.sigstore.json
