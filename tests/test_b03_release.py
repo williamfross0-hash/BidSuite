@@ -7,6 +7,7 @@ without GitHub; its structure is checked here and its syntax by actionlint (BLOC
 import datetime as dt
 import importlib.util
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -202,11 +203,13 @@ def test_shipped_components_file_has_no_invented_dates() -> None:
 
 def test_components_list_matches_compose_images() -> None:
     compose = yaml.safe_load(COMPOSE.read_text(encoding="utf-8"))
-    pulled = {
-        svc["image"]
-        for svc in compose["services"].values()
-        if "image" in svc and "build" not in svc and not svc["image"].startswith("bidsuite-app")
+    # Since B05a each image is ${BIDSUITE_IMAGE_<NAME>:-<default>}; compare the defaults.
+    images = {
+        name: re.sub(r"^\$\{BIDSUITE_IMAGE_[A-Z]+:-(.+)\}$", r"\1", svc["image"])
+        for name, svc in compose["services"].items()
+        if "image" in svc and "build" not in svc
     }
+    pulled = {ref for ref in images.values() if not ref.startswith("bidsuite-app")}
     doc = json.loads(COMPONENTS.read_text(encoding="utf-8"))
     assert {ref for _, ref in rm.third_party_images(doc)} == pulled
 

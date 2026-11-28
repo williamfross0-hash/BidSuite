@@ -1,11 +1,36 @@
-# BidSuite proxy (design 4.4): HTTPS on 443, redirects 80, in front of web.
+# BidSuite proxy (design 4.4, 11.1): HTTPS on 443, redirects 80, in front of web.
 # Caddy redirects HTTP to HTTPS by itself for a named site.
+# TLS mode (design 4B "public certificate, internal CA, or uploaded certificate"; default if
+# skipped "self-signed"), from BIDSUITE_TLS_MODE, which the installer writes (B05a):
+#   self-signed  Caddy's own local authority (flagging it on the admin dashboard: later block)
+#   public       a certificate from a public authority, obtained by Caddy automatically (ACME)
+#   internal-ca  the company's own certificate authority through its ACME address
+#                (BIDSUITE_TLS_ACME_URL) and root certificate (B05 Q13)
+#   uploaded     certificate and key files the company supplies
+# Files come from /etc/caddy/tls (the host's /etc/bidsuite/tls, read-only).
 # TODO(design): 4.4 names "security headers" and an "upload size limit" but gives
 #   neither the header list nor the limit; add them when the design settles them.
-# TODO(design): 4.4 keeps "Certificates" but does not say where production
-#   certificates come from (ACME, company CA or imported file). localhost uses
-#   Caddy's built-in local authority.
+
+(tls-self-signed) {
+	tls internal
+}
+
+(tls-public) {
+	# Caddy's automatic HTTPS: no tls directive needed.
+}
+
+(tls-internal-ca) {
+	tls {
+		ca {$BIDSUITE_TLS_ACME_URL}
+		ca_root /etc/caddy/tls/ca_root.pem
+	}
+}
+
+(tls-uploaded) {
+	tls /etc/caddy/tls/cert.pem /etc/caddy/tls/key.pem
+}
 
 {$BIDSUITE_HOSTNAME} {
+	import tls-{$BIDSUITE_TLS_MODE:self-signed}
 	reverse_proxy web:8000
 }

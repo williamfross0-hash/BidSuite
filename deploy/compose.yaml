@@ -1,15 +1,25 @@
 # BidSuite runtime (design 4.4): five containers on one host.
 # Run from the repository: docker compose -f deploy/compose.yaml up -d --wait
-# Required environment (the installer writes these later, B04+):
+# Required environment (the installer writes /etc/bidsuite/bidsuite.env, B05a; run with
+# docker compose --env-file /etc/bidsuite/bidsuite.env -f /etc/bidsuite/deploy/compose.yaml):
 #   BIDSUITE_HOSTNAME     name the proxy serves, also Django's allowed host
-#   BIDSUITE_SECRETS_DIR  folder holding django_secret_key and postgres_password
-# TODO(design): 4.4 does not say where secret files live on the host; the installer
-#   block decides. TODO(design): image tags vs digests per 4.3.
+#   BIDSUITE_SECRETS_DIR  folder holding django_secret_key, postgres_password (app user
+#                         10001) and db_postgres_password (postgres user 999), each 0400;
+#                         /etc/bidsuite/secrets on an installed host (B05 Q4)
+# Optional (installer-written; defaults are for local builds and the tests):
+#   BIDSUITE_APP_ENV_FILE       app settings for web and worker: sign-in, SSO, log forwarding
+#   BIDSUITE_IMAGE_APP/_PROXY/_DB/_SCAN   image references; the installer writes ref@digest
+#   BIDSUITE_TLS_MODE           self-signed (default), public, internal-ca or uploaded
+#   BIDSUITE_TLS_DIR, BIDSUITE_TLS_ACME_URL   certificate files and the company CA's ACME URL
+#   BIDSUITE_SSO_SECRET_SOURCE  host file with the SSO client secret (sso and both modes)
 name: bidsuite
 
 x-app: &app
-  image: bidsuite-app:local
+  image: ${BIDSUITE_IMAGE_APP:-bidsuite-app:local}
   restart: unless-stopped
+  env_file:
+    - path: ${BIDSUITE_APP_ENV_FILE:-/dev/null}
+      required: false
   environment:
     DJANGO_SETTINGS_MODULE: app.config.settings.prod
     DJANGO_ALLOWED_HOSTS: ${BIDSUITE_HOSTNAME:?set BIDSUITE_HOSTNAME}
@@ -18,22 +28,26 @@ x-app: &app
     POSTGRES_HOST: db
     POSTGRES_DB: bidsuite
     POSTGRES_USER: bidsuite
-  secrets: [django_secret_key, postgres_password]
+    BIDSUITE_SSO_CLIENT_SECRET_FILE: /run/secrets/sso_client_secret  # read in sso/both only
+  secrets: [django_secret_key, postgres_password, sso_client_secret]
   depends_on:
     db:
       condition: service_healthy
 
 services:
   proxy:
-    image: caddy:2.11
+    image: ${BIDSUITE_IMAGE_PROXY:-caddy:2.11}
     restart: unless-stopped
     environment:
       BIDSUITE_HOSTNAME: ${BIDSUITE_HOSTNAME:?set BIDSUITE_HOSTNAME}
+      BIDSUITE_TLS_MODE: ${BIDSUITE_TLS_MODE:-self-signed}
+      BIDSUITE_TLS_ACME_URL: ${BIDSUITE_TLS_ACME_URL:-}
     ports:
       - "80:80"
       - "443:443"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${BIDSUITE_TLS_DIR:-./tls}:/etc/caddy/tls:ro
       - proxy_certificates:/data
       - proxy_config:/config
     depends_on:
@@ -87,13 +101,13 @@ services:
       start_period: 30s
 
   db:
-    image: postgres:18
+    image: ${BIDSUITE_IMAGE_DB:-postgres:18}
     restart: unless-stopped
     environment:
       POSTGRES_DB: bidsuite
       POSTGRES_USER: bidsuite
-      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
-    secrets: [postgres_password]
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_postgres_password
+    secrets: [db_postgres_password]
     volumes:
       # The postgres:18 image keeps its versioned data folder under /var/lib/postgresql.
       - /srv/bidsuite/db:/var/lib/postgresql
@@ -105,7 +119,7 @@ services:
       start_period: 20s
 
   scan:
-    image: clamav/clamav:stable
+    image: ${BIDSUITE_IMAGE_SCAN:-clamav/clamav:stable}
     restart: unless-stopped
     volumes:
       - scan_signatures:/var/lib/clamav
@@ -126,3 +140,7 @@ secrets:
     file: ${BIDSUITE_SECRETS_DIR:?set BIDSUITE_SECRETS_DIR}/django_secret_key
   postgres_password:
     file: ${BIDSUITE_SECRETS_DIR:?set BIDSUITE_SECRETS_DIR}/postgres_password
+  db_postgres_password:  # same password, owned by the postgres user (B05 Q4)
+    file: ${BIDSUITE_SECRETS_DIR:?set BIDSUITE_SECRETS_DIR}/db_postgres_password
+  sso_client_secret:  # empty (/dev/null) in local mode
+    file: ${BIDSUITE_SSO_SECRET_SOURCE:-/dev/null}
