@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Documents – BidSuite</title></head>
+<body>
+<main>
+  <h1>Documents</h1>
+  <p>Bid {{ bid_ref }}</p>
+  {% if refused %}
+  <p role="alert">You cannot open this bid's files.</p>
+  {% else %}
+  {% comment %}TODO(design): 4C "CUI-tagged files show a marking banner": banner wording.{% endcomment %}
+  {% for category in page_marking %}
+  <p role="note" class="marking-banner" data-category="{{ category }}">{{ category }}: this bid holds files marked {{ category }}.</p>
+  {% endfor %}
+  {% if rows %}
+  <table>
+    <thead>
+      <tr><th>File</th><th>Version</th><th>Date</th><th>Size (bytes)</th><th>Information category</th><th>Status</th><th>Download</th></tr>
+    </thead>
+    <tbody>
+      {% for row, marks in rows %}
+      <tr>
+        <td>{% for category in marks %}<span class="marking-banner" data-category="{{ category }}">{{ category }}</span> {% endfor %}{{ row.name }}</td>
+        <td>Revision {{ row.revision }}</td>
+        <td>{{ row.uploaded_at|date:"Y-m-d H:i" }}</td>
+        <td>{{ row.size }}</td>
+        <td>{{ row.categories|join:", "|default:"None" }}</td>
+        <td>{% if row.superseded %}Superseded{% else %}Current{% endif %}</td>
+        <td><a href="{% url 'bid_file_download' bid_ref=bid_ref file_id=row.file_id %}">Download</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% if any_current %}
+  <p><a href="{% url 'bid_documents_zip' bid_ref=bid_ref %}">Download all as one zip</a>
+    (the current revision of every file)</p>
+  {% endif %}
+  {% else %}
+  <p>This bid has no files yet.</p>
+  {% endif %}
+  <p><a href="{% url 'bid_file_upload' bid_ref=bid_ref %}">Upload a file</a></p>
+  {% endif %}
+</main>
+</body>
+</html>
