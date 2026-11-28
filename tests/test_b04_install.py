@@ -37,6 +37,14 @@ TAG = "v0.0.0-sample"
 SAMPLE_REPO = "sample-org/bidsuite"
 IDENTITY = f"https://github.com/{SAMPLE_REPO}/.github/workflows/release.yml@refs/tags/{TAG}"
 INSTALLED = "bidsuite-b04-sample-installed:26.04"
+# Signed files the release step downloads and verifies (B04; the last three since B05a).
+RELEASE_FILES = (
+    "release-manifest.json",
+    "release_manifest.py",
+    "answers.py",
+    "compose.yaml",
+    "Caddyfile",
+)
 SOURCE_LINES = [
     line
     for line in INSTALL.read_text(encoding="utf-8").splitlines()
@@ -105,7 +113,11 @@ def test_release_workflow_stamps_signs_and_attaches_installer_files() -> None:
     text = RELEASE_WF.read_text(encoding="utf-8")
     assert "installer/stamp.sh" in text
     assert "for f in release-manifest.json install.sh release_manifest.py" in text
+    assert "answers.py compose.yaml Caddyfile; do" in text  # B05a: signed with the rest
     for asset in (
+        "answers.py.sigstore.json",
+        "compose.yaml.sigstore.json",
+        "Caddyfile.sigstore.json",
         "install.sh.sigstore.json",
         "release_manifest.py.sigstore.json",
         "release-manifest.json.sigstore.json",
@@ -147,7 +159,9 @@ def _write_release(folder: Path, components: list[dict[str, str]]) -> None:
     manifest = {"schema": 1, "release": TAG, "created": "2026-11-26", "components": components}
     (folder / "release-manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
     shutil.copy(REPO / "deploy" / "release_manifest.py", folder / "release_manifest.py")
-    for name in ("release-manifest.json", "release_manifest.py"):
+    for source in ("installer/answers.py", "deploy/compose.yaml", "deploy/Caddyfile"):  # B05a
+        shutil.copy(REPO / source, folder / Path(source).name)
+    for name in RELEASE_FILES:
         (folder / f"{name}.sigstore.json").write_text('{"SAMPLE": "bundle"}', encoding="utf-8")
     (folder / "sigstore-trusted-root.json").write_text('{"SAMPLE": "root"}', encoding="utf-8")
 
@@ -184,6 +198,7 @@ class Env:
         stop_after: str = "images",
         extra: tuple[str, ...] = (),
         name: str | None = None,
+        options: str = "",
     ) -> subprocess.CompletedProcess[str]:
         mounts = [
             f"-v={self.installer(release)}:/opt/bidsuite-install.sh:ro",
@@ -193,7 +208,8 @@ class Env:
         mounts += [f"-v={stub}:/usr/local/bin/{stub.name}:ro" for stub in STUBS.iterdir()]
         script = (
             f"echo {self.reg_port} > /etc/sample-registry-port\n{pre}\n"
-            f"bash /opt/bidsuite-install.sh --stop-after {stop_after}; rc=$?\n{post}\nexit $rc"
+            f"bash /opt/bidsuite-install.sh --stop-after {stop_after} {options}; rc=$?\n"
+            f"{post}\nexit $rc"
         )
         life = [f"--name={name}"] if name else ["--rm"]
         if stop_after == "preflight":  # no Docker Engine starts: safe to share the host network
@@ -331,7 +347,7 @@ def _assert_reached_image_pull(result: subprocess.CompletedProcess[str], version
     assert "Stopped after step: images." in out
     cosign = out.split("---COSIGN", 1)[1].split("---STATE", 1)[0]
     calls = [line for line in cosign.splitlines() if line.strip()]
-    assert len(calls) == 3  # manifest, check tool, app image
+    assert len(calls) == len(RELEASE_FILES) + 1  # each signed release file, the app image
     for call in calls:
         assert f"--certificate-identity {IDENTITY}" in call
         assert "--certificate-oidc-issuer https://token.actions.githubusercontent.com" in call

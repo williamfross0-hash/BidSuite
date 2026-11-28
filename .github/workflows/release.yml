@@ -93,11 +93,14 @@ jobs:
           installer/stamp.sh --repo "$GITHUB_REPOSITORY" --tag "$RELEASE" \
             --app-image "$IMAGE" installer/install.sh install.sh
           cp deploy/release_manifest.py release_manifest.py
+          # Installer steps 5-6 and the deploy files it installs (B05a, B05 plan Q3).
+          cp installer/answers.py deploy/compose.yaml deploy/Caddyfile .
 
-      - name: Sign the release manifest, install.sh and the check tool (keyless)
+      - name: Sign the release manifest, install.sh and the files it verifies (keyless)
         run: |
           set -euo pipefail
-          for f in release-manifest.json install.sh release_manifest.py; do
+          for f in release-manifest.json install.sh release_manifest.py \
+                   answers.py compose.yaml Caddyfile; do
             cosign sign-blob --yes --new-bundle-format --bundle "$f.sigstore.json" "$f"
           done
 
@@ -115,4 +118,6 @@ jobs:
         run: |
           gh release create "$RELEASE" --verify-tag --title "$RELEASE" \
             release-manifest.json release-manifest.json.sigstore.json sigstore-trusted-root.json \
-            install.sh install.sh.sigstore.json release_manifest.py release_manifest.py.sigstore.json
+            install.sh install.sh.sigstore.json release_manifest.py release_manifest.py.sigstore.json \
+            answers.py answers.py.sigstore.json compose.yaml compose.yaml.sigstore.json \
+            Caddyfile Caddyfile.sigstore.json

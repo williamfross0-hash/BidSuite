@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# BidSuite Web installer, part 1 (design 4.2 steps 1-4, 4.5): preflight, host packages
-# with Docker Engine from Docker's apt repository, release check, image pull.
-# Steps 5-8 (wizard, secrets, start and seed, finish) come in later blocks.
+# BidSuite Web installer (design 4.2, 4.5). Part 1 (B04): preflight, host packages with
+# Docker Engine from Docker's apt repository, release check, image pull. Part 2a (B05a):
+# configuration wizard (or --answers FILE) and secrets. Steps 7-8 come in later blocks.
 #
 # Run the copy attached to a GitHub Release, which the release pipeline stamps with its
 # repository, tag and app image (installer/stamp.sh). An unstamped copy refuses to run.
 #   curl -fsSL https://github.com/<org>/bidsuite/releases/latest/download/install.sh | sudo bash
-# Options: --stop-after preflight|packages|release|images   (default: images)
+# Options: --stop-after preflight|packages|release|images|config|secrets   (default: secrets)
+#          --answers FILE   unattended install: flat 'key: value' answers (installer/answers.py)
 #
 # Never calls wget and never uses Docker's convenience script (design 4.2, CLAUDE.md 3).
 # TODO(design): 4.5 "private GitHub repository": downloading release files and pulling
@@ -38,9 +39,20 @@ readonly DOCKER_REPO="https://download.docker.com/linux/ubuntu"
 # independent source; a person confirms it at review.
 readonly DOCKER_KEY_FPR="9DC858229FC7DD38854AE2D88D81803C0EBFCD88"  # pragma: allowlist secret (public key fingerprint)
 readonly RELEASE_DIR="/etc/bidsuite/release"   # decided by the design owner, 2026-11-26 (B04 plan)
-readonly STEPS="preflight packages release images"
+readonly STEPS="preflight packages release images config secrets"
+# Steps 5-6 (B05a, design owner 2026-11-27, B05 plan Q4/Q5): settings and secrets on the host.
+readonly CONFIG_DIR="/etc/bidsuite"
+readonly SECRETS_DIR="$CONFIG_DIR/secrets"   # 0700 root; each file 0400, owned by its reader
+readonly DEPLOY_DIR="$CONFIG_DIR/deploy"     # compose.yaml and Caddyfile from the release
+readonly TLS_DIR="$CONFIG_DIR/tls"           # certificate files for the proxy (TLS mode)
+readonly APP_UID=10001   # the app image's user (Dockerfile)
+readonly DB_UID=999      # postgres:18's postgres user (checked 2026-11-27)
+# Signed release files checked in step 3 (answers.py, compose.yaml, Caddyfile: B05a).
+readonly RELEASE_FILES="release-manifest.json release_manifest.py answers.py compose.yaml Caddyfile"
 
-STOP_AFTER="images"
+STOP_AFTER="secrets"
+ANSWERS_FILE=""
+IMAGE_ARGS=()
 MISSING_PACKAGES=""
 WORK_DIR=""
 trap '[[ -z "$WORK_DIR" ]] || rm -rf "$WORK_DIR"' EXIT
@@ -55,7 +67,10 @@ parse_args() {
       --stop-after)
         [[ $# -ge 2 && " $STEPS " == *" $2 "* ]] || die "--stop-after needs one of: $STEPS"
         STOP_AFTER="$2"; shift 2 ;;
-      -h|--help) sed -n '2,12p' "$0" 2>/dev/null || true; exit 0 ;;
+      --answers)
+        [[ $# -ge 2 && -f "$2" && -r "$2" ]] || die "--answers needs a readable answers file"
+        ANSWERS_FILE=$(realpath "$2"); shift 2 ;;
+      -h|--help) sed -n '2,14p' "$0" 2>/dev/null || true; exit 0 ;;
       *) die "unknown option: $1" ;;
     esac
   done
@@ -87,7 +102,7 @@ port_in_use() {
 
 # ---- Step 1 ------------------------------------------------------------------------------
 preflight() {
-  step "1 of 4: Preflight (design 4.2 step 1)"
+  step "1 of 6: Preflight (design 4.2 step 1)"
   local problems=() id="" version="" arch="" p
   if [[ "$(id -u)" != 0 ]]; then problems+=("must run as root (use sudo)"); fi
   if [[ -r /etc/os-release ]]; then
@@ -134,7 +149,7 @@ apt_get() {
 }
 
 host_packages() {
-  step "2 of 4: Host packages and Docker Engine (design 4.2 step 2)"
+  step "2 of 6: Host packages and Docker Engine (design 4.2 step 2)"
   local p remove=() codename arch tmp fpr
   apt_get update
   # Ubuntu 24.04's archive has no cosign package (checked 2026-11-26); stop before
@@ -200,19 +215,19 @@ verify_blob() {  # verify_blob DIR FILE
 }
 
 release_check() {
-  step "3 of 4: Release check for $RELEASE_TAG (design 4.2 step 3, 4.5)"
+  step "3 of 6: Release check for $RELEASE_TAG (design 4.2 step 3, 4.5)"
   local work f dest="$RELEASE_DIR/$RELEASE_TAG"
   install -d -m 0700 /etc/bidsuite "$RELEASE_DIR"
   work=$(mktemp -d "$RELEASE_DIR/.download.XXXXXX")
   WORK_DIR="$work"   # removed on exit if any check stops the install
   # TODO(design): 4.5 ships the trusted root in the same release it verifies; pinning
   #   its hash outside the release is not decided.
-  for f in release-manifest.json release-manifest.json.sigstore.json \
-           release_manifest.py release_manifest.py.sigstore.json sigstore-trusted-root.json; do
+  fetch sigstore-trusted-root.json "$work"
+  for f in $RELEASE_FILES; do
     fetch "$f" "$work"
+    fetch "$f.sigstore.json" "$work"
   done
-  verify_blob "$work" release-manifest.json
-  verify_blob "$work" release_manifest.py
+  for f in $RELEASE_FILES; do verify_blob "$work" "$f"; done
   python3 -I "$work/release_manifest.py" check "$work/release-manifest.json" ||
     die "the release manifest failed the end-of-life check (design 4.3); nothing was installed"
   rm -rf "$dest"
@@ -242,7 +257,7 @@ PY
 }
 
 images() {
-  step "4 of 4: Images by digest (design 4.2 step 4)"
+  step "4 of 6: Images by digest (design 4.2 step 4)"
   local dir="$RELEASE_DIR/$RELEASE_TAG" refs name ref
   refs=$(image_refs "$dir/release-manifest.json") || die "could not read image references"
   while read -r name ref; do
@@ -258,7 +273,48 @@ images() {
     fi
     docker pull -q "$ref" >/dev/null || die "could not pull $ref"
     say "Pulled $name: $ref"
+    case "$name" in   # compose.yaml takes each image by digest (B05a)
+      bidsuite-app) IMAGE_ARGS+=(--image "BIDSUITE_IMAGE_APP=$ref") ;;
+      caddy) IMAGE_ARGS+=(--image "BIDSUITE_IMAGE_PROXY=$ref") ;;
+      postgres) IMAGE_ARGS+=(--image "BIDSUITE_IMAGE_DB=$ref") ;;
+      clamav) IMAGE_ARGS+=(--image "BIDSUITE_IMAGE_SCAN=$ref") ;;
+    esac
   done <<< "$refs"
+}
+
+# ---- Step 5 ------------------------------------------------------------------------------
+answers_py() { python3 -I "$RELEASE_DIR/$RELEASE_TAG/answers.py" "$@"; }
+
+configure() {
+  step "5 of 6: Configuration (design 4.2 step 5, 4B)"
+  local dir="$RELEASE_DIR/$RELEASE_TAG"
+  install -d -m 0700 "$CONFIG_DIR" "$SECRETS_DIR"
+  if [[ -n "$ANSWERS_FILE" ]]; then
+    say "Reading answers from $ANSWERS_FILE"
+    answers_py check --answers "$ANSWERS_FILE" --out "$CONFIG_DIR/answers" ||
+      die "the answers were refused; nothing was configured"
+  else
+    [[ -r /dev/tty && -w /dev/tty ]] || die "no terminal for the wizard; use --answers FILE"
+    answers_py wizard --out "$CONFIG_DIR/answers" --private-dir "$SECRETS_DIR" ||
+      die "the answers were refused; nothing was configured"
+  fi
+  answers_py env --answers "$CONFIG_DIR/answers" --compose-env "$CONFIG_DIR/bidsuite.env" \
+    --app-env "$CONFIG_DIR/app.env" --tls-dir "$TLS_DIR" --secrets-dir "$SECRETS_DIR" \
+    "${IMAGE_ARGS[@]}" || die "could not write the settings files"
+  install -d -m 0755 "$DEPLOY_DIR"
+  install -m 0644 "$dir/compose.yaml" "$dir/Caddyfile" "$DEPLOY_DIR/"
+  say "Settings written: $CONFIG_DIR/bidsuite.env, $CONFIG_DIR/app.env (0600); deploy files in $DEPLOY_DIR"
+}
+
+# ---- Step 6 ------------------------------------------------------------------------------
+make_secrets() {
+  step "6 of 6: Secrets (design 4.2 step 6)"
+  answers_py secrets --answers "$CONFIG_DIR/answers" --dir "$SECRETS_DIR" \
+    --app-uid "$APP_UID" --db-uid "$DB_UID" || die "could not write the secrets"
+  # TODO(design): 4.2 step 6 "stores each AI connector key encrypted (Section 10)": no AI
+  #   connector table exists yet; the AI connectors block adds it.
+  say "Secrets are in $SECRETS_DIR (root-only folder). Delete any password or secret file you"
+  say "gave in the answers once the install has finished."
 }
 
 main() {
@@ -271,14 +327,17 @@ main() {
       packages) host_packages ;;
       release) release_check ;;
       images) images ;;
+      config) configure ;;
+      secrets) make_secrets ;;
     esac
     if [[ "$s" == "$STOP_AFTER" ]]; then
       say ""
       say "Stopped after step: $s."
-      [[ "$s" == images ]] && say "Steps 5 to 8 (wizard, secrets, start and seed, finish) are not built yet."
+      [[ "$s" == secrets ]] && say "Steps 7 and 8 (start and seed, finish) are not built yet."
       exit 0
     fi
   done
 }
 
-main "$@"
+# Tests source this file with BIDSUITE_INSTALL_SOURCED=1 to run single steps.
+[[ "${BIDSUITE_INSTALL_SOURCED:-}" == 1 ]] || main "$@"

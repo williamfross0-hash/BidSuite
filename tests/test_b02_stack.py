@@ -105,7 +105,12 @@ def test_secrets_arrive_as_files_only(config: dict[str, Any]) -> None:
         for key in service.get("environment", {}):
             if "PASSWORD" in key or "SECRET" in key:
                 assert key.endswith("_FILE"), f"{name}: {key}"
-    assert set(config["secrets"]) == {"django_secret_key", "postgres_password"}
+    assert set(config["secrets"]) == {
+        "django_secret_key",
+        "postgres_password",
+        "db_postgres_password",  # B05a: the database's own copy (owner 999 when installed)
+        "sso_client_secret",  # B05a: /dev/null unless sso or both mode
+    }
 
 
 def test_compose_refuses_to_start_without_hostname_and_secrets() -> None:
@@ -146,10 +151,12 @@ def stack(tmp_path_factory: pytest.TempPathFactory) -> Iterator[dict[str, str]]:
     for name in ("files", "backups", "db", "secrets"):
         (root / name).mkdir()
     # SAMPLE secrets, generated per run and deleted with the temporary folder.
-    for name in ("django_secret_key", "postgres_password"):
-        path = root / "secrets" / name
-        path.write_text(secrets.token_urlsafe(48), encoding="utf-8")
-        path.chmod(0o644)  # readable by the non-root web user inside the container
+    (root / "secrets" / "django_secret_key").write_text(secrets.token_urlsafe(48), "utf-8")
+    password = secrets.token_urlsafe(48)
+    for name in ("postgres_password", "db_postgres_password"):  # one copy per reader (B05a)
+        (root / "secrets" / name).write_text(password, encoding="utf-8")
+    for path in (root / "secrets").iterdir():
+        path.chmod(0o644)  # readable by the container users (the installer uses owner + 0400)
     port = os.environ.get("BIDSUITE_TEST_HTTPS_PORT", "18443")
     env = {
         **os.environ,
