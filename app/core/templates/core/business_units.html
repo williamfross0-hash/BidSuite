@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Business units – Company settings – BidSuite</title></head>
+<body>
+<main>
+  <h1>Business units</h1>
+  <p>Units, locations and Item ID prefixes come only from here. Every business unit list in
+    BidSuite shows the active units below, and a unit code that is not here is refused. Units
+    are never deleted: mark one inactive to take it out of new lists. Every change is kept as a
+    new version and logged.</p>
+  {% if error %}<p role="alert">Not saved: {{ error }}</p>{% endif %}
+  <table>
+    <thead><tr><th scope="col">Unit</th><th scope="col">Location</th>
+      <th scope="col">Item ID prefix <small>service quotes</small></th><th scope="col">Status</th>
+      <th scope="col">Version</th></tr></thead>
+    <tbody>
+    {% for u in units %}
+      <tr><td><a href="{% url 'business_unit_detail' u.unit_id %}">{{ u.name }}</a> <small>{{ u.unit_id }}</small></td>
+        <td>{{ u.location }}</td><td>{{ u.item_id_prefix }}-</td>
+        <td>{% if u.active %}Active{% else %}Inactive{% endif %}</td><td>{{ u.version }}</td></tr>
+    {% empty %}
+      <tr><td colspan="5">No business units yet. Enter the company's units below.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <h2>Add a business unit</h2>
+  <form method="post">
+    {% csrf_token %}
+    <label>Unit code <small>1 to 16 capital letters, digits or hyphens; never changes</small>
+      <input name="code" required maxlength="16" value="{{ entered.code }}"></label>
+    <label>Name <input name="name" required maxlength="200" value="{{ entered.name }}"></label>
+    <label>Location <input name="location" maxlength="200" value="{{ entered.location }}"></label>
+    <label>Item ID prefix for service quotes <small>blank = {{ default_prefix }}</small>
+      <input name="item_id_prefix" maxlength="9" value="{{ entered.item_id_prefix }}"></label>
+    <label>Reason <textarea name="reason" required>{{ entered.reason }}</textarea></label>
+    <button type="submit">Add the unit</button>
+  </form>
+</main>
+</body>
+</html>

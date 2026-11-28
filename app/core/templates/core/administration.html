@@ -5,7 +5,9 @@
 <main>
   <h1>Administration</h1>
   <p>Signed in as an Administrator.</p>
-  <nav><a href="{% url 'defaults' %}">Company settings: Defaults</a></nav>
+  <nav><a href="{% url 'defaults' %}">Company settings: Defaults</a>
+    · <a href="{% url 'business_units' %}">Business units</a>
+    · <a href="{% url 'work_types' %}">Work types</a></nav>
   <section>
     <h2>Export a log</h2>
     <form method="get" action="{% url 'audit_export' %}">

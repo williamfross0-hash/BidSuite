@@ -2,7 +2,7 @@
 
 from django.urls import URLPattern, path, re_path
 
-from app.core import defaultspages, librarypages
+from app.core import companypages, defaultspages, librarypages
 
 BID = r"(?P<bid_ref>[A-Za-z0-9][A-Za-z0-9._-]{0,63})"  # matches app.core.files.BID_REF
 
@@ -33,4 +33,16 @@ urlpatterns: list[URLPattern] = [
         defaultspages.default_detail,
         name="default_detail",
     ),
+    # B15b: Company settings -> Business units, Work types (1A, 4B, 4D.3)
+    path(
+        "administration/company/business-units/",
+        companypages.business_units_page,
+        name="business_units",
+    ),
+    re_path(
+        r"^administration/company/business-units/(?P<code>[A-Z0-9-]{1,16})/$",
+        companypages.business_unit_detail,
+        name="business_unit_detail",
+    ),
+    path("administration/company/work-types/", companypages.work_types_page, name="work_types"),
 ]
