@@ -188,3 +188,17 @@ Gaps: no confirmation page before a CUI/FCI download (Q4). A zip of very large f
 TODO(design): 4C "CUI-tagged files show a marking banner": banner wording; whether FCI and export-controlled need it (FCI included, export-controlled not).
 TODO(design): 4C "every output (workbooks, filled forms, basis of estimate, ...) is generated as a file, listed on the bid's Documents page": the generating blocks must register outputs as BidFile rows (or a contract for it).
 TODO(design): 4A Administrator read-only bid view: until it exists Administrators get 403 on bid files (Q12); the Bid block supplies the real BidFilesHook.
+
+## B14
+Built (plan approved by the design owner 2026-11-27, Q1–Q10): models LibraryFolder (the nine 4C folders), LibraryEntry (folder, name, example), LibraryVersion (version 1.., sha256, size, published_by "" = seeded, path), LibraryCopy (bid_ref, bid_file, version, copied_by/at = the 4C stamp, Q4); versions and stamps raise LibraryChangeRefused on change or delete. Migration core 0006 (no log table touched).
+app/core/library.py: seed_library(example_pack, source) reads library/manifest.json (folder, name, file, version, sha256, example), checks every hash first, stores masters read-only at <files root>/_library/<sha256>, seeding again adds nothing; publish_version(user, folder, upload, attested) (Administrators; attestation, clamd, hash; same name = next version, new name = new master); copy_into_bid(user, bid_ref, entry_id) (bid team via BidFilesHook, Administrators 403; byte-identical copy of the latest version, hash checked while copying, registered as the next BidFile revision, Q8); newer_versions(bid_ref); library_listing().
+Command: manage.py seed_library [--example-pack] [--source DIR] (audit source "system"). library/manifest.json ships empty (Q3).
+URLs (app/core/urls.py, included from app/config/urls.py, Q2): /library/ (library: read-only, any signed-in account, no master download, Q7), /bids/<bid_ref>/library/ (bid_library), POST /bids/<bid_ref>/library/<entry_id>/copy/ (bid_library_copy → Documents page), /administration/library/publish/ (library_publish). The Documents page shows "version N is available" with a Copy button.
+Logging: writes by B12a's change log; a refused publish is an "Upload refused" event (detail library: true). Copy refusals are not logged (nothing is written; no new audit kind, AuditEvent has a CHECK on kind).
+Tests: tests/test_b14_library.py (20). Done when = test_at_w3_template_copy and test_at_g4_library_part (skip = no EXAMPLE entries; load = EXAMPLE-labelled entries).
+Size: about 660 lines of app code with docstrings and templates (library.py 342, models +118, pages 75): above the ~400 guide.
+Gaps: full AT-G4 (catalog, assemblies, units, sample bids) waits for the blocks that build them; the last of those writes test_at_g4_example_pack (Q1). The bid-start wizard calls copy_into_bid() when it is built.
+TODO(design): 4C contents: blank T1–T12/T5-S, takeoff and purchasing workbooks, service catalog, assembly templates and Reference files do not exist as files; owning blocks add manifest entries (forms and LT01–LT20 are B31's register) (Q3).
+TODO(design): the Dockerfile copies only app/; library/ must be in the image for seeding at install (Dockerfile's block or B05) (Q10).
+TODO(design): 1A "a work type that is off hides ... its templates": no work-type setting yet (Q9).
+Outside the allowed folders: one line in app/config/urls.py (approved, Q2).

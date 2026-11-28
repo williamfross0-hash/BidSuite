@@ -23,6 +23,7 @@ from app.core.downloads import (
     send_zip,
 )
 from app.core.files import UploadRefused, bid_files_hook, store_upload
+from app.core.library import newer_versions
 from app.rules.categories import InformationCategory
 
 
@@ -78,6 +79,7 @@ def documents(request: HttpRequest, bid_ref: str) -> HttpResponse:
         "rows": rows,
         "any_current": any(not row.superseded for row, _ in rows),
         "page_marking": sorted({c for _, marks in rows for c in marks}),
+        "newer": newer_versions(bid_ref),  # B14: 4C "a notice offers the newer one"
     }
     return render(request, "core/documents.html", context)
 

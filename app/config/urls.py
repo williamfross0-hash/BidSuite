@@ -46,4 +46,5 @@ urlpatterns: list[URLPattern | URLResolver] = [
     # Sign-in pages (B11a). app.core.signin.SignInPolicyMiddleware answers 404 for the
     # allauth pages BidSuite does not use.
     path("accounts/", include("allauth.urls")),
+    path("", include("app.core.urls")),  # B14: Master Library (B14 plan Q2)
 ]
