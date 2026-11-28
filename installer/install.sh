@@ -2,12 +2,13 @@
 # BidSuite Web installer (design 4.2, 4.5). Part 1 (B04): preflight, host packages with
 # Docker Engine from Docker's apt repository, release check, image pull. Part 2a (B05a):
 # configuration wizard (or --answers FILE) and secrets. Part 2b (B05b): start, migrations,
-# seed, first Administrator, break-glass accounts, install log. Step 8 comes later.
+# seed, first Administrator, break-glass accounts, install log. Part 3 (B06a): step 8, finish.
 #
 # Run the copy attached to a GitHub Release, which the release pipeline stamps with its
 # repository, tag and app image (installer/stamp.sh). An unstamped copy refuses to run.
 #   curl -fsSL https://github.com/<org>/bidsuite/releases/latest/download/install.sh | sudo bash
-# Options: --stop-after preflight|packages|release|images|config|secrets|start (default: start)
+# Options: --stop-after preflight|packages|release|images|config|secrets|start|finish
+#          (default: finish)
 #          --answers FILE   unattended install: flat 'key: value' answers (installer/answers.py)
 #
 # Never calls wget and never uses Docker's convenience script (design 4.2, CLAUDE.md 3).
@@ -29,8 +30,9 @@ readonly SUPPORTED_VERSIONS="26.04 24.04"                               # design
 readonly SUPPORTED_ARCHES="amd64 arm64"                                 # design 4.1
 # Base packages the installer needs (design 4.2 names CA certificates, curl, tzdata;
 # python3-minimal runs release_manifest.py check; gpg checks Docker's key; cosign is
-# Ubuntu's own package, 2.6.2 on 26.04 when checked 2026-11-26).
-readonly BASE_PACKAGES="ca-certificates curl tzdata python3-minimal gpg cosign unattended-upgrades"
+# Ubuntu's own package, 2.6.2 on 26.04 when checked 2026-11-26; age encrypts backups, B06 plan
+# Q3: 1.2.1 on 26.04 and 1.1.1 on 24.04 when checked 2026-11-28).
+readonly BASE_PACKAGES="ca-certificates curl tzdata python3-minimal gpg cosign unattended-upgrades age"
 # Conflicting unofficial packages, from docs.docker.com/engine/install/ubuntu (2026-11-26).
 readonly CONFLICTING="docker.io docker-compose docker-compose-v2 docker-doc docker-buildx podman-docker containerd runc"
 readonly DOCKER_PACKAGES="docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin"
@@ -40,7 +42,7 @@ readonly DOCKER_REPO="https://download.docker.com/linux/ubuntu"
 # independent source; a person confirms it at review.
 readonly DOCKER_KEY_FPR="9DC858229FC7DD38854AE2D88D81803C0EBFCD88"  # pragma: allowlist secret (public key fingerprint)
 readonly RELEASE_DIR="/etc/bidsuite/release"   # decided by the design owner, 2026-11-26 (B04 plan)
-readonly STEPS="preflight packages release images config secrets start"
+readonly STEPS="preflight packages release images config secrets start finish"
 # Steps 5-6 (B05a, design owner 2026-11-27, B05 plan Q4/Q5): settings and secrets on the host.
 readonly CONFIG_DIR="/etc/bidsuite"
 readonly SECRETS_DIR="$CONFIG_DIR/secrets"   # 0700 root; each file 0400, owned by its reader
@@ -48,8 +50,9 @@ readonly DEPLOY_DIR="$CONFIG_DIR/deploy"     # compose.yaml and Caddyfile from t
 readonly TLS_DIR="$CONFIG_DIR/tls"           # certificate files for the proxy (TLS mode)
 readonly APP_UID=10001   # the app image's user (Dockerfile)
 readonly DB_UID=999      # postgres:18's postgres user (checked 2026-11-27)
-# Signed release files checked in step 3 (answers.py, compose.yaml, Caddyfile: B05a).
-readonly RELEASE_FILES="release-manifest.json release_manifest.py answers.py compose.yaml Caddyfile"
+# Signed release files checked in step 3 (answers.py, compose.yaml, Caddyfile: B05a;
+# bidsuite.sh, the bidsuite command: B06a).
+readonly RELEASE_FILES="release-manifest.json release_manifest.py answers.py compose.yaml Caddyfile bidsuite.sh"
 # Step 7 (B05b, design owner 2026-11-27/28, B05 plan Q10/Q14/Q15 and B05b plan Q1-Q5).
 readonly LOG_DIR="/var/log/bidsuite"
 readonly INSTALL_LOG="$LOG_DIR/install.log"            # 0600 (Q15)
@@ -58,8 +61,12 @@ readonly DPKG_AFTER="$LOG_DIR/dpkg-after.list"         # written at the end of s
 readonly DATA_DIR="/srv/bidsuite"                      # files, backups, db (compose.yaml)
 readonly BREAK_GLASS="break-glass-1 break-glass-2"     # fixed names (B05b plan Q1)
 readonly IMAGE_KEYS="BIDSUITE_IMAGE_APP BIDSUITE_IMAGE_PROXY BIDSUITE_IMAGE_DB BIDSUITE_IMAGE_SCAN"
+# Step 8 (B06a, design owner 2026-11-28, B06 plan Q10-Q12).
+readonly COMMAND="/usr/local/sbin/bidsuite"
+readonly UNIT="/etc/systemd/system/bidsuite.service"
+readonly SERVICES="proxy web worker db scan"
 
-STOP_AFTER="start"
+STOP_AFTER="finish"
 ANSWERS_FILE=""
 IMAGE_ARGS=()
 MISSING_PACKAGES=""
@@ -328,6 +335,13 @@ make_secrets() {
     --app-uid "$APP_UID" --db-uid "$DB_UID" || die "could not write the secrets"
   # TODO(design): 4.2 step 6 "stores each AI connector key encrypted (Section 10)": no AI
   #   connector table exists yet; the AI connectors block adds it.
+  # B06 plan Q4: the age identity that backups are encrypted to; kept on a rerun.
+  if [[ ! -e "$SECRETS_DIR/backup_key" ]]; then
+    age-keygen -o "$SECRETS_DIR/backup_key" 2>/dev/null || die "could not make the backup key"
+    chmod 0400 "$SECRETS_DIR/backup_key"
+  fi
+  say "Backups are encrypted to $SECRETS_DIR/backup_key. Copy that file somewhere safe, apart from"
+  say "the backups: a restore on another host needs it."
   say "Secrets are in $SECRETS_DIR (root-only folder). Delete any password or secret file you"
   say "gave in the answers once the install has finished."
 }
@@ -415,6 +429,58 @@ write_install_log() {   # Q15 and B05b plan Q5; no passwords or secrets
   mv "$INSTALL_LOG.tmp" "$INSTALL_LOG"
 }
 
+# ---- Step 8 ------------------------------------------------------------------------------
+health_check() {   # Q11: every service healthy and the sign-in page answers over HTTPS
+  local site="$1" svc health code=""
+  for svc in $SERVICES; do
+    health=$(compose ps --format '{{.Service}} {{.Health}}' | awk -v s="$svc" '$1 == s { print $2 }')
+    [[ "$health" == healthy ]] || die "health check: $svc is ${health:-not running} (docker compose ps)"
+  done
+  for _ in $(seq 1 30); do
+    # -k: this probe checks that the stack answers on this host, not certificate trust.
+    code=$(curl -ks --resolve "$site:443:127.0.0.1" -o /dev/null -w '%{http_code}' \
+           "https://$site/accounts/login/" || true)
+    [[ "$code" == 200 ]] && break
+    sleep 2
+  done
+  [[ "$code" == 200 ]] || die "health check: https://$site/accounts/login/ answered ${code:-nothing}"
+  say "Health check passed: $SERVICES healthy; sign-in page answers."
+}
+
+finish() {
+  step "8 of 8: Finish (design 4.2 step 8)"
+  local site
+  site=$(answers_py get --answers "$CONFIG_DIR/answers" site_address)
+  health_check "$site"
+  install -m 0700 "$RELEASE_DIR/$RELEASE_TAG/bidsuite.sh" "$COMMAND"   # Q12: root only
+  printf '%s\n' "$RELEASE_TAG" > "$CONFIG_DIR/installed-release"
+  chmod 0600 "$CONFIG_DIR/installed-release"
+  # Q10: starts the stack after Docker at boot; the containers also restart unless stopped.
+  cat > "$UNIT" <<UNIT
+[Unit]
+Description=BidSuite Web (design 4.2 step 8)
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+TimeoutStartSec=960
+ExecStart=/usr/bin/docker compose --env-file $CONFIG_DIR/bidsuite.env -f $DEPLOY_DIR/compose.yaml up -d --no-build --wait --wait-timeout 900
+ExecStop=/usr/bin/docker compose --env-file $CONFIG_DIR/bidsuite.env -f $DEPLOY_DIR/compose.yaml stop
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+  chmod 0644 "$UNIT"
+  systemctl daemon-reload
+  systemctl enable bidsuite.service || die "could not enable bidsuite.service"
+  say "Installed $COMMAND (status, versions, backup, restore) and $UNIT."
+  say ""
+  say "BidSuite is ready. Sign in at: https://$site/"
+}
+
 main() {
   parse_args "$@"
   check_stamped
@@ -428,11 +494,11 @@ main() {
       config) configure ;;
       secrets) make_secrets ;;
       start) start_and_seed ;;
+      finish) finish ;;
     esac
-    if [[ "$s" == "$STOP_AFTER" ]]; then
+    if [[ "$s" == "$STOP_AFTER" && "$s" != finish ]]; then
       say ""
       say "Stopped after step: $s."
-      [[ "$s" == start ]] && say "Step 8 (finish: health check, service, bidsuite command) is not built yet."
       exit 0
     fi
   done
