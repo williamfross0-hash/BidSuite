@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Defaults – Company settings – BidSuite</title></head>
+<body>
+<main>
+  <h1>Defaults</h1>
+  <p>Every accepted default in Appendix B. A Setting changes when an Administrator saves it with
+    a reason. A Protected setting changes only after the Compliance Officer or another
+    Administrator approves it. Build rules are read-only. A change applies to new bids; a bid
+    already started keeps its value until it is refreshed.</p>
+  <p><a href="{% url 'default_requests' %}">Changes waiting for approval: {{ waiting }}</a></p>
+  <table>
+    <thead><tr><th scope="col">Default</th><th scope="col">Kind</th><th scope="col">Current value</th>
+      <th scope="col">Reset value</th><th scope="col">Who may change it</th><th scope="col">Design</th></tr></thead>
+    <tbody>
+    {% for row in rows %}
+      <tr>
+        <td><a href="{% url 'default_detail' row.entry.key %}">{{ row.entry.name }}</a>
+          <small>{{ row.entry.key }}</small></td>
+        <td>{{ row.entry.kind }}</td>
+        <td>{{ row.current.value }}{% if row.same_as %} <small>(same as {{ row.same_as }})</small>{% endif %}
+          {% if row.pending %}<br><strong>Change waiting for approval</strong>{% endif %}</td>
+        <td>{{ row.current.reset_value }}</td>
+        <td>{% if row.entry.kind == "Build rule" %}Read-only (design revision){% else %}{{ row.current.changeable_by }}{% if row.entry.kind == "Protected setting" %}, with a second person's approval{% endif %}{% endif %}</td>
+        <td>{{ row.entry.design }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <h2>No default – enter a value</h2>
+  <p>The questionnaire gives no default for these. They stay Unknown, never zero, and the steps
+    that need them stay blocked until the company enters them (Appendix B.3).</p>
+  <table>
+    <thead><tr><th scope="col">Value</th><th scope="col">Current value</th></tr></thead>
+    <tbody>
+    {% for name in no_default %}<tr><td>{{ name }}</td><td>Unknown</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</main>
+</body>
+</html>

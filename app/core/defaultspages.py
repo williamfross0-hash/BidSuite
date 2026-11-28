@@ -1,0 +1,98 @@
+"""Administration -> Company settings -> Defaults pages (design 4D.3, Appendix B; B15a).
+
+Open to Administrators and to Users holding the Compliance Officer designation (plan Q5);
+only Administrators change values; protected changes wait on the approvals page.
+"""
+
+from collections.abc import Callable
+from functools import wraps
+
+from django.contrib.auth.views import redirect_to_login
+from django.core.exceptions import PermissionDenied
+from django.http import HttpRequest, HttpResponse
+from django.shortcuts import redirect, render
+from django.views.decorators.http import require_http_methods
+
+from app.core import defaults
+from app.core.access import is_administrator
+from app.core.models import DefaultChangeRequest, DefaultKind
+
+View = Callable[..., HttpResponse]
+
+
+def _viewers_only(view: View) -> View:
+    @wraps(view)
+    def guarded(request: HttpRequest, *args: str, **kwargs: str) -> HttpResponse:
+        if not request.user.is_authenticated:
+            return redirect_to_login(request.get_full_path())
+        if not defaults.can_view(request.user):
+            raise PermissionDenied
+        return view(request, *args, **kwargs)
+
+    return guarded
+
+
+@require_http_methods(["GET"])
+@_viewers_only
+def defaults_page(request: HttpRequest) -> HttpResponse:
+    context = {
+        "rows": defaults.listing(),
+        "no_default": defaults.no_default(),
+        "waiting": len(defaults.pending_requests()),
+    }
+    return render(request, "core/defaults.html", context)
+
+
+@require_http_methods(["GET", "POST"])
+@_viewers_only
+def default_detail(request: HttpRequest, key: str) -> HttpResponse:
+    try:
+        entry = defaults.lookup(key)
+    except defaults.DefaultRefused as refused:
+        return HttpResponse(refused.reason, status=404, content_type="text/plain; charset=utf-8")
+    context: dict[str, object] = {
+        "entry": entry,
+        "same_as": defaults.same_as(key),
+        "current": defaults.current(key),
+        "history": defaults.history(key),
+        "can_change": entry.kind != DefaultKind.BUILD_RULE and is_administrator(request.user),
+    }
+    if request.method == "GET":
+        return render(request, "core/default_detail.html", context)
+    try:
+        result = defaults.change(
+            request.user, key, request.POST.get("value", ""), request.POST.get("reason", "")
+        )
+    except defaults.DefaultRefused as refused:
+        context["error"] = refused.reason
+        return render(request, "core/default_detail.html", context, status=refused.status)
+    if isinstance(result, DefaultChangeRequest):
+        return redirect("default_requests")
+    return redirect("default_detail", key=key)
+
+
+@require_http_methods(["GET"])
+@_viewers_only
+def requests_page(request: HttpRequest) -> HttpResponse:
+    context = {"requests": defaults.pending_requests(), "me": str(request.user.pk)}
+    return render(request, "core/default_requests.html", context)
+
+
+@require_http_methods(["POST"])
+@_viewers_only
+def request_action(request: HttpRequest, request_id: str, action: str) -> HttpResponse:
+    try:
+        if action == "approve":
+            defaults.approve(request.user, int(request_id))
+        elif action == "decline":
+            defaults.decline(request.user, int(request_id), request.POST.get("reason", ""))
+        else:
+            defaults.withdraw(request.user, int(request_id))
+    except defaults.DefaultRefused as refused:
+        context = {
+            "requests": defaults.pending_requests(),
+            "me": str(request.user.pk),
+            "error": refused.reason,
+        }
+        return render(request, "core/default_requests.html", context, status=refused.status)
+    return redirect("default_requests")

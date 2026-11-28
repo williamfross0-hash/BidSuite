@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Changes waiting for approval – Defaults – BidSuite</title></head>
+<body>
+<main>
+  <p><a href="{% url 'defaults' %}">All defaults</a></p>
+  <h1>Protected setting changes waiting for approval</h1>
+  {% if error %}<p role="alert">Refused: {{ error }}</p>{% endif %}
+  {% for r in requests %}
+    <section>
+      <h2><a href="{% url 'default_detail' r.key %}">{{ r.key }}</a></h2>
+      <p>New value: {{ r.value }}</p>
+      <p>Reason: {{ r.reason }}</p>
+      <p>Asked by person {{ r.requested_by }} on {{ r.requested_at|date:"Y-m-d H:i e" }}.</p>
+      {% if r.requested_by == me %}
+        <form method="post" action="{% url 'default_request_action' r.request_id 'withdraw' %}">
+          {% csrf_token %}<button type="submit">Withdraw my request</button></form>
+      {% else %}
+        <form method="post" action="{% url 'default_request_action' r.request_id 'approve' %}">
+          {% csrf_token %}<button type="submit">Approve</button></form>
+        <form method="post" action="{% url 'default_request_action' r.request_id 'decline' %}">
+          {% csrf_token %}<label>Reason <input name="reason" required></label>
+          <button type="submit">Decline</button></form>
+      {% endif %}
+    </section>
+  {% empty %}
+    <p>No changes are waiting.</p>
+  {% endfor %}
+</main>
+</body>
+</html>

@@ -399,3 +399,156 @@ class LibraryCopy(models.Model):
 
     def delete(self, *args: Any, **kwargs: Any) -> NoReturn:
         raise LibraryChangeRefused("copy stamps are never deleted")
+
+
+class DefaultKind(models.TextChoices):
+    """Appendix B: the three kinds of default."""
+
+    SETTING = "Setting"
+    PROTECTED = "Protected setting"
+    BUILD_RULE = "Build rule"
+
+
+class DefaultChangeRefused(Exception):
+    """B15a: default versions and change requests are never edited or deleted."""
+
+
+class DefaultSetting(models.Model):
+    """4D.3 default_setting: one row per version of an Appendix B default (B15a plan Q11).
+
+    The version in effect at a moment is the highest version whose effective_from is not
+    after it. changed_by "" = seeded from Appendix B. For a protected setting, changed_by
+    asked and approved_by approved; effective_from is the approval time. A newer version
+    marks the older one superseded_at; nothing else about a version ever changes.
+    """
+
+    setting_id = models.BigAutoField(primary_key=True)
+    key = models.CharField(max_length=10)
+    version = models.PositiveIntegerField()
+    kind = models.CharField(max_length=20, choices=DefaultKind.choices)
+    value = models.TextField()
+    reset_value = models.TextField()
+    source_ref = models.CharField(max_length=10)
+    changeable_by = models.CharField(max_length=40)
+    effective_from = models.DateTimeField(default=timezone.now)
+    changed_by = models.CharField(max_length=20, blank=True)
+    changed_at = models.DateTimeField(default=timezone.now)
+    reason = models.TextField(blank=True)
+    approved_by = models.CharField(max_length=20, blank=True)
+    approved_at = models.DateTimeField(null=True, blank=True)
+    superseded_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["key", "version"], name="core_defaultsetting_unique"),
+            models.CheckConstraint(
+                condition=Q(kind__in=DefaultKind.values), name="core_defaultsetting_kind"
+            ),
+            models.CheckConstraint(condition=Q(version__gte=1), name="core_defaultsetting_1"),
+            # A change names its person and reason; build rules are never changed here.
+            models.CheckConstraint(
+                condition=Q(changed_by="") | (~Q(reason="") & ~Q(kind=DefaultKind.BUILD_RULE)),
+                name="core_defaultsetting_change",
+            ),
+            # A protected change is approved by a second person; only protected ones are.
+            models.CheckConstraint(
+                condition=(
+                    Q(changed_by="") & Q(approved_by="")
+                    | Q(kind=DefaultKind.SETTING) & Q(approved_by="")
+                    | Q(kind=DefaultKind.PROTECTED)
+                    & ~Q(changed_by="")
+                    & ~Q(approved_by="")
+                    & ~Q(approved_by=models.F("changed_by"))
+                    & Q(approved_at__isnull=False)
+                ),
+                name="core_defaultsetting_approval",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"default {self.key} v{self.version}"
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if not self._state.adding:
+            old = DefaultSetting.objects.get(pk=self.pk)
+            if old.superseded_at is not None or any(
+                getattr(old, f.attname) != getattr(self, f.attname)
+                for f in self._meta.concrete_fields
+                if f.name != "superseded_at"
+            ):
+                raise DefaultChangeRefused("a default version is never changed")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args: Any, **kwargs: Any) -> NoReturn:
+        raise DefaultChangeRefused("default versions are never deleted")
+
+
+class RequestStatus(models.TextChoices):
+    PENDING = "Pending"
+    APPROVED = "Approved"
+    DECLINED = "Declined"
+    WITHDRAWN = "Withdrawn"
+
+
+class DefaultChangeRequest(models.Model):
+    """A requested change to a protected setting (Appendix B; B15a plan Q6).
+
+    One pending request per default. The approver or decliner is never the requester;
+    a decline or withdrawal keeps the row. Decided rows never change again.
+    """
+
+    request_id = models.BigAutoField(primary_key=True)
+    key = models.CharField(max_length=10)
+    value = models.TextField()
+    reason = models.TextField()
+    requested_by = models.CharField(max_length=20)
+    requested_at = models.DateTimeField(default=timezone.now)
+    status = models.CharField(
+        max_length=10, choices=RequestStatus.choices, default=RequestStatus.PENDING
+    )
+    decided_by = models.CharField(max_length=20, blank=True)
+    decided_at = models.DateTimeField(null=True, blank=True)
+    decision_reason = models.TextField(blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["key"],
+                condition=Q(status=RequestStatus.PENDING),
+                name="core_defaultchangerequest_one_pending",
+            ),
+            models.CheckConstraint(
+                condition=Q(status__in=RequestStatus.values),
+                name="core_defaultchangerequest_status",
+            ),
+            models.CheckConstraint(
+                condition=~Q(reason="") & ~Q(requested_by=""),
+                name="core_defaultchangerequest_reason",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    Q(status=RequestStatus.PENDING) & Q(decided_by="") & Q(decided_at__isnull=True)
+                    | Q(status=RequestStatus.WITHDRAWN)
+                    & Q(decided_by=models.F("requested_by"))
+                    & Q(decided_at__isnull=False)
+                    | Q(status__in=[RequestStatus.APPROVED, RequestStatus.DECLINED])
+                    & ~Q(decided_by="")
+                    & ~Q(decided_by=models.F("requested_by"))
+                    & Q(decided_at__isnull=False)
+                ),
+                name="core_defaultchangerequest_decision",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"default change request {self.request_id}: {self.key} {self.status}"
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if not self._state.adding:
+            old = DefaultChangeRequest.objects.get(pk=self.pk)
+            if old.status != RequestStatus.PENDING:
+                raise DefaultChangeRefused("a decided change request is never changed")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args: Any, **kwargs: Any) -> NoReturn:
+        raise DefaultChangeRefused("change requests are never deleted")
