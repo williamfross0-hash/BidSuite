@@ -6,6 +6,7 @@ from app.core import (
     companypages,
     defaultspages,
     librarypages,
+    markupbondingpages,
     ratecardpages,
     roledefaultpages,
     thresholdpages,
@@ -88,4 +89,11 @@ urlpatterns: list[URLPattern] = [
         roledefaultpages.role_defaults_page,
         name="role_defaults",
     ),
+    # B15c3b: standard markup bases and bonding (4D.3)
+    path(
+        "administration/company/markup-bases/",
+        markupbondingpages.markup_bases_page,
+        name="markup_bases",
+    ),
+    path("administration/company/bonding/", markupbondingpages.bonding_page, name="bonding"),
 ]

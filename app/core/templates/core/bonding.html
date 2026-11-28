@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Bonding – BidSuite</title></head>
+<body>
+<main>
+  <p><a href="{% url 'administration' %}">Administration</a></p>
+  <h1>Bonding</h1>
+  <p>The company's bonding capacity and surety contact, used at bid/no-bid (step 1). A blank
+    value reads Unknown, never zero (no default, Appendix B.3).</p>
+  {% if error %}<p role="alert">Not saved: {{ error }}</p>{% endif %}
+  <h2>In effect today ({{ today }})</h2>
+  <dl>
+    <dt>Single capacity</dt><dd>{% if now.single_capacity.value is None %}<strong>Unknown</strong>{% else %}{{ single }}{% endif %}</dd>
+    <dt>Aggregate capacity</dt><dd>{% if now.aggregate_capacity.value is None %}<strong>Unknown</strong>{% else %}{{ aggregate }}{% endif %}</dd>
+    <dt>Surety contact</dt><dd>{% if now.surety_contact %}{{ now.surety_contact|linebreaksbr }}{% else %}<strong>Unknown</strong>{% endif %}</dd>
+    <dt>Since</dt><dd>{% if now.version %}{{ now.version.effective_from }}{% else %}–{% endif %}</dd>
+  </dl>
+  <h2>Save a new version</h2>
+  <form method="post">
+    {% csrf_token %}
+    <label>Effective from <input name="effective_from" type="date" required value="{% if entered.effective_from %}{{ entered.effective_from }}{% else %}{{ today|date:'Y-m-d' }}{% endif %}"></label>
+    <label>Single capacity (dollars) <input name="single_capacity" inputmode="decimal" value="{{ entered.single_capacity }}"></label>
+    <label>Aggregate capacity (dollars) <input name="aggregate_capacity" inputmode="decimal" value="{{ entered.aggregate_capacity }}"></label>
+    <label>Surety contact <textarea name="surety_contact">{{ entered.surety_contact }}</textarea></label>
+    <p>Leave a value blank for Unknown; enter 0 only for a known zero. Each save replaces all
+      three values from its effective date.</p>
+    <label>Reason <textarea name="reason" required>{{ entered.reason }}</textarea></label>
+    <button type="submit">Save bonding</button>
+  </form>
+  <h2>Every version</h2>
+  <table>
+    <thead><tr><th scope="col">From</th><th scope="col">Single</th><th scope="col">Aggregate</th>
+      <th scope="col">Surety contact</th><th scope="col">Reason</th><th scope="col">Saved</th></tr></thead>
+    <tbody>
+    {% for v, single, aggregate in versions %}
+      <tr><td>{{ v.effective_from }}</td><td>{{ single }}</td><td>{{ aggregate }}</td>
+        <td>{{ v.surety_contact|default:"Unknown" }}</td><td>{{ v.reason }}</td><td>{{ v.changed_at }}</td></tr>
+    {% empty %}
+      <tr><td colspan="6">No bonding saved yet: all read Unknown (no default).</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</main>
+</body>
+</html>

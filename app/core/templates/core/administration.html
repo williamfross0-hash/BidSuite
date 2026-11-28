@@ -13,7 +13,9 @@
     · <a href="{% url 'production_mode' %}">Production mode</a>
     · <a href="{% url 'rate_cards' 'labor' %}">Labor rate card</a>
     · <a href="{% url 'rate_cards' 'service' %}">Service process rate card</a>
-    · <a href="{% url 'role_defaults' %}">Role defaults</a></nav>
+    · <a href="{% url 'role_defaults' %}">Role defaults</a>
+    · <a href="{% url 'markup_bases' %}">Standard markup bases</a>
+    · <a href="{% url 'bonding' %}">Bonding</a></nav>
   <section>
     <h2>Instance mode: {{ mode.mode }}</h2>
     {% if setup_tasks %}

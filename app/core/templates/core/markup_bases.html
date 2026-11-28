@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Standard markup bases – BidSuite</title></head>
+<body>
+<main>
+  <p><a href="{% url 'administration' %}">Administration</a></p>
+  <h1>Standard markup bases</h1>
+  <p>The overhead, fee and insurance a bid starts from (step 6, T6). Each has a basis from the
+    Lists (column M) and a rate. A business unit without its own row uses the "All units" row.
+    A blank basis or rate reads Unknown, never zero.</p>
+  {% if error %}<p role="alert">Not saved: {{ error }}</p>{% endif %}
+  <h2>In effect today ({{ today }})</h2>
+  <table>
+    <thead><tr><th scope="col">Markup</th><th scope="col">Business unit</th><th scope="col">Basis</th>
+      <th scope="col">Rate</th><th scope="col">Since</th></tr></thead>
+    <tbody>
+    {% for m, basis, rate in rows %}
+      <tr><td>{{ m.category }}</td><td>{{ m.unit|default:"All units" }}</td>
+        <td>{% if m.basis %}{{ basis }}{% else %}<strong>Unknown</strong>{% endif %}</td>
+        <td>{% if m.known %}{{ rate }}{% else %}<strong>Unknown</strong>{% endif %}</td>
+        <td>{% if m.version %}{{ m.version.effective_from }}{% if m.inherited %} <small>from All units</small>{% endif %}{% else %}–{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <h2>Save a new version</h2>
+  <form method="post">
+    {% csrf_token %}
+    <label>Markup <select name="category" required>
+      {% for c in categories %}<option{% if entered.category == c %} selected{% endif %}>{{ c }}</option>{% endfor %}
+    </select></label>
+    <label>Business unit <select name="unit">
+      <option value="">All units</option>
+      {% for code, label in units %}<option value="{{ code }}"{% if entered.unit == code %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select></label>
+    <label>Effective from <input name="effective_from" type="date" required value="{% if entered.effective_from %}{{ entered.effective_from }}{% else %}{{ today|date:'Y-m-d' }}{% endif %}"></label>
+    <label>Basis <select name="basis">
+      <option value="">Unknown (leave blank)</option>
+      {% for b in bases %}<option{% if entered.basis == b %} selected{% endif %}>{{ b }}</option>{% endfor %}
+    </select></label>
+    <label>Rate <input name="rate" inputmode="decimal" value="{{ entered.rate }}"></label>
+    <p>% of Cost: a percent from 0 to 100. Fixed: dollars. Per Duration: dollars per duration
+      (the duration unit is not yet set by the design). Leave blank for Unknown; enter 0 only
+      for a known zero.</p>
+    <label>Reason <textarea name="reason" required>{{ entered.reason }}</textarea></label>
+    <button type="submit">Save markup base</button>
+  </form>
+  <h2>Every version</h2>
+  <table>
+    <thead><tr><th scope="col">Markup</th><th scope="col">Business unit</th><th scope="col">From</th>
+      <th scope="col">Basis</th><th scope="col">Rate</th><th scope="col">Reason</th><th scope="col">Saved</th></tr></thead>
+    <tbody>
+    {% for v, basis, rate in versions %}
+      <tr><td>{{ v.category }}</td><td>{{ v.unit_id|default:"All units" }}</td><td>{{ v.effective_from }}</td>
+        <td>{{ basis }}</td><td>{{ rate }}</td><td>{{ v.reason }}</td><td>{{ v.changed_at }}</td></tr>
+    {% empty %}
+      <tr><td colspan="7">No markup bases saved yet: all read Unknown (no default).</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</main>
+</body>
+</html>
