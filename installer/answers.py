@@ -9,6 +9,8 @@ no YAML reader, so the answers file is flat `key: value` lines, decided 2026-11-
   answers.py env     --answers FILE --compose-env FILE --app-env FILE --tls-dir DIR
                      --secrets-dir DIR [--image KEY=REF ...]
   answers.py secrets --answers FILE --dir DIR --app-uid N --db-uid N
+  answers.py get     --answers FILE KEY                print one value of a checked file
+  answers.py password --out FILE [--length N]          new password, root-only 0400 file
 
 The production settings check the same values again at start (app/config/signin.py,
 logforward.py); these checks only stop a bad install before anything starts.
@@ -337,6 +339,16 @@ def write_private(path: Path, text: str, owner: int | None = None, mode: int = 0
     os.replace(tmp, path)
 
 
+def make_password(length: int) -> str:
+    """Step 7 (B05b): a break-glass password from the OS random source that meets the
+    11.1 rule. Length: 24 or the install's minimum if longer (B05b plan Q2, build choice)."""
+    alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789-_.!@#%+="
+    while True:
+        password = "".join(secrets.choice(alphabet) for _ in range(length))
+        if not password_problems(password, length):
+            return password
+
+
 # ---- Interactive wizard (reads /dev/tty: under curl | sudo bash, stdin is the script) ---
 def _ask(tin: TextIO, tout: TextIO, prompt: str, default: str = "", hidden: bool = False) -> str:
     tout.write(f"{prompt}{f' [{default}]' if default else ''}: ")
@@ -503,7 +515,9 @@ def make_secrets(v: dict[str, str], folder: Path, app_uid: int, db_uid: int) -> 
 
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="answers.py")
-    ap.add_argument("command", choices=("check", "wizard", "env", "secrets"))
+    ap.add_argument("command", choices=("check", "wizard", "env", "secrets", "get", "password"))
+    ap.add_argument("key", nargs="?")
+    ap.add_argument("--length", type=int, default=24)
     for opt in (
         "--answers",
         "--out",
@@ -551,6 +565,13 @@ def main(argv: list[str]) -> int:
             compose, app = env_files(values, tls, Path(a.secrets_dir), images, Path(a.app_env))
             write_private(Path(a.compose_env), compose)
             write_private(Path(a.app_env), app)
+        elif a.command == "get":  # the file was checked in step 5; read it as written
+            print(parse(Path(a.answers).read_text(encoding="utf-8")).get(a.key, ""))
+        elif a.command == "password":
+            out = Path(a.out)
+            if out.exists():
+                raise Stop([f"{out} exists; it is kept (seal and delete it once recorded)"])
+            write_private(out, make_password(max(a.length, PASSWORD_FLOOR)) + "\n", mode=0o400)
         else:
             values = check(parse(Path(a.answers).read_text(encoding="utf-8")))
             print("\n".join(make_secrets(values, Path(a.dir), a.app_uid, a.db_uid)))

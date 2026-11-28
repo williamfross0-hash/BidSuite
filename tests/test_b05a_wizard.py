@@ -482,7 +482,7 @@ def test_barebones_install_reaches_secrets(env: b04.Env, tmp_path: Path) -> None
     )
     out = result.stdout
     assert result.returncode == 0, out[-4000:] + result.stderr[-4000:]
-    for text in ("5 of 6: Configuration", "6 of 6: Secrets", "Stopped after step: secrets."):
+    for text in ("5 of 8: Configuration", "6 of 8: Secrets", "Stopped after step: secrets."):
         assert text in out
     state = out.split("---STATE", 1)[1]
     assert "400 10001 /etc/bidsuite/secrets/django_secret_key" in state

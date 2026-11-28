@@ -23,6 +23,8 @@ import socket
 import ssl
 import subprocess
 import threading
+import time
+import urllib.request
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -144,6 +146,20 @@ def _free_port() -> int:
         s.bind(("0.0.0.0", 0))  # noqa: S104
         port: int = s.getsockname()[1]
         return port
+
+
+def _wait_for_registry(port: int, seconds: int = 60) -> None:
+    """Wait until the throwaway registry answers /v2/ (the earlier pushes failed with
+    "connection reset by peer" seconds after it was started)."""
+    for _ in range(seconds * 2):
+        try:
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/v2/", timeout=2) as r:  # noqa: S310
+                if r.status == 200:
+                    return
+        except OSError:
+            pass
+        time.sleep(0.5)
+    raise AssertionError(f"the SAMPLE registry on port {port} did not answer")
 
 
 def _push(ref: str) -> str:
@@ -268,6 +284,7 @@ def env(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Env]:
         "docker", "run", "-d", "--rm", f"--name={reg_name}", f"-p={reg_port}:5000", "registry:2"
     )
     assert started.returncode == 0, started.stderr
+    _wait_for_registry(reg_port)  # B05b: pushing before it listens reset the connection
     server: http.server.ThreadingHTTPServer | None = None
     try:
         local, registry = f"127.0.0.1:{reg_port}", f"sample-registry.test:{reg_port}"
