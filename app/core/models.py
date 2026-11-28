@@ -1,6 +1,7 @@
 """Accounts and designation grants (design 4A); audit, change and download logs (6.1, 11.1);
 bid files (4C, B13a); the Master Library (4C, B14)."""
 
+import uuid
 from typing import Any, NoReturn
 
 from django.contrib.auth.models import AbstractUser
@@ -10,7 +11,7 @@ from django.utils import timezone
 
 from app.core.contracts import Designation, Role
 from app.rules.contracts import Marker
-from app.rules.fields import TrackedField
+from app.rules.fields import TrackedDateField, TrackedField
 
 ROLE_CHOICES = [(r.value, r.value) for r in Role]
 DESIGNATION_CHOICES = [(d.value, d.value) for d in Designation]
@@ -1280,3 +1281,113 @@ class BondingVersion(models.Model):
 
     def delete(self, *args: Any, **kwargs: Any) -> NoReturn:
         raise CompanySettingChangeRefused("bonding versions are never deleted")
+
+
+class CompanyLicense(models.Model):
+    """One state licence record (4D.6 company_license, license_id uuid; B15c4a plan Q1, Q3).
+
+    Company-wide (4D.6 has no business_unit column). The record holds only its permanent id;
+    what it says lives in LicenseVersion rows. Never changed or deleted.
+    """
+
+    license_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    created_by = models.CharField(max_length=20)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=~Q(created_by=""), name="core_companylicense_filled")
+        ]
+
+    def __str__(self) -> str:
+        return f"licence {self.license_id}"
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if not self._state.adding:
+            raise CompanySettingChangeRefused("a licence record is never changed")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args: Any, **kwargs: Any) -> NoReturn:
+        raise CompanySettingChangeRefused("licence records are never deleted")
+
+
+class LicenseVersion(models.Model):
+    """One version of a licence (4D.3 "Licenses: state, type, number, holder entity, expiry").
+
+    Text left blank reads Unknown; expires is a TrackedDate (blank = Unknown, not expired;
+    plan Q4). The latest effective_from on or before a day is in effect (plan Q3). Never
+    edited or deleted.
+    """
+
+    version_id = models.BigAutoField(primary_key=True)
+    license = models.ForeignKey(CompanyLicense, on_delete=models.PROTECT, related_name="versions")
+    state = models.CharField(max_length=100, blank=True)
+    license_type = models.CharField(max_length=200, blank=True)
+    number = models.CharField(max_length=100, blank=True)
+    holder = models.CharField(max_length=200, blank=True)
+    expires = TrackedDateField()
+    effective_from = models.DateField()
+    reason = models.TextField()
+    changed_by = models.CharField(max_length=20)
+    changed_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=~Q(reason="") & ~Q(changed_by=""), name="core_licenseversion_filled"
+            ),
+            models.CheckConstraint(
+                condition=~Q(state="", license_type="", number="", holder="", expires_m="Unknown"),
+                name="core_licenseversion_something",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"licence {self.license_id} from {self.effective_from} #{self.version_id}"
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if not self._state.adding:
+            raise CompanySettingChangeRefused("a licence version is never changed")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args: Any, **kwargs: Any) -> NoReturn:
+        raise CompanySettingChangeRefused("licence versions are never deleted")
+
+
+class RegistrationVersion(models.Model):
+    """One version of a unit's registration (4D.6 company_registration; B15c4a plan Q5).
+
+    One row set per business unit (4D.6 primary key business_unit). Legal name, UEI and CAGE
+    are text, blank = Unknown; sam_expires and last_checked are TrackedDates (blank =
+    Unknown). Never edited or deleted.
+    """
+
+    registration_id = models.BigAutoField(primary_key=True)
+    unit = models.ForeignKey(BusinessUnit, on_delete=models.PROTECT, related_name="registrations")
+    legal_name = models.CharField(max_length=300, blank=True)
+    uei = models.CharField(max_length=40, blank=True)
+    cage = models.CharField(max_length=40, blank=True)
+    sam_expires = TrackedDateField()
+    last_checked = TrackedDateField()
+    effective_from = models.DateField()
+    reason = models.TextField()
+    changed_by = models.CharField(max_length=20)
+    changed_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=~Q(reason="") & ~Q(changed_by=""), name="core_registration_filled"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"registration {self.unit_id} from {self.effective_from} #{self.registration_id}"
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if not self._state.adding:
+            raise CompanySettingChangeRefused("a registration version is never changed")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args: Any, **kwargs: Any) -> NoReturn:
+        raise CompanySettingChangeRefused("registration versions are never deleted")

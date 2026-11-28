@@ -35,7 +35,8 @@
     <tbody>
     {% for name in no_default %}<tr><td>{{ name }}</td><td>{% if name == "Cost codes" %}{% if cost_code_assumed %}Unknown – {% endif %}{{ cost_code_state }}
       (<a href="{% url 'cost_codes' %}">Cost-code system</a>){% elif name == "Bonding capacity" %}{{ bonding.describe }}
-      (<a href="{% url 'bonding' %}">Bonding</a>){% else %}Unknown{% endif %}</td></tr>{% endfor %}
+      (<a href="{% url 'bonding' %}">Bonding</a>){% elif name == "State licences" %}{{ licences.describe }}
+      (<a href="{% url 'licences' %}">Licences</a>){% else %}Unknown{% endif %}</td></tr>{% endfor %}
     </tbody>
   </table>
 </main>

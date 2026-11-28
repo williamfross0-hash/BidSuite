@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Registration – BidSuite</title></head>
+<body>
+<main>
+  <p><a href="{% url 'administration' %}">Administration</a></p>
+  <h1>Registration</h1>
+  <p>Each business unit's registration (legal name, UEI, CAGE, SAM.gov expiry, last checked
+    date), used by the T12 checks 7–8. A blank value reads Unknown. A last checked date
+    older than the bid date requires a re-check.</p>
+  {% if error %}<p role="alert">Not saved: {{ error }}</p>{% endif %}
+  <h2>In effect today ({{ today }})</h2>
+  <table>
+    <thead><tr><th scope="col">Business unit</th><th scope="col">Legal name</th><th scope="col">UEI</th><th scope="col">CAGE</th>
+      <th scope="col">SAM.gov expiry</th><th scope="col">Last checked</th><th scope="col">Since</th></tr></thead>
+    <tbody>
+    {% for r, sam, checked, sam_expired in rows %}
+      <tr><td>{{ r.unit }}</td><td>{{ r.legal_name|default:"Unknown" }}</td><td>{{ r.uei|default:"Unknown" }}</td>
+        <td>{{ r.cage|default:"Unknown" }}</td><td>{{ sam }}{% if sam_expired %} <strong>(date passed)</strong>{% endif %}</td>
+        <td>{{ checked }}</td><td>{% if r.version %}{{ r.version.effective_from }}{% else %}–{% endif %}</td></tr>
+    {% empty %}
+      <tr><td colspan="7">No active business unit.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <h2>Save a new version</h2>
+  <form method="post">
+    {% csrf_token %}
+    <label>Business unit <select name="unit" required>
+      {% for code, label in units %}<option value="{{ code }}"{% if entered.unit == code %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select></label>
+    <label>Effective from <input name="effective_from" type="date" required value="{% if entered.effective_from %}{{ entered.effective_from }}{% else %}{{ today|date:'Y-m-d' }}{% endif %}"></label>
+    <label>Legal name <input name="legal_name" value="{{ entered.legal_name }}"></label>
+    <label>UEI <input name="uei" value="{{ entered.uei }}"></label>
+    <label>CAGE <input name="cage" value="{{ entered.cage }}"></label>
+    <label>SAM.gov expiry <input name="sam_expires" type="date" value="{{ entered.sam_expires }}"></label>
+    <label>Last checked <input name="last_checked" type="date" value="{{ entered.last_checked }}"></label>
+    <p>Leave a value blank for Unknown. Each save replaces every value for that unit from its
+      effective date.</p>
+    <label>Reason <textarea name="reason" required>{{ entered.reason }}</textarea></label>
+    <button type="submit">Save registration</button>
+  </form>
+  <h2>Every version</h2>
+  <table>
+    <thead><tr><th scope="col">Unit</th><th scope="col">From</th><th scope="col">Legal name</th><th scope="col">UEI</th><th scope="col">CAGE</th>
+      <th scope="col">SAM.gov expiry</th><th scope="col">Last checked</th><th scope="col">Reason</th><th scope="col">Saved</th></tr></thead>
+    <tbody>
+    {% for v, sam, checked in versions %}
+      <tr><td>{{ v.unit_id }}</td><td>{{ v.effective_from }}</td><td>{{ v.legal_name|default:"Unknown" }}</td>
+        <td>{{ v.uei|default:"Unknown" }}</td><td>{{ v.cage|default:"Unknown" }}</td><td>{{ sam }}</td><td>{{ checked }}</td>
+        <td>{{ v.reason }}</td><td>{{ v.changed_at }}</td></tr>
+    {% empty %}
+      <tr><td colspan="9">No registration saved yet: all read Unknown (no default).</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</main>
+</body>
+</html>
