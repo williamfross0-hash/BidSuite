@@ -96,7 +96,7 @@ def test_at_c13_thresholds_before_production() -> None:
 
     assert _ask(client, "SAMPLE-B", [("0", "", BM)]) == 302
     assert _decide(other_client, "SAMPLE-B", "approve") == 302
-    assert "No setup tasks are open" in client.get("/administration/").content.decode()
+    assert th.blocking_tasks() == []  # B15c3a: a missing Authorized Official does not block
     assert client.post(MODE, {"reason": ""}).status_code == 400  # a reason is required
     assert other_client.post(MODE, {"reason": "SAMPLE go live"}).status_code == 302
     mode = th.instance_mode()
@@ -111,7 +111,7 @@ def test_at_c13_thresholds_before_production() -> None:
 
     # A unit added later shows as a setup task again (TODO(design): no rule for it).
     _unit(admin, "SAMPLE-C")
-    assert th.setup_tasks() == [
+    assert th.blocking_tasks() == [
         "Enter approval threshold tiers (and have them approved) for: SAMPLE-C"
     ]
 

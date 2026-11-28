@@ -2,7 +2,14 @@
 
 from django.urls import URLPattern, path, re_path
 
-from app.core import companypages, defaultspages, librarypages, ratecardpages, thresholdpages
+from app.core import (
+    companypages,
+    defaultspages,
+    librarypages,
+    ratecardpages,
+    roledefaultpages,
+    thresholdpages,
+)
 
 BID = r"(?P<bid_ref>[A-Za-z0-9][A-Za-z0-9._-]{0,63})"  # matches app.core.files.BID_REF
 
@@ -74,5 +81,11 @@ urlpatterns: list[URLPattern] = [
         r"^administration/company/rate-cards/(?P<slug>labor|service)/new/$",
         ratecardpages.rate_card_new,
         name="rate_card_new",
+    ),
+    # B15c3a: role defaults (4D.3, 4D.6 role_default)
+    path(
+        "administration/company/role-defaults/",
+        roledefaultpages.role_defaults_page,
+        name="role_defaults",
     ),
 ]

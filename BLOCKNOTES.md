@@ -308,3 +308,16 @@ Gaps: the overlap check runs in the service (rows of the scope locked with selec
 TODO(design): 4D.6 kind "Equipment": not in 4D.3; refused (Q2). 4D.3 service "unit": no list; 7.4b Lists "Unit" (T4) used (Q3).
 TODO(design): 4D.3 "Effective dates must not overlap": per kind and scope; all-units and unit cards may overlap (Q4). "as-of date": card effective_from (Q7).
 TODO(design): 4D.3 "Bid labor rates": copy into the bid rate table, bid changes, refresh (G-10), PD-10 wage floor and the full AT-C14 are the Bid block's (B15c Q7).
+
+## B15c3a
+Built (B15c3 split 2026-11-28 under the standing approval of all plans: B15c3a role defaults + Q46 check, B15c3b markup bases + bonding; plan Q1–Q8 as recommended): role defaults (4D.3, 4D.6 role_default) and the make-or-buy approver check (Appendix B Q46).
+Models (migration core 0012, no seed): CompanyRole (Contracts Lead, Ethics Reviewer, Bid Coordinator group, Second Reviewer pool, Authorized Officials); RoleDefault (role, unit FK to core.BusinessUnit, null = all units; effective_from, reason, changed_by/at) with RoleDefaultMember (version, user FK) = 4D.6 user_or_group. CHECKs: role, reason; one row per member. Never edited or deleted.
+app/core/roledefaults.py: DESIGNATION, SINGLE, qualifies, eligible, history, version_in_effect(role, unit, day), role_default(role, unit, day) → Assignment (members, dropped, known), save_role_default (Administrators; reason; applies when saved, Q7), listing, setup_tasks.
+Rules: members are active User accounts holding the role's designation; Bid Coordinator group any active User (Q3); Contracts Lead and Ethics Reviewer one person; Second Reviewer pool excludes nobody (Q4). Unit row wins over all-units row; latest effective_from ≤ day in effect (Q1, Q2). Nobody named, or nobody still holding the designation (Q5), = Unknown.
+thresholds.py: setup_tasks() = blocking_tasks() (tiers, used by production mode and its page) + a missing Authorized Official per active unit (Q6; does not block production). tests/test_b15c1_thresholds.py now checks blocking_tasks().
+defaults.py: change() refuses a Q46 value that names none of the 8 designations (leading "The" allowed, as Appendix B's "The Bid Manager"); designation_named(), make_or_buy_approver().
+URL (Administrators only): /administration/company/role-defaults/ (role_defaults; GET in effect today + every version, POST saves). Link on /administration/. Saves write B12a change rows (person, reason) and an "Administrator action" event.
+Tests: tests/test_b15c3a_role_defaults.py (8). 0012 also checked by hand on a throwaway PostgreSQL 18 (unknown unit, bad role, no reason, duplicate member, unknown user refused).
+Size: roledefaults.py 207, pages 78, models +76, template 62, defaults +27, thresholds +12 (about 460 lines with docstrings and the template).
+TODO(design): 4D.3 "Bid Coordinator group": 4A has no Bid Coordinator designation (Q3). "per-bid assignment enforces 'not the preparer'": Bid block. "steps needing them block" (2, 3, 7, 9): those steps read role_default().
+TODO(design): 4D.3 role defaults: second approval not stated; none (Q7). 4A "Authorized Official designation on that bid" stays company-wide (B10).

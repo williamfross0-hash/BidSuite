@@ -38,6 +38,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
+from app.core import roledefaults
 from app.core.access import DbRoleTable, is_administrator
 from app.core.audit import audit_context, record_event
 from app.core.companysettings import (
@@ -328,8 +329,8 @@ def mode_history() -> list[InstanceMode]:
     return list(InstanceMode.objects.order_by("-version"))
 
 
-def setup_tasks(at: datetime | None = None) -> list[str]:
-    """Blocking setup tasks for the Administrator dashboard (4D.3, AT-C13)."""
+def blocking_tasks(at: datetime | None = None) -> list[str]:
+    """The setup tasks that block production mode: threshold tiers (4D.3, AT-C13)."""
     tasks: list[str] = []
     if not business_units(at):
         tasks.append("Add at least one business unit, then enter its approval threshold tiers.")
@@ -339,6 +340,13 @@ def setup_tasks(at: datetime | None = None) -> list[str]:
             "Enter approval threshold tiers (and have them approved) for: " + ", ".join(missing)
         )
     return tasks
+
+
+def setup_tasks(at: datetime | None = None) -> list[str]:
+    """Setup tasks for the Administrator dashboard: blocking_tasks() plus a missing
+    Authorized Official (B15c3a; 4D.3 "Required: Authorized Official"), which does not block
+    production mode (B15c3a plan Q6)."""
+    return blocking_tasks(at) + roledefaults.setup_tasks(at)
 
 
 def switch_to_production(user: AnyUser, reason: str) -> InstanceMode:
@@ -351,7 +359,7 @@ def switch_to_production(user: AnyUser, reason: str) -> InstanceMode:
         old = InstanceMode.objects.select_for_update().get(pk=instance_mode().pk)
         if old.mode == InstanceModeKind.PRODUCTION:
             raise SettingRefused("the instance is already in production mode", 409)
-        tasks = setup_tasks()
+        tasks = blocking_tasks()
         if tasks:
             raise SettingRefused("production mode needs threshold tiers first: " + tasks[0], 409)
         now = timezone.now()

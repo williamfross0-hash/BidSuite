@@ -1084,3 +1084,79 @@ class RateCardLine(models.Model):
 
     def delete(self, *args: Any, **kwargs: Any) -> NoReturn:
         raise CompanySettingChangeRefused("rate card lines are never deleted")
+
+
+class CompanyRole(models.TextChoices):
+    """The five 4D.3 "Role defaults" (B15c3a)."""
+
+    CONTRACTS_LEAD = "Contracts Lead", "Contracts Lead"
+    ETHICS_REVIEWER = "Ethics Reviewer", "Ethics Reviewer"
+    BID_COORDINATOR = "Bid Coordinator group", "Bid Coordinator group"
+    SECOND_REVIEWER = "Second Reviewer pool", "Second Reviewer pool"
+    AUTHORIZED_OFFICIAL = "Authorized Officials", "Authorized Officials"
+
+
+class RoleDefault(models.Model):
+    """One version of a role default (4D.6 role_default; B15c3a plan Q1, Q2).
+
+    unit is null for the all-units row. The members are RoleDefaultMember rows (4D.6
+    user_or_group); a version with none is "unassigned" (Unknown). On a day, the latest
+    version starting on or before it is in effect. Never edited or deleted.
+    """
+
+    role_default_id = models.BigAutoField(primary_key=True)
+    role = models.CharField(max_length=24, choices=CompanyRole.choices)
+    unit = models.ForeignKey(
+        BusinessUnit, on_delete=models.PROTECT, null=True, blank=True, related_name="role_defaults"
+    )
+    effective_from = models.DateField()
+    reason = models.TextField()
+    changed_by = models.CharField(max_length=20)
+    changed_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(role__in=CompanyRole.values), name="core_roledefault_role"
+            ),
+            models.CheckConstraint(
+                condition=~Q(reason="") & ~Q(changed_by=""), name="core_roledefault_filled"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.role} for {self.unit_id or 'all units'} from {self.effective_from}"
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if not self._state.adding:
+            raise CompanySettingChangeRefused("a role default version is never changed")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args: Any, **kwargs: Any) -> NoReturn:
+        raise CompanySettingChangeRefused("role default versions are never deleted")
+
+
+class RoleDefaultMember(models.Model):
+    """One User account named in a role default version. Never changed or deleted."""
+
+    member_id = models.BigAutoField(primary_key=True)
+    role_default = models.ForeignKey(RoleDefault, on_delete=models.PROTECT, related_name="members")
+    user = models.ForeignKey(User, on_delete=models.PROTECT, related_name="role_defaults")
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["role_default", "user"], name="core_roledefaultmember_unique"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"account {self.user_id} in role default {self.role_default_id}"
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if not self._state.adding:
+            raise CompanySettingChangeRefused("a role default member is never changed")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args: Any, **kwargs: Any) -> NoReturn:
+        raise CompanySettingChangeRefused("role default members are never deleted")
