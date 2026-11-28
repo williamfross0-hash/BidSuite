@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Role defaults – BidSuite</title></head>
+<body>
+<main>
+  <p><a href="{% url 'administration' %}">Administration</a></p>
+  <h1>Role defaults</h1>
+  <p>Who fills each role when a bid starts. A business unit without its own row uses the
+    "All units" row. A role with nobody named reads Unknown, and the steps that need it stay
+    blocked. An Authorized Official is required.</p>
+  {% if error %}<p role="alert">Not saved: {{ error }}</p>{% endif %}
+  <h2>In effect today ({{ today }})</h2>
+  <table>
+    <thead><tr><th scope="col">Role</th><th scope="col">Business unit</th><th scope="col">Named</th>
+      <th scope="col">Since</th></tr></thead>
+    <tbody>
+    {% for row in rows %}
+      <tr><td>{{ row.role }}</td><td>{{ row.unit }}</td>
+        <td>{% if row.members %}{{ row.members|join:", " }}{% else %}<strong>Unknown</strong> <small>Unassigned</small>{% endif %}
+          {% if row.dropped %}<br><small>No longer holds the designation: {{ row.dropped|join:", " }}</small>{% endif %}</td>
+        <td>{% if row.version %}{{ row.version.effective_from }}{% if row.inherited %} <small>from All units</small>{% endif %}{% else %}–{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <h2>Save a new version</h2>
+  <form method="post">
+    {% csrf_token %}
+    <label>Role <select name="role" required>
+      {% for r in roles %}<option{% if entered.role == r %} selected{% endif %}>{{ r }}</option>{% endfor %}
+    </select></label>
+    <label>Business unit <select name="unit">
+      <option value="">All units</option>
+      {% for code, label in units %}<option value="{{ code }}"{% if entered.unit == code %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select></label>
+    <label>Effective from <input name="effective_from" type="date" required value="{% if entered.effective_from %}{{ entered.effective_from }}{% else %}{{ today|date:'Y-m-d' }}{% endif %}"></label>
+    {% for role, users in accounts.items %}
+      <fieldset><legend>{{ role }}: accounts that may be named</legend>
+        {% for u in users %}<label><input type="checkbox" name="members" value="{{ u.pk }}"> {{ u.get_full_name|default:u.username }}</label>
+        {% empty %}<p>No active User account holds this designation.</p>{% endfor %}
+      </fieldset>
+    {% endfor %}
+    <p>Tick only accounts listed under the role you chose. Contracts Lead and Ethics Reviewer
+      name one person. Tick nobody to leave the role unassigned.</p>
+    <label>Reason <textarea name="reason" required>{{ entered.reason }}</textarea></label>
+    <button type="submit">Save role default</button>
+  </form>
+  <h2>Every version</h2>
+  <table>
+    <thead><tr><th scope="col">Role</th><th scope="col">Business unit</th><th scope="col">From</th>
+      <th scope="col">Named</th><th scope="col">Reason</th><th scope="col">Saved</th></tr></thead>
+    <tbody>
+    {% for v, names in versions %}
+      <tr><td>{{ v.role }}</td><td>{{ v.unit_id|default:"All units" }}</td><td>{{ v.effective_from }}</td>
+        <td>{{ names|join:", "|default:"Unassigned" }}</td><td>{{ v.reason }}</td><td>{{ v.changed_at }}</td></tr>
+    {% empty %}
+      <tr><td colspan="6">No role defaults saved yet.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</main>
+</body>
+</html>

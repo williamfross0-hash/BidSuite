@@ -14,6 +14,8 @@ TODO(design): Appendix B "or the designation named in 4D.3 for that setting": 4D
 none per Appendix B row, so changeable_by is "Administrator" on every row (plan Q5).
 TODO(design): Appendix B values are stored as the text Appendix B gives (plan Q3); the
 blocks that use a default read it by ID.
+B15c3a: a change to Q46 (make-or-buy approver) must name an existing designation (4D.3
+"Designation must exist"); a leading "The", as in Appendix B's "The Bid Manager", is allowed.
 """
 
 from dataclasses import dataclass
@@ -103,6 +105,25 @@ def value(key: str, at: datetime | None = None) -> str:
     return current(key, at).value
 
 
+MAKE_OR_BUY = "Q46"  # Appendix B "Who approves make-or-buy?" (4D.3 "Make-or-buy approver")
+
+
+def designation_named(text: str) -> Designation | None:
+    """The designation a value names (one of the 4A eight, a leading "The" allowed), or None."""
+    words = text.strip()
+    if words[:4].lower() == "the ":
+        words = words[4:].strip()
+    return next((d for d in Designation if d.value.lower() == words.lower()), None)
+
+
+def make_or_buy_approver(at: datetime | None = None) -> Designation:
+    """The designation that approves make-or-buy (Q46; 7.4f trade_package)."""
+    named = designation_named(value(MAKE_OR_BUY, at))
+    if named is None:  # refused by change(); only an unchecked register text could reach here
+        raise DefaultRefused(f"{MAKE_OR_BUY} does not name a designation", 409)
+    return named
+
+
 def snapshot(at: datetime | None = None) -> dict[str, str]:
     """Every Appendix B default's value in effect at a moment, by ID."""
     latest = _versions_at(at)
@@ -179,6 +200,12 @@ def change(
         raise DefaultRefused("enter the new value")
     if not reason:
         raise DefaultRefused("a change needs a reason")
+    if key == MAKE_OR_BUY and designation_named(new_value) is None:
+        raise DefaultRefused(
+            "the make-or-buy approver must be a designation: "
+            + ", ".join(d.value for d in Designation)
+            + " (4D.3)"
+        )
     stored = SAME_AS.get(key, key)
     if new_value == current(stored).value:
         raise DefaultRefused("the new value is the same as the current value")

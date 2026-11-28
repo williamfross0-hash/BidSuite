@@ -89,7 +89,7 @@ def threshold_action(request: HttpRequest, set_id: str, action: str) -> HttpResp
 def production_mode(request: HttpRequest) -> HttpResponse:
     context: dict[str, object] = {
         "mode": th.instance_mode(),
-        "tasks": th.setup_tasks(),
+        "tasks": th.blocking_tasks(),
         "history": th.mode_history(),
     }
     if request.method == "GET":
