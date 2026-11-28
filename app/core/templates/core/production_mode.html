@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Production mode – Company settings – BidSuite</title></head>
+<body>
+<main>
+  <p><a href="{% url 'administration' %}">Administration</a></p>
+  <h1>Instance mode: {{ mode.mode }}</h1>
+  {% if error %}<p role="alert">Not switched: {{ error }}</p>{% endif %}
+  {% if mode.mode == "Test" %}
+    <p>A test instance may run without approval threshold tiers; its bids stay "materiality
+      Unknown". Production mode needs approved tiers for every active business unit.</p>
+    {% if tasks %}
+      <p role="alert">Blocking setup tasks:</p>
+      <ul>{% for task in tasks %}<li>{{ task }}</li>{% endfor %}</ul>
+    {% endif %}
+    <form method="post">
+      {% csrf_token %}
+      <label>Reason <textarea name="reason" required></textarea></label>
+      <button type="submit">Switch to production mode</button>
+    </form>
+  {% else %}
+    <p>The instance is in production mode.</p>
+  {% endif %}
+  <h2>Change history</h2>
+  <table>
+    <thead><tr><th scope="col">Version</th><th scope="col">Mode</th><th scope="col">In effect from</th>
+      <th scope="col">Changed by</th><th scope="col">Reason</th></tr></thead>
+    <tbody>
+    {% for v in history %}
+      <tr><td>{{ v.version }}</td><td>{{ v.mode }}</td><td>{{ v.effective_from|date:"Y-m-d H:i e" }}</td>
+        <td>{% if v.changed_by %}Person {{ v.changed_by }}{% else %}Install{% endif %}</td><td>{{ v.reason }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</main>
+</body>
+</html>

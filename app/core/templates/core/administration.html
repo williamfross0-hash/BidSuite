@@ -8,7 +8,19 @@
   <nav><a href="{% url 'defaults' %}">Company settings: Defaults</a>
     · <a href="{% url 'business_units' %}">Business units</a>
     · <a href="{% url 'work_types' %}">Work types</a>
-    · <a href="{% url 'cost_codes' %}">Cost-code system</a></nav>
+    · <a href="{% url 'cost_codes' %}">Cost-code system</a>
+    · <a href="{% url 'thresholds' %}">Approval thresholds</a>
+    · <a href="{% url 'production_mode' %}">Production mode</a></nav>
+  <section>
+    <h2>Instance mode: {{ mode.mode }}</h2>
+    {% if setup_tasks %}
+      <p role="alert">Setup tasks{% if mode.mode == "Test" %} that block production mode{% endif %}:</p>
+      <ul>{% for task in setup_tasks %}<li>{{ task }}</li>{% endfor %}</ul>
+      <p>Until they are done, bids stay "materiality Unknown" (G-1).</p>
+    {% else %}
+      <p>No setup tasks are open.</p>
+    {% endif %}
+  </section>
   <section>
     <h2>Export a log</h2>
     <form method="get" action="{% url 'audit_export' %}">

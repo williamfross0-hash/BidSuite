@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>{{ unit.unit_id }} – Approval thresholds – BidSuite</title></head>
+<body>
+<main>
+  <p><a href="{% url 'thresholds' %}">All approval thresholds</a></p>
+  <h1>Approval thresholds: {{ unit.name }} <small>{{ unit.unit_id }}</small></h1>
+  <h2>In effect</h2>
+  {% if tiers %}
+    <ol>{% for t in tiers %}
+      <li>${{ t.lower_amount.value }} to {% if t.upper_amount.marker == "Not applicable" %}no upper limit{% else %}${{ t.upper_amount.value }}{% endif %}: {{ t.approver_designation }}</li>
+    {% endfor %}</ol>
+  {% else %}
+    <p>Unknown – no tiers in effect. Bids for this unit show "materiality Unknown".</p>
+  {% endif %}
+  <h2>Ask for new tiers</h2>
+  {% if error %}<p role="alert">Not saved: {{ error }}</p>{% endif %}
+  <form method="post">
+    {% csrf_token %}
+    <p>Amounts in dollars. Tier 1 starts at 0; each tier starts where the one before ends.
+      Leave the last tier's upper bound blank for no upper limit. Leave unused rows blank.</p>
+    <table>
+      <thead><tr><th scope="col">Tier</th><th scope="col">From</th><th scope="col">To</th>
+        <th scope="col">Approver designation</th></tr></thead>
+      <tbody>
+      {% for n in rows %}
+        <tr><td>{{ n }}</td>
+          <td><input name="lower_{{ n }}" inputmode="decimal" aria-label="Tier {{ n }} from"></td>
+          <td><input name="upper_{{ n }}" inputmode="decimal" aria-label="Tier {{ n }} to"></td>
+          <td><select name="approver_{{ n }}" aria-label="Tier {{ n }} approver">
+            <option value="">–</option>
+            {% for d in designations %}<option>{{ d }}</option>{% endfor %}
+          </select></td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <label>Reason <textarea name="reason" required></textarea></label>
+    <button type="submit">Ask for approval</button>
+  </form>
+  <h2>Change history</h2>
+  <table>
+    <thead><tr><th scope="col">Status</th><th scope="col">Tiers</th><th scope="col">Asked by</th>
+      <th scope="col">Reason</th><th scope="col">Decided by</th><th scope="col">In effect from</th>
+      <th scope="col">Superseded</th></tr></thead>
+    <tbody>
+    {% for s in history %}
+      <tr><td>{{ s.status }}</td><td>{{ s.tiers.count }}</td><td>Person {{ s.requested_by }}</td>
+        <td>{{ s.reason }}{% if s.decision_reason %} (decline: {{ s.decision_reason }}){% endif %}</td>
+        <td>{% if s.decided_by %}Person {{ s.decided_by }}{% endif %}</td>
+        <td>{{ s.effective_from|date:"Y-m-d H:i e" }}</td><td>{{ s.superseded_at|date:"Y-m-d H:i e" }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</main>
+</body>
+</html>
