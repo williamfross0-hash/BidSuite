@@ -1,4 +1,5 @@
-"""Administration -> Company settings: Business units and Work types pages (1A, 4B, 4D.3; B15b).
+"""Administration -> Company settings: Business units, Work types (B15b) and Cost-code system
+(B15e) pages (1A, 4B, 4D.3).
 
 Administrators only (B15b plan Q8); everyone else gets 403, signed-out visitors go to
 sign-in. A saved change applies at once and is logged (app.core.companysettings).
@@ -14,8 +15,9 @@ from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods
 
 from app.core import companysettings as cs
+from app.core import costcodes
 from app.core.access import is_administrator
-from app.core.models import WorkType
+from app.core.models import CostCodeSystem, WorkType
 
 View = Callable[..., HttpResponse]
 
@@ -111,3 +113,50 @@ def work_types_page(request: HttpRequest) -> HttpResponse:
         context["error"] = refused.reason
         return render(request, "core/work_types.html", context, status=refused.status)
     return redirect("work_types")
+
+
+# --- B15e: cost-code system (4B, 4D.3) ---
+
+
+def _cost_codes_context() -> dict[str, object]:
+    return {
+        "state": costcodes.cost_code_system(),
+        "codes": costcodes.cost_codes(),
+        "history": costcodes.history(),
+        "systems": CostCodeSystem,
+        "max_mb": costcodes.MAX_BYTES // (1024 * 1024),
+    }
+
+
+@require_http_methods(["GET", "POST"])
+@administrator_required
+def cost_codes_page(request: HttpRequest) -> HttpResponse:
+    if request.method == "GET":
+        return render(request, "core/cost_codes.html", _cost_codes_context())
+    p = request.POST
+    try:
+        system = CostCodeSystem(p.get("system", ""))
+        upload = request.FILES.get("file")
+        if upload is None:
+            if system != CostCodeSystem.MASTERFORMAT:
+                raise cs.SettingRefused("a company list needs a file")
+            costcodes.choose_masterformat(request.user, p.get("reason", ""))
+        else:
+            if upload.size is None or upload.size > costcodes.MAX_BYTES:
+                raise cs.SettingRefused(f"the file is larger than {costcodes.MAX_BYTES} bytes")
+            costcodes.upload_list(
+                request.user,
+                system,
+                upload.name or "",
+                upload.read(),
+                p.get("reason", ""),
+                attested_unclassified=p.get("attest") == "yes",
+                licence_attested=p.get("licence") == "yes",
+            )
+    except ValueError:
+        context = _cost_codes_context() | {"error": "choose CSI MasterFormat or a company list"}
+        return render(request, "core/cost_codes.html", context, status=400)
+    except cs.SettingRefused as refused:
+        context = _cost_codes_context() | {"error": refused.reason}
+        return render(request, "core/cost_codes.html", context, status=refused.status)
+    return redirect("cost_codes")

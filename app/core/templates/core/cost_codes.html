@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Cost-code system – Company settings – BidSuite</title></head>
+<body>
+<main>
+  <h1>Cost-code system</h1>
+  <p>Now in effect: <strong>{{ state.describe }}</strong>{% if state.version %}
+    <small>(version {{ state.version.version }})</small>{% endif %}</p>
+  <p>Takeoff intake needs a saved choice. Item ID package prefixes come from the cost-code system
+    chosen at takeoff intake (6.2). CSI MasterFormat numbers and titles are not supplied: load
+    them only if the company holds a MasterFormat licence (11.5 item 12), or use a company list.
+    Every change is a new version and is logged as an Administrator action.</p>
+  {% if error %}<p role="alert">Not saved: {{ error }}</p>{% endif %}
+  <section>
+    <h2>Change the cost-code system</h2>
+    <form method="post" enctype="multipart/form-data">
+      {% csrf_token %}
+      <fieldset><legend>System</legend>
+        {% for value, label in systems.choices %}
+          <label><input type="radio" name="system" value="{{ value }}" required> {{ label }}</label>
+        {% endfor %}
+      </fieldset>
+      <label>Code list (CSV, UTF-8, header row <code>code,title</code>, at most {{ max_mb }} MB;
+        optional for CSI MasterFormat) <input type="file" name="file" accept=".csv,text/csv"></label>
+      <label><input type="checkbox" name="attest" value="yes"> The file is not classified (needed
+        with a file)</label>
+      <label><input type="checkbox" name="licence" value="yes"> The company holds a CSI MasterFormat
+        licence (needed to load a MasterFormat list)</label>
+      <label>Reason <textarea name="reason" required></textarea></label>
+      <button type="submit">Save</button>
+    </form>
+    <p>Codes are trimmed, upper-cased and must be unique; a file with any error is not loaded.</p>
+  </section>
+  {% if codes %}
+  <section>
+    <h2>Codes in effect ({{ codes|length }})</h2>
+    <table>
+      <thead><tr><th scope="col">Code</th><th scope="col">Title</th></tr></thead>
+      <tbody>{% for c in codes %}<tr><td>{{ c.code }}</td><td>{{ c.title }}</td></tr>{% endfor %}</tbody>
+    </table>
+  </section>
+  {% endif %}
+  <section>
+    <h2>History</h2>
+    <table>
+      <thead><tr><th scope="col">Version</th><th scope="col">System</th><th scope="col">List</th>
+        <th scope="col">In effect from</th><th scope="col">Changed by</th><th scope="col">Reason</th></tr></thead>
+      <tbody>
+      {% for v in history %}
+        <tr><td>{{ v.version }}</td><td>{{ v.system }}</td>
+          <td>{% if v.code_list %}{{ v.code_list.name }} ({{ v.code_list.code_count }} codes,
+            SHA-256 <small>{{ v.code_list.sha256 }}</small>){% else %}None loaded{% endif %}</td>
+          <td>{{ v.effective_from|date:"Y-m-d H:i e" }}</td><td>Person {{ v.changed_by }}</td>
+          <td>{{ v.reason }}</td></tr>
+      {% empty %}
+        <tr><td colspan="6">Nothing saved yet: CSI divisions, marked assumed (default).</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
+</main>
+</body>
+</html>
