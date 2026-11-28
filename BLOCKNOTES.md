@@ -174,3 +174,17 @@ Gaps: a file is written before the register row commits; a rolled-back request l
 TODO(design): 4C "registered in the document register (T2)": table only; the T2 sheet is the exports block's. 4C "drag-and-drop on any bid page": plain form until bid pages exist.
 TODO(design): 4C sets no upload size limit (clamd StreamMaxLength, Not verified). Hash method SHA-256 is a build choice (Q4). A file's categories are not checked against the bid's categories (5.5 silent).
 TODO(design): BidFilesHook is outside the frozen contracts (as B08, B09); contract block needed?
+
+## B13b
+Built (second part of B13; plan approved by the design owner 2026-11-27, Q1–Q9, with B13a plan Q12): app/core/downloads.py: access_refusal(user, bid_ref), bid_documents(bid_ref), marking(row), send_file(user, bid_ref, file_id), send_zip(user, bid_ref), DownloadRefused. No model change, no migration.
+URLs: /bids/<bid_ref>/documents/ (bid_documents: every revision, newest first per name, version, date, size, categories, Current/Superseded), /bids/<bid_ref>/files/<file_id>/ (bid_file_download: any revision), /bids/<bid_ref>/documents/zip/ (bid_documents_zip: current revision of every file).
+Checks, in order: bid reference (404), signed out (redirect to sign-in, person ""), Administrator (403 until the 4A read-only view), BidFilesHook.can_open (403, AT-W2), unknown file or empty zip (404), stored file missing or SHA-256 differs from the register (500). The same handle is hashed, then sent.
+Every download, allowed or refused, is one record_download() row before the response: file_ref bid-file:<file_id> (detail file_id, name, revision, sha256, categories) or bid-zip:<bid_ref> (detail files list); refusals add reason (zip: failed file ids). Opening the Documents page is not logged (Q8).
+Sent unchanged as attachments: application/octet-stream (zip: application/zip, <bid_ref>_documents.zip, entries ZIP_STORED under their names, dated by upload), X-Content-Type-Options nosniff. The zip is built in a temporary file.
+Marking banner (Q3, Q4): CUI and FCI (4C names CUI, CLAUDE.md 5 names CUI/FCI); one on each tagged row and one per category at the top of the page; export-controlled gets none. The file itself is not marked.
+Tests: tests/test_b13b_downloads.py (12; Done when = test_at_w2_download_control: single file and zip, 403, refused rows). Reuses B13a's fixtures (bid, clamd).
+Size: 2 new app files (downloads.py 200 lines, documents.html 45), 2 changed (documents.py +61, urls +16): about 320 lines with docstrings.
+Gaps: no confirmation page before a CUI/FCI download (Q4). A zip of very large files is spooled to a temporary file in full before sending. Nothing registers generated outputs yet.
+TODO(design): 4C "CUI-tagged files show a marking banner": banner wording; whether FCI and export-controlled need it (FCI included, export-controlled not).
+TODO(design): 4C "every output (workbooks, filled forms, basis of estimate, ...) is generated as a file, listed on the bid's Documents page": the generating blocks must register outputs as BidFile rows (or a contract for it).
+TODO(design): 4A Administrator read-only bid view: until it exists Administrators get 403 on bid files (Q12); the Bid block supplies the real BidFilesHook.
