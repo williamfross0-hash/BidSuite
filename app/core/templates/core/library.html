@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Master Library – BidSuite</title></head>
+<body>
+<main>
+  <h1>Master Library</h1>
+  {% if bid_ref %}<p>Bid {{ bid_ref }}</p>{% endif %}
+  {% if refused %}
+  <p role="alert">You cannot copy templates into this bid.</p>
+  {% else %}
+  <p>Masters are read-only. {% if bid_ref %}Copy into this bid makes a working copy in the
+    bid's Documents, stamped with the bid and the template version.{% else %}Open a bid to
+    copy a master into it.{% endif %}</p>
+  {% for folder, entries in folders %}
+  <section>
+    <h2>{{ folder }}</h2>
+    {% if entries %}
+    <table>
+      <thead><tr><th>Name</th><th>Version</th><th>Published</th><th>Size (bytes)</th>{% if bid_ref %}<th></th>{% endif %}</tr></thead>
+      <tbody>
+        {% for entry, latest in entries %}
+        <tr>
+          <td>{% if entry.example %}<span class="example-label">EXAMPLE</span> {% endif %}{{ entry.name }}</td>
+          <td>{% if latest %}Version {{ latest.version }}{% else %}None{% endif %}</td>
+          <td>{% if latest %}{{ latest.published_at|date:"Y-m-d" }}{% endif %}</td>
+          <td>{% if latest %}{{ latest.size }}{% endif %}</td>
+          {% if bid_ref %}<td>{% if latest %}
+            <form method="post" action="{% url 'bid_library_copy' bid_ref=bid_ref entry_id=entry.entry_id %}">
+              {% csrf_token %}<button type="submit">Copy into this bid</button>
+            </form>{% endif %}</td>{% endif %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p>Empty.</p>
+    {% endif %}
+  </section>
+  {% endfor %}
+  {% endif %}
+</main>
+</body>
+</html>

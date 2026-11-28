@@ -12,6 +12,12 @@
   {% for category in page_marking %}
   <p role="note" class="marking-banner" data-category="{{ category }}">{{ category }}: this bid holds files marked {{ category }}.</p>
   {% endfor %}
+  {% for notice in newer %}
+  <div role="status" class="newer-version">{{ notice.bid_file.name }}: this bid has template
+    version {{ notice.copied.version }}; version {{ notice.latest.version }} is available.
+    <form method="post" action="{% url 'bid_library_copy' bid_ref=bid_ref entry_id=notice.latest.entry_id %}">
+      {% csrf_token %}<button type="submit">Copy into this bid</button></form></div>
+  {% endfor %}
   {% if rows %}
   <table>
     <thead>
@@ -38,7 +44,8 @@
   {% else %}
   <p>This bid has no files yet.</p>
   {% endif %}
-  <p><a href="{% url 'bid_file_upload' bid_ref=bid_ref %}">Upload a file</a></p>
+  <p><a href="{% url 'bid_file_upload' bid_ref=bid_ref %}">Upload a file</a> ·
+    <a href="{% url 'bid_library' bid_ref=bid_ref %}">Copy from the Master Library</a></p>
   {% endif %}
 </main>
 </body>

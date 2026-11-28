@@ -1,4 +1,5 @@
-"""Accounts and designation grants (design 4A); audit, change and download logs (6.1, 11.1)."""
+"""Accounts and designation grants (design 4A); audit, change and download logs (6.1, 11.1);
+bid files (4C, B13a); the Master Library (4C, B14)."""
 
 from typing import Any, NoReturn
 
@@ -283,3 +284,118 @@ class BidFile(models.Model):
 
     def delete(self, *args: Any, **kwargs: Any) -> NoReturn:
         raise FileDeleteRefused("uploaded files are superseded, never deleted")
+
+
+# --- Master Library (design 4C, B14) --------------------------------------------
+
+
+class LibraryFolder(models.TextChoices):
+    """The nine Master Library folders of design 4C."""
+
+    ESTIMATING = "Estimating templates"
+    TAKEOFF = "Takeoff"
+    PURCHASING = "Purchasing"
+    SERVICE_QUOTES = "Service quotes"
+    FEDERAL_FORMS = "Federal forms"
+    STATE_FORMS = "State, industry and statutory forms"
+    FORM_TEMPLATES = "Form templates"
+    LICENSED_FORMS = "Licensed forms"
+    REFERENCE = "Reference"
+
+
+class LibraryChangeRefused(Exception):
+    """B14: masters are read-only (4C); versions and copies are never edited or deleted."""
+
+
+class LibraryEntry(models.Model):
+    """One master document in a 4C folder. example marks the 1A example pack (EXAMPLE).
+
+    TODO(design): 1A "a work type that is off hides ... its templates": no work-type
+    setting exists yet (B14 plan Q9).
+    """
+
+    entry_id = models.BigAutoField(primary_key=True)
+    folder = models.CharField(max_length=40, choices=LibraryFolder.choices)
+    name = models.CharField(max_length=255)
+    example = models.BooleanField(default=False)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["folder", "name"], name="core_libraryentry_unique"),
+            models.CheckConstraint(
+                condition=Q(folder__in=LibraryFolder.values), name="core_libraryentry_folder"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"library {self.folder} / {self.name}"
+
+    def latest(self) -> LibraryVersion | None:
+        return self.versions.order_by("-version").first()
+
+    def delete(self, *args: Any, **kwargs: Any) -> NoReturn:
+        raise LibraryChangeRefused("master library entries are never deleted")
+
+
+class LibraryVersion(models.Model):
+    """One published version of a master, stored read-only at <files root>/<path>.
+
+    published_by is the Administrator's person ID, or "" for a file seeded at install.
+    """
+
+    version_id = models.BigAutoField(primary_key=True)
+    entry = models.ForeignKey(LibraryEntry, on_delete=models.PROTECT, related_name="versions")
+    version = models.PositiveIntegerField()
+    sha256 = models.CharField(max_length=64)
+    size = models.BigIntegerField()
+    published_by = models.CharField(max_length=20, blank=True)
+    published_at = models.DateTimeField(default=timezone.now)
+    path = models.CharField(max_length=200)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["entry", "version"], name="core_libraryversion_unique"),
+            models.CheckConstraint(condition=Q(version__gte=1), name="core_libraryversion_1"),
+            models.CheckConstraint(condition=Q(size__gte=0), name="core_libraryversion_size"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.entry} v{self.version}"
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if not self._state.adding:
+            raise LibraryChangeRefused("a published master version is never changed")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args: Any, **kwargs: Any) -> NoReturn:
+        raise LibraryChangeRefused("published master versions are never deleted")
+
+
+class LibraryCopy(models.Model):
+    """The stamp on a working copy (4C "stamped with the bid ID and template version"):
+    which master version a bid file was copied from, by whom and when (B14 plan Q4).
+    """
+
+    copy_id = models.BigAutoField(primary_key=True)
+    bid_ref = models.CharField(max_length=64)
+    bid_file = models.OneToOneField(BidFile, on_delete=models.PROTECT, related_name="library_copy")
+    version = models.ForeignKey(LibraryVersion, on_delete=models.PROTECT, related_name="copies")
+    copied_by = models.CharField(max_length=20)
+    copied_at = models.DateTimeField(default=timezone.now)
+
+    def __str__(self) -> str:
+        return f"copy {self.copy_id}: {self.bid_ref} from {self.version}"
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if not self._state.adding:
+            raise LibraryChangeRefused("a copy stamp is never changed")
+        super().save(*args, **kwargs)
+
+    @property
+    def audit_bid_ref(self) -> str:
+        """B12a: fills the change log's bid_id."""
+        return self.bid_ref
+
+    def delete(self, *args: Any, **kwargs: Any) -> NoReturn:
+        raise LibraryChangeRefused("copy stamps are never deleted")
