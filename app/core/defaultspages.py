@@ -13,7 +13,7 @@ from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods
 
-from app.core import defaults
+from app.core import costcodes, defaults
 from app.core.access import is_administrator
 from app.core.models import DefaultChangeRequest, DefaultKind
 
@@ -35,9 +35,12 @@ def _viewers_only(view: View) -> View:
 @require_http_methods(["GET"])
 @_viewers_only
 def defaults_page(request: HttpRequest) -> HttpResponse:
+    cost_codes = costcodes.cost_code_system()
     context = {
         "rows": defaults.listing(),
         "no_default": defaults.no_default(),
+        "cost_code_state": cost_codes.describe(),  # B15e plan Q5
+        "cost_code_assumed": cost_codes.assumed,
         "waiting": len(defaults.pending_requests()),
     }
     return render(request, "core/defaults.html", context)

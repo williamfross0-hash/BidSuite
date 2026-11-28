@@ -45,4 +45,5 @@ urlpatterns: list[URLPattern] = [
         name="business_unit_detail",
     ),
     path("administration/company/work-types/", companypages.work_types_page, name="work_types"),
+    path("administration/company/cost-codes/", companypages.cost_codes_page, name="cost_codes"),
 ]

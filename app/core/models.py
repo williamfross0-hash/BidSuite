@@ -682,3 +682,120 @@ class WorkTypeSetting(SettingVersion):
 
     def __str__(self) -> str:
         return f"work type {self.work_type} v{self.version}"
+
+
+# --- B15e: cost-code system (4B, 4D.3, 6.2, 11.5 item 12) ---
+
+
+class CostCodeSystem(models.TextChoices):
+    """The two choices of 4D.3 "Cost-code system: CSI MasterFormat or an uploaded list"."""
+
+    MASTERFORMAT = "CSI MasterFormat", "CSI MasterFormat"
+    COMPANY = "Company list", "Company list"
+
+
+class CostCodeList(models.Model):
+    """One uploaded cost-code list (B15e plan Q2, Q3): scanned, hashed and kept read-only at
+    <files root>/_costcodes/<sha256>; its rows are CostCode. Never changed or deleted."""
+
+    list_id = models.BigAutoField(primary_key=True)
+    system = models.CharField(max_length=20, choices=CostCodeSystem.choices)
+    name = models.CharField(max_length=255)
+    sha256 = models.CharField(max_length=64)
+    size = models.PositiveIntegerField()
+    code_count = models.PositiveIntegerField()
+    licence_attested = models.BooleanField(default=False)  # 11.5 item 12 (MasterFormat only)
+    uploaded_by = models.CharField(max_length=20)
+    uploaded_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(system__in=CostCodeSystem.values), name="core_costcodelist_system"
+            ),
+            models.CheckConstraint(
+                condition=~Q(name="") & ~Q(uploaded_by="") & Q(code_count__gte=1),
+                name="core_costcodelist_filled",
+            ),
+            models.CheckConstraint(
+                condition=~Q(system=CostCodeSystem.MASTERFORMAT) | Q(licence_attested=True),
+                name="core_costcodelist_licence",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"cost-code list {self.list_id} ({self.name})"
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if not self._state.adding:
+            raise CompanySettingChangeRefused("an uploaded cost-code list is never changed")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args: Any, **kwargs: Any) -> NoReturn:
+        raise CompanySettingChangeRefused("uploaded cost-code lists are never deleted")
+
+
+class CostCode(models.Model):
+    """One code of an uploaded list; codes are unique within their list (4D.3 validation)."""
+
+    code_id = models.BigAutoField(primary_key=True)
+    code_list = models.ForeignKey(CostCodeList, on_delete=models.PROTECT, related_name="codes")
+    line = models.PositiveIntegerField()
+    code = models.CharField(max_length=20)
+    title = models.CharField(max_length=255)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["code_list", "code"], name="core_costcode_unique"),
+            models.CheckConstraint(
+                condition=~Q(code="") & ~Q(title=""), name="core_costcode_filled"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"cost code {self.code}"
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if not self._state.adding:
+            raise CompanySettingChangeRefused("a cost code is never changed")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args: Any, **kwargs: Any) -> NoReturn:
+        raise CompanySettingChangeRefused("cost codes are never deleted")
+
+
+class CostCodeSystemVersion(SettingVersion):
+    """One version of the company cost-code system (4D.3 "versioned (effective_from)").
+
+    No row = nothing saved yet: the system reads "CSI divisions, marked assumed" with no code
+    list (4D.3 default; plan Q6). A Company list version needs a list; a MasterFormat version
+    may have none (no MasterFormat numbers or titles ship, 11.5 item 12; plan Q1)."""
+
+    version_id = models.BigAutoField(primary_key=True)
+    version = models.PositiveIntegerField(unique=True)
+    system = models.CharField(max_length=20, choices=CostCodeSystem.choices)
+    code_list = models.ForeignKey(
+        CostCodeList, on_delete=models.PROTECT, null=True, blank=True, related_name="versions"
+    )
+    effective_from = models.DateTimeField(default=timezone.now)
+    changed_by = models.CharField(max_length=20)
+    reason = models.TextField()
+    superseded_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=Q(version__gte=1), name="core_ccsystem_1"),
+            models.CheckConstraint(
+                condition=Q(system__in=CostCodeSystem.values), name="core_ccsystem_kind"
+            ),
+            models.CheckConstraint(
+                condition=~Q(changed_by="") & ~Q(reason=""), name="core_ccsystem_filled"
+            ),
+            models.CheckConstraint(
+                condition=~Q(system=CostCodeSystem.COMPANY) | Q(code_list__isnull=False),
+                name="core_ccsystem_company_list",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"cost-code system v{self.version}"
