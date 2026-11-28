@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Work types – Company settings – BidSuite</title></head>
+<body>
+<main>
+  <h1>Work types</h1>
+  <p>The kinds of work this company performs. A work type that is off hides its bid-start
+    choice, its templates, its AI tasks and its forms; its records are kept, so it can be
+    switched on again. At least one work type stays on. Every switch is logged as an
+    Administrator action.</p>
+  {% if error %}<p role="alert">Not saved: {{ error }}</p>{% endif %}
+  {% for wt, current, history in rows %}
+    <section>
+      <h2>{{ wt.label }}: {% if current.enabled %}On{% else %}Off{% endif %}</h2>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="work_type" value="{{ wt.value }}">
+        <input type="hidden" name="enabled" value="{% if current.enabled %}no{% else %}yes{% endif %}">
+        <label>Reason <textarea name="reason" required></textarea></label>
+        <button type="submit">Switch {{ wt.label|lower }} {% if current.enabled %}off{% else %}on{% endif %}</button>
+      </form>
+      <table>
+        <thead><tr><th scope="col">Version</th><th scope="col">Setting</th><th scope="col">In effect from</th>
+          <th scope="col">Changed by</th><th scope="col">Reason</th></tr></thead>
+        <tbody>
+        {% for v in history %}
+          <tr><td>{{ v.version }}</td><td>{% if v.enabled %}On{% else %}Off{% endif %}</td>
+            <td>{{ v.effective_from|date:"Y-m-d H:i e" }}</td>
+            <td>{% if v.changed_by %}Person {{ v.changed_by }}{% else %}Install default (both on){% endif %}</td>
+            <td>{{ v.reason }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </section>
+  {% endfor %}
+</main>
+</body>
+</html>

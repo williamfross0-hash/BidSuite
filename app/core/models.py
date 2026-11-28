@@ -552,3 +552,133 @@ class DefaultChangeRequest(models.Model):
 
     def delete(self, *args: Any, **kwargs: Any) -> NoReturn:
         raise DefaultChangeRefused("change requests are never deleted")
+
+
+# --- B15b: business units, locations, Item ID prefixes and work types (1A, 4B, 4D.3) ---
+
+
+class CompanySettingChangeRefused(Exception):
+    """B15b: a company setting version (or a business unit's code) is never changed or deleted."""
+
+
+class SettingVersion(models.Model):
+    """Base for B15b version rows (4D.3 "All company settings are versioned"; B15b plan).
+
+    A change adds the next version and marks the older one superseded_at; nothing else about
+    a version ever changes and versions are never deleted. No fields here, so the
+    constraints stay on the concrete models.
+    """
+
+    class Meta:
+        abstract = True
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if not self._state.adding:
+            old = type(self)._default_manager.get(pk=self.pk)
+            if getattr(old, "superseded_at") is not None or any(  # noqa: B009
+                getattr(old, f.attname) != getattr(self, f.attname)
+                for f in self._meta.concrete_fields
+                if f.name != "superseded_at"
+            ):
+                raise CompanySettingChangeRefused(f"a {self._meta.label} version is never changed")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args: Any, **kwargs: Any) -> NoReturn:
+        raise CompanySettingChangeRefused(f"{self._meta.label} versions are never deleted")
+
+
+class BusinessUnit(models.Model):
+    """The business_unit table (1A): one row per unit code, never changed or deleted.
+
+    Later blocks' business_unit columns are ForeignKeys to this table, keyed on the code, so
+    the column still holds the code as text (4D.6) and an unknown code is refused by the
+    database (B15b plan Q2). Name, location, prefix and active live in BusinessUnitVersion.
+    """
+
+    code = models.CharField(primary_key=True, max_length=16)
+    created_by = models.CharField(max_length=20)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=~Q(code="") & ~Q(created_by=""), name="core_businessunit_filled"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"business unit {self.code}"
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if not self._state.adding:
+            raise CompanySettingChangeRefused("a business unit code is never changed")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args: Any, **kwargs: Any) -> NoReturn:
+        raise CompanySettingChangeRefused("business units are never deleted; mark them inactive")
+
+
+class BusinessUnitVersion(SettingVersion):
+    """One version of a unit's name, location, Item ID prefix and active flag (4B, plan Q3-Q6)."""
+
+    version_id = models.BigAutoField(primary_key=True)
+    unit = models.ForeignKey(BusinessUnit, on_delete=models.PROTECT, related_name="versions")
+    version = models.PositiveIntegerField()
+    name = models.CharField(max_length=200)
+    location = models.CharField(max_length=200)
+    item_id_prefix = models.CharField(max_length=8)
+    active = models.BooleanField(default=True)
+    effective_from = models.DateTimeField(default=timezone.now)
+    changed_by = models.CharField(max_length=20)
+    reason = models.TextField()
+    superseded_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["unit", "version"], name="core_buversion_unique"),
+            models.CheckConstraint(condition=Q(version__gte=1), name="core_buversion_1"),
+            models.CheckConstraint(
+                condition=~Q(name="") & ~Q(item_id_prefix="") & ~Q(changed_by="") & ~Q(reason=""),
+                name="core_buversion_filled",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"business unit {self.unit_id} v{self.version}"
+
+
+class WorkType(models.TextChoices):
+    """The two work types (1A, 4B)."""
+
+    CONSTRUCTION = "Construction bids", "Construction bids"
+    SERVICE = "Service quotes", "Service quotes"
+
+
+class WorkTypeSetting(SettingVersion):
+    """One version of a work type's on/off setting (1A, 4B). changed_by "" = seeded at install
+    with both work types on (4B proposed default; migration core 0008)."""
+
+    setting_id = models.BigAutoField(primary_key=True)
+    work_type = models.CharField(max_length=20, choices=WorkType.choices)
+    version = models.PositiveIntegerField()
+    enabled = models.BooleanField()
+    effective_from = models.DateTimeField(default=timezone.now)
+    changed_by = models.CharField(max_length=20, blank=True)
+    reason = models.TextField(blank=True)
+    superseded_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["work_type", "version"], name="core_worktype_unique"),
+            models.CheckConstraint(
+                condition=Q(work_type__in=WorkType.values), name="core_worktype_kind"
+            ),
+            models.CheckConstraint(condition=Q(version__gte=1), name="core_worktype_1"),
+            models.CheckConstraint(
+                condition=Q(changed_by="", version=1) | ~Q(changed_by="") & ~Q(reason=""),
+                name="core_worktype_change",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"work type {self.work_type} v{self.version}"
