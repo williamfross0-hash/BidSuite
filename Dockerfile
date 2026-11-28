@@ -27,6 +27,7 @@ RUN --mount=from=uv,source=/uv,target=/bin/uv \
 
 COPY manage.py ./
 COPY app ./app
+COPY library ./library
 
 RUN useradd --system --uid 10001 --user-group --no-create-home --shell /usr/sbin/nologin bidsuite
 USER bidsuite

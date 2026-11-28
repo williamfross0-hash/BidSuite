@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # BidSuite Web installer (design 4.2, 4.5). Part 1 (B04): preflight, host packages with
 # Docker Engine from Docker's apt repository, release check, image pull. Part 2a (B05a):
-# configuration wizard (or --answers FILE) and secrets. Steps 7-8 come in later blocks.
+# configuration wizard (or --answers FILE) and secrets. Part 2b (B05b): start, migrations,
+# seed, first Administrator, break-glass accounts, install log. Step 8 comes later.
 #
 # Run the copy attached to a GitHub Release, which the release pipeline stamps with its
 # repository, tag and app image (installer/stamp.sh). An unstamped copy refuses to run.
 #   curl -fsSL https://github.com/<org>/bidsuite/releases/latest/download/install.sh | sudo bash
-# Options: --stop-after preflight|packages|release|images|config|secrets   (default: secrets)
+# Options: --stop-after preflight|packages|release|images|config|secrets|start (default: start)
 #          --answers FILE   unattended install: flat 'key: value' answers (installer/answers.py)
 #
 # Never calls wget and never uses Docker's convenience script (design 4.2, CLAUDE.md 3).
@@ -39,7 +40,7 @@ readonly DOCKER_REPO="https://download.docker.com/linux/ubuntu"
 # independent source; a person confirms it at review.
 readonly DOCKER_KEY_FPR="9DC858229FC7DD38854AE2D88D81803C0EBFCD88"  # pragma: allowlist secret (public key fingerprint)
 readonly RELEASE_DIR="/etc/bidsuite/release"   # decided by the design owner, 2026-11-26 (B04 plan)
-readonly STEPS="preflight packages release images config secrets"
+readonly STEPS="preflight packages release images config secrets start"
 # Steps 5-6 (B05a, design owner 2026-11-27, B05 plan Q4/Q5): settings and secrets on the host.
 readonly CONFIG_DIR="/etc/bidsuite"
 readonly SECRETS_DIR="$CONFIG_DIR/secrets"   # 0700 root; each file 0400, owned by its reader
@@ -49,8 +50,16 @@ readonly APP_UID=10001   # the app image's user (Dockerfile)
 readonly DB_UID=999      # postgres:18's postgres user (checked 2026-11-27)
 # Signed release files checked in step 3 (answers.py, compose.yaml, Caddyfile: B05a).
 readonly RELEASE_FILES="release-manifest.json release_manifest.py answers.py compose.yaml Caddyfile"
+# Step 7 (B05b, design owner 2026-11-27/28, B05 plan Q10/Q14/Q15 and B05b plan Q1-Q5).
+readonly LOG_DIR="/var/log/bidsuite"
+readonly INSTALL_LOG="$LOG_DIR/install.log"            # 0600 (Q15)
+readonly DPKG_BEFORE="$LOG_DIR/dpkg-before.list"       # written once, before step 2 changes anything
+readonly DPKG_AFTER="$LOG_DIR/dpkg-after.list"         # written at the end of step 2
+readonly DATA_DIR="/srv/bidsuite"                      # files, backups, db (compose.yaml)
+readonly BREAK_GLASS="break-glass-1 break-glass-2"     # fixed names (B05b plan Q1)
+readonly IMAGE_KEYS="BIDSUITE_IMAGE_APP BIDSUITE_IMAGE_PROXY BIDSUITE_IMAGE_DB BIDSUITE_IMAGE_SCAN"
 
-STOP_AFTER="secrets"
+STOP_AFTER="start"
 ANSWERS_FILE=""
 IMAGE_ARGS=()
 MISSING_PACKAGES=""
@@ -70,7 +79,7 @@ parse_args() {
       --answers)
         [[ $# -ge 2 && -f "$2" && -r "$2" ]] || die "--answers needs a readable answers file"
         ANSWERS_FILE=$(realpath "$2"); shift 2 ;;
-      -h|--help) sed -n '2,14p' "$0" 2>/dev/null || true; exit 0 ;;
+      -h|--help) sed -n '2,15p' "$0" 2>/dev/null || true; exit 0 ;;
       *) die "unknown option: $1" ;;
     esac
   done
@@ -102,7 +111,7 @@ port_in_use() {
 
 # ---- Step 1 ------------------------------------------------------------------------------
 preflight() {
-  step "1 of 6: Preflight (design 4.2 step 1)"
+  step "1 of 8: Preflight (design 4.2 step 1)"
   local problems=() id="" version="" arch="" p
   if [[ "$(id -u)" != 0 ]]; then problems+=("must run as root (use sudo)"); fi
   if [[ -r /etc/os-release ]]; then
@@ -148,8 +157,10 @@ apt_get() {
     -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold "$@"
 }
 
+dpkg_list() { dpkg-query -W -f='${db:Status-Abbrev} ${Package}\n' | awk '$1 == "ii" { print $2 }' | sort -u; }
+
 host_packages() {
-  step "2 of 6: Host packages and Docker Engine (design 4.2 step 2)"
+  step "2 of 8: Host packages and Docker Engine (design 4.2 step 2)"
   local p remove=() codename arch tmp fpr
   apt_get update
   # Ubuntu 24.04's archive has no cosign package (checked 2026-11-26); stop before
@@ -159,6 +170,9 @@ host_packages() {
     #   installer gets cosign when the Ubuntu archive has none is not stated.
     die "cosign is not in this Ubuntu release's archive; the source of cosign here is not decided (design 4.5). Nothing was changed."
   fi
+  install -d -m 0700 "$LOG_DIR"
+  # Q15: the package state before the installer changed anything (kept across reruns).
+  [[ -e "$DPKG_BEFORE" ]] || dpkg_list > "$DPKG_BEFORE"
   apt_get upgrade                       # design 4.2: "all updates applied"
   if [[ -n "$MISSING_PACKAGES" ]]; then
     # shellcheck disable=SC2086  # word splitting of the package list is intended
@@ -197,6 +211,7 @@ host_packages() {
   done
   docker info >/dev/null 2>&1 || die "Docker Engine did not start"
   say "Docker Engine $(docker version --format '{{.Server.Version}}') with Compose $(docker compose version --short)."
+  dpkg_list > "$DPKG_AFTER"
 }
 
 # ---- Step 3 ------------------------------------------------------------------------------
@@ -215,7 +230,7 @@ verify_blob() {  # verify_blob DIR FILE
 }
 
 release_check() {
-  step "3 of 6: Release check for $RELEASE_TAG (design 4.2 step 3, 4.5)"
+  step "3 of 8: Release check for $RELEASE_TAG (design 4.2 step 3, 4.5)"
   local work f dest="$RELEASE_DIR/$RELEASE_TAG"
   install -d -m 0700 /etc/bidsuite "$RELEASE_DIR"
   work=$(mktemp -d "$RELEASE_DIR/.download.XXXXXX")
@@ -257,7 +272,7 @@ PY
 }
 
 images() {
-  step "4 of 6: Images by digest (design 4.2 step 4)"
+  step "4 of 8: Images by digest (design 4.2 step 4)"
   local dir="$RELEASE_DIR/$RELEASE_TAG" refs name ref
   refs=$(image_refs "$dir/release-manifest.json") || die "could not read image references"
   while read -r name ref; do
@@ -286,7 +301,7 @@ images() {
 answers_py() { python3 -I "$RELEASE_DIR/$RELEASE_TAG/answers.py" "$@"; }
 
 configure() {
-  step "5 of 6: Configuration (design 4.2 step 5, 4B)"
+  step "5 of 8: Configuration (design 4.2 step 5, 4B)"
   local dir="$RELEASE_DIR/$RELEASE_TAG"
   install -d -m 0700 "$CONFIG_DIR" "$SECRETS_DIR"
   if [[ -n "$ANSWERS_FILE" ]]; then
@@ -308,13 +323,96 @@ configure() {
 
 # ---- Step 6 ------------------------------------------------------------------------------
 make_secrets() {
-  step "6 of 6: Secrets (design 4.2 step 6)"
+  step "6 of 8: Secrets (design 4.2 step 6)"
   answers_py secrets --answers "$CONFIG_DIR/answers" --dir "$SECRETS_DIR" \
     --app-uid "$APP_UID" --db-uid "$DB_UID" || die "could not write the secrets"
   # TODO(design): 4.2 step 6 "stores each AI connector key encrypted (Section 10)": no AI
   #   connector table exists yet; the AI connectors block adds it.
   say "Secrets are in $SECRETS_DIR (root-only folder). Delete any password or secret file you"
   say "gave in the answers once the install has finished."
+}
+
+# ---- Step 7 ------------------------------------------------------------------------------
+compose() { docker compose --env-file "$CONFIG_DIR/bidsuite.env" -f "$DEPLOY_DIR/compose.yaml" "$@"; }
+manage() { compose exec -T web python manage.py "$@"; }
+
+start_and_seed() {
+  step "7 of 8: Start, migrations, seed and accounts (design 4.2 step 7)"
+  local key ref profile mode name file min created=()
+  for key in $IMAGE_KEYS; do   # every image by digest, or nothing starts (B05a)
+    ref=$(sed -n "s/^$key='\(.*\)'\$/\1/p" "$CONFIG_DIR/bidsuite.env")
+    [[ "$ref" =~ @sha256:[0-9a-f]{64}$ ]] || die "$key is not set to an image by digest in $CONFIG_DIR/bidsuite.env; nothing was started"
+  done
+  profile=$(answers_py get --answers "$CONFIG_DIR/answers" security_profile)
+  mode=$(answers_py get --answers "$CONFIG_DIR/answers" signin_mode)
+  install -d -m 0750 -o "$APP_UID" -g "$APP_UID" "$DATA_DIR/files" "$DATA_DIR/backups"
+  # postgres:18 (user 999) must reach its data folder under the mount (found in B05b).
+  install -d -m 0700 -o "$DB_UID" -g "$DB_UID" "$DATA_DIR/db"
+  compose up -d --no-build --wait db || die "the database did not start"
+  # Q14: migrations in a one-off web container before the stack starts.
+  compose run --rm --no-deps -T web python manage.py migrate --noinput || die "database migrations failed"
+  compose up -d --no-build --wait --wait-timeout 900 || die "the stack did not become healthy (docker compose ps)"
+  if [[ "$(answers_py get --answers "$CONFIG_DIR/answers" example_pack)" == yes ]]; then
+    manage seed_library --example-pack || die "seeding the Master Library failed"
+  else
+    manage seed_library || die "seeding the Master Library failed"
+  fi
+  # TODO(design): 4.2 step 7 also "loads the A3 step definitions" and seeds the form library
+  #   (4C); neither exists yet. The blocks that own them add the steps.
+  if [[ "$mode" != sso ]]; then   # Q9: no local first Administrator in sso mode
+    file="$SECRETS_DIR/first_admin_password"
+    name=$(answers_py get --answers "$CONFIG_DIR/answers" first_admin_username)
+    # A rerun keeps an existing matching account; its password file was deleted after use.
+    [[ -e "$file" ]] || file=/dev/null
+    manage create_administrator --username "$name" \
+      --name "$(answers_py get --answers "$CONFIG_DIR/answers" first_admin_name)" \
+      --email "$(answers_py get --answers "$CONFIG_DIR/answers" first_admin_email)" \
+      --password-stdin < "$file" || die "could not create the first Administrator $name"
+    [[ "$file" == /dev/null ]] || rm -f "$file"   # used once (B05b plan Q4)
+    created+=("$name (first Administrator)")
+  fi
+  if [[ "$profile" == Enclave ]]; then   # Q10: two break-glass accounts, or stop
+    min=$(answers_py get --answers "$CONFIG_DIR/answers" password_min_length)
+    for name in $BREAK_GLASS; do
+      file="$SECRETS_DIR/$name"
+      if ! manage create_administrator --check-break-glass "$name" >/dev/null 2>&1; then
+        [[ -e "$file" ]] || answers_py password --out "$file" --length "$((min > 24 ? min : 24))" ||
+          die "could not make the password for $name"
+        manage create_administrator --username "$name" --name "Break-glass Administrator ${name##*-}" \
+          --break-glass --password-stdin < "$file" || die "could not create the break-glass account $name"
+      fi
+      created+=("$name (break-glass)")
+    done
+    # shellcheck disable=SC2086  # the two names
+    manage create_administrator --check-break-glass $BREAK_GLASS ||
+      die "the Enclave profile needs both break-glass accounts (design 11.1); the install is not finished"
+    say "Break-glass passwords are in $SECRETS_DIR/break-glass-1 and break-glass-2 (root only)."
+    say "Record each one sealed as your SSP says, then delete both files. MFA is set at each first sign-in."
+  fi
+  write_install_log "${created[@]}"
+  say "Install log: $INSTALL_LOG"
+}
+
+write_install_log() {   # Q15 and B05b plan Q5; no passwords or secrets
+  local key added
+  added=$(comm -13 "$DPKG_BEFORE" "$DPKG_AFTER" 2>/dev/null || true)
+  install -d -m 0700 "$LOG_DIR"
+  {
+    say "BidSuite install log (design 4.2 step 7)"
+    say "Finished (UTC): $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    say "Release: $RELEASE_TAG"
+    say "Host: $(. /etc/os-release && printf '%s %s' "${NAME:-}" "${VERSION_ID:-}") on $(dpkg --print-architecture)"
+    say "Images:"
+    for key in $IMAGE_KEYS; do sed -n "s/^$key='\(.*\)'\$/  $key=\1/p" "$CONFIG_DIR/bidsuite.env"; done
+    say "Accounts created or kept:"
+    if (($#)); then printf '  %s\n' "$@"; else say "  none (sso sign-in: Administrators come from the SSO group)"; fi
+    say "Containers:"
+    compose ps --format '  {{.Service}} {{.State}} {{.Health}}'
+    say "Packages added:"
+    if [[ -n "$added" ]]; then printf '  %s\n' "${added//$'\n'/$'\n'  }"; else say "  none"; fi
+  } > "$INSTALL_LOG.tmp"
+  chmod 0600 "$INSTALL_LOG.tmp"
+  mv "$INSTALL_LOG.tmp" "$INSTALL_LOG"
 }
 
 main() {
@@ -329,11 +427,12 @@ main() {
       images) images ;;
       config) configure ;;
       secrets) make_secrets ;;
+      start) start_and_seed ;;
     esac
     if [[ "$s" == "$STOP_AFTER" ]]; then
       say ""
       say "Stopped after step: $s."
-      [[ "$s" == secrets ]] && say "Steps 7 and 8 (start and seed, finish) are not built yet."
+      [[ "$s" == start ]] && say "Step 8 (finish: health check, service, bidsuite command) is not built yet."
       exit 0
     fi
   done
