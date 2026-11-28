@@ -2,7 +2,7 @@
 
 from django.urls import URLPattern, path, re_path
 
-from app.core import librarypages
+from app.core import defaultspages, librarypages
 
 BID = r"(?P<bid_ref>[A-Za-z0-9][A-Za-z0-9._-]{0,63})"  # matches app.core.files.BID_REF
 
@@ -14,5 +14,23 @@ urlpatterns: list[URLPattern] = [
         rf"^bids/{BID}/library/(?P<entry_id>[0-9]{{1,18}})/copy/$",
         librarypages.copy,
         name="bid_library_copy",
+    ),
+    # B15a: Company settings -> Defaults (4D.3, Appendix B)
+    path("administration/company/defaults/", defaultspages.defaults_page, name="defaults"),
+    path(
+        "administration/company/defaults/requests/",
+        defaultspages.requests_page,
+        name="default_requests",
+    ),
+    re_path(
+        r"^administration/company/defaults/requests/(?P<request_id>[0-9]{1,18})/"
+        r"(?P<action>approve|decline|withdraw)/$",
+        defaultspages.request_action,
+        name="default_request_action",
+    ),
+    re_path(
+        r"^administration/company/defaults/(?P<key>Q[0-9]{1,2}|PD-[0-9]{2})/$",
+        defaultspages.default_detail,
+        name="default_detail",
     ),
 ]

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>{{ entry.key }} – Defaults – BidSuite</title></head>
+<body>
+<main>
+  <p><a href="{% url 'defaults' %}">All defaults</a></p>
+  <h1>{{ entry.name }} <small>{{ entry.key }}</small></h1>
+  {% if error %}<p role="alert">Change refused: {{ error }}</p>{% endif %}
+  <dl>
+    <dt>Kind</dt><dd>{{ entry.kind }}</dd>
+    <dt>Current value</dt><dd>{{ current.value }}{% if same_as %} <small>(same as {{ same_as }}; changing one changes both)</small>{% endif %}</dd>
+    <dt>Reset value (questionnaire)</dt><dd>{{ current.reset_value }}</dd>
+    {% if entry.where %}<dt>Where it applies</dt><dd>{{ entry.where }}</dd>{% endif %}
+    <dt>Design section</dt><dd>{{ entry.design }}</dd>
+  </dl>
+  {% if entry.kind == "Build rule" %}
+    <p>A build rule is read-only here. It is changed by a new design revision, then by the
+      build block that owns design {{ entry.design }}.</p>
+  {% elif can_change %}
+    <form method="post">
+      {% csrf_token %}
+      <label>New value <textarea name="value" required>{{ current.value }}</textarea></label>
+      <label>Reason <textarea name="reason" required></textarea></label>
+      <button type="submit">{% if entry.kind == "Protected setting" %}Ask for approval{% else %}Save the change{% endif %}</button>
+    </form>
+    {% if entry.kind == "Protected setting" %}<p>The change takes effect only after the
+      Compliance Officer or another Administrator approves it.</p>{% endif %}
+  {% endif %}
+  <h2>Change history</h2>
+  <table>
+    <thead><tr><th scope="col">Version</th><th scope="col">Value</th><th scope="col">In effect from</th>
+      <th scope="col">Changed by</th><th scope="col">Reason</th><th scope="col">Approved by</th></tr></thead>
+    <tbody>
+    {% for v in history %}
+      <tr><td>{{ v.version }}</td><td>{{ v.value }}</td><td>{{ v.effective_from|date:"Y-m-d H:i e" }}</td>
+        <td>{% if v.changed_by %}Person {{ v.changed_by }}{% else %}Appendix B (seeded){% endif %}</td>
+        <td>{{ v.reason }}</td>
+        <td>{% if v.approved_by %}Person {{ v.approved_by }}, {{ v.approved_at|date:"Y-m-d H:i e" }}{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</main>
+</body>
+</html>
