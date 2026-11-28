@@ -9,6 +9,8 @@ from django.db.models import Q
 from django.utils import timezone
 
 from app.core.contracts import Designation, Role
+from app.rules.contracts import Marker
+from app.rules.fields import TrackedField
 
 ROLE_CHOICES = [(r.value, r.value) for r in Role]
 DESIGNATION_CHOICES = [(d.value, d.value) for d in Designation]
@@ -799,3 +801,170 @@ class CostCodeSystemVersion(SettingVersion):
 
     def __str__(self) -> str:
         return f"cost-code system v{self.version}"
+
+
+# --- B15c1: approval threshold tiers and the production-mode switch (4D.3, 4D.6) ---
+
+
+class ThresholdTierSet(models.Model):
+    """One version of a business unit's approval threshold tiers (4D.3; 4D.6
+    company_threshold_tier, whose effective_to is superseded_at here).
+
+    Approval limits are a protected setting (Appendix B; B15c1 plan Q3): a set is asked for
+    as Pending and takes effect only when the Compliance Officer or another Administrator
+    approves it (effective_from = the approval time). One pending set per unit and one set
+    in effect per unit. A Pending set may be decided once; an Approved set may only be
+    superseded once; nothing is ever deleted.
+    """
+
+    set_id = models.BigAutoField(primary_key=True)
+    unit = models.ForeignKey(BusinessUnit, on_delete=models.PROTECT, related_name="tier_sets")
+    reason = models.TextField()
+    requested_by = models.CharField(max_length=20)
+    requested_at = models.DateTimeField(default=timezone.now)
+    status = models.CharField(
+        max_length=10, choices=RequestStatus.choices, default=RequestStatus.PENDING
+    )
+    decided_by = models.CharField(max_length=20, blank=True)
+    decided_at = models.DateTimeField(null=True, blank=True)
+    decision_reason = models.TextField(blank=True)
+    effective_from = models.DateTimeField(null=True, blank=True)
+    superseded_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["unit"],
+                condition=Q(status=RequestStatus.PENDING),
+                name="core_tierset_one_pending",
+            ),
+            models.UniqueConstraint(
+                fields=["unit"],
+                condition=Q(status=RequestStatus.APPROVED, superseded_at__isnull=True),
+                name="core_tierset_one_current",
+            ),
+            models.CheckConstraint(
+                condition=Q(status__in=RequestStatus.values), name="core_tierset_status"
+            ),
+            models.CheckConstraint(
+                condition=~Q(reason="") & ~Q(requested_by=""), name="core_tierset_reason"
+            ),
+            models.CheckConstraint(
+                condition=(
+                    Q(status=RequestStatus.PENDING) & Q(decided_by="") & Q(decided_at__isnull=True)
+                    | Q(status=RequestStatus.WITHDRAWN)
+                    & Q(decided_by=models.F("requested_by"))
+                    & Q(decided_at__isnull=False)
+                    | Q(status__in=[RequestStatus.APPROVED, RequestStatus.DECLINED])
+                    & ~Q(decided_by="")
+                    & ~Q(decided_by=models.F("requested_by"))
+                    & Q(decided_at__isnull=False)
+                ),
+                name="core_tierset_decided",
+            ),
+            models.CheckConstraint(
+                condition=Q(status=RequestStatus.APPROVED, effective_from__isnull=False)
+                | ~Q(status=RequestStatus.APPROVED)
+                & Q(effective_from__isnull=True, superseded_at__isnull=True),
+                name="core_tierset_effective",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"threshold tiers {self.unit_id} #{self.set_id} ({self.status})"
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if not self._state.adding:
+            old = ThresholdTierSet.objects.get(pk=self.pk)
+            if old.status == RequestStatus.PENDING:
+                fixed = ["unit_id", "reason", "requested_by", "requested_at", "superseded_at"]
+            elif old.status == RequestStatus.APPROVED and old.superseded_at is None:
+                fixed = [f.attname for f in self._meta.concrete_fields if f.name != "superseded_at"]
+            else:
+                fixed = [f.attname for f in self._meta.concrete_fields]
+            if any(getattr(old, a) != getattr(self, a) for a in fixed):
+                raise CompanySettingChangeRefused("a threshold tier set is never changed")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args: Any, **kwargs: Any) -> NoReturn:
+        raise CompanySettingChangeRefused("threshold tier sets are never deleted")
+
+
+class ThresholdTier(models.Model):
+    """One tier: lower and upper bound (Tracked money, 5.1) and the approver designation.
+
+    Bounds hold values (B15c1 plan Q2): lower is a plain value or Known zero; upper is a
+    plain value, or Not applicable ("no upper limit") on the last tier. Contiguity is checked
+    over the whole set when it is asked for (app.core.thresholds). Never changed or deleted.
+    """
+
+    tier_id = models.BigAutoField(primary_key=True)
+    tier_set = models.ForeignKey(ThresholdTierSet, on_delete=models.PROTECT, related_name="tiers")
+    tier_no = models.PositiveIntegerField()
+    lower_amount = TrackedField()
+    upper_amount = TrackedField()
+    approver_designation = models.CharField(max_length=40, choices=DESIGNATION_CHOICES)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["tier_set", "tier_no"], name="core_tier_unique"),
+            models.CheckConstraint(condition=Q(tier_no__gte=1), name="core_tier_1"),
+            models.CheckConstraint(
+                condition=Q(approver_designation__in=[d.value for d in Designation]),
+                name="core_tier_designation",
+            ),
+            models.CheckConstraint(
+                condition=Q(lower_amount_m__in=[Marker.NONE, Marker.KNOWN_ZERO])
+                & Q(lower_amount_value__gte=0)
+                & (
+                    Q(upper_amount_m=Marker.NOT_APPLICABLE)
+                    | Q(upper_amount_m=Marker.NONE)
+                    & Q(upper_amount_value__gt=models.F("lower_amount_value"))
+                ),
+                name="core_tier_bounds",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"tier {self.tier_no} of set {self.tier_set_id}"
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if not self._state.adding:
+            raise CompanySettingChangeRefused("a threshold tier is never changed")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args: Any, **kwargs: Any) -> NoReturn:
+        raise CompanySettingChangeRefused("threshold tiers are never deleted")
+
+
+class InstanceModeKind(models.TextChoices):
+    TEST = "Test", "Test"
+    PRODUCTION = "Production", "Production"
+
+
+class InstanceMode(SettingVersion):
+    """One version of the instance mode (4D.3 "Before an instance is switched to production
+    mode"; B15c1 plan Q1). Version 1 is seeded as Test (changed_by "", migration core 0010)."""
+
+    mode_id = models.BigAutoField(primary_key=True)
+    version = models.PositiveIntegerField(unique=True)
+    mode = models.CharField(max_length=10, choices=InstanceModeKind.choices)
+    effective_from = models.DateTimeField(default=timezone.now)
+    changed_by = models.CharField(max_length=20)
+    reason = models.TextField()
+    superseded_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=Q(version__gte=1), name="core_mode_1"),
+            models.CheckConstraint(
+                condition=Q(mode__in=InstanceModeKind.values), name="core_mode_kind"
+            ),
+            models.CheckConstraint(
+                condition=~Q(reason="") & (Q(version=1) | ~Q(changed_by="")),
+                name="core_mode_filled",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"instance mode v{self.version} ({self.mode})"

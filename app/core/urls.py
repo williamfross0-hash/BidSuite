@@ -2,7 +2,7 @@
 
 from django.urls import URLPattern, path, re_path
 
-from app.core import companypages, defaultspages, librarypages
+from app.core import companypages, defaultspages, librarypages, thresholdpages
 
 BID = r"(?P<bid_ref>[A-Za-z0-9][A-Za-z0-9._-]{0,63})"  # matches app.core.files.BID_REF
 
@@ -46,4 +46,22 @@ urlpatterns: list[URLPattern] = [
     ),
     path("administration/company/work-types/", companypages.work_types_page, name="work_types"),
     path("administration/company/cost-codes/", companypages.cost_codes_page, name="cost_codes"),
+    # B15c1: approval threshold tiers and production mode (4D.3, AT-C13)
+    path("administration/company/thresholds/", thresholdpages.thresholds_page, name="thresholds"),
+    re_path(
+        r"^administration/company/thresholds/requests/(?P<set_id>[0-9]{1,18})/"
+        r"(?P<action>approve|decline|withdraw)/$",
+        thresholdpages.threshold_action,
+        name="threshold_action",
+    ),
+    re_path(
+        r"^administration/company/thresholds/(?P<code>[A-Z0-9-]{1,16})/$",
+        thresholdpages.threshold_unit,
+        name="threshold_unit",
+    ),
+    path(
+        "administration/company/production-mode/",
+        thresholdpages.production_mode,
+        name="production_mode",
+    ),
 ]

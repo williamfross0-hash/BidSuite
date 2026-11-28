@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Approval thresholds – Company settings – BidSuite</title></head>
+<body>
+<main>
+  <p><a href="{% url 'administration' %}">Administration</a></p>
+  <h1>Approval threshold tiers</h1>
+  <p>Each business unit needs contiguous tiers, starting at $0, each with the designation that
+    approves bids in that range. A change takes effect only after the Compliance Officer or
+    another Administrator approves it.</p>
+  {% if error %}<p role="alert">Refused: {{ error }}</p>{% endif %}
+  <table>
+    <thead><tr><th scope="col">Business unit</th><th scope="col">Tiers in effect</th></tr></thead>
+    <tbody>
+    {% for unit, tiers in units %}
+      <tr><td><a href="{% url 'threshold_unit' unit.unit_id %}">{{ unit.name }}</a>
+          <small>{{ unit.unit_id }}{% if not unit.active %}, inactive{% endif %}</small></td>
+        <td>{% if tiers %}{{ tiers|length }} tier{{ tiers|length|pluralize }}{% else %}Unknown – no tiers in effect{% endif %}</td></tr>
+    {% empty %}
+      <tr><td colspan="2">No business units yet. <a href="{% url 'business_units' %}">Add one</a>.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <h2>Changes waiting for approval</h2>
+  {% for s in pending %}
+    <section>
+      <h3><a href="{% url 'threshold_unit' s.unit_id %}">{{ s.unit_id }}</a></h3>
+      <ol>{% for t in s.tiers.all %}
+        <li>${{ t.lower_amount.value }} to {% if t.upper_amount.marker == "Not applicable" %}no upper limit{% else %}${{ t.upper_amount.value }}{% endif %}: {{ t.approver_designation }}</li>
+      {% endfor %}</ol>
+      <p>Reason: {{ s.reason }}. Asked by person {{ s.requested_by }} on {{ s.requested_at|date:"Y-m-d H:i e" }}.</p>
+      {% if s.requested_by == me %}
+        <form method="post" action="{% url 'threshold_action' s.set_id 'withdraw' %}">
+          {% csrf_token %}<button type="submit">Withdraw my request</button></form>
+      {% else %}
+        <form method="post" action="{% url 'threshold_action' s.set_id 'approve' %}">
+          {% csrf_token %}<button type="submit">Approve</button></form>
+        <form method="post" action="{% url 'threshold_action' s.set_id 'decline' %}">
+          {% csrf_token %}<label>Reason <input name="reason" required></label>
+          <button type="submit">Decline</button></form>
+      {% endif %}
+    </section>
+  {% empty %}
+    <p>No changes are waiting.</p>
+  {% endfor %}
+</main>
+</body>
+</html>
