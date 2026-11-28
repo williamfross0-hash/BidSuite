@@ -3,13 +3,19 @@
 # Docker Engine from Docker's apt repository, release check, image pull. Part 2a (B05a):
 # configuration wizard (or --answers FILE) and secrets. Part 2b (B05b): start, migrations,
 # seed, first Administrator, break-glass accounts, install log. Part 3 (B06a): step 8, finish.
+# Part 4 (B06b): update mode. On a host that already has BidSuite (/etc/bidsuite/installed-release)
+# this script updates it to its own release instead (B06b plan Q1-Q9): release check first, so a
+# refused release changes nothing; packages; images; a backup with the installed bidsuite command;
+# settings rewritten from the kept answers (no wizard, no step 6); migrations; start; finish. A
+# failure after the backup puts the saved settings back and restores the backup (Q5).
 #
 # Run the copy attached to a GitHub Release, which the release pipeline stamps with its
 # repository, tag and app image (installer/stamp.sh). An unstamped copy refuses to run.
 #   curl -fsSL https://github.com/<org>/bidsuite/releases/latest/download/install.sh | sudo bash
 # Options: --stop-after preflight|packages|release|images|config|secrets|start|finish
-#          (default: finish)
-#          --answers FILE   unattended install: flat 'key: value' answers (installer/answers.py)
+#          (default: finish; not in update mode)
+#          --answers FILE   unattended install: flat 'key: value' answers (installer/answers.py;
+#                           not in update mode: the installed answers are kept)
 #
 # Never calls wget and never uses Docker's convenience script (design 4.2, CLAUDE.md 3).
 # TODO(design): 4.5 "private GitHub repository": downloading release files and pulling
@@ -22,6 +28,7 @@ umask 077
 # ---- Stamped by installer/stamp.sh at release time -------------------------------------
 RELEASE_TAG="@RELEASE_TAG@"
 RELEASE_BASE_URL="@RELEASE_BASE_URL@"
+RELEASE_LATEST_URL="@RELEASE_LATEST_URL@"   # where bidsuite update looks for the newest release
 APP_IMAGE="@APP_IMAGE@"
 SIGNER_IDENTITY="@SIGNER_IDENTITY@"
 # -----------------------------------------------------------------------------------------
@@ -65,13 +72,29 @@ readonly IMAGE_KEYS="BIDSUITE_IMAGE_APP BIDSUITE_IMAGE_PROXY BIDSUITE_IMAGE_DB B
 readonly COMMAND="/usr/local/sbin/bidsuite"
 readonly UNIT="/etc/systemd/system/bidsuite.service"
 readonly SERVICES="proxy web worker db scan"
+# Update mode (B06b, design owner 2026-11-28, B06b plan Q1-Q9).
+readonly INSTALLED="$CONFIG_DIR/installed-release"
+readonly SOURCE="$CONFIG_DIR/release-source"   # LATEST_URL and SIGNER_RE, read by bidsuite update
+readonly UPDATE_STEPS="preflight release packages images config start finish"   # Q4, Q6
 
 STOP_AFTER="finish"
+STOP_GIVEN=""
 ANSWERS_FILE=""
 IMAGE_ARGS=()
 MISSING_PACKAGES=""
 WORK_DIR=""
-trap '[[ -z "$WORK_DIR" ]] || rm -rf "$WORK_DIR"' EXIT
+UPDATE_FROM=""     # the installed release tag in update mode
+UPDATE_BACKUP=""   # set once the pre-update backup exists and web/worker are stopped (Q5)
+SAVED=""           # the settings saved before an update rewrote them
+TAKEN_BACKUP=""    # the pre-update backup, for the update log once the rollback is off
+
+on_exit() {
+  local rc=$?
+  [[ -z "$WORK_DIR" ]] || rm -rf "$WORK_DIR"
+  if ((rc != 0)) && [[ -n "$UPDATE_BACKUP" ]]; then roll_back; fi
+  exit "$rc"
+}
+trap on_exit EXIT
 
 say()  { printf '%s\n' "$*"; }
 step() { printf '\n== Step %s\n' "$*"; }
@@ -82,7 +105,7 @@ parse_args() {
     case "$1" in
       --stop-after)
         [[ $# -ge 2 && " $STEPS " == *" $2 "* ]] || die "--stop-after needs one of: $STEPS"
-        STOP_AFTER="$2"; shift 2 ;;
+        STOP_AFTER="$2"; STOP_GIVEN=1; shift 2 ;;
       --answers)
         [[ $# -ge 2 && -f "$2" && -r "$2" ]] || die "--answers needs a readable answers file"
         ANSWERS_FILE=$(realpath "$2"); shift 2 ;;
@@ -94,7 +117,7 @@ parse_args() {
 
 check_stamped() {
   local v
-  for v in "$RELEASE_TAG" "$RELEASE_BASE_URL" "$APP_IMAGE" "$SIGNER_IDENTITY"; do
+  for v in "$RELEASE_TAG" "$RELEASE_BASE_URL" "$RELEASE_LATEST_URL" "$APP_IMAGE" "$SIGNER_IDENTITY"; do
     [[ "$v" != @*@ ]] || die "this copy of install.sh was not stamped by the release pipeline; use the install.sh attached to a GitHub Release"
   done
 }
@@ -134,9 +157,13 @@ preflight() {
   if [[ " $SUPPORTED_ARCHES " != *" $arch "* ]]; then
     problems+=("needs amd64 or arm64; found ${arch:-unknown}")
   fi
-  for p in 80 443; do
-    if port_in_use "$p"; then problems+=("port $p is already in use"); fi
-  done
+  if [[ -n "$UPDATE_FROM" ]]; then   # Q2: the running BidSuite proxy holds them
+    say "Ports 80/443: not checked (update of the running BidSuite $UPDATE_FROM)."
+  else
+    for p in 80 443; do
+      if port_in_use "$p"; then problems+=("port $p is already in use"); fi
+    done
+  fi
   if ! command -v timedatectl >/dev/null 2>&1; then
     problems+=("time sync is Unknown: timedatectl not found")
   elif [[ "$(timedatectl show --property=NTPSynchronized --value 2>/dev/null || true)" != yes ]]; then
@@ -252,6 +279,16 @@ release_check() {
   for f in $RELEASE_FILES; do verify_blob "$work" "$f"; done
   python3 -I "$work/release_manifest.py" check "$work/release-manifest.json" ||
     die "the release manifest failed the end-of-life check (design 4.3); nothing was installed"
+  # Q4: never move to an older release (migrations cannot be undone).
+  if [[ -n "$UPDATE_FROM" ]] && ! python3 -I - "$work/release-manifest.json" \
+      "$RELEASE_DIR/$UPDATE_FROM/release-manifest.json" <<'PY'; then
+import json, re, sys
+new, old = (str(json.load(open(f, encoding="utf-8")).get("created", "")) for f in sys.argv[1:])
+ok = all(re.fullmatch(r"\d{4}-\d{2}-\d{2}", d) for d in (new, old)) and new >= old
+sys.exit(0 if ok else f"release created {new or 'Unknown'} is older than the installed one's {old or 'Unknown'}")
+PY
+    die "$RELEASE_TAG is older than the installed $UPDATE_FROM; nothing was changed"
+  fi
   rm -rf "$dest"
   mv "$work" "$dest"
   WORK_DIR=""
@@ -311,7 +348,9 @@ configure() {
   step "5 of 8: Configuration (design 4.2 step 5, 4B)"
   local dir="$RELEASE_DIR/$RELEASE_TAG"
   install -d -m 0700 "$CONFIG_DIR" "$SECRETS_DIR"
-  if [[ -n "$ANSWERS_FILE" ]]; then
+  if [[ -n "$UPDATE_FROM" ]]; then
+    backup_before_update
+  elif [[ -n "$ANSWERS_FILE" ]]; then
     say "Reading answers from $ANSWERS_FILE"
     answers_py check --answers "$ANSWERS_FILE" --out "$CONFIG_DIR/answers" ||
       die "the answers were refused; nothing was configured"
@@ -350,13 +389,26 @@ make_secrets() {
 compose() { docker compose --env-file "$CONFIG_DIR/bidsuite.env" -f "$DEPLOY_DIR/compose.yaml" "$@"; }
 manage() { compose exec -T web python manage.py "$@"; }
 
-start_and_seed() {
-  step "7 of 8: Start, migrations, seed and accounts (design 4.2 step 7)"
-  local key ref profile mode name file min created=()
+check_digests() {
+  local key ref
   for key in $IMAGE_KEYS; do   # every image by digest, or nothing starts (B05a)
     ref=$(sed -n "s/^$key='\(.*\)'\$/\1/p" "$CONFIG_DIR/bidsuite.env")
     [[ "$ref" =~ @sha256:[0-9a-f]{64}$ ]] || die "$key is not set to an image by digest in $CONFIG_DIR/bidsuite.env; nothing was started"
   done
+}
+
+seed_library() {
+  if [[ "$(answers_py get --answers "$CONFIG_DIR/answers" example_pack)" == yes ]]; then
+    manage seed_library --example-pack || die "seeding the Master Library failed"
+  else
+    manage seed_library || die "seeding the Master Library failed"
+  fi
+}
+
+start_and_seed() {
+  step "7 of 8: Start, migrations, seed and accounts (design 4.2 step 7)"
+  local profile mode name file min created=()
+  check_digests
   profile=$(answers_py get --answers "$CONFIG_DIR/answers" security_profile)
   mode=$(answers_py get --answers "$CONFIG_DIR/answers" signin_mode)
   install -d -m 0750 -o "$APP_UID" -g "$APP_UID" "$DATA_DIR/files" "$DATA_DIR/backups"
@@ -366,11 +418,7 @@ start_and_seed() {
   # Q14: migrations in a one-off web container before the stack starts.
   compose run --rm --no-deps -T web python manage.py migrate --noinput || die "database migrations failed"
   compose up -d --no-build --wait --wait-timeout 900 || die "the stack did not become healthy (docker compose ps)"
-  if [[ "$(answers_py get --answers "$CONFIG_DIR/answers" example_pack)" == yes ]]; then
-    manage seed_library --example-pack || die "seeding the Master Library failed"
-  else
-    manage seed_library || die "seeding the Master Library failed"
-  fi
+  seed_library
   # TODO(design): 4.2 step 7 also "loads the A3 step definitions" and seeds the form library
   #   (4C); neither exists yet. The blocks that own them add the steps.
   if [[ "$mode" != sso ]]; then   # Q9: no local first Administrator in sso mode
@@ -429,6 +477,67 @@ write_install_log() {   # Q15 and B05b plan Q5; no passwords or secrets
   mv "$INSTALL_LOG.tmp" "$INSTALL_LOG"
 }
 
+# ---- Update mode (B06b) ------------------------------------------------------------------
+backup_before_update() {   # Q8: a backup before every update; then the settings are saved (Q5)
+  local out
+  say "Updating $UPDATE_FROM to $RELEASE_TAG: the installed answers are kept (no wizard)."
+  out=$("$COMMAND" backup) || die "the backup before the update failed; nothing was changed"
+  say "$out"
+  out=$(sed -n 's/^Backup written: \(.*\) (.*$/\1/p' <<< "$out")
+  [[ -f "$out" ]] || die "the backup before the update was not found; nothing was changed"
+  compose stop web worker >/dev/null || die "could not stop web and worker; nothing was changed"
+  UPDATE_BACKUP="$out"
+  SAVED="$CONFIG_DIR/before-update-$(date -u +%Y%m%dT%H%M%SZ)"
+  install -d -m 0700 "$SAVED"
+  { cp -p "$CONFIG_DIR/bidsuite.env" "$CONFIG_DIR/app.env" "$SAVED/" && cp -a "$DEPLOY_DIR" "$SAVED/deploy"; } ||
+    die "could not save the settings"
+  say "Settings of $UPDATE_FROM saved in $SAVED"
+}
+
+update_start() {   # design 4.3: "bidsuite update takes a backup first, then migrates"
+  step "7 of 8: Migrations and start (update from $UPDATE_FROM)"
+  check_digests
+  compose up -d --no-build --wait db || die "the database did not start"
+  compose run --rm --no-deps -T web python manage.py migrate --noinput || die "database migrations failed"
+  compose up -d --no-build --wait --wait-timeout 900 || die "the stack did not become healthy (docker compose ps)"
+  seed_library
+  # TODO(design): 4.3 "a lockfile that is out of date (uv lock --check)": the host has no uv or
+  #   pyproject; the check runs in the release pipeline before signing (B06b plan Q9).
+  # TODO(design): a release that adds secrets (for example AI connector keys, 4.2 step 6) adds
+  #   its own update step; step 6 is not rerun (Q6).
+}
+
+roll_back() {   # Q5: put back the saved settings, then restore the pre-update backup
+  set +e
+  cd /   # never inside a folder the rollback rewrites
+  printf '\nThe update to %s failed. Putting back %s from %s\n' "$RELEASE_TAG" "$UPDATE_FROM" "$UPDATE_BACKUP" >&2
+  if [[ -n "$SAVED" ]]; then
+    cp -p "$SAVED/bidsuite.env" "$SAVED/app.env" "$CONFIG_DIR/"
+    cp -p "$SAVED/deploy/"* "$DEPLOY_DIR/"   # in place: a shell may be sitting in that folder
+  fi
+  if "$COMMAND" restore "$UPDATE_BACKUP" --yes >&2; then
+    printf 'Rolled back: %s runs again with the records and files of %s.\n' "$UPDATE_FROM" "$UPDATE_BACKUP" >&2
+  else
+    printf 'ROLLBACK FAILED. Restore by hand: sudo bidsuite restore %s (settings: %s)\n' \
+      "$UPDATE_BACKUP" "${SAVED:-not saved}" >&2
+  fi
+}
+
+write_update_log() {   # appended to the install log; no passwords or secrets
+  local key
+  {
+    say ""
+    say "Update (UTC $(date -u +%Y-%m-%dT%H:%M:%SZ)): $UPDATE_FROM -> $RELEASE_TAG"
+    say "Backup taken first: $TAKEN_BACKUP"
+    say "Settings before the update: $SAVED"
+    say "Images:"
+    for key in $IMAGE_KEYS; do sed -n "s/^$key='\(.*\)'\$/  $key=\1/p" "$CONFIG_DIR/bidsuite.env"; done
+    say "Containers:"
+    compose ps --format '  {{.Service}} {{.State}} {{.Health}}'
+  } >> "$INSTALL_LOG"
+  chmod 0600 "$INSTALL_LOG"
+}
+
 # ---- Step 8 ------------------------------------------------------------------------------
 health_check() {   # Q11: every service healthy and the sign-in page answers over HTTPS
   local site="$1" svc health code=""
@@ -452,9 +561,20 @@ finish() {
   local site
   site=$(answers_py get --answers "$CONFIG_DIR/answers" site_address)
   health_check "$site"
-  install -m 0700 "$RELEASE_DIR/$RELEASE_TAG/bidsuite.sh" "$COMMAND"   # Q12: root only
-  printf '%s\n' "$RELEASE_TAG" > "$CONFIG_DIR/installed-release"
-  chmod 0600 "$CONFIG_DIR/installed-release"
+  # Q12: root only. Written beside it and renamed: a running bidsuite update keeps reading the old one.
+  install -m 0700 "$RELEASE_DIR/$RELEASE_TAG/bidsuite.sh" "$COMMAND.new" && mv -f "$COMMAND.new" "$COMMAND"
+  printf '%s\n' "$RELEASE_TAG" > "$INSTALLED.new" && chmod 0600 "$INSTALLED.new" && mv -f "$INSTALLED.new" "$INSTALLED"
+  # Q3: bidsuite update takes install.sh from here and accepts this repository's release workflow
+  #   at any v* tag (the new tag is not known in advance).
+  # shellcheck disable=SC2001  # one sed escapes every regex character
+  printf 'LATEST_URL=%s\nSIGNER_RE=^%s@refs/tags/v.+$\n' "$RELEASE_LATEST_URL" \
+    "$(sed 's/[].^$*+?(){}|[\\]/\\&/g' <<< "${SIGNER_IDENTITY%@refs/tags/*}")" > "$SOURCE"
+  chmod 0600 "$SOURCE"
+  if [[ -n "$UPDATE_FROM" ]]; then
+    TAKEN_BACKUP="$UPDATE_BACKUP"
+    UPDATE_BACKUP=""   # the new release runs: no rollback from here on
+    write_update_log
+  fi
   # Q10: starts the stack after Docker at boot; the containers also restart unless stopped.
   cat > "$UNIT" <<UNIT
 [Unit]
@@ -476,16 +596,24 @@ UNIT
   chmod 0644 "$UNIT"
   systemctl daemon-reload
   systemctl enable bidsuite.service || die "could not enable bidsuite.service"
-  say "Installed $COMMAND (status, versions, backup, restore) and $UNIT."
+  say "Installed $COMMAND (status, versions, backup, restore, update) and $UNIT."
   say ""
+  [[ -z "$UPDATE_FROM" ]] || say "Updated $UPDATE_FROM to $RELEASE_TAG. The backup taken first: $TAKEN_BACKUP"
   say "BidSuite is ready. Sign in at: https://$site/"
 }
 
 main() {
   parse_args "$@"
   check_stamped
-  local s
-  for s in $STEPS; do
+  local s steps="$STEPS"
+  if [[ -r "$INSTALLED" ]]; then   # B06b plan Q1: an installed host is updated
+    UPDATE_FROM=$(cat "$INSTALLED")
+    [[ -z "$ANSWERS_FILE$STOP_GIVEN" ]] || die "BidSuite $UPDATE_FROM is installed here: this is an update, which takes neither --answers nor --stop-after"
+    [[ "$UPDATE_FROM" != "$RELEASE_TAG" ]] || die "this host already runs $RELEASE_TAG; nothing to update (B06b plan Q4)"
+    [[ -x "$COMMAND" ]] || die "$COMMAND is missing; the update needs it for the backup first"
+    steps="$UPDATE_STEPS"
+  fi
+  for s in $steps; do
     case "$s" in
       preflight) preflight ;;
       packages) host_packages ;;
@@ -493,7 +621,7 @@ main() {
       images) images ;;
       config) configure ;;
       secrets) make_secrets ;;
-      start) start_and_seed ;;
+      start) if [[ -n "$UPDATE_FROM" ]]; then update_start; else start_and_seed; fi ;;
       finish) finish ;;
     esac
     if [[ "$s" == "$STOP_AFTER" && "$s" != finish ]]; then

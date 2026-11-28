@@ -108,6 +108,7 @@ def test_stamp_fills_every_value(tmp_path: Path) -> None:
     text = out.read_text(encoding="utf-8")
     assert f'SIGNER_IDENTITY="{IDENTITY}"' in text
     assert f'RELEASE_BASE_URL="https://github.com/{SAMPLE_REPO}/releases/download/{TAG}"' in text
+    assert f'RELEASE_LATEST_URL="https://github.com/{SAMPLE_REPO}/releases/latest/download"' in text
     assert not re.search(r'^[A-Z_]+="@[A-Z_]+@"', text, re.M)
     bad = _run(str(STAMP), "--repo", "x", "--tag", TAG, "--app-image", "a", str(INSTALL), str(out))
     assert bad.returncode == 2
@@ -203,6 +204,8 @@ class Env:
             f"{self.registry}/sample/bidsuite-app",
             "--base-url",
             f"https://sample-release.test:{self.https_port}/{release}",
+            "--latest-url",  # B06b: where bidsuite update looks (tests point it per update)
+            f"https://sample-release.test:{self.https_port}/latest",
             str(INSTALL),
             str(out),
         )

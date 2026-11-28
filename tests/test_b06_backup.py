@@ -38,8 +38,8 @@ def test_command_never_uses_wget_and_backs_up_only_db_and_files() -> None:
     assert "/etc/bidsuite/secrets" not in text.split("readonly PARTS", 1)[1].split("cmd_restore")[0]
 
 
-def test_update_and_rotate_ai_key_are_not_in_this_release() -> None:
-    for cmd in ("update", "rotate-ai-key"):
+def test_rotate_ai_key_is_not_in_this_release() -> None:
+    for cmd in ("rotate-ai-key",):  # update: B06b (tests/test_b06b_update.py)
         done = subprocess.run(  # noqa: S603
             ["bash", str(BIDSUITE), cmd],  # noqa: S607
             capture_output=True,

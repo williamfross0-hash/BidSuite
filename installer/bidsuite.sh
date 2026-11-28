@@ -5,7 +5,8 @@
 #   bidsuite versions                 release, images by digest, components and supported-until
 #   bidsuite backup                   encrypted backup into /srv/bidsuite/backups (4.4)
 #   bidsuite restore FILE [--key KEYFILE] [--yes]
-#   bidsuite update | rotate-ai-key   not in this release (B06 plan Q1: B06b, AI connectors block)
+#   bidsuite update [--yes]           newest signed release: backup, migrate, start (B06b plan Q1-Q9)
+#   bidsuite rotate-ai-key            not in this release (B06 plan Q1: the AI connectors block)
 #
 # A backup is one age-encrypted tar (B06 plan Q3/Q4) holding db.dump (pg_dump -Fc), files.tar
 # (/srv/bidsuite/files) and backup.json (release, images, profile, sign-in mode, sha256 of
@@ -27,6 +28,8 @@ readonly BACKUP_DIR="$DATA_DIR/backups"
 readonly DB_NAME="bidsuite" DB_USER="bidsuite"        # compose.yaml POSTGRES_DB / POSTGRES_USER
 readonly PARTS="backup.json db.dump files.tar"
 readonly IMAGE_KEYS="BIDSUITE_IMAGE_APP BIDSUITE_IMAGE_PROXY BIDSUITE_IMAGE_DB BIDSUITE_IMAGE_SCAN"
+readonly SOURCE="$CONFIG_DIR/release-source"          # written by install.sh step 8 (B06b)
+readonly SIGNER_ISSUER="https://token.actions.githubusercontent.com"   # design 4.5
 
 WORK=""
 APP_STOPPED=""
@@ -44,6 +47,13 @@ release() { [[ -r "$INSTALLED" ]] || die "$INSTALLED is missing; install.sh step
 answer() { python3 -I "$RELEASE_DIR/$(release)/answers.py" get --answers "$CONFIG_DIR/answers" "$1"; }
 image() { sed -n "s/^$1='\(.*\)'\$/\1/p" "$CONFIG_DIR/bidsuite.env"; }
 need_root() { [[ "$(id -u)" == 0 ]] || die "run as root (sudo bidsuite $1)"; }
+confirm() {   # confirm WORD: a person types WORD on the terminal
+  local reply
+  [[ -r /dev/tty ]] || die "no terminal to confirm; add --yes"
+  printf 'Type %s to go on: ' "$1" > /dev/tty
+  read -r reply < /dev/tty
+  [[ "$reply" == "$1" ]] || die "not confirmed; nothing was changed"
+}
 
 stop_app() { compose stop web worker >/dev/null || die "could not stop web and worker"; APP_STOPPED=1; }
 start_app() {
@@ -111,7 +121,7 @@ print(v)' "$WORK/backup.json" "$1"; }
 
 cmd_restore() {
   need_root restore
-  local file="" key="$BACKUP_KEY" yes="" stamp names p want reply
+  local file="" key="$BACKUP_KEY" yes="" stamp names p want
   while (($#)); do
     case "$1" in
       --key) [[ $# -ge 2 ]] || die "--key needs a file"; key="$2"; shift 2 ;;
@@ -140,12 +150,7 @@ cmd_restore() {
   done
   say "Restoring $file (made $(backup_value created), release $(backup_value release))."
   say "This replaces every record, account and file on this host with the backup's."
-  if [[ -z "$yes" ]]; then
-    [[ -r /dev/tty ]] || die "no terminal to confirm; add --yes"
-    printf 'Type RESTORE to go on: ' > /dev/tty
-    read -r reply < /dev/tty
-    [[ "$reply" == RESTORE ]] || die "not confirmed; nothing was changed"
-  fi
+  [[ -n "$yes" ]] || confirm RESTORE
   stamp=$(date -u +%Y%m%dT%H%M%SZ)
   stop_app
   dbexec psql -q -v ON_ERROR_STOP=1 -U "$DB_USER" -d postgres \
@@ -164,6 +169,41 @@ cmd_restore() {
   #   happens to the second host's break-glass accounts (B06 plan Q9).
 }
 
+# B06b plan Q1/Q3: fetch the newest release's install.sh, check its signature offline against
+# the installed trusted root, and run it; it updates this host (see install.sh, update mode).
+# TODO(design): 4.5 "private GitHub repository": downloads need a token; how is not decided.
+cmd_update() {
+  need_root update
+  local yes="" url re tag f
+  while (($#)); do
+    case "$1" in
+      --yes) yes=1; shift ;;
+      *) die "usage: bidsuite update [--yes]" ;;
+    esac
+  done
+  tag=$(release)
+  [[ -r "$SOURCE" ]] || die "$SOURCE is missing; run the new release's install.sh instead"
+  url=$(sed -n 's/^LATEST_URL=//p' "$SOURCE")
+  re=$(sed -n 's/^SIGNER_RE=//p' "$SOURCE")
+  [[ "$url" =~ ^https://[A-Za-z0-9._:/-]+$ && "$re" == ^https://* ]] || die "$SOURCE is not valid"
+  say "Updating release $tag to the newest release at $url."
+  say "A backup is taken first; web and worker stop until the update has finished, and a"
+  say "failed update restores that backup with release $tag."
+  [[ -n "$yes" ]] || confirm UPDATE
+  cd /   # the update rewrites /etc/bidsuite/deploy; a shell may be sitting in it
+  WORK=$(mktemp -d)
+  for f in install.sh install.sh.sigstore.json; do
+    curl -fsSL --proto '=https' --tlsv1.2 --retry 3 "$url/$f" -o "$WORK/$f" ||
+      die "could not download $url/$f; nothing was changed"
+  done
+  cosign verify-blob --offline --new-bundle-format \
+    --trusted-root "$RELEASE_DIR/$tag/sigstore-trusted-root.json" \
+    --bundle "$WORK/install.sh.sigstore.json" \
+    --certificate-identity-regexp "$re" --certificate-oidc-issuer "$SIGNER_ISSUER" \
+    "$WORK/install.sh" || die "signature check failed for the new install.sh; nothing was changed"
+  bash "$WORK/install.sh"
+}
+
 main() {
   local cmd="${1:-}"
   (($#)) && shift
@@ -172,10 +212,11 @@ main() {
     versions) cmd_versions ;;
     backup) cmd_backup ;;
     restore) cmd_restore "$@" ;;
-    update|rotate-ai-key)
+    update) cmd_update "$@" ;;
+    rotate-ai-key)
       say "bidsuite $cmd is not available in this release (design 4.2 step 8; B06 plan Q1)." >&2
       exit 2 ;;
-    *) sed -n '2,9p' "$0" >&2; exit 2 ;;
+    *) sed -n '2,10p' "$0" >&2; exit 2 ;;
   esac
 }
 
