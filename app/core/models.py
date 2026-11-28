@@ -1160,3 +1160,123 @@ class RoleDefaultMember(models.Model):
 
     def delete(self, *args: Any, **kwargs: Any) -> NoReturn:
         raise CompanySettingChangeRefused("role default members are never deleted")
+
+
+# --- B15c3b: standard markup bases and bonding (4D.3; 4D.6 has no table for either) ---
+
+
+class MarkupCategory(models.TextChoices):
+    """The 4D.3 "Standard markup bases", named as in the 7.4b Lists column L (plan Q2)."""
+
+    OVERHEAD = "Overhead", "Overhead"
+    FEE = "Fee", "Fee"
+    INSURANCE = "Insurance", "Insurance"
+
+
+class MarkupBasis(models.TextChoices):
+    """The 7.4b Lists column M "Basis" (T6), exactly as in Product 3 (plan Q3)."""
+
+    FIXED = "Fixed", "Fixed"
+    PERCENT_OF_COST = "% of Cost", "% of Cost"
+    PER_DURATION = "Per Duration", "Per Duration"
+
+
+class MarkupBase(models.Model):
+    """One version of a standard markup base (4D.3; B15c3b plan Q1, Q4, Q5, Q8).
+
+    unit is null for the all-units row. basis blank = Unknown (and then the rate is Unknown
+    too); rate is a fraction 0 to 1 for "% of Cost" and dollars for Fixed and Per Duration.
+    On a day, the latest version starting on or before it is in effect. Never edited or
+    deleted.
+    """
+
+    markup_id = models.BigAutoField(primary_key=True)
+    unit = models.ForeignKey(
+        BusinessUnit, on_delete=models.PROTECT, null=True, blank=True, related_name="markup_bases"
+    )
+    category = models.CharField(max_length=12, choices=MarkupCategory.choices)
+    basis = models.CharField(max_length=12, choices=MarkupBasis.choices, blank=True)
+    rate = TrackedField()
+    effective_from = models.DateField()
+    reason = models.TextField()
+    changed_by = models.CharField(max_length=20)
+    changed_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(category__in=MarkupCategory.values), name="core_markup_category"
+            ),
+            models.CheckConstraint(
+                condition=Q(basis="") | Q(basis__in=MarkupBasis.values), name="core_markup_basis"
+            ),
+            models.CheckConstraint(
+                condition=~Q(reason="") & ~Q(changed_by=""), name="core_markup_filled"
+            ),
+            models.CheckConstraint(
+                condition=Q(rate_value__isnull=True) | Q(rate_value__gte=0),
+                name="core_markup_rate",
+            ),
+            models.CheckConstraint(
+                condition=~Q(basis=MarkupBasis.PERCENT_OF_COST)
+                | Q(rate_value__isnull=True)
+                | Q(rate_value__lte=1),
+                name="core_markup_fraction",
+            ),
+            models.CheckConstraint(
+                condition=~Q(basis="") | Q(rate_m=Marker.UNKNOWN), name="core_markup_needs_basis"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        scope = self.unit_id or "all units"
+        return f"{self.category} markup for {scope} from {self.effective_from}"
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if not self._state.adding:
+            raise CompanySettingChangeRefused("a markup base version is never changed")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args: Any, **kwargs: Any) -> NoReturn:
+        raise CompanySettingChangeRefused("markup base versions are never deleted")
+
+
+class BondingVersion(models.Model):
+    """One version of the company's bonding (4D.3 "Bonding"; B15c3b plan Q7, Q8).
+
+    Company-wide. Single and aggregate capacity are Tracked money, never negative; a blank
+    value is Unknown, never zero (Appendix B B.3). surety_contact blank = Unknown. Never
+    edited or deleted.
+    """
+
+    bonding_id = models.BigAutoField(primary_key=True)
+    single_capacity = TrackedField()
+    aggregate_capacity = TrackedField()
+    surety_contact = models.TextField(blank=True)
+    effective_from = models.DateField()
+    reason = models.TextField()
+    changed_by = models.CharField(max_length=20)
+    changed_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=~Q(reason="") & ~Q(changed_by=""), name="core_bonding_filled"
+            ),
+            models.CheckConstraint(
+                condition=(Q(single_capacity_value__isnull=True) | Q(single_capacity_value__gte=0))
+                & (Q(aggregate_capacity_value__isnull=True) | Q(aggregate_capacity_value__gte=0)),
+                name="core_bonding_capacity",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"bonding from {self.effective_from} #{self.bonding_id}"
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if not self._state.adding:
+            raise CompanySettingChangeRefused("a bonding version is never changed")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args: Any, **kwargs: Any) -> NoReturn:
+        raise CompanySettingChangeRefused("bonding versions are never deleted")

@@ -94,7 +94,9 @@ def test_at_c16_defaults_register() -> None:
         assert f"{PAGE}{e.key}/" in body
         assert html.escape(e.value if e.key not in SAME_AS else defaults.value(e.key)) in body
     # B15e plan Q5: the Cost codes row shows the cost-code system state beside Unknown.
-    assert body.count("<td>Unknown</td>") == len(NO_DEFAULT) - 1
+    # B15c3b plan Q10: the Bonding capacity row shows the bonding in effect (all Unknown here).
+    assert body.count("<td>Unknown</td>") == len(NO_DEFAULT) - 2
+    assert "<td>single capacity Unknown; aggregate capacity Unknown; surety contact Unknown" in body
     assert "<td>Unknown – CSI divisions, marked assumed – no code list loaded" in body
     for kind in ("Setting", "Protected setting", "Build rule"):
         assert f"<td>{kind}</td>" in body
