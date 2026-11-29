@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Licences – BidSuite</title></head>
+<body>
+<main>
+  <p><a href="{% url 'administration' %}">Administration</a></p>
+  <h1>Licences</h1>
+  <p>The company's state licences, used at bid/no-bid (step 1). With none recorded,
+    eligibility is Unknown (no default, Appendix B.3). An expired licence is flagged.</p>
+  {% if error %}<p role="alert">Not saved: {{ error }}</p>{% endif %}
+  <h2>In effect today ({{ today }})</h2>
+  <p>{% if state.eligibility_unknown %}<strong>{{ state.describe }}</strong>{% else %}{{ state.describe }}{% endif %}</p>
+  <table>
+    <thead><tr><th scope="col">State</th><th scope="col">Type</th><th scope="col">Number</th>
+      <th scope="col">Holder entity</th><th scope="col">Expiry</th><th scope="col">Status</th><th scope="col">Since</th></tr></thead>
+    <tbody>
+    {% for r, expires, expired in rows %}
+      <tr><td>{{ r.state|default:"Unknown" }}</td><td>{{ r.license_type|default:"Unknown" }}</td>
+        <td>{{ r.number|default:"Unknown" }}</td><td>{{ r.holder|default:"Unknown" }}</td><td>{{ expires }}</td>
+        <td>{% if expired %}<strong>Expired</strong>{% elif expired is None %}Expiry Unknown{% else %}Current{% endif %}</td>
+        <td>{{ r.version.effective_from }}<br><small>{{ r.license_id }}</small></td></tr>
+    {% empty %}
+      <tr><td colspan="7">No licence recorded.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <h2>Record a licence or a new version</h2>
+  <form method="post">
+    {% csrf_token %}
+    <label>Licence <select name="license_id">
+      <option value="">New licence</option>
+      {% for r, expires, expired in rows %}<option value="{{ r.license_id }}"{% if entered.license_id == r.license_id|stringformat:"s" %} selected{% endif %}>{{ r.state|default:"Unknown" }} – {{ r.license_type|default:"Unknown" }} – {{ r.number|default:"Unknown" }}</option>{% endfor %}
+    </select></label>
+    <label>Effective from <input name="effective_from" type="date" required value="{% if entered.effective_from %}{{ entered.effective_from }}{% else %}{{ today|date:'Y-m-d' }}{% endif %}"></label>
+    <label>State <input name="state" value="{{ entered.state }}"></label>
+    <label>Type <input name="license_type" value="{{ entered.license_type }}"></label>
+    <label>Number <input name="number" value="{{ entered.number }}"></label>
+    <label>Holder entity <input name="holder" value="{{ entered.holder }}"></label>
+    <label>Expiry <input name="expires" type="date" value="{{ entered.expires }}"></label>
+    <p>Leave a value blank for Unknown. A new version replaces every value of that licence
+      from its effective date. A licence no longer held is recorded with its expiry date.</p>
+    <label>Reason <textarea name="reason" required>{{ entered.reason }}</textarea></label>
+    <button type="submit">Save licence</button>
+  </form>
+  <h2>Every version</h2>
+  <table>
+    <thead><tr><th scope="col">Licence</th><th scope="col">From</th><th scope="col">State</th><th scope="col">Type</th>
+      <th scope="col">Number</th><th scope="col">Holder entity</th><th scope="col">Expiry</th><th scope="col">Reason</th><th scope="col">Saved</th></tr></thead>
+    <tbody>
+    {% for v, expires in versions %}
+      <tr><td><small>{{ v.license_id }}</small></td><td>{{ v.effective_from }}</td><td>{{ v.state|default:"Unknown" }}</td>
+        <td>{{ v.license_type|default:"Unknown" }}</td><td>{{ v.number|default:"Unknown" }}</td>
+        <td>{{ v.holder|default:"Unknown" }}</td><td>{{ expires }}</td><td>{{ v.reason }}</td><td>{{ v.changed_at }}</td></tr>
+    {% empty %}
+      <tr><td colspan="9">No licence saved yet.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</main>
+</body>
+</html>

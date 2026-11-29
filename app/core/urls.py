@@ -6,6 +6,7 @@ from app.core import (
     companypages,
     defaultspages,
     librarypages,
+    licencepages,
     markupbondingpages,
     ratecardpages,
     roledefaultpages,
@@ -96,4 +97,11 @@ urlpatterns: list[URLPattern] = [
         name="markup_bases",
     ),
     path("administration/company/bonding/", markupbondingpages.bonding_page, name="bonding"),
+    # B15c4a: state licences and registration per business unit (4D.3)
+    path("administration/company/licences/", licencepages.licences_page, name="licences"),
+    path(
+        "administration/company/registration/",
+        licencepages.registration_page,
+        name="registration",
+    ),
 ]

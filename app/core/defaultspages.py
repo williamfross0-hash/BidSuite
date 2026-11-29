@@ -13,7 +13,7 @@ from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods
 
-from app.core import costcodes, defaults, markupbonding
+from app.core import costcodes, defaults, licences, markupbonding
 from app.core.access import is_administrator
 from app.core.models import DefaultChangeRequest, DefaultKind
 
@@ -42,6 +42,7 @@ def defaults_page(request: HttpRequest) -> HttpResponse:
         "cost_code_state": cost_codes.describe(),  # B15e plan Q5
         "cost_code_assumed": cost_codes.assumed,
         "bonding": markupbonding.bonding_in_effect(),  # B15c3b plan Q10
+        "licences": licences.licence_state(),  # B15c4a plan Q8
         "waiting": len(defaults.pending_requests()),
     }
     return render(request, "core/defaults.html", context)
