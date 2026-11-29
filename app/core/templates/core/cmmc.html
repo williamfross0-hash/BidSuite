@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>CMMC detail by business unit – BidSuite</title></head>
+<body>
+<main>
+  <p><a href="{% url 'administration' %}">Administration</a></p>
+  <h1>CMMC detail by business unit</h1>
+  <p>For each business unit: the CMMC status type with its level and assessor type, the CMMC unique
+    identifier of each covered information system, the status, expiry and last affirmation dates,
+    and for a conditional status the date its open items must be closed. Release check 9 compares
+    this with what each solicitation requires. A unit with nothing recorded reads Unknown.</p>
+  {% if error %}<p role="alert">Not saved: {{ error }}</p>{% endif %}
+  <h2>In effect today ({{ today }})</h2>
+  <table>
+    <thead><tr><th scope="col">Business unit</th><th scope="col">Status type</th><th scope="col">Identifiers</th>
+      <th scope="col">Status date</th><th scope="col">Expires</th><th scope="col">Last affirmation</th>
+      <th scope="col">Open items close by</th><th scope="col">Affirmation interval</th><th scope="col">Lapsed</th></tr></thead>
+    <tbody>
+    {% for r, d in rows %}
+      <tr><td>{{ r.unit }}</td>
+        <td>{% if r.recorded %}{{ r.status_kind }}<br><small>{{ r.level }}</small>{% else %}<strong>Unknown</strong>{% endif %}</td>
+        <td>{% for i in r.identifiers %}{{ i }}<br>{% empty %}Unknown{% endfor %}</td>
+        <td>{{ d.0 }}</td><td>{{ d.1 }}</td><td>{{ d.2 }}</td><td>{{ d.3 }}</td>
+        <td>{% if r.interval %}{{ r.interval.verified_value }}<br><small>Applies: {{ r.interval.applies }} · {{ r.interval.citation }}</small>{% else %}Unknown{% endif %}</td>
+        <td>Status: {{ r.status_lapsed|yesno:"Yes,No,Unknown" }}<br>Affirmation: {{ r.affirmation_lapsed|yesno:"Yes,No,Unknown" }}</td></tr>
+    {% empty %}
+      <tr><td colspan="9">No active business units in company settings.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <h2>Record a unit's CMMC detail (a new version)</h2>
+  <form method="post">
+    {% csrf_token %}
+    <label>Business unit <select name="unit" required>
+      {% for code, label in units %}<option value="{{ code }}"{% if entered.unit == code %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select></label>
+    <label>Effective from <input name="effective_from" type="date" required value="{% if entered.effective_from %}{{ entered.effective_from }}{% else %}{{ today|date:'Y-m-d' }}{% endif %}"></label>
+    <label>Status type <select name="status_kind">
+      <option value="">Unknown (blank)</option>
+      {% for k in kinds %}<option value="{{ k }}"{% if entered.status_kind == k %} selected{% endif %}>{{ k }}</option>{% endfor %}
+    </select></label>
+    <label>Level and assessor type <select name="level">
+      <option value="">Unknown (blank)</option>
+      {% for lv in levels %}<option value="{{ lv }}"{% if entered.level == lv %} selected{% endif %}>{{ lv }}</option>{% endfor %}
+    </select></label>
+    <label>CMMC unique identifiers, one per covered information system (one per line) <textarea name="identifiers">{{ entered.identifiers }}</textarea></label>
+    <label>Status date <input name="status_date" type="date" value="{{ entered.status_date }}"></label>
+    <label>Expiry date <input name="expires" type="date" value="{{ entered.expires }}"></label>
+    <label>Date of the last affirmation <input name="last_affirmed" type="date" value="{{ entered.last_affirmed }}"></label>
+    <label>Conditional status: open items must be closed by <input name="close_by" type="date" value="{{ entered.close_by }}"></label>
+    <fieldset><legend>Affirmation interval (regulatory check)</legend>
+      <label>Interval, in calendar days as the regulation states it <input name="interval" value="{{ entered.interval }}"></label>
+      <label>Citation <input name="interval_citation" value="{{ entered.interval_citation }}"></label>
+      <label>Official source <input name="official_source" value="{{ entered.official_source }}"></label>
+      <label>Section <input name="section" value="{{ entered.section }}"></label>
+      <label>Address (URL) <input name="url" value="{{ entered.url }}"></label>
+      <label>Applies <select name="applies">
+        {% for a in applies_choices %}<option value="{{ a }}"{% if entered.applies == a or not entered.applies and a == "Not verified" %} selected{% endif %}>{{ a }}</option>{% endfor %}
+      </select></label>
+      <label>Rationale <textarea name="rationale">{{ entered.rationale }}</textarea></label>
+      <p>The interval is kept as text and reads Not verified until you record that it applies. The
+        affirmation lapse is worked out only from a verified whole number of days; otherwise it is Unknown.</p>
+    </fieldset>
+    <p>Leave a value blank for Unknown. A Final status has no open-items close date.</p>
+    <label>Reason <textarea name="reason" required>{{ entered.reason }}</textarea></label>
+    <button type="submit">Save CMMC detail</button>
+  </form>
+  <h2>Every version</h2>
+  <table>
+    <thead><tr><th scope="col">Business unit</th><th scope="col">From</th><th scope="col">Status type</th>
+      <th scope="col">Expires</th><th scope="col">Last affirmation</th><th scope="col">Close by</th>
+      <th scope="col">Interval applies</th><th scope="col">Reason</th><th scope="col">Saved</th></tr></thead>
+    <tbody>
+    {% for v, d in versions %}
+      <tr><td>{{ v.unit_id }}</td><td>{{ v.effective_from }}</td><td>{{ v.status_kind }} · {{ v.level }}</td>
+        <td>{{ d.1 }}</td><td>{{ d.2 }}</td><td>{{ d.3 }}</td><td>{% if v.interval %}{{ v.applies }}{% else %}Unknown{% endif %}</td>
+        <td>{{ v.reason }}</td><td>{{ v.changed_at }}</td></tr>
+    {% empty %}
+      <tr><td colspan="9">No CMMC detail saved yet.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</main>
+</body>
+</html>
