@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Backups – Administration – BidSuite</title></head>
+<body>
+<main>
+  <h1>Backups</h1>
+  <section>
+    <h2>Backup targets <small>(Appendix B PD-01, {{ facts.targets_kind }})</small></h2>
+    <p><strong>{{ facts.targets }}</strong> <small>(in effect from {{ facts.targets_from }})</small></p>
+    <p>Changed on the <a href="{% url 'default_detail' 'PD-01' %}">Defaults page</a> with a
+      reason. On the Enclave profile it must be aligned with the SSP contingency plan (11.6).</p>
+  </section>
+  <section>
+    <h2>What a backup holds and where it goes</h2>
+    <p>A backup is the database dump plus the files under <code>/srv/bidsuite/files</code>,
+      encrypted before it leaves the host, written to <code>/srv/bidsuite/backups</code> on the
+      host (4.4, 11.1). The second backup location (optional, 4.4): Unknown.</p>
+    <p>Backups made: Unknown here. The web container cannot see
+      <code>/srv/bidsuite/backups</code>; run <code>sudo bidsuite status</code> on the host for
+      the newest backup and free space.</p>
+    <p>Scheduled backups: not running. The worker needs PostgreSQL client tools in the app
+      image and the background-jobs block before it can run them (4.4).</p>
+  </section>
+  <section>
+    <h2>Back up or restore now (on the host)</h2>
+    <ul>
+      <li><code>sudo bidsuite backup</code> makes a backup now; the web and worker containers
+        stop while it runs.</li>
+      <li><code>sudo bidsuite restore FILE</code> restores a backup from the same release,
+        security profile and sign-in mode, after typing RESTORE. Keep the backup key
+        (<code>/etc/bidsuite/secrets/backup_key</code>) somewhere safe: a backup cannot be
+        restored without it.</li>
+    </ul>
+  </section>
+  <p><a href="{% url 'system' %}">System and versions</a> · <a href="{% url 'administration' %}">Administration</a></p>
+</main>
+</body>
+</html>
