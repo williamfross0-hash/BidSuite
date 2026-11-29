@@ -13,7 +13,7 @@ from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods
 
-from app.core import costcodes, defaults, licences, markupbonding, timing
+from app.core import costcodes, defaults, licences, markupbonding, rom, timing
 from app.core.access import is_administrator
 from app.core.models import DefaultChangeRequest, DefaultKind, TimingKey
 
@@ -47,6 +47,7 @@ def defaults_page(request: HttpRequest) -> HttpResponse:
         "rates_state": timing.rates_state(),
         "sam_recheck": timing.setting(TimingKey.SAM_RECHECK),  # B15c6a plan Q1
         "late_change": timing.setting(TimingKey.LATE_CHANGE),
+        "bands_state": rom.bands_state(),  # B15c6b plan Q6
         "waiting": len(defaults.pending_requests()),
     }
     return render(request, "core/defaults.html", context)

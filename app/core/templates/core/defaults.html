@@ -39,7 +39,8 @@
       (<a href="{% url 'licences' %}">Licences</a>){% elif name == "Approval thresholds" %}{{ thresholds_state }}
       (<a href="{% url 'thresholds' %}">Approval thresholds</a>){% elif name == "Labor and service process rates" %}{{ rates_state }}
       (<a href="{% url 'rate_cards' 'labor' %}">Labor</a>, <a href="{% url 'rate_cards' 'service' %}">Service process</a>){% elif name == "The SAM.gov re-check window" %}{{ sam_recheck.describe }}
-      (<a href="{% url 'timing' %}">Timing settings</a>){% else %}Unknown{% endif %}</td></tr>{% endfor %}
+      (<a href="{% url 'timing' %}">Timing settings</a>){% elif name == "Estimate classes and accuracy bands" %}{{ bands_state }}
+      (<a href="{% url 'rom_settings' %}">ROM settings</a>){% else %}Unknown{% endif %}</td></tr>{% endfor %}
     </tbody>
   </table>
   <h2>Timing settings</h2>
