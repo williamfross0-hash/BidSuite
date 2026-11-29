@@ -10,7 +10,8 @@ class Migration(migrations.Migration):
     initial = True
 
     dependencies = [
-        ("core", "0021_item"),
+        ("core", "0022_item_bid_fk"),  # B17a: item.bid is a ForeignKey
+        ("estimating", "0001_initial"),
     ]
 
     operations = [
@@ -26,17 +27,24 @@ class Migration(migrations.Migration):
                         verbose_name="ID",
                     ),
                 ),
-                ("bid_id", models.UUIDField()),
+                (
+                    "bid",
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="estimating.bid",
+                    ),
+                ),
                 ("item_id", models.TextField()),
                 ("note", models.TextField(default="SAMPLE")),
                 (
                     "item",
                     models.ForeignObject(
-                        from_fields=("bid_id", "item_id"),
+                        from_fields=("bid", "item_id"),
                         on_delete=django.db.models.deletion.PROTECT,
                         related_name="sample_lines",
                         to="core.item",
-                        to_fields=("bid_id", "item_id"),
+                        to_fields=("bid", "item_id"),
                     ),
                 ),
             ],

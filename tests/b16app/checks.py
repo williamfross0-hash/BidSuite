@@ -8,13 +8,42 @@ from collections.abc import Callable
 from typing import Any
 
 from django.db import DatabaseError, connection, transaction
+from django.utils import timezone
 
 from app.core.items import create_item, next_item_id, supersede
-from app.core.models import Item, ItemChangeRefused, ItemOrigin, ItemStatus, User
+from app.core.models import BusinessUnit, Item, ItemChangeRefused, ItemOrigin, ItemStatus, User
+from app.estimating.models import Bid
 from b16app.models import SampleItemLine
 
 BID_A = uuid.UUID("00000000-0000-4000-8000-00000000000a")  # SAMPLE bids
 BID_B = uuid.UUID("00000000-0000-4000-8000-00000000000b")
+UNKNOWN_BID = uuid.UUID("00000000-0000-4000-8000-0000000000ff")  # SAMPLE: no bid row
+
+
+def sample_bid(person: User, bid_id: uuid.UUID) -> Bid:
+    """A SAMPLE bid row (B17a: item.bid_id REFERENCES bid). Written directly, not through
+    start_bid(), so the item checks need no company settings."""
+    unit, _ = BusinessUnit.objects.get_or_create(code="SAMPLE", defaults={"created_by": "sample"})
+    bid, _ = Bid.objects.get_or_create(
+        bid_id=bid_id,
+        defaults={
+            "bid_no": f"SAMPLE-{bid_id.hex[-4:]}",
+            "project_id": "SAMPLE",
+            "name": "SAMPLE bid",
+            "location": "SAMPLE",
+            "owner_agency": "SAMPLE owner",
+            "business_unit": unit,
+            "procurement_phase": "RFP",
+            "price_required_this_phase": True,
+            "due_utc": timezone.now(),
+            "due_tz": "UTC",
+            "role": "Prime",
+            "derived_bid_type": "Commercial",
+            "bid_type": "Commercial",
+            "created_by": person,
+        },
+    )
+    return bid
 
 
 def _refused(action: Callable[[], Any]) -> bool:
@@ -53,6 +82,7 @@ def _item(person: User, bid: uuid.UUID, item_id: str, **extra: Any) -> Item:
 
 def at_x1(person: User) -> dict[str, bool]:
     """AT-X1: any attempt to change an Item ID is rejected by the database."""
+    sample_bid(person, BID_A), sample_bid(person, BID_B)
     item = _item(person, BID_A, "24-0101")
     stale = Item.objects.get(bid_id=BID_A, item_id="24-0101")
     stale.item_id = "24-0199"
@@ -86,6 +116,7 @@ def at_x1(person: User) -> dict[str, bool]:
 def at_x3(person: User) -> dict[str, bool]:
     """AT-X3: same Item ID on two bids accepted; duplicate in one bid and a parent from
     another bid rejected. Also the ForeignObject reference pattern of 6.2."""
+    sample_bid(person, BID_A), sample_bid(person, BID_B)
     a = _item(person, BID_A, "23-0001")
     b = _item(person, BID_B, "23-0001")
     _item(person, BID_A, "23-0010")
@@ -127,6 +158,9 @@ def at_x3(person: User) -> dict[str, bool]:
                 "DELETE FROM item WHERE bid_id = %s AND item_id = %s",
                 [_db_bid(BID_A), "23-0001"],
             )
+        ),
+        "item on a bid that does not exist rejected (REFERENCES bid)": _refused(
+            lambda: _item(person, UNKNOWN_BID, "23-0001")
         ),
         "next Item ID within the bid": next_item_id(BID_A, "23") == "23-0012"
         and next_item_id(BID_B, "23") == "23-0002",
