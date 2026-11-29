@@ -17,6 +17,19 @@
   {% endif %}
   <form method="post" novalidate>
     {% csrf_token %}
+    {% if screen == "parties" %}
+    {% for e in form.non_field_errors %}<p role="alert">{{ e }}</p>{% endfor %}
+    {% if form.main %}{% for field in form.main %}
+      <p>{{ field.label_tag }} {{ field }}{% if field.help_text %} <small>{{ field.help_text }}</small>{% endif %}
+        {% for e in field.errors %}<br><span role="alert">{{ e }}</span>{% endfor %}</p>
+    {% endfor %}{% endif %}
+    {{ form.rows.management_form }}
+    {% for row in form.rows %}<fieldset><legend>{% if form.jv %}Partner{% else %}Prime{% endif %} {{ forloop.counter }}</legend>
+      {% for e in row.non_field_errors %}<p role="alert">{{ e }}</p>{% endfor %}
+      {% for field in row %}<p>{{ field.label_tag }} {{ field }}{% if field.help_text %} <small>{{ field.help_text }}</small>{% endif %}
+        {% for e in field.errors %}<br><span role="alert">{{ e }}</span>{% endfor %}</p>{% endfor %}
+    </fieldset>{% endfor %}
+    {% else %}
     {{ form.non_field_errors }}
     {% for field in form %}
       <p>{{ field.label_tag }} {{ field }}
@@ -24,7 +37,9 @@
         {% for key, text in help.items %}{% if key == field.name %}<br><small>What to record: {{ text }}</small>{% endif %}{% endfor %}
         {% for e in field.errors %}<br><span role="alert">{{ e }}</span>{% endfor %}</p>
     {% endfor %}
-    <p><button type="submit">{% if screen == "team" %}Start bid{% else %}Next{% endif %}</button></p>
+    {% endif %}
+    <p><button type="submit">{% if screen == "team" %}Start bid{% else %}Next{% endif %}</button>
+      {% if screen == "parties" %}<button type="submit" name="add_row" value="1">Add a row</button>{% endif %}</p>
   </form>
 </main>
 </body>

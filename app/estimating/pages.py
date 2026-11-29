@@ -23,20 +23,28 @@ from app.core.access import DbRoleTable, can_open_bid, is_administrator, is_user
 from app.core.companysettings import work_type_enabled
 from app.core.contracts import Designation
 from app.core.models import User, WorkType
-from app.estimating.bids import DbBidTeam, confirm_bid_type, start_bid
+from app.estimating.bids import DbBidTeam, confirm_bid_type
 from app.estimating.contracts import BidStartRefused, BidType, BidTypeRefused
 from app.estimating.models import Bid
+from app.estimating.parties import start_parties
 from app.estimating.wizard import (
+    ADD_ROW,
+    PARTIES,
     ROUTING_HELP,
     SCREENS,
     SESSION_KEY,
+    PartiesScreen,
     TeamForm,
+    add_row,
     bound,
+    build_parties,
     build_start,
     derived_type,
     first_missing,
     keep,
     prefill,
+    role_of,
+    screens_for,
 )
 
 
@@ -79,26 +87,35 @@ def bid_start_screen(request: HttpRequest, screen: str) -> HttpResponse:
     user = _signed_in_user(request)
     if isinstance(user, HttpResponse):
         return user
-    if screen not in SCREENS:
+    if screen not in SCREENS and screen != PARTIES:
         raise Http404
     if not work_type_enabled(WorkType.CONSTRUCTION):
         return redirect("bid_new")
     me = person_id(user)
     state: dict[str, Any] = request.session.setdefault(SESSION_KEY, {})
-    order = list(SCREENS)
+    screens = screens_for(state)
+    order = [key for key, _ in screens]
     missing = first_missing(state, me)
+    if screen not in order:  # the parties screen of a Prime bid, or before Bid basics
+        return redirect("bid_start_screen", screen=missing or "basics")
     if missing is not None and order.index(screen) > order.index(missing):
         return redirect("bid_start_screen", screen=missing)
     error = ""
     if request.method == "POST":
         keep(state, screen, request.POST)
         request.session.modified = True
+        if screen == PARTIES and ADD_ROW in request.POST:
+            add_row(state)
+            return redirect("bid_start_screen", screen=PARTIES)
         form = bound(state, screen, me) or _fresh(screen, state, me)
         if form.is_valid() and screen != "team":
-            return redirect("bid_start_screen", screen=order[order.index(screen) + 1])
+            return redirect(
+                "bid_start_screen", screen=screens_for(state)[order.index(screen) + 1][0]
+            )
         if form.is_valid():
+            primes, jv = build_parties(state)
             try:
-                bid_id = start_bid(build_start(state, me), by=me)
+                bid_id = start_parties(build_start(state, me), by=me, primes=primes, jv=jv)
             except BidStartRefused as exc:
                 error = str(exc)
             else:
@@ -108,8 +125,8 @@ def bid_start_screen(request: HttpRequest, screen: str) -> HttpResponse:
         form = bound(state, screen, me) or _fresh(screen, state, me)
     context = {
         "screen": screen,
-        "screens": [(key, title) for key, (title, _) in SCREENS.items()],
-        "title": SCREENS[screen][0],
+        "screens": screens,
+        "title": dict(screens)[screen],
         "form": form,
         "help": ROUTING_HELP if screen == "routing" else {},
         "derived": derived_type(state) if screen == "team" else None,
@@ -124,6 +141,8 @@ def _unit(state: dict[str, Any]) -> str:
 
 
 def _fresh(screen: str, state: dict[str, Any], me: str) -> Any:
+    if screen == PARTIES:
+        return PartiesScreen(role_of(state))
     if screen == "team":
         return TeamForm(initial=prefill(_unit(state), me).initial, preparer=me)
     return SCREENS[screen][1]()
@@ -154,6 +173,8 @@ def _bid_context(bid: Bid) -> dict[str, Any]:
         "derived": BidType(bid.derived_bid_type).label(),
         "team": bid.team.select_related("user").order_by("user_id", "designation"),
         "categories": [c.category for c in bid.categories.order_by("category")],
+        "primes": bid.primes.order_by("prime_name"),
+        "jv": getattr(bid, "jv_detail", None),
     }
 
 
