@@ -23,6 +23,7 @@ import pytest
 REPO = Path(__file__).resolve().parents[1]
 COMPOSE = REPO / "deploy" / "compose.yaml"
 OVERRIDE = REPO / "tests" / "compose.test.yaml"
+BUILD_OVERRIDE = REPO / "tests" / "compose.test.build.yaml"  # B02c
 SERVICES = {"proxy", "web", "worker", "db", "scan"}
 PROJECT = "bidsuite-b02-test"
 CA_IN_PROXY = "/data/caddy/pki/authorities/local/root.crt"
@@ -128,11 +129,76 @@ def test_compose_refuses_to_start_without_hostname_and_secrets() -> None:
     assert "BIDSUITE_" in result.stderr
 
 
+_PROXY_KEYS = ("HTTPS_PROXY", "https_proxy", "NO_PROXY", "no_proxy", "BIDSUITE_EXTRA_CA")
+
+
+def _test_config(tmp_path: Path, **extra: str) -> dict[str, Any]:
+    """The merged stack-test configuration for an environment without, or with, a proxy."""
+    env = {k: v for k, v in os.environ.items() if k not in _PROXY_KEYS}
+    env |= {
+        "BIDSUITE_HOSTNAME": "localhost",
+        "BIDSUITE_SECRETS_DIR": str(tmp_path),
+        "BIDSUITE_TEST_ROOT": str(tmp_path),
+        **extra,
+    }
+    overrides = [arg for path in _override_files(env) for arg in ("-f", str(path))]
+    result = subprocess.run(  # noqa: S603
+        ["docker", "compose", "-f", str(COMPOSE), *overrides, "config", "--format", "json"],  # noqa: S607
+        capture_output=True,
+        text=True,
+        check=True,
+        env=env,
+    )
+    config: dict[str, Any] = json.loads(result.stdout)
+    return config
+
+
+@needs_cli
+def test_b02c_plain_runner_builds_without_extra_entitlements(tmp_path: Path) -> None:
+    config = _test_config(tmp_path)
+    build = config["services"]["web"]["build"]
+    assert "network" not in build
+    assert not build.get("secrets")
+    assert "extra_ca" not in config.get("secrets", {})
+
+
+@needs_cli
+def test_b02c_proxied_network_keeps_the_build_options(tmp_path: Path) -> None:
+    ca = tmp_path / "sample-ca.crt"
+    ca.write_text("SAMPLE\n", encoding="utf-8")
+    # Compose lists a build arg only when its variable is set, so set both (SAMPLE values).
+    config = _test_config(
+        tmp_path,
+        HTTPS_PROXY="http://127.0.0.1:3128",
+        NO_PROXY="localhost",
+        BIDSUITE_EXTRA_CA=str(ca),
+    )
+    build = config["services"]["web"]["build"]
+    assert build["network"] == "host"
+    assert set(build["args"]) >= {"HTTPS_PROXY", "NO_PROXY"}
+    assert [s["source"] for s in build["secrets"]] == ["extra_ca"]
+    assert config["secrets"]["extra_ca"]["file"] == str(ca)
+
+
 # --- "Done when": stack starts locally; health check passes -------------------------
 
 
+def _override_files(env: dict[str, str]) -> list[Path]:
+    """The test overrides; the proxy build options only where a proxy or extra CA is set.
+
+    B02c: Compose builds through bake on the GitHub runner refuse ``network: host`` and a
+    build secret read from a file without extra --allow entitlements; that runner has
+    neither a proxy nor an extra CA, so it builds without them.
+    """
+    files = [OVERRIDE]
+    if env.get("HTTPS_PROXY") or env.get("https_proxy") or env.get("BIDSUITE_EXTRA_CA"):
+        files.append(BUILD_OVERRIDE)
+    return files
+
+
 def _compose(env: dict[str, str], *args: str, timeout: int = 900) -> str:
-    cmd = ["docker", "compose", "-p", PROJECT, "-f", str(COMPOSE), "-f", str(OVERRIDE), *args]
+    overrides = [arg for path in _override_files(env) for arg in ("-f", str(path))]
+    cmd = ["docker", "compose", "-p", PROJECT, "-f", str(COMPOSE), *overrides, *args]
     result = subprocess.run(  # noqa: S603
         cmd, capture_output=True, text=True, check=False, env=env, timeout=timeout
     )
