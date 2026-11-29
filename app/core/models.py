@@ -1696,3 +1696,51 @@ class CmmcVersion(models.Model):
 
     def delete(self, *args: Any, **kwargs: Any) -> NoReturn:
         raise CompanySettingChangeRefused("CMMC versions are never deleted")
+
+
+class TimingKey(models.TextChoices):
+    """The two timing settings 4D.3 and 7.3 name; not Appendix B rows (B15a Q9, B15c6a Q1)."""
+
+    SAM_RECHECK = "SAM.gov re-check window", "SAM.gov re-check window"  # days, 9.8 check 3
+    LATE_CHANGE = "Late-change window", "Late-change window"  # hours before the deadline, 7.3
+
+
+class TimingSetting(models.Model):
+    """One version of a company timing setting (4D.3 group (4), 7.3; B15c6a plan Q1-Q4).
+
+    value is a Tracked whole number (days for the re-check window, hours for the late-change
+    window): plain, or Known zero with the reason. No row = Unknown (the re-check window has no
+    default, 9.8 check 3). changed_by "" = the 0018 seed (one per key). Never edited or deleted.
+    """
+
+    setting_id = models.BigAutoField(primary_key=True)
+    key = models.CharField(max_length=40, choices=TimingKey.choices)
+    value = TrackedField()
+    effective_from = models.DateField()
+    reason = models.TextField()
+    changed_by = models.CharField(max_length=20, blank=True)
+    changed_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=Q(key__in=TimingKey.values), name="core_timing_key"),
+            models.CheckConstraint(condition=~Q(reason=""), name="core_timing_reason"),
+            models.CheckConstraint(
+                condition=Q(value_value__isnull=False) & Q(value_value__gte=0),
+                name="core_timing_value",
+            ),
+            models.UniqueConstraint(
+                fields=["key"], condition=Q(changed_by=""), name="core_timing_one_seed"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.key} from {self.effective_from} #{self.setting_id}"
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if not self._state.adding:
+            raise CompanySettingChangeRefused("a timing setting version is never changed")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args: Any, **kwargs: Any) -> NoReturn:
+        raise CompanySettingChangeRefused("timing setting versions are never deleted")

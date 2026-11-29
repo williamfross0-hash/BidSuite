@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Timing settings – Company settings – BidSuite</title></head>
+<body>
+<main>
+  <h1>Timing settings</h1>
+  <p>The SAM.gov re-check window has no default: it reads Unknown, never zero, and no PO or
+    subcontract can be released until an Administrator enters it (9.8 check 3). The
+    late-change window starts at 72 hours before the deadline (7.3). A change applies from
+    today and is kept with its reason; earlier versions stay listed.</p>
+  {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+  {% for s in settings %}
+    <section>
+      <h2>{{ s.key }}</h2>
+      <p>In effect today: <strong>{{ s.now.describe }}</strong>
+        {% if s.now.version %}<small>(from {{ s.now.version.effective_from }})</small>{% endif %}</p>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="key" value="{{ s.key }}">
+        <label>New value ({{ s.unit }})
+          <input name="value" inputmode="numeric" required
+                 value="{% if entered and entered.key == s.key %}{{ entered.value }}{% endif %}"></label>
+        <label>Reason <input name="reason" required></label>
+        <button type="submit">Save {{ s.key|lower }}</button>
+      </form>
+      <table>
+        <thead><tr><th scope="col">From</th><th scope="col">Value</th><th scope="col">Reason</th>
+          <th scope="col">Changed by</th><th scope="col">Saved</th></tr></thead>
+        <tbody>
+        {% for v in s.versions %}<tr><td>{{ v.effective_from }}</td>
+          <td>{{ v.value_value.normalize }} {{ s.unit }}{% if v.value_m %} <small>({{ v.value_m }})</small>{% endif %}</td>
+          <td>{{ v.reason }}</td><td>{% if v.changed_by %}{{ v.changed_by }}{% else %}Seeded{% endif %}</td>
+          <td>{{ v.changed_at }}</td></tr>
+        {% empty %}<tr><td colspan="5">No value entered (Unknown).</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </section>
+  {% endfor %}
+</main>
+</body>
+</html>

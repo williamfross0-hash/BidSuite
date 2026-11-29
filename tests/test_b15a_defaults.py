@@ -96,7 +96,11 @@ def test_at_c16_defaults_register() -> None:
     # B15e plan Q5: the Cost codes row shows the cost-code system state beside Unknown.
     # B15c3b plan Q10: the Bonding capacity row shows the bonding in effect (all Unknown here).
     # B15c4a plan Q8: the State licences row shows the licence state (none recorded here).
-    assert body.count("<td>Unknown</td>") == len(NO_DEFAULT) - 3
+    # B15c6a plan Q1, Q7: the Approval thresholds, rates and SAM.gov re-check window rows show
+    # their state; the timing table below adds one plain Unknown (the re-check window).
+    assert body.count("<td>Unknown</td>") == len(NO_DEFAULT) - 6 + 1
+    assert "<td>Unknown – no business units yet" in body
+    assert "<td>Labor: Unknown; Service: Unknown" in body
     assert "<td>Unknown eligibility – no licence recorded" in body
     assert "<td>single capacity Unknown; aggregate capacity Unknown; surety contact Unknown" in body
     assert "<td>Unknown – CSI divisions, marked assumed – no code list loaded" in body
