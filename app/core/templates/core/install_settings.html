@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Install settings – Administration – BidSuite</title></head>
+<body>
+<main>
+  <h1>Install settings</h1>
+  <p>The install answers kept in the app (4B). A change applies when it is saved, is kept with
+    its reason and is logged; earlier versions stay listed. Answers kept on the host (site
+    address, TLS, sign-in, SSO, session and log forwarding) are shown on
+    <a href="{% url 'system' %}">System and versions</a>. The retention period is on the
+    <a href="{% url 'default_detail' 'Q33' %}">Defaults page</a> (Q33, PD-06).</p>
+  {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+
+  <section>
+    <h2>ERP export format</h2>
+    <p>In effect: <strong>{{ erp }}</strong>{% if acumatica %} – template not uploaded yet
+      (the ERP export block adds the upload){% endif %}</p>
+    <form method="post">
+      {% csrf_token %}<input type="hidden" name="section" value="erp">
+      <label>Format <select name="erp">{% for c in erp_choices %}
+        <option{% if c == erp %} selected{% endif %}>{{ c }}</option>{% endfor %}</select></label>
+      <label>Reason <input name="reason" required></label>
+      <button type="submit">Save ERP export format</button>
+    </form>
+  </section>
+
+  <section id="email">
+    <h2>Email</h2>
+    <p>In effect: <strong>{{ email.describe }}</strong></p>
+    <p>Notifications and supplier messages (7.9c) go through this SMTP server from the
+      outbound address, with the estimator as reply-to. Without a server, Send is disabled and
+      the text can be copied instead. Leave the server blank for No email. No password is
+      stored here (11.1).</p>
+    <form method="post">
+      {% csrf_token %}<input type="hidden" name="section" value="email">
+      <label>SMTP server <input name="server" value="{{ email.server }}"></label>
+      <label>Port <input name="port" inputmode="numeric" value="{{ email.port|default_if_none:'' }}"></label>
+      <label>Outbound address <input name="address" type="email" value="{{ email.outbound_address }}"></label>
+      <label>Reason <input name="reason" required></label>
+      <button type="submit">Save email settings</button>
+    </form>
+  </section>
+
+  <section>
+    <h2>Backups</h2>
+    <p>Schedule: <strong>{{ backup.schedule }}</strong>. Second location (optional, 4.4):
+      <strong>{{ backup.describe_location }}</strong>.</p>
+    <p>Scheduled backups are not running yet: the worker needs PostgreSQL client tools in the
+      app image and the background-jobs block. See <a href="{% url 'backups' %}">Backups</a>
+      and the backup targets (<a href="{% url 'default_detail' 'PD-01' %}">PD-01</a>).</p>
+    <form method="post">
+      {% csrf_token %}<input type="hidden" name="section" value="backup">
+      <label>Schedule <select name="schedule">{% for c in schedule_choices %}
+        <option{% if c == backup.schedule %} selected{% endif %}>{{ c }}</option>{% endfor %}</select></label>
+      <label>Second location <input name="location" maxlength="255" value="{{ backup.location }}"></label>
+      <label>Reason <input name="reason" required></label>
+      <button type="submit">Save backup settings</button>
+    </form>
+  </section>
+
+  <section>
+    <h2>Earlier versions</h2>
+    {% for label, versions in histories %}
+      <h3>{{ label }}</h3>
+      <table>
+        <thead><tr><th scope="col">From</th><th scope="col">Value</th><th scope="col">Reason</th>
+          <th scope="col">Changed by</th><th scope="col">Saved</th></tr></thead>
+        <tbody>
+        {% for v in versions %}<tr><td>{{ v.effective_from }}</td>
+          <td>{% if v.value %}{{ v.value }}{% else %}<em>not set</em>{% endif %}</td>
+          <td>{{ v.reason }}</td><td>{% if v.changed_by %}{{ v.changed_by }}{% else %}Seeded{% endif %}</td>
+          <td>{{ v.changed_at }}</td></tr>
+        {% empty %}<tr><td colspan="5">No value entered.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    {% endfor %}
+  </section>
+  <p><a href="{% url 'administration' %}">Administration</a></p>
+</main>
+</body>
+</html>
