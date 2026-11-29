@@ -7,6 +7,7 @@ from typing import Any, NoReturn
 from django.contrib.auth.models import AbstractUser
 from django.db import models
 from django.db.models import Q
+from django.db.models.functions import Lower
 from django.utils import timezone
 
 from app.core.contracts import Designation, Role
@@ -1744,3 +1745,186 @@ class TimingSetting(models.Model):
 
     def delete(self, *args: Any, **kwargs: Any) -> NoReturn:
         raise CompanySettingChangeRefused("timing setting versions are never deleted")
+
+
+# --- B15c6b: ROM settings (4D.3 "ROM settings", 7.4g, Appendix B PD-11) ---
+
+
+class RomClass(models.TextChoices):
+    """The three ROM classes of 7.4g (its rom_estimate.rom_class CHECK, word for word)."""
+
+    R1 = "R1 Quantity-based", "R1 Quantity-based"
+    R2 = "R2 Unit-cost from history", "R2 Unit-cost from history"
+    R3 = "R3 Budget allowance", "R3 Budget allowance"
+
+
+class RomScope(models.TextChoices):
+    """4D.3 "ROM required for all non-self-performed packages or only above a dollar value"."""
+
+    ALL = "All packages", "All packages"
+    ABOVE = "Above a dollar value", "Above a dollar value"
+
+
+def _rom_change_constraints() -> list[models.BaseConstraint]:
+    """The request-and-version rules every ROM setting row shares (B15c1 pattern, plan Q5)."""
+    pending, approved = RequestStatus.PENDING, RequestStatus.APPROVED
+    return [
+        models.CheckConstraint(
+            condition=Q(status__in=RequestStatus.values), name="%(app_label)s_%(class)s_status"
+        ),
+        models.CheckConstraint(
+            condition=~Q(reason="") & ~Q(requested_by=""), name="%(app_label)s_%(class)s_reason"
+        ),
+        models.CheckConstraint(
+            condition=(
+                Q(status=pending) & Q(decided_by="") & Q(decided_at__isnull=True)
+                | Q(status=RequestStatus.WITHDRAWN)
+                & Q(decided_by=models.F("requested_by"))
+                & Q(decided_at__isnull=False)
+                | Q(status__in=[approved, RequestStatus.DECLINED])
+                & ~Q(decided_by="")
+                & ~Q(decided_by=models.F("requested_by"))
+                & Q(decided_at__isnull=False)
+            ),
+            name="%(app_label)s_%(class)s_decided",
+        ),
+        models.CheckConstraint(
+            condition=Q(status=approved, effective_from__isnull=False)
+            | ~Q(status=approved) & Q(effective_from__isnull=True, superseded_at__isnull=True),
+            name="%(app_label)s_%(class)s_effective",
+        ),
+    ]
+
+
+class RomChange(models.Model):
+    """One asked-for change of a ROM setting; once approved, it is that setting's version.
+
+    PD-11 is a protected setting (Appendix B): a change takes effect only when the Compliance
+    Officer or an Administrator other than the asker approves it (effective_from = approval
+    time; the older version gets superseded_at). A pending row is decided once, an approved
+    row superseded once; nothing is ever edited or deleted. No approved row = Unknown.
+    """
+
+    reason = models.TextField()
+    requested_by = models.CharField(max_length=20)
+    requested_at = models.DateTimeField(default=timezone.now)
+    status = models.CharField(
+        max_length=10, choices=RequestStatus.choices, default=RequestStatus.PENDING
+    )
+    decided_by = models.CharField(max_length=20, blank=True)
+    decided_at = models.DateTimeField(null=True, blank=True)
+    decision_reason = models.TextField(blank=True)
+    effective_from = models.DateTimeField(null=True, blank=True)
+    superseded_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        abstract = True
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if not self._state.adding:
+            old = type(self).objects.get(pk=self.pk)  # type: ignore[attr-defined]
+            if old.status == RequestStatus.PENDING:
+                keep = {"status", "decided_by", "decided_at", "decision_reason", "effective_from"}
+            elif old.status == RequestStatus.APPROVED and old.superseded_at is None:
+                keep = {"superseded_at"}
+            else:
+                keep = set()
+            fixed = [f.attname for f in self._meta.concrete_fields if f.name not in keep]
+            if any(getattr(old, a) != getattr(self, a) for a in fixed):
+                raise CompanySettingChangeRefused("a ROM setting change is never edited")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args: Any, **kwargs: Any) -> NoReturn:
+        raise CompanySettingChangeRefused("ROM setting changes are never deleted")
+
+
+def _one_pending_one_current(*keys: Any) -> list[models.BaseConstraint]:
+    pending = Q(status=RequestStatus.PENDING)
+    current = Q(status=RequestStatus.APPROVED, superseded_at__isnull=True)
+    return [
+        models.UniqueConstraint(*keys, condition=pending, name="%(app_label)s_%(class)s_pending"),
+        models.UniqueConstraint(*keys, condition=current, name="%(app_label)s_%(class)s_current"),
+    ]
+
+
+class RomBand(RomChange):
+    """Default accuracy band of one ROM class, in percent, and its mapped class (7.4g, 4D.3).
+
+    Both bounds entered (low <= 0 <= high, 4D.3) or both Unknown; mapped_class "" = Unknown
+    (AT-ROM10). Company-wide: 4D.3 names no business unit for this row (plan Q2).
+    """
+
+    change_id = models.BigAutoField(primary_key=True)
+    rom_class = models.CharField(max_length=30, choices=RomClass.choices)
+    mapped_class = models.CharField(max_length=80, blank=True)
+    low_pct = TrackedField()
+    high_pct = TrackedField()
+
+    class Meta:
+        constraints = [
+            *_rom_change_constraints(),
+            *_one_pending_one_current(models.F("rom_class")),
+            models.CheckConstraint(
+                condition=Q(rom_class__in=RomClass.values), name="core_romband_class"
+            ),
+            models.CheckConstraint(
+                condition=Q(low_pct_value__isnull=True, high_pct_value__isnull=True)
+                | Q(low_pct_value__isnull=False, high_pct_value__isnull=False)
+                & Q(low_pct_value__lte=0, high_pct_value__gte=0),
+                name="core_romband_bounds",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"ROM band {self.rom_class} #{self.change_id} ({self.status})"
+
+
+class RomOhpAllowance(RomChange):
+    """Sub overhead and profit allowance of one trade, in percent (7.4g input table, 4D.3).
+
+    TODO(design): no trade list is named in 7.4g or the 7.4b Lists; trade is free text (Q3).
+    """
+
+    change_id = models.BigAutoField(primary_key=True)
+    trade = models.CharField(max_length=80)
+    allowance_pct = TrackedField()
+
+    class Meta:
+        constraints = [
+            *_rom_change_constraints(),
+            *_one_pending_one_current(Lower("trade")),
+            models.CheckConstraint(condition=~Q(trade=""), name="core_romohp_trade"),
+            models.CheckConstraint(
+                condition=Q(allowance_pct_value__isnull=False, allowance_pct_value__gte=0),
+                name="core_romohp_value",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"Sub OH&P {self.trade} #{self.change_id} ({self.status})"
+
+
+class RomRequirement(RomChange):
+    """Whether a ROM is required for every non-self-performed package or only above a value.
+
+    No approved row = "All packages" (4D.3 default). "Above a dollar value" holds an amount
+    above 0; "All packages" holds Not applicable.
+    """
+
+    change_id = models.BigAutoField(primary_key=True)
+    scope = models.CharField(max_length=24, choices=RomScope.choices)
+    above_amount = TrackedField()
+
+    class Meta:
+        constraints = [
+            *_rom_change_constraints(),
+            *_one_pending_one_current(models.F("status")),  # one row of its kind
+            models.CheckConstraint(
+                condition=Q(scope=RomScope.ALL, above_amount_m=Marker.NOT_APPLICABLE)
+                | Q(scope=RomScope.ABOVE, above_amount_m=Marker.NONE, above_amount_value__gt=0),
+                name="core_romrequired_scope",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"ROM required {self.scope} #{self.change_id} ({self.status})"

@@ -12,6 +12,7 @@ from app.core import (
     markupbondingpages,
     ratecardpages,
     roledefaultpages,
+    rompages,
     sizestatuspages,
     thresholdpages,
     timingpages,
@@ -124,4 +125,12 @@ urlpatterns: list[URLPattern] = [
     path("administration/company/cmmc/", cmmcpages.cmmc_page, name="cmmc"),
     # B15c6a: SAM.gov re-check window and late-change window (4D.3 group (4), 7.3)
     path("administration/company/timing/", timingpages.timing_page, name="timing"),
+    # B15c6b: ROM settings (4D.3, 7.4g, Appendix B PD-11)
+    path("administration/company/rom/", rompages.rom_settings_page, name="rom_settings"),
+    re_path(
+        r"^administration/company/rom/requests/(?P<part>band|allowance|required)/"
+        r"(?P<change_id>[0-9]{1,18})/(?P<action>approve|decline|withdraw)/$",
+        rompages.rom_action,
+        name="rom_action",
+    ),
 ]

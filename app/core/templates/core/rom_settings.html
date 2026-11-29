@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>ROM settings – Company settings – BidSuite</title></head>
+<body>
+<main>
+  <h1>ROM settings</h1>
+  <p>Used by independent package estimates (ROM) and plug numbers (7.4g). Every value reads
+    Unknown, never zero, until entered. These are a protected setting (Appendix B PD-11): a
+    change takes effect only after the Compliance Officer or another Administrator approves it.</p>
+  {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+  <h2>Default accuracy band per ROM class</h2>
+  <table>
+    <thead><tr><th scope="col">ROM class</th><th scope="col">Mapped class</th><th scope="col">Low</th><th scope="col">High</th></tr></thead>
+    <tbody>{% for b in now.bands.values %}
+      <tr><td>{{ b.rom_class }}</td><td>{{ b.mapped_class }}</td>
+        <td>{% if b.low.value is None %}Unknown{% else %}{{ b.low.value.normalize }}%{% endif %}</td>
+        <td>{% if b.high.value is None %}Unknown{% else %}+{{ b.high.value.normalize }}%{% endif %}</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  <form method="post">{% csrf_token %}<input type="hidden" name="part" value="band">
+    <label>ROM class <select name="rom_class">{% for c in classes %}<option>{{ c }}</option>{% endfor %}</select></label>
+    <label>Mapped class (from the published practice) <input name="mapped_class" maxlength="80"></label>
+    <label>Low (%, 0 or below) <input name="low" inputmode="decimal"></label>
+    <label>High (%, 0 or above) <input name="high" inputmode="decimal"></label>
+    <label>Reason <input name="reason" required></label>
+    <button type="submit">Ask for approval</button></form>
+  <h2>Sub overhead and profit allowance by trade</h2>
+  {% if now.allowances %}<table>
+    <thead><tr><th scope="col">Trade</th><th scope="col">Allowance</th></tr></thead>
+    <tbody>{% for trade, pct in now.allowances.items %}<tr><td>{{ trade }}</td><td>{{ pct.value.normalize }}%</td></tr>{% endfor %}</tbody>
+  </table>{% else %}<p>No trade entered: every sub OH&amp;P allowance is Unknown.</p>{% endif %}
+  <form method="post">{% csrf_token %}<input type="hidden" name="part" value="allowance">
+    <label>Trade <input name="trade" maxlength="80" required></label>
+    <label>Allowance (%) <input name="pct" inputmode="decimal" required></label>
+    <label>Reason <input name="reason" required></label>
+    <button type="submit">Ask for approval</button></form>
+  <h2>When a ROM is required</h2>
+  <p>In effect: <strong>{{ now.describe_required }}</strong> (non-self-performed packages).</p>
+  <form method="post">{% csrf_token %}<input type="hidden" name="part" value="required">
+    <label>ROM required for <select name="scope">{% for s in scopes %}<option>{{ s }}</option>{% endfor %}</select></label>
+    <label>Dollar value (only for "Above a dollar value") <input name="amount" inputmode="decimal"></label>
+    <label>Reason <input name="reason" required></label>
+    <button type="submit">Ask for approval</button></form>
+  <h2>Waiting for approval</h2>
+  {% if pending %}<ul>{% for part, row in pending %}
+    <li>{{ row }} – asked by person {{ row.requested_by }}: {{ row.reason }}
+      {% if row.requested_by == me %}<form method="post" action="{% url 'rom_action' part row.pk 'withdraw' %}">{% csrf_token %}<button type="submit">Withdraw</button></form>
+      {% else %}<form method="post" action="{% url 'rom_action' part row.pk 'approve' %}">{% csrf_token %}<button type="submit">Approve</button></form>
+      <form method="post" action="{% url 'rom_action' part row.pk 'decline' %}">{% csrf_token %}<label>Reason <input name="reason" required></label><button type="submit">Decline</button></form>{% endif %}</li>{% endfor %}
+  </ul>{% else %}<p>Nothing is waiting.</p>{% endif %}
+  <h2>History</h2>
+  {% for part, rows in history %}<ul>{% for row in rows %}<li>{{ row }}: asked {{ row.requested_at }} by person {{ row.requested_by }}
+    {% if row.decided_by %}; decided by person {{ row.decided_by }}{% endif %}{% if row.effective_from %}; in effect from {{ row.effective_from }}{% endif %}{% if row.superseded_at %}; superseded {{ row.superseded_at }}{% endif %}</li>{% endfor %}</ul>{% endfor %}
+</main>
+</body>
+</html>
