@@ -5,7 +5,7 @@ One file per section of `docs/design/SDD_v10.1.md`. Open only the files a block 
 | Section | Title | File | Size (KB) |
 |---|---|---|---|
 | 00_front | Title page and document control | 00_front.md | 1.3 |
-| 1 | 1. Purpose, scope and status | 1.md | 66.1 |
+| 1 | 1. Purpose, scope and status | 1.md | 66.7 |
 | 1A | 1A. Work types, company setup and example content (Generic Edition) | 1A.md | 7.9 |
 | 2 | 2. Source traceability | 2.md | 7.0 |
 | 2.1 | 2.1 Extensions register (R-15) | 2.1.md | 38.1 |
