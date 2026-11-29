@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Socioeconomic certifications – BidSuite</title></head>
+<body>
+<main>
+  <p><a href="{% url 'administration' %}">Administration</a></p>
+  <h1>Socioeconomic certifications</h1>
+  <p>Certifications the company holds (8(a), HUBZone, SDVOSB, WOSB, EDWOSB, a state or local
+    certification such as DBE, MBE or WBE, or other). Set-aside bids check these (gate G-17).
+    An expired certification fails. A blank value reads Unknown.</p>
+  {% if error %}<p role="alert">Not saved: {{ error }}</p>{% endif %}
+  <h2>In effect today ({{ today }})</h2>
+  <p>{{ summary }}</p>
+  <table>
+    <thead><tr><th scope="col">Certification</th><th scope="col">State</th><th scope="col">Certifying body</th>
+      <th scope="col">Number</th><th scope="col">Issued</th><th scope="col">Expires</th><th scope="col">Evidence</th>
+      <th scope="col">Since</th><th scope="col">ID</th></tr></thead>
+    <tbody>
+    {% for r, state, issued, expires in rows %}
+      <tr><td>{{ r.label }}</td><td><strong>{{ state }}</strong></td><td>{{ r.certifying_body|default:"Unknown" }}</td>
+        <td>{{ r.number|default:"Unknown" }}</td><td>{{ issued }}</td><td>{{ expires }}</td>
+        <td>{% if r.evidence %}{{ r.evidence.name }}<br><small>SHA-256 {{ r.evidence.sha256 }}</small>{% else %}No evidence file{% endif %}</td>
+        <td>{{ r.version.effective_from }}</td><td><small>{{ r.certification_id }}</small></td></tr>
+    {% empty %}
+      <tr><td colspan="9">No certification recorded (Unknown).</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <h2>Record a certification or a new version</h2>
+  <form method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    <label>Certification (leave blank to record a new one) <select name="certification_id">
+      <option value="">New certification</option>
+      {% for r, state, issued, expires in rows %}<option value="{{ r.certification_id }}"{% if entered.certification_id == r.certification_id|stringformat:"s" %} selected{% endif %}>{{ r.label }} {{ r.number|default:"" }}</option>{% endfor %}
+    </select></label>
+    <label>Effective from <input name="effective_from" type="date" required value="{% if entered.effective_from %}{{ entered.effective_from }}{% else %}{{ today|date:'Y-m-d' }}{% endif %}"></label>
+    <label>Type <select name="cert_type">
+      <option value="">Unknown (blank)</option>
+      {% for t in types %}<option value="{{ t }}"{% if entered.cert_type == t %} selected{% endif %}>{{ t }}</option>{% endfor %}
+    </select></label>
+    <label>Name (for "State or local", such as DBE, MBE or WBE, or for "Other") <input name="type_name" value="{{ entered.type_name }}"></label>
+    <label>Certifying body <input name="certifying_body" value="{{ entered.certifying_body }}"></label>
+    <label>Number <input name="number" value="{{ entered.number }}"></label>
+    <label>Issue date <input name="issued" type="date" value="{{ entered.issued }}"></label>
+    <label>Expiry date <input name="expires" type="date" value="{{ entered.expires }}"></label>
+    <label>Evidence file (optional) <input name="evidence" type="file"></label>
+    <label><input type="checkbox" name="attest" value="yes"> This file is not classified material (needed with a file)</label>
+    <p>Leave a value blank for Unknown. With no new file, the evidence of the version replaced is kept.</p>
+    <label>Reason <textarea name="reason" required>{{ entered.reason }}</textarea></label>
+    <button type="submit">Save certification</button>
+  </form>
+  <h2>Every version</h2>
+  <table>
+    <thead><tr><th scope="col">ID</th><th scope="col">From</th><th scope="col">Type</th><th scope="col">Name</th>
+      <th scope="col">Number</th><th scope="col">Issued</th><th scope="col">Expires</th><th scope="col">Evidence</th>
+      <th scope="col">Reason</th><th scope="col">Saved</th></tr></thead>
+    <tbody>
+    {% for v, issued, expires in versions %}
+      <tr><td><small>{{ v.certification_id }}</small></td><td>{{ v.effective_from }}</td><td>{{ v.cert_type }}</td>
+        <td>{{ v.type_name|default:"—" }}</td><td>{{ v.number|default:"Unknown" }}</td><td>{{ issued }}</td><td>{{ expires }}</td>
+        <td>{{ v.evidence_name|default:"None" }}</td><td>{{ v.reason }}</td><td>{{ v.changed_at }}</td></tr>
+    {% empty %}
+      <tr><td colspan="10">No certification saved yet.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</main>
+</body>
+</html>

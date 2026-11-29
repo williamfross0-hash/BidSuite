@@ -3,6 +3,7 @@
 from django.urls import URLPattern, path, re_path
 
 from app.core import (
+    certificationpages,
     companypages,
     defaultspages,
     librarypages,
@@ -110,5 +111,11 @@ urlpatterns: list[URLPattern] = [
         "administration/company/size-status/",
         sizestatuspages.size_status_page,
         name="size_status",
+    ),
+    # B15c5a: socioeconomic certifications (4D.3 group (2))
+    path(
+        "administration/company/certifications/",
+        certificationpages.certifications_page,
+        name="certifications",
     ),
 ]
