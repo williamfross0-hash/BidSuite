@@ -27,6 +27,7 @@ from app.estimating.bids import DbBidTeam, confirm_bid_type
 from app.estimating.contracts import BidStartRefused, BidType, BidTypeRefused
 from app.estimating.models import Bid
 from app.estimating.parties import start_parties
+from app.estimating.snapshots import snapshot_rows
 from app.estimating.wizard import (
     ADD_ROW,
     PARTIES,
@@ -175,6 +176,7 @@ def _bid_context(bid: Bid) -> dict[str, Any]:
         "categories": [c.category for c in bid.categories.order_by("category")],
         "primes": bid.primes.order_by("prime_name"),
         "jv": getattr(bid, "jv_detail", None),
+        "snapshots": snapshot_rows(bid),
     }
 
 

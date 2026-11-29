@@ -27,6 +27,7 @@ from app.estimating.contracts import (
     SubcontractingPlan,
 )
 from app.rules.categories import InformationCategory
+from app.rules.contracts import Marker
 from app.rules.fields import TrackedField
 from app.rules.status import BidStatus
 from app.rules.tracked import Tracked
@@ -242,10 +243,10 @@ class BidPrime(Stamped):
     bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="primes")
     prime_name = models.TextField()
     scope_offered = models.TextField()
-    prime_subcontract_form_doc_id = models.TextField(null=True, blank=True)  # noqa: DJ001 (7.4 DDL)
-    scope_letter_attachment_id = models.TextField(null=True, blank=True)  # noqa: DJ001 (7.4 DDL)
-    flowdown_review_attachment_id = models.TextField(null=True, blank=True)  # noqa: DJ001 (7.4 DDL)
-    submission_status = models.TextField(null=True, blank=True)  # noqa: DJ001 (7.4 DDL)
+    prime_subcontract_form_doc_id = models.TextField(blank=True, default="")  # noqa: DJ001 (7.4 DDL)
+    scope_letter_attachment_id = models.TextField(blank=True, default="")  # noqa: DJ001 (7.4 DDL)
+    flowdown_review_attachment_id = models.TextField(blank=True, default="")  # noqa: DJ001 (7.4 DDL)
+    submission_status = models.TextField(blank=True, default="")  # noqa: DJ001 (7.4 DDL)
 
     class Meta:
         db_table = "bid_prime"
@@ -277,11 +278,11 @@ class JvDetail(Stamped):
     )
     jv_legal_name = models.TextField()
     jv_registration = models.TextField(blank=True, default="")
-    agreement_doc_id = models.TextField(null=True, blank=True)  # noqa: DJ001 (7.4 DDL)
+    agreement_doc_id = models.TextField(blank=True, default="")  # noqa: DJ001 (7.4 DDL)
     managing_partner = models.TextField()
     signing_partner = models.TextField()
-    joint_bond_evidence_attachment_id = models.TextField(null=True, blank=True)  # noqa: DJ001 (7.4 DDL)
-    joint_insurance_evidence_attachment_id = models.TextField(null=True, blank=True)  # noqa: DJ001 (7.4 DDL)
+    joint_bond_evidence_attachment_id = models.TextField(blank=True, default="")  # noqa: DJ001 (7.4 DDL)
+    joint_insurance_evidence_attachment_id = models.TextField(blank=True, default="")  # noqa: DJ001 (7.4 DDL)
 
     class Meta:
         db_table = "jv_detail"
@@ -343,3 +344,148 @@ class JvPartner(Stamped):
     @property
     def audit_bid_ref(self) -> str:
         return str(self.jv_id)
+
+
+class VersionReason(StrEnum):
+    """7.4 bid_version.reason CHECK values."""
+
+    INITIAL = "Initial"
+    PHASE1 = "Phase1"
+    PHASE2 = "Phase2"
+    NEGOTIATED_REVISION = "NegotiatedRevision"
+    BAFO = "BAFO"
+    POST_CLOSING_CORRECTION = "PostClosingCorrection"
+    WITHDRAWAL = "Withdrawal"
+
+
+class BidVersion(Stamped):
+    """7.4 bid_version (block B17c2a): the Initial row (seq 1, HOLD) is made at bid start.
+
+    TODO(design): 7.4 price_approval_id "REFERENCES approval_record": no approval_record
+    table yet; the column and the two attachment columns are kept empty. bid_prime_id
+    ("one version chain per prime") stays null until per-prime versions are built.
+    """
+
+    version_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="versions")
+    seq = models.PositiveIntegerField()
+    parent_version = models.ForeignKey(
+        "self", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    reason = models.TextField(choices=_choices(VersionReason))
+    bid_prime = models.ForeignKey(
+        BidPrime, on_delete=models.PROTECT, null=True, blank=True, related_name="versions"
+    )
+    status = models.TextField(default=BidStatus.HOLD.value)  # 5.3 machine runs per version
+    price_approval_id = models.TextField(blank=True, default="")
+    submitted_snapshot_attachment_id = models.TextField(blank=True, default="")
+    receipt_attachment_id = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "bid_version"
+        constraints = [
+            models.UniqueConstraint(fields=["bid", "seq"], name="bid_version_seq_unique"),
+            models.CheckConstraint(
+                condition=Q(reason__in=[r.value for r in VersionReason]),
+                name="bid_version_reason_valid",
+            ),
+            models.CheckConstraint(
+                condition=Q(status__in=[s.value for s in BidStatus]),
+                name="bid_version_status_valid",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} version {self.seq} ({self.reason})"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+SCOPES = ("Company", "Bid", "BidVersion")
+ASKED_AT = ("Install", "CompanySettings", "BidStart", "Step")
+GATES = ("Blocks", "Warns", "None")
+PROVENANCE = (
+    "CompanyDefault",
+    "UserEntered",
+    "DocumentExtracted",
+    "AIProposedAccepted",
+    "CopiedFromBid",
+)
+
+
+class CaptureField(models.Model):
+    """4D.6 capture_field: which field, where captured, which step needs it (seeded)."""
+
+    field_key = models.TextField(primary_key=True)
+    label = models.TextField()
+    scope = models.TextField()
+    storage = models.TextField()  # table.column the value lives in
+    data_type = models.TextField()
+    required_rule = models.TextField(blank=True, default="")
+    default_rule = models.TextField(blank=True, default="")
+    validation_rule = models.TextField(blank=True, default="")
+    asked_at = models.TextField()
+    needed_by_step = models.IntegerField(null=True, blank=True)
+    gate = models.TextField(blank=True, default="")
+    owner_designation = models.TextField(blank=True, default="")
+    ai_extractable = models.BooleanField(default=False)
+    ai_task_id = models.TextField(blank=True, default="")
+    source_cite = models.TextField()
+
+    class Meta:
+        db_table = "capture_field"
+        constraints = [
+            models.CheckConstraint(condition=Q(scope__in=SCOPES), name="capture_field_scope"),
+            models.CheckConstraint(condition=Q(asked_at__in=ASKED_AT), name="capture_field_asked"),
+            models.CheckConstraint(
+                condition=Q(gate="") | Q(gate__in=GATES), name="capture_field_gate"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return self.field_key
+
+
+class BidCaptureValue(Stamped):
+    """4D.6 bid_capture_value, key (bid_id, version_id, field_key). Snapshot rows from
+    company settings carry provenance CompanyDefault; value_json keeps each value with
+    its marker, source and as-of, so Unknown stays Unknown (5.1, 4D.6 versioning rule).
+
+    TODO(design): 4D.6 approval_id "REFERENCES approval_record" and entered_by integer:
+    no approval_record table; approval_id kept empty, entered_by/at = created_by/at.
+    """
+
+    pk = models.CompositePrimaryKey("bid", "version", "field")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="capture_values")
+    version = models.ForeignKey(BidVersion, on_delete=models.PROTECT, related_name="capture_values")
+    field = models.ForeignKey(
+        CaptureField, on_delete=models.PROTECT, db_column="field_key", related_name="+"
+    )
+    value_json = models.JSONField()
+    marker = models.TextField(blank=True, default="")
+    provenance = models.TextField()
+    source_ref = models.TextField(blank=True, default="")
+    as_of = models.DateField(null=True, blank=True)
+    override_reason = models.TextField(blank=True, default="")
+    approval_id = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "bid_capture_value"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(provenance__in=PROVENANCE), name="bid_capture_value_provenance"
+            ),
+            models.CheckConstraint(
+                condition=Q(marker__in=[m.value for m in Marker]),
+                name="bid_capture_value_marker",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} version {self.version_id} {self.field_id}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
