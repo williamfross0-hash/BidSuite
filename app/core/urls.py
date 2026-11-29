@@ -14,6 +14,7 @@ from app.core import (
     roledefaultpages,
     sizestatuspages,
     thresholdpages,
+    timingpages,
 )
 
 BID = r"(?P<bid_ref>[A-Za-z0-9][A-Za-z0-9._-]{0,63})"  # matches app.core.files.BID_REF
@@ -121,4 +122,6 @@ urlpatterns: list[URLPattern] = [
     ),
     # B15c5b: CMMC detail per business unit (4D.3 group (3), 4D.4 E)
     path("administration/company/cmmc/", cmmcpages.cmmc_page, name="cmmc"),
+    # B15c6a: SAM.gov re-check window and late-change window (4D.3 group (4), 7.3)
+    path("administration/company/timing/", timingpages.timing_page, name="timing"),
 ]

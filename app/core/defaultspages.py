@@ -13,9 +13,9 @@ from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods
 
-from app.core import costcodes, defaults, licences, markupbonding
+from app.core import costcodes, defaults, licences, markupbonding, timing
 from app.core.access import is_administrator
-from app.core.models import DefaultChangeRequest, DefaultKind
+from app.core.models import DefaultChangeRequest, DefaultKind, TimingKey
 
 View = Callable[..., HttpResponse]
 
@@ -43,6 +43,10 @@ def defaults_page(request: HttpRequest) -> HttpResponse:
         "cost_code_assumed": cost_codes.assumed,
         "bonding": markupbonding.bonding_in_effect(),  # B15c3b plan Q10
         "licences": licences.licence_state(),  # B15c4a plan Q8
+        "thresholds_state": timing.thresholds_state(),  # B15c6a plan Q7
+        "rates_state": timing.rates_state(),
+        "sam_recheck": timing.setting(TimingKey.SAM_RECHECK),  # B15c6a plan Q1
+        "late_change": timing.setting(TimingKey.LATE_CHANGE),
         "waiting": len(defaults.pending_requests()),
     }
     return render(request, "core/defaults.html", context)
