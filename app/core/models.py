@@ -2000,3 +2000,102 @@ class InstallSetting(models.Model):
 
     def delete(self, *args: Any, **kwargs: Any) -> NoReturn:
         raise CompanySettingChangeRefused("install setting versions are never deleted")
+
+
+# --- Items (design 6.2, B16) -----------------------------------------------------
+
+
+class ItemChangeRefused(Exception):
+    """B16 (6.2): Item IDs are permanent and items are never deleted."""
+
+
+class ItemOrigin(models.TextChoices):
+    TAKEOFF = "TAKEOFF"
+    EST = "EST"
+    PUR = "PUR"
+    SVC = "SVC"
+
+
+class ItemStatus(models.TextChoices):
+    ACTIVE = "Active"
+    SUPERSEDED = "Superseded"
+
+
+class Item(models.Model):
+    """One item of a bid (6.2): key (bid_id, item_id), unique within the bid and permanent.
+
+    The database refuses a changed Item ID or bid (trigger item_id_immutable), any delete
+    (trigger item_no_delete) and a parent from another bid (composite FOREIGN KEY), all
+    added by migration 0021. Every reference to an item is a ForeignObject on
+    (bid, item_id) with the composite FOREIGN KEY added by app.core.items.item_reference().
+    A composite-key model cannot be registered in the Django admin (6.2).
+    TODO(design): 6.2 "bid_id uuid NOT NULL REFERENCES bid(bid_id)" and
+    "bid = models.ForeignKey("estimating.Bid", ...)": the Bid model is B17's; until then
+    bid_id is a uuid column with no foreign key, and B17 swaps it to the 6.2 ForeignKey.
+    """
+
+    pk = models.CompositePrimaryKey("bid_id", "item_id")
+    bid_id = models.UUIDField()
+    item_id = models.TextField()  # immutable; unique within the bid
+    origin = models.TextField(choices=ItemOrigin.choices)
+    parent_item_id = models.TextField(null=True, blank=True)  # noqa: DJ001 (6.2: same bid as the child)
+    parent = models.ForeignObject(
+        "self",
+        on_delete=models.PROTECT,
+        null=True,
+        related_name="children",
+        from_fields=("bid_id", "parent_item_id"),
+        to_fields=("bid_id", "item_id"),
+    )
+    work_package = models.TextField(null=True, blank=True)  # noqa: DJ001 (6.2 DDL)
+    cost_code = models.TextField(null=True, blank=True)  # noqa: DJ001 (6.2 DDL)
+    description = models.TextField()
+    status = models.TextField(choices=ItemStatus.choices, default=ItemStatus.ACTIVE)
+    current_rev = models.TextField()
+    created_at = models.DateTimeField(default=timezone.now)
+    created_by = models.ForeignKey(
+        "core.User", on_delete=models.PROTECT, related_name="items_created"
+    )
+
+    class Meta:
+        db_table = "item"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(origin__in=ItemOrigin.values), name="item_origin_valid"
+            ),
+            models.CheckConstraint(
+                condition=Q(status__in=ItemStatus.values), name="item_status_valid"
+            ),
+        ]
+
+    _loaded_key: tuple[str, str] | None = None
+
+    def __str__(self) -> str:
+        return f"item {self.bid_id} {self.item_id}"
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        # Django saves a composite-key row by its current key: a changed key would INSERT
+        # a second item instead of renumbering, so refuse it here as the trigger does.
+        if self._loaded_key is not None and self._loaded_key != self._key():
+            raise ItemChangeRefused("Item IDs are permanent")
+        super().save(*args, **kwargs)
+        self._loaded_key = self._key()
+
+    def delete(self, *args: Any, **kwargs: Any) -> NoReturn:
+        raise ItemChangeRefused("Items are never deleted; set status = Superseded")
+
+    @classmethod
+    def from_db(
+        cls, db: str | None, field_names: Any, values: Any, *, fetch_mode: Any = None
+    ) -> Item:
+        row = super().from_db(db, field_names, values, fetch_mode=fetch_mode)
+        row._loaded_key = row._key()
+        return row
+
+    @property
+    def audit_bid_ref(self) -> str:
+        """B12a: fills the change log's bid_id."""
+        return str(self.bid_id)
+
+    def _key(self) -> tuple[str, str]:
+        return (str(self.bid_id), str(self.item_id))

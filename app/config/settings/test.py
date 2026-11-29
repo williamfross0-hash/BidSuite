@@ -1,8 +1,18 @@
 """Test settings: in-memory SQLite, fast password hashing, no secrets needed."""
 
+import sys
+from pathlib import Path
+
 from app.config.signin import SecurityProfile, SignInMode, SignInPolicy
 
 from .base import *  # noqa: F403
+from .base import INSTALLED_APPS
+
+# B16: the SAMPLE app that refers to items (tests/b16app), in test settings only.
+_TESTS = str(Path(__file__).resolve().parents[3] / "tests")
+if _TESTS not in sys.path:
+    sys.path.insert(0, _TESTS)
+INSTALLED_APPS = [*INSTALLED_APPS, "b16app"]
 
 DEBUG = False
 ALLOWED_HOSTS = ["testserver"]
