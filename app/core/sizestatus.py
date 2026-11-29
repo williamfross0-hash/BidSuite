@@ -87,9 +87,10 @@ class Evidence:
     name: str
     sha256: str
     size: int
+    folder: str = SIZE_DIR  # B15c5a: certifications keep theirs under their own folder
 
     def path(self) -> Path:
-        return files_root() / SIZE_DIR / self.sha256
+        return files_root() / self.folder / self.sha256
 
 
 @dataclass(frozen=True)
@@ -196,7 +197,13 @@ def _choice[C: (SizeStatus, Applies)](kind: type[C], text: str, blank: C, what: 
         raise SettingRefused(f"{what}: choose one of {allowed}") from None
 
 
-def _store_evidence(name: str, data: bytes, attested_unclassified: bool) -> Evidence:
+def _store_evidence(
+    name: str,
+    data: bytes,
+    attested_unclassified: bool,
+    folder: str = SIZE_DIR,
+    default_name: str = "sam-representation",
+) -> Evidence:
     try:
         require_not_classified(attested_unclassified)
     except ClassifiedImportRefused:
@@ -210,8 +217,8 @@ def _store_evidence(name: str, data: bytes, attested_unclassified: bool) -> Evid
     if not result.clean:
         raise SettingRefused(f"the file failed the malware scan ({result.signature})")
     sha256 = hashlib.sha256(data).hexdigest()
-    _store(files_root() / SIZE_DIR, iter([data]), sha256)
-    return Evidence(name.strip()[:255] or "sam-representation", sha256, len(data))
+    _store(files_root() / folder, iter([data]), sha256)
+    return Evidence(name.strip()[:255] or default_name, sha256, len(data), folder)
 
 
 def save_size_status(

@@ -1476,3 +1476,119 @@ class SizeStatusVersion(models.Model):
 
     def delete(self, *args: Any, **kwargs: Any) -> NoReturn:
         raise CompanySettingChangeRefused("size status versions are never deleted")
+
+
+class CertificationType(models.TextChoices):
+    """4D.3 group (2) certification types (B15c5a plan Q3); blank = Unknown.
+
+    "State or local" covers 4D.3 "a state or local certification such as DBE, MBE or WBE";
+    its name (DBE, MBE, WBE, ...) is the version's type_name, as is the name of "Other".
+    """
+
+    EIGHT_A = "8(a)"
+    HUBZONE = "HUBZone"
+    SDVOSB = "SDVOSB"
+    WOSB = "WOSB"
+    EDWOSB = "EDWOSB"
+    STATE_OR_LOCAL = "State or local"
+    OTHER = "Other"
+    UNKNOWN = "Unknown"
+
+
+class CompanyCertification(models.Model):
+    """One socioeconomic certification record (4D.3 group (2); B15c5a plan Q1-Q2).
+
+    4D.6 has no certification table; this is the smallest company table, on the B15c4a
+    licence pattern. Company-wide (plan Q2). The record holds only its permanent id; what it
+    says lives in CertificationVersion rows. Never changed or deleted.
+    """
+
+    certification_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    created_by = models.CharField(max_length=20)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=~Q(created_by=""), name="core_companycertification_filled"
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"certification {self.certification_id}"
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if not self._state.adding:
+            raise CompanySettingChangeRefused("a certification record is never changed")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args: Any, **kwargs: Any) -> NoReturn:
+        raise CompanySettingChangeRefused("certification records are never deleted")
+
+
+class CertificationVersion(models.Model):
+    """One version of a certification (4D.3 "type, certifying body, number, issue and expiry
+    dates and an evidence file; an expired certification fails").
+
+    Text left blank reads Unknown; issued and expires are TrackedDates (blank = Unknown). The
+    evidence file is optional (plan Q7). The latest effective_from on or before a day is in
+    effect. Never edited or deleted.
+    """
+
+    version_id = models.BigAutoField(primary_key=True)
+    certification = models.ForeignKey(
+        CompanyCertification, on_delete=models.PROTECT, related_name="versions"
+    )
+    cert_type = models.CharField(max_length=16, choices=CertificationType.choices)
+    type_name = models.CharField(max_length=200, blank=True)
+    certifying_body = models.CharField(max_length=300, blank=True)
+    number = models.CharField(max_length=100, blank=True)
+    issued = TrackedDateField()
+    expires = TrackedDateField()
+    evidence_name = models.CharField(max_length=255, blank=True)
+    evidence_sha256 = models.CharField(max_length=64, blank=True)
+    evidence_size = models.PositiveBigIntegerField(null=True, blank=True)
+    effective_from = models.DateField()
+    reason = models.TextField()
+    changed_by = models.CharField(max_length=20)
+    changed_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=~Q(reason="") & ~Q(changed_by=""), name="core_certversion_filled"
+            ),
+            models.CheckConstraint(
+                condition=Q(cert_type__in=CertificationType.values), name="core_certversion_type"
+            ),
+            models.CheckConstraint(
+                condition=~Q(
+                    cert_type=CertificationType.UNKNOWN,
+                    type_name="",
+                    certifying_body="",
+                    number="",
+                    issued_m="Unknown",
+                    expires_m="Unknown",
+                    evidence_sha256="",
+                ),
+                name="core_certversion_something",
+            ),
+            models.CheckConstraint(
+                condition=Q(evidence_name="", evidence_sha256="", evidence_size__isnull=True)
+                | (~Q(evidence_name="") & ~Q(evidence_sha256="") & Q(evidence_size__isnull=False)),
+                name="core_certversion_evidence",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return (
+            f"certification {self.certification_id} from {self.effective_from} #{self.version_id}"
+        )
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if not self._state.adding:
+            raise CompanySettingChangeRefused("a certification version is never changed")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args: Any, **kwargs: Any) -> NoReturn:
+        raise CompanySettingChangeRefused("certification versions are never deleted")
