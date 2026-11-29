@@ -129,7 +129,7 @@ def test_compose_refuses_to_start_without_hostname_and_secrets() -> None:
     assert "BIDSUITE_" in result.stderr
 
 
-_PROXY_KEYS = ("HTTPS_PROXY", "https_proxy", "BIDSUITE_EXTRA_CA")
+_PROXY_KEYS = ("HTTPS_PROXY", "https_proxy", "NO_PROXY", "no_proxy", "BIDSUITE_EXTRA_CA")
 
 
 def _test_config(tmp_path: Path, **extra: str) -> dict[str, Any]:
@@ -166,7 +166,13 @@ def test_b02c_plain_runner_builds_without_extra_entitlements(tmp_path: Path) -> 
 def test_b02c_proxied_network_keeps_the_build_options(tmp_path: Path) -> None:
     ca = tmp_path / "sample-ca.crt"
     ca.write_text("SAMPLE\n", encoding="utf-8")
-    config = _test_config(tmp_path, HTTPS_PROXY="http://127.0.0.1:3128", BIDSUITE_EXTRA_CA=str(ca))
+    # Compose lists a build arg only when its variable is set, so set both (SAMPLE values).
+    config = _test_config(
+        tmp_path,
+        HTTPS_PROXY="http://127.0.0.1:3128",
+        NO_PROXY="localhost",
+        BIDSUITE_EXTRA_CA=str(ca),
+    )
     build = config["services"]["web"]["build"]
     assert build["network"] == "host"
     assert set(build["args"]) >= {"HTTPS_PROXY", "NO_PROXY"}
