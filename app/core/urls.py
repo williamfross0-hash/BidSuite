@@ -4,6 +4,7 @@ from django.urls import URLPattern, path, re_path
 
 from app.core import (
     certificationpages,
+    cmmcpages,
     companypages,
     defaultspages,
     librarypages,
@@ -118,4 +119,6 @@ urlpatterns: list[URLPattern] = [
         certificationpages.certifications_page,
         name="certifications",
     ),
+    # B15c5b: CMMC detail per business unit (4D.3 group (3), 4D.4 E)
+    path("administration/company/cmmc/", cmmcpages.cmmc_page, name="cmmc"),
 ]

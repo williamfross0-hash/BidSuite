@@ -1592,3 +1592,107 @@ class CertificationVersion(models.Model):
 
     def delete(self, *args: Any, **kwargs: Any) -> NoReturn:
         raise CompanySettingChangeRefused("certification versions are never deleted")
+
+
+class CmmcStatusKind(models.TextChoices):
+    """4D.4 E CMMC status type for a business unit (B15c5b plan Q2); blank = Unknown."""
+
+    CONDITIONAL = "Conditional"
+    FINAL = "Final"
+    UNKNOWN = "Unknown"
+
+
+class CmmcLevel(models.TextChoices):
+    """4D.4 E level and assessor type, spelled as cmmc_required lists them (plan Q2)."""
+
+    LEVEL_1_SELF = "Level 1 (Self)"
+    LEVEL_2_SELF = "Level 2 (Self)"
+    LEVEL_2_C3PAO = "Level 2 (C3PAO)"
+    LEVEL_3_DIBCAC = "Level 3 (DIBCAC)"
+    UNKNOWN = "Unknown"
+
+
+class CmmcVersion(models.Model):
+    """One version of a business unit's CMMC detail (4D.3 group (3), 4D.4 E; B15c5b).
+
+    4D.6 has no CMMC table; this is the smallest company table (plan Q1): one row set per
+    business unit, a new version per save, the latest effective_from on or before a day in
+    effect. Identifiers are text, one per line (plan Q3). The four dates are TrackedDates,
+    blank = Unknown; on a Final status the open-items close date is Not applicable (plan Q4).
+    The affirmation interval is a 4D.6 regulatory_check held inline, text with its citation,
+    applies = Not verified until a person records Yes or No (plan Q5). Never edited or deleted.
+    """
+
+    version_id = models.BigAutoField(primary_key=True)
+    unit = models.ForeignKey(BusinessUnit, on_delete=models.PROTECT, related_name="cmmc_versions")
+    status_kind = models.CharField(max_length=12, choices=CmmcStatusKind.choices)
+    level = models.CharField(max_length=20, choices=CmmcLevel.choices)
+    identifiers = models.TextField(blank=True)  # CMMC unique identifiers, one per line
+    status_date = TrackedDateField()
+    expires = TrackedDateField()
+    last_affirmed = TrackedDateField()
+    close_by = TrackedDateField()  # conditional status: date its open items must be closed
+    interval = models.TextField(blank=True)  # regulatory_check.verified_value
+    interval_citation = models.TextField(blank=True)
+    official_source = models.TextField(blank=True)
+    section = models.TextField(blank=True)
+    url = models.TextField(blank=True)
+    applies = models.CharField(max_length=12, choices=Applies.choices, default=Applies.NOT_VERIFIED)
+    rationale = models.TextField(blank=True)
+    checked_by = models.CharField(max_length=20, blank=True)
+    checked_date = models.DateField(null=True, blank=True)
+    effective_from = models.DateField()
+    reason = models.TextField()
+    changed_by = models.CharField(max_length=20)
+    changed_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=~Q(reason="") & ~Q(changed_by=""), name="core_cmmc_filled"
+            ),
+            models.CheckConstraint(
+                condition=Q(status_kind__in=CmmcStatusKind.values), name="core_cmmc_kind"
+            ),
+            models.CheckConstraint(condition=Q(level__in=CmmcLevel.values), name="core_cmmc_level"),
+            models.CheckConstraint(
+                condition=Q(applies__in=Applies.values), name="core_cmmc_applies"
+            ),
+            models.CheckConstraint(
+                condition=Q(interval="") | ~Q(interval_citation=""), name="core_cmmc_citation"
+            ),
+            models.CheckConstraint(
+                condition=Q(applies=Applies.NOT_VERIFIED)
+                | (~Q(interval="") & ~Q(checked_by="") & Q(checked_date__isnull=False)),
+                name="core_cmmc_checked",
+            ),
+            models.CheckConstraint(
+                condition=(Q(status_kind=CmmcStatusKind.FINAL) & Q(close_by_m="Not applicable"))
+                | (~Q(status_kind=CmmcStatusKind.FINAL) & ~Q(close_by_m="Not applicable")),
+                name="core_cmmc_close_by",
+            ),
+            models.CheckConstraint(
+                condition=~Q(
+                    status_kind=CmmcStatusKind.UNKNOWN,
+                    level=CmmcLevel.UNKNOWN,
+                    identifiers="",
+                    status_date_m="Unknown",
+                    expires_m="Unknown",
+                    last_affirmed_m="Unknown",
+                    close_by_m="Unknown",
+                    interval="",
+                ),
+                name="core_cmmc_something",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"CMMC {self.unit_id} from {self.effective_from} #{self.version_id}"
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if not self._state.adding:
+            raise CompanySettingChangeRefused("a CMMC version is never changed")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args: Any, **kwargs: Any) -> NoReturn:
+        raise CompanySettingChangeRefused("CMMC versions are never deleted")
