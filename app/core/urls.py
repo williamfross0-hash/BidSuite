@@ -14,6 +14,7 @@ from app.core import (
     roledefaultpages,
     rompages,
     sizestatuspages,
+    systempages,
     thresholdpages,
     timingpages,
 )
@@ -22,6 +23,8 @@ BID = r"(?P<bid_ref>[A-Za-z0-9][A-Za-z0-9._-]{0,63})"  # matches app.core.files.
 
 urlpatterns: list[URLPattern] = [
     path("library/", librarypages.browse, name="library"),
+    path("administration/system/", systempages.system_page, name="system"),
+    path("administration/backups/", systempages.backups_page, name="backups"),
     path("administration/library/publish/", librarypages.publish, name="library_publish"),
     re_path(rf"^bids/{BID}/library/$", librarypages.bid_library, name="bid_library"),
     re_path(

@@ -7,7 +7,7 @@ Secrets are never written here. read_secret() takes them from a file named by
 import os
 from pathlib import Path
 
-from app.config.logforward import audit_logging
+from app.config.logforward import ForwardTarget, audit_logging
 from app.config.signin import SsoSettings
 
 REPO_DIR = Path(__file__).resolve().parents[3]
@@ -124,6 +124,7 @@ SESSION_COOKIE_HTTPONLY = True
 SESSION_SAVE_EVERY_REQUEST = True
 # B12a writes one JSON line per audit, change and download row on bidsuite.audit; B12b sends
 # them to stdout (and, in prod, to BIDSUITE_LOG_FORWARD's syslog collector).
+BIDSUITE_LOG_FORWARD_TARGET: ForwardTarget | None = None  # shown on the System page (B15d1)
 LOGGING = audit_logging(None)
 
 # Files (B13a, design 4C, 4.4). Files live outside the containers; the scan container's

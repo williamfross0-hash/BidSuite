@@ -23,6 +23,8 @@
     · <a href="{% url 'cmmc' %}">CMMC detail by business unit</a>
     · <a href="{% url 'timing' %}">Timing settings</a>
     · <a href="{% url 'rom_settings' %}">ROM settings</a></nav>
+  <nav><a href="{% url 'system' %}">System and versions</a>
+    · <a href="{% url 'backups' %}">Backups</a></nav>
   <section>
     <h2>Instance mode: {{ mode.mode }}</h2>
     {% if missing %}

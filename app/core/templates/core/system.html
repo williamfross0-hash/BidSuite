@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>System and versions – Administration – BidSuite</title></head>
+<body>
+<main>
+  <h1>System and versions</h1>
+  <p>Each component's running version, newest available version, support end date and
+    whether an update is waiting (4.3). A value the app cannot confirm reads Unknown. The
+    signed release manifest, the installed release and the image digests are on the host:
+    run <code>{{ versions_cmd }}</code> there. Updates run on the host with
+    <code>sudo bidsuite update</code>.</p>
+  <table>
+    <thead><tr><th scope="col">Component</th><th scope="col">Running</th>
+      <th scope="col">Newest available</th><th scope="col">Support ends</th>
+      <th scope="col">Update waiting</th><th scope="col">Source</th></tr></thead>
+    <tbody>
+    {% for c in components %}<tr><th scope="row">{{ c.component }}</th><td>{{ c.running }}</td>
+      <td>{{ c.newest }}</td><td>{{ c.support_end }}</td><td>{{ c.update_waiting }}</td>
+      <td><small>{{ c.how }}</small></td></tr>{% endfor %}
+    </tbody>
+  </table>
+  <section>
+    <h2>Install answers kept on the host (read-only)</h2>
+    <p>{{ host_note }}</p>
+    <table>
+      <thead><tr><th scope="col">Answer</th><th scope="col">Value in use</th></tr></thead>
+      <tbody>
+      {% for h in host %}<tr><th scope="row">{{ h.answer }}</th><td>{{ h.value }}</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </section>
+  <p><a href="{% url 'backups' %}">Backups</a> · <a href="{% url 'administration' %}">Administration</a></p>
+</main>
+</body>
+</html>

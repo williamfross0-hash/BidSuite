@@ -49,5 +49,6 @@ SESSION_COOKIE_AGE = BIDSUITE_SIGNIN.session_end_minutes * 60
 BIDSUITE_SSO = load_sso(os.environ, BIDSUITE_SIGNIN.mode)
 SOCIALACCOUNT_PROVIDERS = provider_settings(BIDSUITE_SSO)
 # Audit JSON lines to stdout, plus syslog when BIDSUITE_LOG_FORWARD is set (B12b, 11.1).
-LOGGING = audit_logging(load_forward(os.environ))
+BIDSUITE_LOG_FORWARD_TARGET = load_forward(os.environ)
+LOGGING = audit_logging(BIDSUITE_LOG_FORWARD_TARGET)
 # TODO(design): HSTS (11.1 "Transport and browser") is not set here; the proxy block decides.
