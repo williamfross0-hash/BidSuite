@@ -16,7 +16,7 @@ from django.conf import settings
 from django.db import connection
 
 from app.config.signin import SignInPolicy, SsoSettings
-from app.core import defaults
+from app.core import defaults, installsettings
 from app.core.scan import ScanUnavailable, scan_address
 
 UNKNOWN = "Unknown"
@@ -155,9 +155,19 @@ class BackupFacts:
     targets: str  # Appendix B PD-01 value in force
     targets_kind: str
     targets_from: str
+    schedule: str  # B15d2 install setting
+    second_location: str  # B15d2 install setting, in words
 
 
 def backup_facts() -> BackupFacts:
-    """PD-01 as the Defaults page holds it now (Setting, 11.6)."""
+    """PD-01 as the Defaults page holds it now (Setting, 11.6), and the stored schedule and
+    second location (B15d2 install settings)."""
     row = defaults.current("PD-01")
-    return BackupFacts(row.value, defaults.lookup("PD-01").kind, str(row.effective_from))
+    stored = installsettings.backup_settings()
+    return BackupFacts(
+        row.value,
+        defaults.lookup("PD-01").kind,
+        str(row.effective_from),
+        stored.schedule,
+        stored.describe_location(),
+    )

@@ -14,11 +14,14 @@
     <h2>What a backup holds and where it goes</h2>
     <p>A backup is the database dump plus the files under <code>/srv/bidsuite/files</code>,
       encrypted before it leaves the host, written to <code>/srv/bidsuite/backups</code> on the
-      host (4.4, 11.1). The second backup location (optional, 4.4): Unknown.</p>
+      host (4.4, 11.1). The second backup location (optional, 4.4):
+      <strong>{{ facts.second_location }}</strong>. Schedule: <strong>{{ facts.schedule }}</strong>
+      (changed on <a href="{% url 'install_settings' %}">Install settings</a>).</p>
     <p>Backups made: Unknown here. The web container cannot see
       <code>/srv/bidsuite/backups</code>; run <code>sudo bidsuite status</code> on the host for
       the newest backup and free space.</p>
-    <p>Scheduled backups: not running. The worker needs PostgreSQL client tools in the app
+    <p>Scheduled backups: not running yet; the stored schedule and second location are not
+      used until then. The worker needs PostgreSQL client tools in the app
       image and the background-jobs block before it can run them (4.4).</p>
   </section>
   <section>

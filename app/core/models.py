@@ -1928,3 +1928,75 @@ class RomRequirement(RomChange):
 
     def __str__(self) -> str:
         return f"ROM required {self.scope} #{self.change_id} ({self.status})"
+
+
+# --- B15d2: install settings stored in the app (4B, 4.4, 7.9c) ---
+
+
+class InstallSettingKey(models.TextChoices):
+    """The 4B install answers kept in the app (B15d2 plan). Host answers stay in /etc/bidsuite."""
+
+    ERP_FORMAT = "ERP export format", "ERP export format"
+    SMTP_SERVER = "SMTP server", "SMTP server"  # blank = No email (4B default, plan Q2)
+    SMTP_PORT = "SMTP port", "SMTP port"
+    OUTBOUND_ADDRESS = "Outbound address", "Outbound address"  # 7.9c Administration -> Email
+    BACKUP_SCHEDULE = "Backup schedule", "Backup schedule"
+    BACKUP_LOCATION = "Second backup location", "Second backup location"  # 4.4; blank = none
+
+
+class ErpFormat(models.TextChoices):
+    """4B "ERP export format: generic accounting export (the company's accounting-system import
+    template, uploaded), or generic CSV" (design revision 30)."""
+
+    GENERIC_CSV = "Generic CSV", "Generic CSV"
+    ACCOUNTING = "Generic accounting export", "Generic accounting export"
+
+
+class BackupSchedule(models.TextChoices):
+    """4B names one schedule, "nightly" (TODO(design): time of day, other frequencies)."""
+
+    NIGHTLY = "Nightly", "Nightly"
+
+
+class InstallSetting(models.Model):
+    """One version of one 4B install answer stored in the app (B15d2 plan Q1-Q6).
+
+    value is text; "" = not set (No email, no second location). changed_by "" = the 0020 seed.
+    The latest version on or before a day is in effect. Never edited or deleted.
+    """
+
+    setting_id = models.BigAutoField(primary_key=True)
+    key = models.CharField(max_length=40, choices=InstallSettingKey.choices)
+    value = models.CharField(max_length=255, blank=True)
+    effective_from = models.DateField()
+    reason = models.TextField()
+    changed_by = models.CharField(max_length=20, blank=True)
+    changed_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(key__in=InstallSettingKey.values), name="core_install_key"
+            ),
+            models.CheckConstraint(condition=~Q(reason=""), name="core_install_reason"),
+            models.CheckConstraint(
+                condition=~Q(key=InstallSettingKey.ERP_FORMAT) | Q(value__in=ErpFormat.values),
+                name="core_install_erp",
+            ),
+            models.CheckConstraint(
+                condition=~Q(key=InstallSettingKey.BACKUP_SCHEDULE)
+                | Q(value__in=BackupSchedule.values),
+                name="core_install_schedule",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.key} from {self.effective_from} #{self.setting_id}"
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if not self._state.adding:
+            raise CompanySettingChangeRefused("an install setting version is never changed")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args: Any, **kwargs: Any) -> NoReturn:
+        raise CompanySettingChangeRefused("install setting versions are never deleted")
