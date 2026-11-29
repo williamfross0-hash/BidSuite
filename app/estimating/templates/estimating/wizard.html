@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>{{ title }} – Start a bid – BidSuite</title></head>
+<body>
+<main>
+  <h1>Start a construction bid</h1>
+  <nav aria-label="Wizard steps"><ol>
+    {% for key, name in screens %}<li>{% if key == screen %}<strong aria-current="step">{{ name }}</strong>{% else %}<a href="{% url 'bid_start_screen' key %}">{{ name }}</a>{% endif %}</li>{% endfor %}
+  </ol></nav>
+  <h2>{{ title }}</h2>
+  {% if error %}<p role="alert">Not started: {{ error }}</p>{% endif %}
+  {% if screen == "categories" %}<p>AI stays blocked on this bid until its data-approval record exists.</p>{% endif %}
+  {% if screen == "team" %}
+    <p>Bid type from your routing answers: <strong>{% if derived %}{{ derived.label }}{% else %}Unknown{% endif %}</strong>
+      <small>proposed; the Contracts Lead confirms it</small></p>
+    <p>Contracts Lead (confirms the bid type): {% if contracts_lead %}{{ contracts_lead }}{% else %}<strong>Unknown</strong> <small>no role default</small>{% endif %}</p>
+  {% endif %}
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    {% for field in form %}
+      <p>{{ field.label_tag }} {{ field }}
+        {% if field.help_text %}<br><small>{{ field.help_text }}</small>{% endif %}
+        {% for key, text in help.items %}{% if key == field.name %}<br><small>What to record: {{ text }}</small>{% endif %}{% endfor %}
+        {% for e in field.errors %}<br><span role="alert">{{ e }}</span>{% endfor %}</p>
+    {% endfor %}
+    <p><button type="submit">{% if screen == "team" %}Start bid{% else %}Next{% endif %}</button></p>
+  </form>
+</main>
+</body>
+</html>
