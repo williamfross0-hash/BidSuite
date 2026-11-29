@@ -27,7 +27,9 @@ from app.estimating.contracts import (
     SubcontractingPlan,
 )
 from app.rules.categories import InformationCategory
+from app.rules.fields import TrackedField
 from app.rules.status import BidStatus
+from app.rules.tracked import Tracked
 
 LIVE_BID = "LiveBid"  # 7.4 bid.mode CHECK (mode IN ('LiveBid'))
 
@@ -225,3 +227,119 @@ class BidCategory(Stamped):
     @property
     def audit_bid_ref(self) -> str:
         return str(self.bid_id)
+
+
+class BidPrime(Stamped):
+    """7.4 bid_prime: for a subcontract bid, each prime and the scope offered to it (4B).
+
+    TODO(design): 7.4 "FOREIGN KEY (bid_id, prime_subcontract_form_doc_id) REFERENCES
+    document(bid_id, doc_id)": the T2 document table (7.4c) is not built; the column is
+    kept without its composite key. The attachment columns and submission_status (no
+    values listed in 7.4) are not asked at bid start and stay empty.
+    """
+
+    bid_prime_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="primes")
+    prime_name = models.TextField()
+    scope_offered = models.TextField()
+    prime_subcontract_form_doc_id = models.TextField(null=True, blank=True)  # noqa: DJ001 (7.4 DDL)
+    scope_letter_attachment_id = models.TextField(null=True, blank=True)  # noqa: DJ001 (7.4 DDL)
+    flowdown_review_attachment_id = models.TextField(null=True, blank=True)  # noqa: DJ001 (7.4 DDL)
+    submission_status = models.TextField(null=True, blank=True)  # noqa: DJ001 (7.4 DDL)
+
+    class Meta:
+        db_table = "bid_prime"
+        constraints = [
+            models.CheckConstraint(
+                condition=~Q(prime_name="") & ~Q(scope_offered=""), name="bid_prime_filled"
+            ),
+            models.UniqueConstraint(fields=["bid", "prime_name"], name="bid_prime_unique"),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} prime {self.prime_name}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class JvDetail(Stamped):
+    """7.4 jv_detail: for a JV bid, the JV legal name and registration and the managing
+    and signing partner (4B). Blank text = Unknown.
+
+    TODO(design): 7.4 agreement_doc_id "REFERENCES document(bid_id, doc_id)": no T2
+    document table yet; agreement and joint bond/insurance evidence columns stay empty.
+    """
+
+    bid = models.OneToOneField(
+        Bid, on_delete=models.PROTECT, primary_key=True, related_name="jv_detail"
+    )
+    jv_legal_name = models.TextField()
+    jv_registration = models.TextField(blank=True, default="")
+    agreement_doc_id = models.TextField(null=True, blank=True)  # noqa: DJ001 (7.4 DDL)
+    managing_partner = models.TextField()
+    signing_partner = models.TextField()
+    joint_bond_evidence_attachment_id = models.TextField(null=True, blank=True)  # noqa: DJ001 (7.4 DDL)
+    joint_insurance_evidence_attachment_id = models.TextField(null=True, blank=True)  # noqa: DJ001 (7.4 DDL)
+
+    class Meta:
+        db_table = "jv_detail"
+        constraints = [
+            models.CheckConstraint(
+                condition=~Q(jv_legal_name="") & ~Q(managing_partner="") & ~Q(signing_partner=""),
+                name="jv_detail_filled",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"JV detail of bid {self.bid_id}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class JvPartner(Stamped):
+    """7.4 jv_partner, key (bid_id, partner): share (Tracked fraction 0–1), work and risk
+    split, registration_verified. Blank text and a blank share = Unknown, never zero.
+
+    TODO(design): 7.4/4B give no rule that shares total 100 % and no values for
+    registration_verified (free text); neither is enforced.
+    """
+
+    pk = models.CompositePrimaryKey("jv", "partner")
+    jv = models.ForeignKey(
+        JvDetail, on_delete=models.PROTECT, db_column="bid_id", related_name="partners"
+    )
+    partner = models.TextField()
+    share = TrackedField()
+    work_split = models.TextField(blank=True, default="")
+    risk_split = models.TextField(blank=True, default="")
+    registration_verified = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "jv_partner"
+        constraints = [
+            models.CheckConstraint(condition=~Q(partner=""), name="jv_partner_filled"),
+            models.CheckConstraint(  # entered as a percent, stored as a fraction (B15c3b)
+                condition=Q(share_value__isnull=True)
+                | (Q(share_value__gt=0) & Q(share_value__lte=1)),
+                name="jv_partner_share_range",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.jv_id} JV partner {self.partner}"
+
+    def share_text(self) -> str:
+        """The share as a percent, or its marker (Unknown) when there is no value."""
+        share: Tracked = getattr(self, "share")  # noqa: B009 (mypy does not see the property)
+        value = share.value
+        if value is None:
+            return str(share.marker.value)
+        return f"{(value * 100).normalize():f} %"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.jv_id)

@@ -21,6 +21,13 @@
   </dl>
   <h2>Information in the files</h2>
   <p>{% if categories %}{{ categories|join:", " }}{% else %}None of these{% endif %}</p>
+  {% if bid.role == "Subcontractor" %}<h2>Primes and scope offered</h2>
+  <ul>{% for p in primes %}<li>{{ p.prime_name }}: {{ p.scope_offered }}</li>{% endfor %}</ul>{% endif %}
+  {% if jv %}<h2>Joint venture</h2>
+  <p>{{ jv.jv_legal_name }}; registration {{ jv.jv_registration|default:"Unknown" }};
+    managing partner {{ jv.managing_partner }}; signing partner {{ jv.signing_partner }}</p>
+  <ul>{% for p in jv.partners.all %}<li>{{ p.partner }} – share {{ p.share_text }};
+    work {{ p.work_split|default:"Unknown" }}; risk {{ p.risk_split|default:"Unknown" }}</li>{% endfor %}</ul>{% endif %}
   <h2>Bid team</h2>
   <ul>{% for m in team %}<li>{{ m.user.get_username }}{% if m.designation %} – {{ m.designation }}{% endif %}</li>{% endfor %}</ul>
 </main>

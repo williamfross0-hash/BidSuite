@@ -12,10 +12,13 @@ TODO(design): 4D.3 role defaults have no Pricing Approver role: the person picks
 Pre-fill (B17b plan): Second Reviewer = first person of the "Second Reviewer pool" who
 is not the preparer; Authorized Official = first of "Authorized Officials"; the Contracts
 Lead role default joins the team (no designation) so they can confirm the bid type.
+B17c1: a "parties" screen after Bid basics, only for Subcontractor bids (each prime and
+the scope offered to it) and JV bids (JV detail and each partner); 4B bid basics row.
 """
 
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from decimal import Decimal
 from typing import Any, cast
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -38,6 +41,7 @@ from app.estimating.contracts import (
     SubcontractingPlan,
     TeamAssignment,
 )
+from app.estimating.parties import JvEntry, PartnerEntry, PrimeEntry
 from app.rules.categories import InformationCategory
 
 SESSION_KEY = "b17b_bid_start"
@@ -239,6 +243,148 @@ SCREENS: dict[str, tuple[str, type[forms.Form]]] = {
 }
 
 
+PARTIES = "parties"
+ADD_ROW = "add_row"
+
+
+class PrimeRowForm(forms.Form):
+    """One 7.4 bid_prime row: the prime and the scope offered to it."""
+
+    prime_name = forms.CharField(label="Prime contractor", required=False)
+    scope_offered = forms.CharField(
+        label="Scope offered to this prime",
+        required=False,
+        widget=forms.Textarea(attrs={"rows": 2}),
+    )
+
+    def clean(self) -> dict[str, Any]:
+        data = super().clean() or {}
+        if bool(data.get("prime_name", "").strip()) != bool(data.get("scope_offered", "").strip()):
+            raise forms.ValidationError("Enter both the prime and the scope offered to it.")
+        return data
+
+
+class PartnerRowForm(forms.Form):
+    """One 7.4 jv_partner row. Blank share or text = Unknown."""
+
+    partner = forms.CharField(label="Partner", required=False)
+    share = forms.DecimalField(
+        label="Share (%)",
+        required=False,
+        max_digits=7,
+        decimal_places=4,
+        help_text="Blank = Unknown",
+    )
+    work_split = forms.CharField(label="Work split", required=False)
+    risk_split = forms.CharField(label="Risk split", required=False)
+    registration_verified = forms.CharField(
+        label="How was this partner's registration verified?", required=False
+    )
+
+    def clean(self) -> dict[str, Any]:
+        data = super().clean() or {}
+        rest = [data.get(k) for k in ("share", "work_split", "risk_split", "registration_verified")]
+        if not data.get("partner", "").strip() and any(v not in (None, "") for v in rest):
+            raise forms.ValidationError("Enter the partner's name for this row.")
+        share = data.get("share")
+        if share is not None and not Decimal(0) < share <= Decimal(100):
+            raise forms.ValidationError("A share is more than 0 % and at most 100 %.")
+        return data
+
+
+class JvForm(forms.Form):
+    """7.4 jv_detail: JV legal name, registration, managing and signing partner."""
+
+    jv_legal_name = forms.CharField(label="JV legal name")
+    jv_registration = forms.CharField(
+        label="JV registration", required=False, help_text="Blank = Unknown"
+    )
+    managing_partner = forms.CharField(label="Managing partner")
+    signing_partner = forms.CharField(label="Signing partner")
+
+
+PrimeRows = forms.formset_factory(PrimeRowForm, extra=1)
+PartnerRows = forms.formset_factory(PartnerRowForm, extra=2)
+
+
+class PartiesScreen:
+    """The parties screen: prime rows (Subcontractor) or JV detail and partner rows (JV)."""
+
+    def __init__(self, role: str, data: MultiValueDict[str, str] | None = None) -> None:
+        self.jv = role == BidRole.JV.value
+        self.main = JvForm(data) if self.jv else None
+        self.rows = (PartnerRows if self.jv else PrimeRows)(data, prefix="row")
+        self.key = "partner" if self.jv else "prime_name"
+        self.errors: list[str] = []
+
+    def filled(self) -> list[dict[str, Any]]:
+        return [f.cleaned_data for f in self.rows if f.cleaned_data.get(self.key, "").strip()]
+
+    def is_valid(self) -> bool:
+        self.errors = []
+        if not (self.rows.is_valid() and (self.main is None or self.main.is_valid())):
+            return False
+        names = [r[self.key].strip().casefold() for r in self.filled()]
+        what = "partner" if self.jv else "prime and the scope offered to it"
+        if not names:
+            self.errors.append(f"Enter at least one {what}.")
+        elif len(set(names)) != len(names):
+            self.errors.append(f"Enter each {'partner' if self.jv else 'prime'} once.")
+        return not self.errors
+
+    def non_field_errors(self) -> list[str]:
+        return self.errors
+
+    def entries(self) -> tuple[list[PrimeEntry], JvEntry | None]:
+        """The rows for record_primes() / record_jv(); is_valid() must be True."""
+        rows = self.filled()
+        if self.main is None:
+            return [PrimeEntry(r["prime_name"], r["scope_offered"]) for r in rows], None
+        m = self.main.cleaned_data
+        partners = tuple(
+            PartnerEntry(
+                r["partner"],
+                r["share"],
+                r["work_split"],
+                r["risk_split"],
+                r["registration_verified"],
+            )
+            for r in rows
+        )
+        return [], JvEntry(
+            m["jv_legal_name"],
+            m["managing_partner"],
+            m["signing_partner"],
+            partners,
+            m["jv_registration"],
+        )
+
+
+def role_of(state: dict[str, Any]) -> str:
+    return str((state.get("basics", {}).get("role") or [""])[0])
+
+
+def has_parties(state: dict[str, Any]) -> bool:
+    return role_of(state) in (BidRole.SUBCONTRACTOR.value, BidRole.JV.value)
+
+
+def screens_for(state: dict[str, Any]) -> list[tuple[str, str]]:
+    """The screens in order; the parties screen only for Subcontractor and JV bids."""
+    order = [(k, title) for k, (title, _) in SCREENS.items()]
+    if has_parties(state):
+        title = "JV partners" if role_of(state) == BidRole.JV.value else "Primes"
+        order.insert(1, (PARTIES, title))
+    return order
+
+
+def add_row(state: dict[str, Any]) -> None:
+    """The "Add a row" button: one more empty row on the parties screen."""
+    answers = state.setdefault(PARTIES, {})
+    answers.pop(ADD_ROW, None)
+    total = int((answers.get("row-TOTAL_FORMS") or ["0"])[0] or 0)
+    answers["row-TOTAL_FORMS"] = [str(total + 1)]
+
+
 @dataclass(frozen=True)
 class Prefill:
     """Team pre-fill from the role defaults in effect for the unit (B15c3a)."""
@@ -268,10 +414,12 @@ def keep(state: dict[str, Any], screen: str, post: Any) -> None:
     state[screen] = {k: post.getlist(k) for k in post if k != "csrfmiddlewaretoken"}
 
 
-def bound(state: dict[str, Any], screen: str, preparer: str) -> forms.Form | None:
+def bound(state: dict[str, Any], screen: str, preparer: str) -> Any:
     data = saved(state, screen)
     if data is None:
         return None
+    if screen == PARTIES:
+        return PartiesScreen(role_of(state), data)
     form_class = SCREENS[screen][1]
     if form_class is TeamForm:
         return TeamForm(data, preparer=preparer)
@@ -305,7 +453,7 @@ def derived_type(state: dict[str, Any]) -> BidType | None:
 
 def first_missing(state: dict[str, Any], preparer: str) -> str | None:
     """The first screen not yet answered validly (the wizard returns there)."""
-    for screen in SCREENS:
+    for screen, _ in screens_for(state):
         form = bound(state, screen, preparer)
         if form is None or not form.is_valid():
             return screen
@@ -315,7 +463,9 @@ def first_missing(state: dict[str, Any], preparer: str) -> str | None:
 def build_start(state: dict[str, Any], preparer: str) -> BidStart:
     """The BidStart for start_bid(); every screen must be valid (first_missing() None)."""
     clean = {
-        s: f.cleaned_data for s in SCREENS if (f := bound(state, s, preparer)) and f.is_valid()
+        s: f.cleaned_data
+        for s in SCREENS
+        if (f := bound(state, s, preparer)) is not None and f.is_valid()
     }
     b, t = clean["basics"], clean["team"]
     zone = ZoneInfo(b["due_tz"])
@@ -338,3 +488,12 @@ def build_start(state: dict[str, Any], preparer: str) -> BidStart:
         team=tuple(team),
         price_required_this_phase={"yes": True, "no": False}.get(b["price_required"]),
     )
+
+
+def build_parties(state: dict[str, Any]) -> tuple[list[PrimeEntry], JvEntry | None]:
+    """The parties screen's rows (none for a Prime bid)."""
+    screen = bound(state, PARTIES, "") if has_parties(state) else None
+    if screen is None or not screen.is_valid():
+        return [], None
+    entries: tuple[list[PrimeEntry], JvEntry | None] = screen.entries()
+    return entries
