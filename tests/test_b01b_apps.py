@@ -1,6 +1,7 @@
 """B01b: the nine BidSuite apps load; contracts.py stays empty until a module's first block.
 
-B07 wrote app/rules/contracts.py, so rules is no longer checked for an empty file.
+B07 wrote app/rules/contracts.py, B10 app/core/contracts.py and B17a app/estimating/contracts.py,
+so those modules are no longer checked for an empty file.
 """
 
 import ast
@@ -41,7 +42,7 @@ def test_docstring_cites_design_sections(name: str) -> None:
     assert EXPECTED[name] in module.__doc__
 
 
-CONTRACTS_WRITTEN = {"rules", "core"}  # B07, B10
+CONTRACTS_WRITTEN = {"rules", "core", "estimating"}  # B07, B10, B17a
 
 
 @pytest.mark.parametrize("name", sorted(set(EXPECTED) - CONTRACTS_WRITTEN))
