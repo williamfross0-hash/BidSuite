@@ -114,7 +114,7 @@ def test_at_x1_item_id_permanence_postgresql(
 
 def test_at_x3_item_id_per_bid() -> None:
     sqlite = checks.at_x3(_person())
-    assert len(sqlite) == 13
+    assert len(sqlite) == 14
     _all_pass(sqlite)
 
 
@@ -122,7 +122,7 @@ def test_at_x3_item_id_per_bid() -> None:
 def test_at_x3_item_id_per_bid_postgresql(
     postgresql_results: dict[str, dict[str, bool]],
 ) -> None:
-    assert len(postgresql_results["x3"]) == 13
+    assert len(postgresql_results["x3"]) == 14
     _all_pass(postgresql_results["x3"])
 
 
@@ -131,6 +131,7 @@ def test_at_x3_item_id_per_bid_postgresql(
 
 def test_next_item_id_format_and_numbering() -> None:
     person, bid = _person(), uuid.uuid4()
+    checks.sample_bid(person, bid)
     assert next_item_id(bid, "03") == "03-0001"
     for item_id in ("03-0001", "03-0007", "03-0007-EST", "030-0050", "SVC-0002"):
         create_item(bid_id=bid, item_id=item_id, origin=ItemOrigin.TAKEOFF,
@@ -149,6 +150,7 @@ def test_next_item_id_format_and_numbering() -> None:
 
 def test_create_item_rules_and_change_log() -> None:
     person, bid = _person(), uuid.uuid4()
+    checks.sample_bid(person, bid)
     with pytest.raises(ValueError, match="required"):
         create_item(bid_id=bid, item_id="  ", origin=ItemOrigin.EST, description="SAMPLE",
                     current_rev="SAMPLE-0", created_by=person)  # fmt: skip

@@ -2029,13 +2029,12 @@ class Item(models.Model):
     added by migration 0021. Every reference to an item is a ForeignObject on
     (bid, item_id) with the composite FOREIGN KEY added by app.core.items.item_reference().
     A composite-key model cannot be registered in the Django admin (6.2).
-    TODO(design): 6.2 "bid_id uuid NOT NULL REFERENCES bid(bid_id)" and
-    "bid = models.ForeignKey("estimating.Bid", ...)": the Bid model is B17's; until then
-    bid_id is a uuid column with no foreign key, and B17 swaps it to the 6.2 ForeignKey.
+    bid is the 6.2 ForeignKey to estimating.Bid (B17a, migration core 0022; the column is
+    still bid_id, with the 6.2 REFERENCES bid(bid_id) constraint).
     """
 
     pk = models.CompositePrimaryKey("bid_id", "item_id")
-    bid_id = models.UUIDField()
+    bid = models.ForeignKey("estimating.Bid", on_delete=models.PROTECT, related_name="items")
     item_id = models.TextField()  # immutable; unique within the bid
     origin = models.TextField(choices=ItemOrigin.choices)
     parent_item_id = models.TextField(null=True, blank=True)  # noqa: DJ001 (6.2: same bid as the child)
@@ -2044,8 +2043,8 @@ class Item(models.Model):
         on_delete=models.PROTECT,
         null=True,
         related_name="children",
-        from_fields=("bid_id", "parent_item_id"),
-        to_fields=("bid_id", "item_id"),
+        from_fields=("bid", "parent_item_id"),
+        to_fields=("bid", "item_id"),
     )
     work_package = models.TextField(null=True, blank=True)  # noqa: DJ001 (6.2 DDL)
     cost_code = models.TextField(null=True, blank=True)  # noqa: DJ001 (6.2 DDL)
