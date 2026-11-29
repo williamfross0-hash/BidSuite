@@ -1391,3 +1391,88 @@ class RegistrationVersion(models.Model):
 
     def delete(self, *args: Any, **kwargs: Any) -> NoReturn:
         raise CompanySettingChangeRefused("registration versions are never deleted")
+
+
+class SizeStatus(models.TextChoices):
+    """The company's size status for a NAICS code (4D.3 group (1)); blank = Unknown."""
+
+    SMALL = "Small"
+    OTHER_THAN_SMALL = "Other than small"
+    UNKNOWN = "Unknown"
+
+
+class Applies(models.TextChoices):
+    """4D.6 regulatory_check.applies."""
+
+    YES = "Yes"
+    NO = "No"
+    NOT_VERIFIED = "Not verified"
+
+
+class SizeStatusVersion(models.Model):
+    """One version of the size status for one NAICS code (4D.3 group (1); B15c4b).
+
+    The size standard is text as the SBA table states it, never a number, held with the 4D.6
+    regulatory_check columns inline (plan Q1-Q3): the Bid block copies them into the bid's
+    own regulatory_check row at bid start. applies defaults to Not verified. The SAM.gov
+    representation evidence file is optional (plan Q8). Never edited or deleted.
+    """
+
+    version_id = models.BigAutoField(primary_key=True)
+    naics_code = models.CharField(max_length=20)
+    status = models.CharField(max_length=16, choices=SizeStatus.choices)
+    as_of = TrackedDateField()
+    size_standard = models.TextField(blank=True)  # regulatory_check.verified_value
+    citation = models.TextField(blank=True)
+    official_source = models.TextField(blank=True)
+    section = models.TextField(blank=True)
+    url = models.TextField(blank=True)
+    applies = models.CharField(max_length=12, choices=Applies.choices, default=Applies.NOT_VERIFIED)
+    rationale = models.TextField(blank=True)
+    checked_by = models.CharField(max_length=20, blank=True)
+    checked_date = models.DateField(null=True, blank=True)
+    evidence_name = models.CharField(max_length=255, blank=True)
+    evidence_sha256 = models.CharField(max_length=64, blank=True)
+    evidence_size = models.PositiveBigIntegerField(null=True, blank=True)
+    effective_from = models.DateField()
+    reason = models.TextField()
+    changed_by = models.CharField(max_length=20)
+    changed_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=~Q(reason="") & ~Q(changed_by="") & ~Q(naics_code=""),
+                name="core_sizestatus_filled",
+            ),
+            models.CheckConstraint(
+                condition=Q(status__in=SizeStatus.values), name="core_sizestatus_status"
+            ),
+            models.CheckConstraint(
+                condition=Q(applies__in=Applies.values), name="core_sizestatus_applies"
+            ),
+            models.CheckConstraint(
+                condition=Q(size_standard="") | ~Q(citation=""), name="core_sizestatus_citation"
+            ),
+            models.CheckConstraint(
+                condition=Q(applies=Applies.NOT_VERIFIED)
+                | (~Q(checked_by="") & Q(checked_date__isnull=False)),
+                name="core_sizestatus_checked",
+            ),
+            models.CheckConstraint(
+                condition=Q(evidence_name="", evidence_sha256="", evidence_size__isnull=True)
+                | (~Q(evidence_name="") & ~Q(evidence_sha256="") & Q(evidence_size__isnull=False)),
+                name="core_sizestatus_evidence",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"size status {self.naics_code} from {self.effective_from} #{self.version_id}"
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if not self._state.adding:
+            raise CompanySettingChangeRefused("a size status version is never changed")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args: Any, **kwargs: Any) -> NoReturn:
+        raise CompanySettingChangeRefused("size status versions are never deleted")

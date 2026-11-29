@@ -10,6 +10,7 @@ from app.core import (
     markupbondingpages,
     ratecardpages,
     roledefaultpages,
+    sizestatuspages,
     thresholdpages,
 )
 
@@ -103,5 +104,11 @@ urlpatterns: list[URLPattern] = [
         "administration/company/registration/",
         licencepages.registration_page,
         name="registration",
+    ),
+    # B15c4b: size status by NAICS code (4D.3 group (1))
+    path(
+        "administration/company/size-status/",
+        sizestatuspages.size_status_page,
+        name="size_status",
     ),
 ]
