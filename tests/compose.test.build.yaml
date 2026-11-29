@@ -1,0 +1,14 @@
+# Build options for a network that needs an HTTPS proxy or re-signs TLS (B02, B02c).
+# tests/test_b02_stack.py adds this file only when HTTPS_PROXY or BIDSUITE_EXTRA_CA is
+# set. Compose builds that go through bake (the GitHub runner) refuse these options
+# without --allow=network.host and --allow=fs.read=..., so plain runs leave them out.
+services:
+  web:
+    build:
+      network: host
+      args: [HTTPS_PROXY, NO_PROXY]
+      secrets: [extra_ca]
+
+secrets:
+  extra_ca:
+    file: ${BIDSUITE_EXTRA_CA:-/dev/null}

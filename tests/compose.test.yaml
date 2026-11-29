@@ -1,16 +1,12 @@
 # Test override for deploy/compose.yaml (B02). SAMPLE environment only.
 # Host folders and secrets come from a temporary folder made by the test, and only
-# HTTPS is published, on 127.0.0.1. The build may use the host's network, an
-# HTTPS proxy from the environment and an optional extra CA file.
+# HTTPS is published, on 127.0.0.1. Build options for a proxied network are in
+# compose.test.build.yaml, added by the test only when a proxy or extra CA is set (B02c).
 services:
   proxy:
     ports: !override
       - "127.0.0.1:${BIDSUITE_TEST_HTTPS_PORT:-18443}:443"
   web:
-    build:
-      network: host
-      args: [HTTPS_PROXY, NO_PROXY]
-      secrets: [extra_ca]
     environment: &sample_signin
       # SAMPLE sign-in install values (B11a); the installer writes real ones later.
       BIDSUITE_SECURITY_PROFILE: Standard
@@ -28,7 +24,3 @@ services:
   db:
     volumes: !override
       - ${BIDSUITE_TEST_ROOT:?}/db:/var/lib/postgresql
-
-secrets:
-  extra_ca:
-    file: ${BIDSUITE_EXTRA_CA:-/dev/null}

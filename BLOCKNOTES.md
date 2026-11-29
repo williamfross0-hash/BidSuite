@@ -40,6 +40,12 @@ TODO(design): worker command; django-tasks-db db_worker (4.1) arrives with the b
 TODO(design): image pinning by tag or digest (4.3, not read in B02).
 TODO(design): where secret files live on the host (4.4 silent; installer block).
 
+## B02c
+Built (CI stack-test fix, plan approved 2026-11-29): the proxy build options moved out of tests/compose.test.yaml into the new tests/compose.test.build.yaml (web build `network: host`, HTTPS_PROXY/NO_PROXY args, the `extra_ca` build secret). tests/test_b02_stack.py `_override_files(env)` adds that file only when HTTPS_PROXY (or https_proxy) or BIDSUITE_EXTRA_CA is set.
+Cause (CI run 46278071925): the runner's Compose builds through bake and refused with `additional privileges requested: pass "--allow=network.host --allow=fs.read=/dev/null"`. The runner has no proxy and no extra CA, so it now builds without those options; the Dockerfile's `extra_ca` mount is `required=false`.
+Tests: tests/test_b02_stack.py 11 (2 new: test_b02c_plain_runner_builds_without_extra_entitlements, test_b02c_proxied_network_keeps_the_build_options, both on `docker compose config`). No .github/workflows change. B04/B05b install tests do not read the override (B05b passes its own `--secret` to `docker build`).
+Gaps: a runner that sets a proxy would add the build file and need the entitlements again (not the case for GitHub-hosted runners as of 2026-11-29; Not verified for every runner image).
+
 ## B03
 Built: deploy/release_manifest.py (standard library only): `build` (components.json + uv.lock + `--digest NAME=sha256:…` → release-manifest.json), `check` (AT-I2: refuses a component whose supported-until date is before today's UTC date, or whose date, exact version or sha256 digest is missing; exit 1 lists each), `images` (third-party image refs). Fields per 4.3: name, kind, version, image_digest, supported_until (+ its source).
 deploy/components.json: the 4 images, Python, Django, Gunicorn, psycopg. Package versions come from uv.lock; every other version and every supported-until date is "Not verified", so `build` refuses until a person enters each with its source. No date was filled from memory.
