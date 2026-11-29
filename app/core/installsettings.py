@@ -94,8 +94,8 @@ def history(key: str) -> list[InstallSetting]:
 
 
 def erp_format(day: date | None = None) -> str:
-    """For the ERP export block: "Generic CSV" or "Acumatica import template". Uploading the
-    template file is the ERP export block's (plan Q6)."""
+    """For the ERP export block: "Generic CSV" or "Generic accounting export". Uploading the
+    accounting-system import template is the ERP export block's (plan Q6)."""
     return current(K.ERP_FORMAT, day) or ErpFormat.GENERIC_CSV
 
 
@@ -151,7 +151,7 @@ def _save(user: AnyUser, reason: str, action: str, values: dict[str, str]) -> li
 
 def save_erp(user: AnyUser, choice: str, reason: str) -> list[InstallSetting]:
     if choice not in ErpFormat.values:
-        raise SettingRefused("choose Generic CSV or Acumatica import template")
+        raise SettingRefused("choose Generic CSV or Generic accounting export")
     return _save(user, reason, "ERP export format saved", {K.ERP_FORMAT: choice})
 
 

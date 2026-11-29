@@ -83,7 +83,7 @@ class Migration(migrations.Migration):
                     models.CheckConstraint(
                         condition=models.Q(
                             models.Q(("key", "ERP export format"), _negated=True),
-                            ("value__in", ["Generic CSV", "Acumatica import template"]),
+                            ("value__in", ["Generic CSV", "Generic accounting export"]),
                             _connector="OR",
                         ),
                         name="core_install_erp",

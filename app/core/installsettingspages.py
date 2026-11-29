@@ -18,7 +18,7 @@ from app.core.models import BackupSchedule, ErpFormat, InstallSettingKey
 def _context() -> dict[str, object]:
     return {
         "erp": inst.erp_format(),
-        "acumatica": inst.erp_format() == ErpFormat.ACUMATICA,
+        "template_needed": inst.erp_format() == ErpFormat.ACCOUNTING,
         "erp_choices": ErpFormat.values,
         "email": inst.email_settings(),
         "backup": inst.backup_settings(),

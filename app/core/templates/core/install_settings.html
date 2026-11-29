@@ -13,7 +13,7 @@
 
   <section>
     <h2>ERP export format</h2>
-    <p>In effect: <strong>{{ erp }}</strong>{% if acumatica %} – template not uploaded yet
+    <p>In effect: <strong>{{ erp }}</strong>{% if template_needed %} – accounting-system import template not uploaded yet
       (the ERP export block adds the upload){% endif %}</p>
     <form method="post">
       {% csrf_token %}<input type="hidden" name="section" value="erp">

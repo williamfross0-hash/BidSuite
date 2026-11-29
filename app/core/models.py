@@ -1945,10 +1945,11 @@ class InstallSettingKey(models.TextChoices):
 
 
 class ErpFormat(models.TextChoices):
-    """4B "ERP export format: Acumatica import template uploaded, or generic CSV"."""
+    """4B "ERP export format: generic accounting export (the company's accounting-system import
+    template, uploaded), or generic CSV" (design revision 30)."""
 
     GENERIC_CSV = "Generic CSV", "Generic CSV"
-    ACUMATICA = "Acumatica import template", "Acumatica import template"
+    ACCOUNTING = "Generic accounting export", "Generic accounting export"
 
 
 class BackupSchedule(models.TextChoices):

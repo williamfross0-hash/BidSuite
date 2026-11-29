@@ -55,7 +55,7 @@ def test_all_4b_install_settings_editable_and_logged() -> None:
     reason, it applies when saved, and each change is logged with person and reason (B12a)."""
     admin, client = _signed_in("admin", Role.ADMINISTRATOR)
     posts = [
-        {"section": "erp", "erp": "Acumatica import template", "reason": "SAMPLE: ERP change"},
+        {"section": "erp", "erp": "Generic accounting export", "reason": "SAMPLE: ERP change"},
         {
             "section": "email",
             "server": "smtp.example.test",
@@ -73,13 +73,13 @@ def test_all_4b_install_settings_editable_and_logged() -> None:
     for post in posts:
         response = client.post(reverse("install_settings"), post)
         assert response.status_code == 302, response.content.decode()
-    assert inst.erp_format() == "Acumatica import template"
+    assert inst.erp_format() == "Generic accounting export"
     email = inst.email_settings()
     assert email.enabled and (email.server, email.port) == ("smtp.example.test", 587)
     assert email.outbound_address == "bids@example.test"
     assert inst.backup_settings().location == "/mnt/sample-second"
     for key, value, reason in (
-        (K.ERP_FORMAT, "Acumatica import template", "SAMPLE: ERP change"),
+        (K.ERP_FORMAT, "Generic accounting export", "SAMPLE: ERP change"),
         (K.SMTP_SERVER, "smtp.example.test", "SAMPLE: email on"),
         (K.SMTP_PORT, "587", "SAMPLE: email on"),
         (K.OUTBOUND_ADDRESS, "bids@example.test", "SAMPLE: email on"),
@@ -107,10 +107,10 @@ def test_only_administrators_change_install_settings() -> None:
     user, client = _signed_in("user")
     for role_user in (user,):
         assert client.get(url).status_code == 403
-        post = {"section": "erp", "erp": "Acumatica import template", "reason": "SAMPLE"}
+        post = {"section": "erp", "erp": "Generic accounting export", "reason": "SAMPLE"}
         assert client.post(url, post).status_code == 403
         with pytest.raises(SettingRefused) as refused:
-            inst.save_erp(role_user, "Acumatica import template", "SAMPLE")
+            inst.save_erp(role_user, "Generic accounting export", "SAMPLE")
         assert refused.value.status == 403
     assert inst.erp_format() == "Generic CSV"
     _, admin = _signed_in("admin", Role.ADMINISTRATOR)
@@ -155,10 +155,10 @@ def test_email_settings_refused(server: str, port: str, address: str, message: s
 def test_reason_required_and_unchanged_values_refused() -> None:
     admin, _ = _account("admin", role=Role.ADMINISTRATOR)
     with pytest.raises(SettingRefused, match="reason"):
-        inst.save_erp(admin, "Acumatica import template", "  ")
+        inst.save_erp(admin, "Generic accounting export", "  ")
     with pytest.raises(SettingRefused, match="nothing changed"):
         inst.save_erp(admin, "Generic CSV", "SAMPLE")
-    with pytest.raises(SettingRefused, match="Generic CSV or Acumatica"):
+    with pytest.raises(SettingRefused, match="Generic CSV or Generic accounting export"):
         inst.save_erp(admin, "Spreadsheet", "SAMPLE")
     with pytest.raises(SettingRefused, match="Nightly"):
         inst.save_backup(admin, "Hourly", "", "SAMPLE")
