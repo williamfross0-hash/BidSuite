@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>{{ bid.name }} – BidSuite</title></head>
+<body>
+<main>
+  <h1>{{ bid.name }} <small>{{ bid.bid_no }}</small></h1>
+  <p>Bid type: <strong>{{ bid_type }}</strong>
+    {% if bid.bid_type_confirmed_at %}<small>confirmed by {{ bid.bid_type_confirmed_by.get_username }} on {{ bid.bid_type_confirmed_at }}</small>
+    {% else %}<small>proposed, not confirmed</small>{% endif %}
+    – <a href="{% url 'bid_type' bid.bid_id %}">Confirm the bid type</a></p>
+  {% if bid.bid_type_reason %}<p>Changed from {{ derived }}: {{ bid.bid_type_reason }}</p>{% endif %}
+  <h2>Bid basics</h2>
+  <dl>
+    <dt>Business unit</dt><dd>{{ bid.business_unit_id }}</dd>
+    <dt>Location</dt><dd>{{ bid.location }}</dd>
+    <dt>Owner or agency</dt><dd>{{ bid.owner_agency }}</dd>
+    <dt>We bid as</dt><dd>{{ bid.role }}</dd>
+    <dt>Phase</dt><dd>{{ bid.procurement_phase }} <small>price required: {{ bid.price_required_this_phase|yesno:"yes,no" }}</small></dd>
+    <dt>Due</dt><dd>{{ bid.due_utc }} <small>{{ bid.due_tz }}</small></dd>
+    <dt>Funding source</dt><dd>{{ bid.routing.funding_source }}</dd>
+  </dl>
+  <h2>Information in the files</h2>
+  <p>{% if categories %}{{ categories|join:", " }}{% else %}None of these{% endif %}</p>
+  <h2>Bid team</h2>
+  <ul>{% for m in team %}<li>{{ m.user.get_username }}{% if m.designation %} – {{ m.designation }}{% endif %}</li>{% endfor %}</ul>
+</main>
+</body>
+</html>

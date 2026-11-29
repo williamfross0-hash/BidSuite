@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Bid type – {{ bid.name }} – BidSuite</title></head>
+<body>
+<main>
+  <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a></p>
+  <h1>Confirm the bid type</h1>
+  <p>From the routing answers: <strong>{{ derived }}</strong>. Now: <strong>{{ bid_type }}</strong>
+    {% if bid.bid_type_confirmed_at %}<small>confirmed</small>{% else %}<small>not confirmed</small>{% endif %}</p>
+  <p>The bid type decides which checks, screens, forms and templates apply. A change from
+    {{ derived }} needs a reason.</p>
+  {% if error %}<p role="alert">Not saved: {{ error }}</p>{% endif %}
+  <form method="post">
+    {% csrf_token %}
+    <fieldset{% if not allowed %} disabled{% endif %}><legend>Bid type</legend>
+      {% for value, label in types %}<label><input type="radio" name="bid_type" value="{{ value }}"{% if entered.bid_type == value or not entered.bid_type and value == bid.bid_type %} checked{% endif %}> {{ label }}</label>{% endfor %}
+      <p><label>Reason for a change <input name="reason" value="{{ entered.reason|default:'' }}"></label></p>
+      <p><button type="submit">Confirm bid type</button></p>
+    </fieldset>
+    {% if not allowed %}<p>Only the Contracts Lead confirms the bid type.</p>{% endif %}
+  </form>
+</main>
+</body>
+</html>

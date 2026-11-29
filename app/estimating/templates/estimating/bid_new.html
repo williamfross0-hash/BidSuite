@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Start a bid – BidSuite</title></head>
+<body>
+<main>
+  <h1>Start a bid</h1>
+  {% if service %}
+    <h2>Service quote</h2>
+    <p>Service quotes are started in the service-quote module, which is not built yet.
+      <small>Module servicequote, design 7.11</small></p>
+    <p><a href="{% url 'bid_new' %}">Back</a></p>
+  {% else %}
+    <p>What are you starting?</p>
+    <form method="post">
+      {% csrf_token %}
+      {% if paths.construction %}<p><button name="path" value="construction">A construction bid</button></p>{% endif %}
+      {% if paths.service %}<p><button name="path" value="service">A service quote</button></p>{% endif %}
+    </form>
+  {% endif %}
+</main>
+</body>
+</html>

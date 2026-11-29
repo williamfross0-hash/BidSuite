@@ -1,0 +1,199 @@
+"""Bid-start wizard and bid-type confirmation pages (B17b; 4B, 4D.4 A, 1A, 11.2a).
+
+Every page needs a full sign-in (B11a middleware); Administrators get 403 (B10, 4A: their
+read-only bid view is a later block). A bid page opens only for its creator and team.
+
+TODO(design): 1A "A work type that is off hides its bid-start choice": with service quotes
+on, the wizard offers the service-quote path, whose start page is module servicequote
+(7.11, a later block); until then that page explains this and has no Start button.
+TODO(design): 4B "confirmation that data approval covers them": no per-bid data-approval
+record exists yet (5.5); the categories screen says AI stays blocked on the bid.
+"""
+
+import uuid
+from typing import Any
+
+from django.contrib.auth.views import redirect_to_login
+from django.core.exceptions import PermissionDenied
+from django.http import Http404, HttpRequest, HttpResponse
+from django.shortcuts import redirect, render
+from django.views.decorators.http import require_http_methods
+
+from app.core.access import DbRoleTable, can_open_bid, is_administrator, is_user, person_id
+from app.core.companysettings import work_type_enabled
+from app.core.contracts import Designation
+from app.core.models import User, WorkType
+from app.estimating.bids import DbBidTeam, confirm_bid_type, start_bid
+from app.estimating.contracts import BidStartRefused, BidType, BidTypeRefused
+from app.estimating.models import Bid
+from app.estimating.wizard import (
+    ROUTING_HELP,
+    SCREENS,
+    SESSION_KEY,
+    TeamForm,
+    bound,
+    build_start,
+    derived_type,
+    first_missing,
+    keep,
+    prefill,
+)
+
+
+def _signed_in_user(request: HttpRequest) -> User | HttpResponse:
+    if not request.user.is_authenticated:
+        return redirect_to_login(request.get_full_path())
+    if is_administrator(request.user) or not is_user(request.user):
+        raise PermissionDenied("Administrators cannot open bid pages (4A)")
+    if not isinstance(request.user, User):
+        raise PermissionDenied
+    return request.user
+
+
+def _paths() -> dict[str, bool]:
+    return {
+        "construction": work_type_enabled(WorkType.CONSTRUCTION),
+        "service": work_type_enabled(WorkType.SERVICE),
+    }
+
+
+@require_http_methods(["GET", "POST"])
+def bid_new(request: HttpRequest) -> HttpResponse:
+    """Choose what to start; only the work types switched on are offered (1A, AT-G2)."""
+    user = _signed_in_user(request)
+    if isinstance(user, HttpResponse):
+        return user
+    paths = _paths()
+    chosen = request.POST.get("path", "")
+    if request.method == "POST" and paths.get(chosen):
+        if chosen == "construction":
+            request.session[SESSION_KEY] = {}
+            return redirect("bid_start_screen", screen="basics")
+        return render(request, "estimating/bid_new.html", {"paths": paths, "service": True})
+    return render(request, "estimating/bid_new.html", {"paths": paths})
+
+
+@require_http_methods(["GET", "POST"])
+def bid_start_screen(request: HttpRequest, screen: str) -> HttpResponse:
+    """One wizard screen (11.2a: a few questions per screen, where the person is)."""
+    user = _signed_in_user(request)
+    if isinstance(user, HttpResponse):
+        return user
+    if screen not in SCREENS:
+        raise Http404
+    if not work_type_enabled(WorkType.CONSTRUCTION):
+        return redirect("bid_new")
+    me = person_id(user)
+    state: dict[str, Any] = request.session.setdefault(SESSION_KEY, {})
+    order = list(SCREENS)
+    missing = first_missing(state, me)
+    if missing is not None and order.index(screen) > order.index(missing):
+        return redirect("bid_start_screen", screen=missing)
+    error = ""
+    if request.method == "POST":
+        keep(state, screen, request.POST)
+        request.session.modified = True
+        form = bound(state, screen, me) or _fresh(screen, state, me)
+        if form.is_valid() and screen != "team":
+            return redirect("bid_start_screen", screen=order[order.index(screen) + 1])
+        if form.is_valid():
+            try:
+                bid_id = start_bid(build_start(state, me), by=me)
+            except BidStartRefused as exc:
+                error = str(exc)
+            else:
+                request.session.pop(SESSION_KEY, None)
+                return redirect("bid_page", bid_id=bid_id)
+    else:
+        form = bound(state, screen, me) or _fresh(screen, state, me)
+    context = {
+        "screen": screen,
+        "screens": [(key, title) for key, (title, _) in SCREENS.items()],
+        "title": SCREENS[screen][0],
+        "form": form,
+        "help": ROUTING_HELP if screen == "routing" else {},
+        "derived": derived_type(state) if screen == "team" else None,
+        "contracts_lead": _lead_name(state, me) if screen == "team" else None,
+        "error": error,
+    }
+    return render(request, "estimating/wizard.html", context, status=400 if error else 200)
+
+
+def _unit(state: dict[str, Any]) -> str:
+    return str((state.get("basics", {}).get("business_unit") or [""])[0])
+
+
+def _fresh(screen: str, state: dict[str, Any], me: str) -> Any:
+    if screen == "team":
+        return TeamForm(initial=prefill(_unit(state), me).initial, preparer=me)
+    return SCREENS[screen][1]()
+
+
+def _lead_name(state: dict[str, Any], me: str) -> str:
+    lead = prefill(_unit(state), me).contracts_lead
+    account = User.objects.filter(pk=int(lead)).first() if lead else None
+    return "" if account is None else account.get_full_name() or account.get_username()
+
+
+def _open_bid(request: HttpRequest, bid_id: uuid.UUID) -> tuple[User, Bid] | HttpResponse:
+    user = _signed_in_user(request)
+    if isinstance(user, HttpResponse):
+        return user
+    bid = Bid.objects.filter(bid_id=bid_id).select_related("routing").first()
+    if bid is None:
+        raise Http404
+    if not can_open_bid(user, str(bid.created_by_id), str(bid_id), DbBidTeam()):
+        raise PermissionDenied("not on the bid team")
+    return user, bid
+
+
+def _bid_context(bid: Bid) -> dict[str, Any]:
+    return {
+        "bid": bid,
+        "bid_type": BidType(bid.bid_type).label(),
+        "derived": BidType(bid.derived_bid_type).label(),
+        "team": bid.team.select_related("user").order_by("user_id", "designation"),
+        "categories": [c.category for c in bid.categories.order_by("category")],
+    }
+
+
+@require_http_methods(["GET"])
+def bid_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
+    """The bid's summary: basics, routing, team, categories and the bid type state."""
+    opened = _open_bid(request, bid_id)
+    if isinstance(opened, HttpResponse):
+        return opened
+    return render(request, "estimating/bid.html", _bid_context(opened[1]))
+
+
+@require_http_methods(["GET", "POST"])
+def bid_type_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
+    """The Contracts Lead confirms the derived bid type, or changes it with a reason
+    (4D.4 A, AT-E28). Others see the button disabled with the reason (11.2a)."""
+    opened = _open_bid(request, bid_id)
+    if isinstance(opened, HttpResponse):
+        return opened
+    user, bid = opened
+    allowed = DbRoleTable().holds(person_id(user), Designation.CONTRACTS_LEAD)
+    error, status = "", 200
+    if request.method == "POST":
+        try:
+            confirm_bid_type(
+                bid_id,
+                BidType(request.POST.get("bid_type", "")),
+                by=person_id(user),
+                reason=request.POST.get("reason", ""),
+            )
+        except ValueError:
+            error, status = "Choose one of the four bid types.", 400
+        except BidTypeRefused as exc:
+            error, status = str(exc), 403 if not allowed else 400
+        else:
+            return redirect("bid_page", bid_id=bid_id)
+    context = _bid_context(bid) | {
+        "allowed": allowed,
+        "types": [(t.value, t.label()) for t in BidType],
+        "error": error,
+        "entered": request.POST,
+    }
+    return render(request, "estimating/bid_type.html", context, status=status)
