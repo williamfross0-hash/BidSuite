@@ -26,6 +26,7 @@ from app.core.models import User
 from app.estimating.bids import start_bid
 from app.estimating.contracts import BidRole, BidStart, BidStartRefused
 from app.estimating.models import Bid, BidPrime, JvDetail, JvPartner
+from app.estimating.snapshots import take_snapshots
 from app.rules.contracts import Marker
 from app.rules.tracked import Tracked
 
@@ -136,9 +137,11 @@ def start_parties(
     primes: Sequence[PrimeEntry] = (),
     jv: JvEntry | None = None,
 ) -> uuid.UUID:
-    """start_bid() plus the role's bid_prime or jv_detail rows, in one transaction."""
+    """start_bid() plus the role's bid_prime or jv_detail rows and the bid-start snapshots
+    (B17c2a, 4D.6 versioning rule), in one transaction."""
     with transaction.atomic():
         bid_id = start_bid(start, by=by)
+        take_snapshots(Bid.objects.get(pk=bid_id), by=_person(by))
         if start.role is BidRole.SUBCONTRACTOR:
             record_primes(bid_id, primes, by=by)
         elif start.role is BidRole.JV:

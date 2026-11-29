@@ -30,6 +30,19 @@
     work {{ p.work_split|default:"Unknown" }}; risk {{ p.risk_split|default:"Unknown" }}</li>{% endfor %}</ul>{% endif %}
   <h2>Bid team</h2>
   <ul>{% for m in team %}<li>{{ m.user.get_username }}{% if m.designation %} – {{ m.designation }}{% endif %}</li>{% endfor %}</ul>
+  <h2>Company settings at bid start</h2>
+  <p><small>Copied when the bid started; later changes to company settings do not change them (4D.6).</small></p>
+  <table>
+    <thead><tr><th>Setting</th><th>Value</th><th>Source</th><th>As of</th></tr></thead>
+    <tbody>{% for s in snapshots %}<tr>
+      <td>{{ s.field.label }}</td>
+      <td>{% if s.field_id == "company_defaults" %}<details><summary>{{ s.value_json.text }}</summary>
+        <dl>{% for k, v in s.value_json.values.items %}<dt>{{ k }}</dt><dd>{{ v|default:"Unknown" }}</dd>{% endfor %}</dl></details>
+        {% else %}{{ s.value_json.text }}{% endif %}</td>
+      <td>{{ s.source_ref }}</td>
+      <td>{{ s.as_of|date:"Y-m-d"|default:"Unknown" }}</td>
+    </tr>{% empty %}<tr><td colspan="4">No snapshot recorded</td></tr>{% endfor %}</tbody>
+  </table>
 </main>
 </body>
 </html>
