@@ -11,7 +11,7 @@ confirmation is kept on the bid row (who, when, reason). Its evidence file is Un
 
 import uuid
 from enum import StrEnum
-from typing import NoReturn
+from typing import Any, NoReturn
 
 from django.db import models
 from django.db.models import Q
@@ -1049,3 +1049,239 @@ class CalendarEvent(Stamped):
     @property
     def audit_bid_ref(self) -> str:
         return str(self.bid_id)
+
+
+RFI_ORIGINS = ("Estimating", "Takeoff")  # 7.4c T8 origin
+DUE_PHASES = ("With Offer", "Before Award", "Performance")  # 7.4c T1 due_phase
+APPLICABILITY = ("Applicable", "Inapplicable", "Not verified")  # 7.4c T1 applicability
+DESTINATIONS = ("Form", "Volume", "Estimate Line")  # 7.4c T1 destination
+
+
+def _same_bid(model: str, column: str, target: str) -> models.ForeignObject[Any, Any]:
+    """A ForeignObject on (bid, <column>) → <model> (bid, <target>); the composite FOREIGN
+    KEY itself is added by migration 0008 (7.4c FK ... (bid_id, ...))."""
+    return models.ForeignObject(
+        model,
+        on_delete=models.PROTECT,
+        null=True,
+        related_name="+",
+        from_fields=("bid", column),
+        to_fields=("bid", target),
+    )
+
+
+class ItemLink(models.Model):
+    """A row of a 7.4c item link table (rfi_item, compliance_req_item): (bid_id, <row ID>,
+    item_id), FK item (bid_id, item_id) per 6.2. Created by and when (7.4).
+
+    TODO(design): 7.4c gives the link tables no superseded column: removing an Item ID from
+    a row deletes the link row; the change log keeps the removal (B12a).
+    """
+
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    item_id = models.TextField()
+    item = models.ForeignObject(
+        "core.Item",
+        on_delete=models.PROTECT,
+        related_name="+",
+        from_fields=("bid", "item_id"),
+        to_fields=("bid", "item_id"),
+    )
+    created_by = models.ForeignKey("core.User", on_delete=models.PROTECT, related_name="+")
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        abstract = True
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} item link {self.item_id}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class Rfi(Stamped):
+    """7.4c T8 rfi (18 Word columns, key (bid_id, rfi_id); Affected Item IDs = rfi_item).
+
+    doc_id and addendum_ref are Doc IDs of the same bid (composite FOREIGN KEYs, migration
+    0008). impact_price is Tracked money (blank = Unknown, never 0). owner is a person on
+    the bid team.
+    """
+
+    pk = models.CompositePrimaryKey("bid", "rfi_id")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="rfis")
+    rfi_id = models.TextField()
+    origin = models.TextField()
+    source_rfi_id = models.TextField(blank=True, default="")
+    doc_id = models.TextField(null=True, blank=True)  # noqa: DJ001 (7.4c FK document)
+    doc = _same_bid("Document", "doc_id", "doc_id")
+    location = models.TextField(blank=True, default="")
+    question = models.TextField()
+    conflict_between = models.TextField(blank=True, default="")
+    impact_quantity = models.TextField(blank=True, default="")
+    impact_price = TrackedField()
+    suggested_resolution = models.TextField(blank=True, default="")
+    owner = models.ForeignKey(
+        "core.User", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    date_submitted = models.DateField(null=True, blank=True)
+    channel = models.TextField(blank=True, default="")
+    response = models.TextField(blank=True, default="")
+    response_date = models.DateField(null=True, blank=True)
+    addendum_ref = models.TextField(null=True, blank=True)  # noqa: DJ001 (7.4c FK document)
+    addendum_doc = _same_bid("Document", "addendum_ref", "doc_id")
+    status = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "rfi"
+        constraints = [
+            models.CheckConstraint(condition=~Q(rfi_id=""), name="rfi_id_filled"),
+            models.CheckConstraint(condition=Q(origin__in=RFI_ORIGINS), name="rfi_origin"),
+            models.CheckConstraint(condition=~Q(question=""), name="rfi_question_filled"),
+        ]
+        indexes = [  # 11.6: an index on every foreign key
+            models.Index(fields=["bid", "doc_id"], name="rfi_doc_idx"),
+            models.Index(fields=["bid", "addendum_ref"], name="rfi_addendum_idx"),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} RFI {self.rfi_id}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class RfiItem(ItemLink):
+    """7.4c rfi_item: T8 "Affected Item IDs"."""
+
+    pk = models.CompositePrimaryKey("bid", "rfi_id", "item_id")
+    rfi_id = models.TextField()
+    rfi = models.ForeignObject(
+        Rfi,
+        on_delete=models.PROTECT,
+        related_name="item_links",
+        from_fields=("bid", "rfi_id"),
+        to_fields=("bid", "rfi_id"),
+    )
+
+    class Meta:
+        db_table = "rfi_item"
+        indexes = [models.Index(fields=["bid", "item_id"], name="rfi_item_item_idx")]
+
+
+class ComplianceReq(Stamped):
+    """7.4c T1 compliance_req (26 Word columns, key (bid_id, req_id); Linked Item IDs =
+    compliance_req_item).
+
+    Rule (Word T1 purpose): a row with applicability other than Not verified needs a
+    reviewer and review date; Inapplicable needs a rationale; a due date needs a time zone.
+    source_doc_id → document and rfi_id → rfi of the same bid (migration 0008).
+    """
+
+    pk = models.CompositePrimaryKey("bid", "req_id")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="compliance_reqs")
+    req_id = models.TextField()
+    business_unit = models.ForeignKey(
+        "core.BusinessUnit",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        db_column="business_unit",
+        related_name="+",
+    )
+    source_doc_id = models.TextField(null=True, blank=True)  # noqa: DJ001 (7.4c FK document)
+    source_doc = _same_bid("Document", "source_doc_id", "doc_id")
+    section_page_clause = models.TextField(blank=True, default="")
+    drawing_sheet = models.TextField(blank=True, default="")
+    addendum_ref = models.TextField(blank=True, default="")
+    effective_rev = models.TextField(blank=True, default="")
+    obligation = models.TextField()
+    due_phase = models.TextField(blank=True, default="")
+    applicability = models.TextField()
+    rationale = models.TextField(blank=True, default="")
+    information_category = models.TextField(blank=True, default="")
+    responsible_role = models.TextField(blank=True, default="")
+    responsible_person = models.ForeignKey(
+        "core.User", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    due_date = models.DateField(null=True, blank=True)
+    due_time = models.TimeField(null=True, blank=True)
+    due_tz = models.TextField(blank=True, default="")
+    proof_required = models.TextField(blank=True, default="")
+    cost_impact = TrackedField()
+    schedule_impact = models.TextField(blank=True, default="")
+    destination = models.TextField(blank=True, default="")
+    rfi_id = models.TextField(null=True, blank=True)  # noqa: DJ001 (7.4c FK rfi)
+    rfi = _same_bid("Rfi", "rfi_id", "rfi_id")
+    status = models.TextField(blank=True, default="")
+    reviewer = models.ForeignKey(
+        "core.User", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    review_date = models.DateField(null=True, blank=True)
+
+    class Meta:
+        db_table = "compliance_req"
+        constraints = [
+            models.CheckConstraint(condition=~Q(req_id=""), name="compliance_req_id_filled"),
+            models.CheckConstraint(
+                condition=~Q(obligation=""), name="compliance_req_obligation_filled"
+            ),
+            models.CheckConstraint(
+                condition=Q(due_phase__in=("", *DUE_PHASES)), name="compliance_req_due_phase"
+            ),
+            models.CheckConstraint(
+                condition=Q(applicability__in=APPLICABILITY),
+                name="compliance_req_applicability",
+            ),
+            models.CheckConstraint(
+                condition=~Q(applicability="Inapplicable") | ~Q(rationale=""),
+                name="compliance_req_rationale",
+            ),
+            models.CheckConstraint(
+                condition=Q(information_category__in=("", *MARKINGS)),
+                name="compliance_req_information_category",
+            ),
+            models.CheckConstraint(
+                condition=Q(due_date__isnull=True) | ~Q(due_tz=""), name="compliance_req_due_tz"
+            ),
+            models.CheckConstraint(
+                condition=Q(destination__in=("", *DESTINATIONS)),
+                name="compliance_req_destination",
+            ),
+            models.CheckConstraint(
+                condition=Q(applicability="Not verified")
+                | Q(reviewer__isnull=False, review_date__isnull=False),
+                name="compliance_req_reviewed",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["bid", "source_doc_id"], name="compliance_req_doc_idx"),
+            models.Index(fields=["bid", "rfi_id"], name="compliance_req_rfi_idx"),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} requirement {self.req_id}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class ComplianceReqItem(ItemLink):
+    """7.4c compliance_req_item: T1 "Linked Item IDs" (per C-4)."""
+
+    pk = models.CompositePrimaryKey("bid", "req_id", "item_id")
+    req_id = models.TextField()
+    req = models.ForeignObject(
+        ComplianceReq,
+        on_delete=models.PROTECT,
+        related_name="item_links",
+        from_fields=("bid", "req_id"),
+        to_fields=("bid", "req_id"),
+    )
+
+    class Meta:
+        db_table = "compliance_req_item"
+        indexes = [models.Index(fields=["bid", "item_id"], name="compliance_req_item_item_idx")]
