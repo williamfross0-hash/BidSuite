@@ -57,9 +57,11 @@ def team() -> Team:
 
 @pytest.fixture
 def probes() -> Iterator[None]:
+    """Since B22 the app registers the T7 Quote place itself: put back what was there."""
+    saved = dict(markups._PRICED_IN)
     yield
     for place in ("Quote", "Labor burden"):
-        markups.register_priced_in(place, None)
+        markups.register_priced_in(place, saved.get(place))
 
 
 def _amount(row: Markup) -> Tracked:
@@ -162,9 +164,9 @@ def test_b21a_double_recovery_check(
     _save(bid, team, _row("MK-004", "Fee", "Fixed", "1000"))
 
     result = markups.double_recovery(bid)
-    assert result.outcome is Outcome.NOT_VERIFIED  # quote and burden not recorded yet
-    assert "Quote: Not verified" in result.reasons[0]
+    assert result.outcome is Outcome.NOT_VERIFIED  # labor burden not recorded yet
     assert "Labor burden: Not verified" in result.reasons[0]
+    assert "Quote" not in result.reasons[0]  # T7 (B22) records it: no quote selected here
 
     # SAMPLE probes in place of T7 (B22) and a burden record: the quote prices tax and
     # bond, labor burden prices insurance.
