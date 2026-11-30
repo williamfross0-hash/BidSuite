@@ -32,6 +32,7 @@ from app.estimating.grids import (
     page,
     raw,
     save_row,
+    source,
 )
 from app.estimating.models import Bid
 from app.estimating.pages import _open_bid
@@ -61,6 +62,7 @@ def grid_page(request: HttpRequest, bid_id: uuid.UUID, key: str) -> HttpResponse
     sort = params.get("sort", "")
     query = request.GET.copy()
     query.pop("page", None)
+    cols = [c for c in grid.columns if c.listed]  # row-form-only inputs are not columns (B20b)
     return render(
         request,
         "estimating/grid.html",
@@ -72,13 +74,14 @@ def grid_page(request: HttpRequest, bid_id: uuid.UUID, key: str) -> HttpResponse
                 {
                     "col": c,
                     "sort": c.name if sort != c.name else f"-{c.name}",
-                    "filterable": c.kind in ("text", "tz", "ref", "choice", "unit", "items"),
+                    "filterable": c.read is None
+                    and c.kind in ("text", "tz", "ref", "choice", "unit", "items"),
                     "filter": params.get(f"f_{c.name}", ""),
                     "options": options(grid, bid, c) if c.kind == "choice" else [],
                 }
-                for c in grid.columns
+                for c in cols
             ],
-            "cells": [(r, [cell(r, c) for c in grid.columns]) for r in rows],
+            "cells": [(r, [cell(r, c) for c in cols]) for r in rows],
             "query": query.urlencode(),
             "sort": sort,
         },
@@ -94,10 +97,16 @@ def _form(
     errors: dict[str, str],
     status: int = 200,
 ) -> HttpResponse:
+    def shown(c: Any) -> str:  # a formula cell shows the saved row, never posted text (B20b)
+        if c.kind == "formula":
+            return cell(row, c) if row is not None else "worked out when the row is saved"
+        return values.get(c.name, "")
+
     fields = [
         {
             "col": c,
-            "value": values.get(c.name, ""),
+            "value": shown(c),
+            "source": source(row, c) if row is not None and c.kind == "formula" else "",
             "options": options(grid, bid, c),
             "error": errors.get(c.name, ""),
             "locked": row is not None and c is grid.id_column,
