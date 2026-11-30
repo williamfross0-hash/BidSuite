@@ -35,6 +35,7 @@ from app.estimating.contracts import (
     RoutingAnswers,
 )
 from app.estimating.models import Bid, BidCategory, BidRouting, BidTeamMember
+from app.estimating.steps import record_bid_type_change
 
 _FUNDING_TYPE = {
     FundingSource.DIRECT_FEDERAL: BidType.FEDERAL,
@@ -175,12 +176,15 @@ def confirm_bid_type(bid_id: uuid.UUID, bid_type: BidType, *, by: str, reason: s
             raise BidTypeRefused(
                 f"changing the bid type from {BidType(bid.derived_bid_type).label()} needs a reason"
             )
+        changed = bid.bid_type_confirmed_at is not None and chosen.value != bid.bid_type
         bid.bid_type = chosen.value
         bid.bid_type_reason = "" if chosen.value == bid.derived_bid_type else reason.strip()
         bid.bid_type_confirmed_by_id = int(by)
         bid.bid_type_confirmed_at = timezone.now()
         bid.updated_by_id = int(by)
         bid.save()
+        if changed:  # 7.3 reopen rule "Bid type change" (AT-E28)
+            record_bid_type_change(bid, by=by, detail=f"Bid type changed to {chosen.label()}")
     return chosen
 
 
