@@ -32,6 +32,7 @@ from datetime import date, time
 from decimal import Decimal
 from typing import Any
 
+from django.core.exceptions import FieldDoesNotExist
 from django.core.paginator import Page, Paginator
 from django.db import IntegrityError, transaction
 from django.db.models import Model, QuerySet
@@ -102,6 +103,7 @@ class Grid:
     # save(bid, user, row_id, values, row) replaces the generic save (B20b: T5 lines are saved
     # through estimate.save_line, which works out every formula column).
     save: Callable[[Bid, User, str, dict[str, Any], Any], Any] | None = None
+    prefetch: tuple[str, ...] = ()  # related rows a reader uses, one query per page (B22)
 
     @property
     def id_column(self) -> Column:
@@ -152,12 +154,29 @@ def rows(grid: Grid, bid: Bid, params: Mapping[str, str]) -> QuerySet[Any]:
     sort = params.get("sort") or ""
     sort_col = grid.column(sort.lstrip("-"))
     order = grid.id_column.name
-    if sort_col is not None and sort_col.listed and sort_col.kind not in UNSORTED_KINDS:
+    derived = sort_col is not None and sort_col.read is not None and not _is_field(grid, sort)
+    if (
+        sort_col is not None
+        and sort_col.listed
+        and sort_col.kind not in UNSORTED_KINDS
+        and not derived  # a reader with no column of its own is never sorted (B22)
+    ):
         order = ("-" if sort.startswith("-") else "") + _order_field(sort_col)
-    qs = qs.select_related(*_related(grid)).order_by(order, grid.id_column.name)
+    related = _related(grid)
+    if related:  # select_related() with no names is deprecated (Django 6.1)
+        qs = qs.select_related(*related)
+    qs = qs.order_by(order, grid.id_column.name)
     if any(c.kind == "items" for c in grid.columns):
         qs = qs.prefetch_related("item_links")
-    return qs
+    return qs.prefetch_related(*grid.prefetch)
+
+
+def _is_field(grid: Grid, name: str) -> bool:
+    try:
+        grid.model._meta.get_field(name.lstrip("-"))
+    except FieldDoesNotExist:
+        return False
+    return True
 
 
 def _related(grid: Grid) -> list[str]:
@@ -192,7 +211,7 @@ def tracked_input(t: Tracked) -> str:
 
 def source(row: Any, col: Column) -> str:
     """Where a formula cell's value came from, or why it is Unknown (shown on the row form)."""
-    t = getattr(row, col.name)
+    t = getattr(row, col.name, None)  # None: a reader with no column of its own (B22)
     if not isinstance(t, Tracked):  # a derived text cell (T5 Unit)
         return ""
     parts = [t.source_ref or "", f"as of {t.as_of.isoformat()}" if t.as_of else "", t.reason]
@@ -245,6 +264,9 @@ def raw(row: Any, col: Column) -> str:
     if col.kind in ("rank", "days", "money"):
         text = cell(row, col)
         return "" if text == "Unknown" else text
+    if col.kind == "date" and col.read is not None:  # shown text is not the input (B22)
+        day = getattr(row, col.name)
+        return day.isoformat() if day else ""
     return cell(row, col)
 
 

@@ -1547,3 +1547,194 @@ class RiskItem(ItemLink):
     class Meta:
         db_table = "risk_item"
         indexes = [models.Index(fields=["bid", "item_id"], name="risk_item_item_idx")]
+
+
+T7_TRACKED = ("original_amount", "freight", "tax", "bond", "leveled_amount")
+B3_RESPONSES = (
+    "Quoted",
+    "Declined",
+    "No response",
+)  # 7.9b B3 "quoted, declined ... or no response"
+
+
+class OriginalQuoteEdit(ValueError):
+    """An original supplier quote (amount or attachment) cannot change (CLAUDE.md 5)."""
+
+
+class QuoteLevel(Stamped):
+    """7.4 quote_level, Product 3 T7 Quote Leveling (7.4b), key (bid_id, level_id).
+
+    original_amount and original_attachment are the supplier's quote as received: never
+    changed after the first save (OriginalQuoteEdit). Adjustments are separate
+    level_adjustment rows with a basis; leveled_amount (T7 Y) is worked out by
+    app.estimating.quotes, never typed. item → core.Item on (bid, item_id) (6.2).
+    confidential is a 7.4 system column (DEFAULT true; no T7 column, not exported).
+    """
+
+    pk = models.CompositePrimaryKey("bid", "level_id")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="quote_levels")
+    level_id = models.TextField()
+    item_id = models.TextField(null=True, blank=True)  # noqa: DJ001 (7.4 FK item, may be blank)
+    item = models.ForeignObject(
+        "core.Item",
+        on_delete=models.PROTECT,
+        null=True,
+        related_name="+",
+        from_fields=("bid", "item_id"),
+        to_fields=("bid", "item_id"),
+    )
+    work_package = models.TextField(blank=True, default="")
+    bidder = models.TextField(blank=True, default="")
+    internal_pfc_quote = models.BooleanField(null=True, blank=True)  # Y / N / not given
+    quote_ref = models.TextField(blank=True, default="")
+    quote_date = models.DateField(null=True, blank=True)
+    as_of = models.DateField()
+    expires = models.DateField(null=True, blank=True)
+    addenda_ack = models.TextField(blank=True, default="")
+    original_amount = TrackedField()
+    original_attachment = models.ForeignKey(
+        "core.BidFile",
+        on_delete=models.PROTECT,
+        db_column="original_attachment_id",
+        related_name="+",
+    )
+    scope_in = models.TextField(blank=True, default="")
+    scope_out = models.TextField(blank=True, default="")
+    freight = TrackedField()
+    tax = TrackedField()
+    bond = TrackedField()
+    alternates = models.TextField(blank=True, default="")
+    lead_time = models.TextField(blank=True, default="")
+    flowdown_exceptions = models.TextField(blank=True, default="")
+    sam_exclusion_check_date = models.DateField(null=True, blank=True)
+    domestic_content_evidence = models.TextField(blank=True, default="")
+    leveled_amount = TrackedField()
+    selected = models.BooleanField(null=True, blank=True)  # Y / N / not given
+    selection_reason = models.TextField(blank=True, default="")
+    gap_note = models.TextField(blank=True, default="")
+    gap_owner = models.TextField(blank=True, default="")
+    confidential = models.BooleanField(default=True)
+
+    class Meta:
+        db_table = "quote_level"
+        constraints = [
+            models.CheckConstraint(condition=~Q(level_id=""), name="quote_level_id_filled"),
+        ]
+        indexes = [models.Index(fields=["bid", "item_id"], name="quote_level_item_idx")]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} quote level {self.level_id}"
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        """The attachment must be a file of this bid; the original never changes."""
+        if self.original_attachment.bid_ref != str(self.bid_id):
+            raise OriginalQuoteEdit("the original quote file belongs to another bid")
+        if not self._state.adding:
+            old = QuoteLevel.objects.filter(bid_id=self.bid_id, level_id=self.level_id).first()
+            if old is not None:
+                was: Tracked = getattr(old, "original_amount")  # noqa: B009
+                now: Tracked = getattr(self, "original_amount")  # noqa: B009
+                same = (was.value, was.marker, was.reason) == (now.value, now.marker, now.reason)
+                if not same or old.original_attachment_id != self.original_attachment_id:
+                    raise OriginalQuoteEdit(
+                        "the original quote is never edited: record an adjustment instead"
+                    )
+        super().save(*args, **kwargs)
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class LevelAdjustment(Stamped):
+    """7.4 level_adjustment: one leveling adjustment of a T7 quote, with its basis (kept
+    apart from the original quote). level_id is fixed once saved (composite FK, migration
+    0012)."""
+
+    pk = models.CompositePrimaryKey("bid", "adj_id")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="level_adjustments")
+    adj_id = models.TextField()
+    level_id = models.TextField()
+    level = models.ForeignObject(
+        QuoteLevel,
+        on_delete=models.PROTECT,
+        related_name="adjustments",
+        from_fields=("bid", "level_id"),
+        to_fields=("bid", "level_id"),
+    )
+    description = models.TextField(blank=True, default="")
+    amount = TrackedField()
+    basis = models.TextField()
+
+    class Meta:
+        db_table = "level_adjustment"
+        constraints = [
+            models.CheckConstraint(condition=~Q(adj_id=""), name="level_adjustment_id_filled"),
+            models.CheckConstraint(condition=~Q(basis=""), name="level_adjustment_basis_filled"),
+        ]
+        indexes = [models.Index(fields=["bid", "level_id"], name="level_adjustment_level_idx")]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} level adjustment {self.adj_id}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class SubInvitation(Stamped):
+    """7.9b sub_invitation: one subcontractor or supplier invited to quote a package (the B3
+    quote coverage and outreach log; B63 makes the report). Entered by hand until 7.9c
+    sends requests. quote_id is a T7 Level ID of the same bid (composite FK, 0012).
+
+    TODO(design): 7.9b gives no key: a typed Invitation ID, unique per bid. Outreach
+    category is free text (no list given). Response may stay blank until one is recorded.
+    """
+
+    pk = models.CompositePrimaryKey("bid", "invitation_id")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="sub_invitations")
+    invitation_id = models.TextField()
+    package = models.TextField()
+    vendor = models.TextField()
+    invited_on = models.DateField()
+    method = models.TextField(blank=True, default="")
+    contact = models.TextField(blank=True, default="")
+    outreach_category = models.TextField(blank=True, default="")
+    response = models.TextField(blank=True, default="")
+    decline_reason = models.TextField(blank=True, default="")
+    quote_id = models.TextField(null=True, blank=True)  # noqa: DJ001 (7.9b Quote ID, FK)
+    quote = models.ForeignObject(
+        QuoteLevel,
+        on_delete=models.PROTECT,
+        null=True,
+        related_name="invitations",
+        from_fields=("bid", "quote_id"),
+        to_fields=("bid", "level_id"),
+    )
+
+    class Meta:
+        db_table = "sub_invitation"
+        constraints = [
+            models.CheckConstraint(condition=~Q(invitation_id=""), name="sub_invitation_id_filled"),
+            models.CheckConstraint(condition=~Q(package=""), name="sub_invitation_package_filled"),
+            models.CheckConstraint(condition=~Q(vendor=""), name="sub_invitation_vendor_filled"),
+            models.CheckConstraint(
+                condition=Q(response="") | Q(response__in=B3_RESPONSES),
+                name="sub_invitation_response",
+            ),
+            models.CheckConstraint(
+                condition=~Q(response="Declined") | ~Q(decline_reason=""),
+                name="sub_invitation_decline_reason",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["bid", "package"], name="sub_invitation_package_idx"),
+            models.Index(fields=["bid", "quote_id"], name="sub_invitation_quote_idx"),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} invitation {self.invitation_id}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
