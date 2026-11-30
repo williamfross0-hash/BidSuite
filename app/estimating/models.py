@@ -776,6 +776,7 @@ class ApprovalAction(models.TextChoices):
     ACCEPT = "Accept"
     SECOND_REVIEW = "Second review"
     PRICE_APPROVAL = "Price approval"
+    RECONCILIATION_DIFFERENCE = "Reconciliation difference"  # 7.7 step 5 (B24)
 
 
 class StepApproval(Stamped):
@@ -1734,6 +1735,106 @@ class SubInvitation(Stamped):
 
     def __str__(self) -> str:
         return f"bid {self.bid_id} invitation {self.invitation_id}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+# 7.4 bidform_line CHECK lists, spelled as in the 7.4 DDL.
+T10_RATE_BASES = ("SellingPriceOverOwnerQty", "SellingPriceOverInternalQty", "LumpSumLine")
+T10_LINE_TYPES = ("Base", "Option", "Alternate")
+T10_CATEGORIES = (
+    "BaseVsEvaluated",
+    "EvaluatedVsMaxPotential",
+    "BuyerRounding",
+    "OwnerVsInternalQuantity",
+)
+T10_TRACKED = (
+    "owner_qty",
+    "internal_qty",
+    "qty_variance",
+    "unit_price",
+    "extended",
+    "cost_rollup",
+    "alloc_indirects",
+    "alloc_markup",
+    "selling_price",
+    "evaluated_amount",
+    "difference",
+)
+
+
+class BidformLine(Stamped):
+    """7.4 bidform_line, Product 3 T10 bid-form reconciliation (7.7), key (bid_id,
+    version_id, bid_line). Written only by app.estimating.reconcile.save_line(), which
+    works out cost_rollup, selling_price, qty_variance, unit_price, extended,
+    evaluated_amount and difference; a save clears the difference approval.
+
+    TODO(design): 7.4 explanation_approval_id "REFERENCES approval_record": no
+    approval_record table yet (B08 left it to core); it references the step 6
+    step_approval row (action "Reconciliation difference") until it exists.
+    """
+
+    pk = models.CompositePrimaryKey("bid", "version", "bid_line")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="bidform_lines")
+    version = models.ForeignKey(BidVersion, on_delete=models.PROTECT, related_name="+")
+    bid_line = models.TextField()
+    bid_item = models.TextField(blank=True, default="")
+    form = models.TextField(blank=True, default="")
+    description = models.TextField(blank=True, default="")
+    owner_qty = TrackedField()
+    unit = models.TextField(blank=True, default="")
+    internal_qty = TrackedField()
+    qty_variance = TrackedField()
+    qty_variance_risk_id = models.TextField(null=True, blank=True)  # noqa: DJ001 (7.4 FK risk)
+    qty_variance_risk = _same_bid("Risk", "qty_variance_risk_id", "risk_id")
+    unit_rate_basis = models.TextField()
+    unit_price = TrackedField()
+    extended = TrackedField()
+    cost_rollup = TrackedField()
+    alloc_indirects = TrackedField()
+    alloc_markup = TrackedField()
+    selling_price = TrackedField()
+    rounding_rule = models.TextField(blank=True, default="")
+    line_type = models.TextField()
+    in_evaluated_total = models.BooleanField()
+    evaluated_amount = TrackedField()
+    difference = TrackedField()
+    difference_category = models.TextField(null=True, blank=True)  # noqa: DJ001 (7.4 CHECK)
+    explanation = models.TextField(blank=True, default="")
+    explanation_approval = models.ForeignKey(
+        StepApproval, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+
+    class Meta:
+        db_table = "bidform_line"
+        constraints = [
+            models.CheckConstraint(condition=~Q(bid_line=""), name="bidform_line_id_filled"),
+            models.CheckConstraint(
+                condition=Q(unit_rate_basis__in=T10_RATE_BASES), name="bidform_line_rate_basis"
+            ),
+            models.CheckConstraint(
+                condition=Q(line_type__in=T10_LINE_TYPES), name="bidform_line_type"
+            ),
+            models.CheckConstraint(
+                condition=Q(difference_category__isnull=True)
+                | Q(difference_category__in=T10_CATEGORIES),
+                name="bidform_line_category",
+            ),
+            models.CheckConstraint(
+                condition=Q(difference_category__isnull=True)
+                | (~Q(explanation="") & Q(explanation_approval__isnull=False)),
+                name="bidform_line_explained",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["bid", "bid_item"], name="bidform_line_item_idx"),
+            models.Index(fields=["bid", "qty_variance_risk_id"], name="bidform_line_risk_idx"),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} bid line {self.bid_line}"
 
     @property
     def audit_bid_ref(self) -> str:
