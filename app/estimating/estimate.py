@@ -1,0 +1,261 @@
+"""T5 estimate lines and their calculations (block B20a; design 7.4 estimate_line, 7.4b T5,
+7.6, 4D.3 "Bid labor rates").
+
+The Product 3 T5 formulas, in 5.1 Tracked arithmetic (Unknown never becomes zero, division
+by zero is Unknown, Not applicable adds nothing to a sum and is refused as a factor):
+
+    Labor Hours  N  = Quantity / Production Rate (units per labor-hour)
+    Labor Cost   T  = N * (Base Rate + Fringe) * (1 + Burden %)
+    Material     X  = Quantity * Material Unit Cost
+    Equipment    AD = Equipment Hours * Equipment Rate
+    Direct Cost  AH = total(T, X, AD, Subcontract Cost, Other Direct Cost)
+
+Base rate, fringe and burden % come from the bid rate table (typedsnapshots.bid_rates), never
+the company rate card; each keeps the table row's source and as-of (7.6). A Takeoff quantity
+is T4 Quantity with Waste, looked up and never retyped: register_quantity_lookup() is for the
+takeoff block; until then it is Unknown.
+
+TODO(design): 7.6 "Calculated quantity with its formula and source": the formula and source
+are the quantity's own source text (no column in 7.4), required.
+TODO(design): 7.6 "Owner bid quantities ... never to cost the work": an Owner line's cost
+quantity is Unknown.
+TODO(design): 7.4b T5 "Rates cite the wage decision when one applies, else Not verified":
+whether one applies needs 7.4d (R-10); a line with no Wage Decision ID/Mod carries base rate
+and fringe as Not verified.
+TODO(design): 5.1 refuses Not applicable as a factor and 7.4b T5 counts a Not applicable
+component "with a reason": a component is Not applicable when its driving input is (labor:
+production rate, material: unit cost, equipment: hours); any other Not applicable factor is
+refused.
+"""
+
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field, replace
+from datetime import date
+from decimal import Decimal
+
+from django.db import transaction
+
+from app.core.models import BusinessUnit, Item, ItemOrigin, ItemStatus, User
+from app.estimating import evaluation
+from app.estimating.grids import GridInputError, team_people
+from app.estimating.models import CONFIDENCE, LINE_MARKERS, QTY_SOURCES, Bid, EstimateLine
+from app.estimating.typedsnapshots import bid_rates
+from app.rules.tracked import Marker, NotApplicableFactor, Total, Tracked, total
+
+TOTAL_LABEL = "Estimate direct cost (T5)"
+ONE = Tracked(Decimal(1), Marker.NONE)
+NO_TAKEOFF = "no T4 takeoff line for this item (takeoff not built yet)"
+OWNER_QTY = "Owner quantity is used only on the bid form (T10), never to cost the work (7.6)"
+NO_WAGE_DECISION = "no wage decision cited (7.4b T5)"
+
+# Plain T5 columns a caller may set (everything else is Tracked input or calculated).
+TEXT_COLUMNS = (
+    "takeoff_rev",
+    "bid_item",
+    "work_package",
+    "cost_code",
+    "description",
+    "crew_id",
+    "prod_basis",
+    "wage_class",
+    "wage_decision",
+    "mat_quote_id",
+    "equip_id",
+    "equip_includes",
+    "sub_level_id",
+    "basis_notes",
+    "confidence",
+    "marker",
+)
+
+type QuantityLookup = Callable[[Bid, str], tuple[Tracked, str] | None]
+_lookup: list[QuantityLookup] = []
+
+
+def register_quantity_lookup(fn: QuantityLookup | None) -> None:
+    """The takeoff block registers T4 Quantity with Waste and Unit by Item ID (None clears)."""
+    _lookup.clear()
+    if fn is not None:
+        _lookup.append(fn)
+
+
+def _unknown(reason: str) -> Tracked:
+    return Tracked.unknown(reason)
+
+
+@dataclass(frozen=True)
+class LineInputs:
+    """What a person enters on a T5 line. qty and unit only for a Calculated quantity."""
+
+    quantity_source: str
+    prod_rate: Tracked = field(default_factory=lambda: _unknown("not entered"))
+    mat_unit_cost: Tracked = field(default_factory=lambda: _unknown("not entered"))
+    equip_hours: Tracked = field(default_factory=lambda: _unknown("not entered"))
+    equip_rate: Tracked = field(default_factory=lambda: _unknown("not entered"))
+    sub_cost: Tracked = field(default_factory=lambda: _unknown("not entered"))
+    odc: Tracked = field(default_factory=lambda: _unknown("not entered"))
+    qty: Tracked | None = None
+    unit: str = ""
+    texts: Mapping[str, str] = field(default_factory=dict)
+    business_unit: str | None = None
+    estimator: User | None = None
+    mat_asof: date | None = None
+    equip_owned: bool | None = None
+
+
+@dataclass(frozen=True)
+class Rate:
+    """A bid rate table row as a T5 line uses it."""
+
+    base_rate: Tracked
+    fringe: Tracked
+    burden_pct: Tracked
+
+
+def line_rate(bid: Bid, wage_class: str, wage_decision: str) -> Rate:
+    """Base rate, fringe and burden % for a wage class from the bid's own rate table, each
+    with the row's source ("Company rate card – <card>" or "Bid rate") and as-of."""
+    row = next((r for r in bid_rates(bid) if wage_class and r.key == wage_class), None)
+    if row is None:
+        missing = _unknown(f"no bid rate for wage class {wage_class or '(blank)'}")
+        return Rate(missing, missing, missing)
+    source = f"{row.source} – {row.card_name}"
+
+    def cite(t: Tracked, wage: bool) -> Tracked:
+        t = replace(t, source_ref=source, as_of=row.as_of)
+        if wage and not wage_decision and t.marker is Marker.NONE:
+            return replace(t, marker=Marker.NOT_VERIFIED, reason=NO_WAGE_DECISION)
+        return t
+
+    return Rate(
+        cite(getattr(row, "base_rate"), True),  # noqa: B009 (TrackedField property)
+        cite(getattr(row, "fringe"), True),  # noqa: B009
+        cite(getattr(row, "burden_pct"), False),  # noqa: B009
+    )
+
+
+def _component(driver: Tracked, label: str, calc: Callable[[], Tracked]) -> Tracked:
+    if driver.marker is Marker.NOT_APPLICABLE:
+        return Tracked.not_applicable(driver.reason or label)
+    try:
+        return calc()
+    except NotApplicableFactor as exc:
+        raise GridInputError({label: f"Not applicable cannot be a factor (5.1): {exc}"}) from exc
+
+
+def compute(qty: Tracked, inputs: LineInputs, rate: Rate) -> dict[str, Tracked]:
+    """The T5 formula columns (7.6) from a cost quantity, the inputs and the line's rate."""
+    if qty.marker is Marker.NOT_APPLICABLE:
+        raise GridInputError({"qty": "a quantity cannot be Not applicable (5.1 factor)"})
+    hours = _component(inputs.prod_rate, "prod_rate", lambda: qty / inputs.prod_rate)
+    labor = _component(
+        inputs.prod_rate,
+        "labor_cost",
+        lambda: hours * (rate.base_rate + rate.fringe) * (ONE + rate.burden_pct),
+    )
+    mat = _component(inputs.mat_unit_cost, "mat_unit_cost", lambda: qty * inputs.mat_unit_cost)
+    equip = _component(
+        inputs.equip_hours, "equip_rate", lambda: inputs.equip_hours * inputs.equip_rate
+    )
+    direct = total([labor, mat, equip, inputs.sub_cost, inputs.odc]).as_tracked()
+    return {
+        "labor_hours": hours,
+        "base_rate": rate.base_rate,
+        "fringe": rate.fringe,
+        "burden_pct": rate.burden_pct,
+        "labor_cost": labor,
+        "mat_cost": mat,
+        "equip_cost": equip,
+        "direct_cost": direct,
+    }
+
+
+def cost_quantity(bid: Bid, item: Item, inputs: LineInputs) -> tuple[Tracked, str]:
+    """The line's cost quantity and unit by Quantity Source (7.6 quantity basis, C-11)."""
+    src = inputs.quantity_source
+    if src not in QTY_SOURCES:
+        raise GridInputError({"quantity_source": f"must be one of {', '.join(QTY_SOURCES)}"})
+    if item.origin == ItemOrigin.EST and src != "Calculated":
+        raise GridInputError({"quantity_source": "an -EST item has no takeoff line: Calculated"})
+    if src == "Takeoff":
+        if item.origin != ItemOrigin.TAKEOFF:
+            raise GridInputError({"quantity_source": "Takeoff needs a takeoff item"})
+        found = _lookup[0](bid, item.item_id) if _lookup else None
+        return found if found is not None else (_unknown(NO_TAKEOFF), "")
+    if src == "Owner":
+        return _unknown(OWNER_QTY), ""
+    qty = inputs.qty if inputs.qty is not None else _unknown("not entered")
+    if qty.marker is not Marker.UNKNOWN and not (qty.source_ref or "").strip():
+        raise GridInputError({"qty": "a Calculated quantity needs its formula and source"})
+    return qty, inputs.unit
+
+
+def _check_texts(texts: Mapping[str, str]) -> None:
+    errors = {k: "not a T5 text column" for k in texts if k not in TEXT_COLUMNS}
+    if texts.get("confidence", "") not in ("", *CONFIDENCE):
+        errors["confidence"] = f"must be one of {', '.join(CONFIDENCE)}"
+    if texts.get("marker", "") not in ("", *LINE_MARKERS):
+        errors["marker"] = f"must be one of {', '.join(LINE_MARKERS)}"
+    if errors:
+        raise GridInputError(errors)
+
+
+@transaction.atomic
+def save_line(bid: Bid, item_id: str, inputs: LineInputs, *, by: User) -> EstimateLine:
+    """Create or change the T5 line for an item: recompute every formula column and save the
+    row once (change-logged, bid revision bumped). Refused (GridInputError) for a person not
+    on the bid team, an unknown or superseded item, or input the formulas refuse."""
+    if by.pk not in {u.pk for u in team_people(bid)}:
+        raise GridInputError({"": "only the bid team may edit estimate lines"})
+    item = Item.objects.filter(bid=bid, item_id=item_id).first()
+    if item is None or item.status != ItemStatus.ACTIVE:
+        raise GridInputError({"item_id": "not an Active item of this bid"})
+    _check_texts(inputs.texts)
+    if inputs.business_unit and not BusinessUnit.objects.filter(code=inputs.business_unit):
+        raise GridInputError({"business_unit": "not a business unit"})
+    qty, unit = cost_quantity(bid, item, inputs)
+    texts = {k: inputs.texts.get(k, "") for k in TEXT_COLUMNS}
+    calc = compute(qty, inputs, line_rate(bid, texts["wage_class"], texts["wage_decision"]))
+
+    line = EstimateLine.objects.filter(bid=bid, item_id=item_id).first()
+    if line is None:
+        line = EstimateLine(bid=bid, item_id=item_id, created_by=by)
+    else:
+        line.updated_by = by
+    for k, v in texts.items():
+        setattr(line, k, v)
+    line.quantity_source = inputs.quantity_source
+    line.unit = unit
+    line.business_unit_id = inputs.business_unit or None
+    line.estimator = inputs.estimator
+    line.mat_asof = inputs.mat_asof
+    line.equip_owned = inputs.equip_owned
+    values = {
+        "qty": qty,
+        "prod_rate": inputs.prod_rate,
+        "mat_unit_cost": inputs.mat_unit_cost,
+        "equip_hours": inputs.equip_hours,
+        "equip_rate": inputs.equip_rate,
+        "sub_cost": inputs.sub_cost,
+        "odc": inputs.odc,
+        **calc,
+    }
+    for k, t in values.items():
+        setattr(line, k, t)
+    line.save()
+    return line
+
+
+def lines(bid: Bid) -> list[EstimateLine]:
+    return list(EstimateLine.objects.filter(bid=bid).order_by("item_id"))
+
+
+def direct_cost_total(bid: Bid) -> Total:
+    """5.1 total() of every line's Total Direct Cost, in one query (AT-X4); Unknown lines
+    are counted as unpriced, never zero."""
+    return total(getattr(line, "direct_cost") for line in lines(bid))  # noqa: B009
+
+
+def load() -> None:
+    """Called by apps.py: register the T5 total with the evaluation service (B18b)."""
+    evaluation.register_total(TOTAL_LABEL, direct_cost_total)

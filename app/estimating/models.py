@@ -1285,3 +1285,117 @@ class ComplianceReqItem(ItemLink):
     class Meta:
         db_table = "compliance_req_item"
         indexes = [models.Index(fields=["bid", "item_id"], name="compliance_req_item_item_idx")]
+
+
+QTY_SOURCES = ("Takeoff", "Owner", "Calculated")  # 7.4b Lists QtySource
+CONFIDENCE = ("High", "Medium", "Low")  # 7.4b Lists Confidence
+LINE_MARKERS = ("Unknown", "Not verified")  # 7.4b Lists Marker (T5 row marker)
+# The 7.4 estimate_line Tracked columns, in T5 order; the formula ones are computed (7.6).
+T5_TRACKED = (
+    "qty",
+    "prod_rate",
+    "labor_hours",
+    "base_rate",
+    "fringe",
+    "burden_pct",
+    "labor_cost",
+    "mat_unit_cost",
+    "mat_cost",
+    "equip_hours",
+    "equip_rate",
+    "equip_cost",
+    "sub_cost",
+    "odc",
+    "direct_cost",
+)
+
+
+class EstimateLine(Stamped):
+    """7.4 estimate_line, Product 3 T5 (7.4b), key (bid_id, item_id) → item (6.2).
+
+    qty, unit, labor_hours, base_rate, fringe, burden_pct, labor_cost, mat_cost, equip_cost
+    and direct_cost are written by app.estimating.estimate (7.6), never typed.
+    TODO(design): 7.4 names both the Tracked qty (whose companion column is qty_source) and a
+    qty_source rule column; the rule column is quantity_source here (7.4: "the Django models
+    in B17–B25 are authoritative"). sub_level_id (T7), mat_quote_id and wage_decision (7.4d)
+    stay text until their tables exist.
+    """
+
+    pk = models.CompositePrimaryKey("bid", "item_id")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="estimate_lines")
+    item_id = models.TextField()
+    item = models.ForeignObject(
+        "core.Item",
+        on_delete=models.PROTECT,
+        related_name="+",
+        from_fields=("bid", "item_id"),
+        to_fields=("bid", "item_id"),
+    )
+    takeoff_rev = models.TextField(blank=True, default="")
+    business_unit = models.ForeignKey(
+        "core.BusinessUnit",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        db_column="business_unit",
+        related_name="+",
+    )
+    bid_item = models.TextField(blank=True, default="")
+    work_package = models.TextField(blank=True, default="")
+    cost_code = models.TextField(blank=True, default="")
+    description = models.TextField(blank=True, default="")
+    qty = TrackedField()
+    unit = models.TextField(blank=True, default="")
+    quantity_source = models.TextField()
+    crew_id = models.TextField(blank=True, default="")
+    prod_rate = TrackedField()  # units per labor-hour (C-8)
+    prod_basis = models.TextField(blank=True, default="")
+    labor_hours = TrackedField()
+    wage_class = models.TextField(blank=True, default="")
+    wage_decision = models.TextField(blank=True, default="")
+    base_rate = TrackedField()
+    fringe = TrackedField()
+    burden_pct = TrackedField()  # a fraction, as on the bid rate table
+    labor_cost = TrackedField()
+    mat_unit_cost = TrackedField()
+    mat_quote_id = models.TextField(blank=True, default="")
+    mat_asof = models.DateField(null=True, blank=True)
+    mat_cost = TrackedField()
+    equip_id = models.TextField(blank=True, default="")
+    equip_owned = models.BooleanField(null=True, blank=True)  # Owned / Rental / not given
+    equip_includes = models.TextField(blank=True, default="")
+    equip_hours = TrackedField()
+    equip_rate = TrackedField()
+    equip_cost = TrackedField()
+    sub_level_id = models.TextField(blank=True, default="")
+    sub_cost = TrackedField()
+    odc = TrackedField()
+    direct_cost = TrackedField()
+    basis_notes = models.TextField(blank=True, default="")
+    estimator = models.ForeignKey(
+        "core.User", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    confidence = models.TextField(blank=True, default="")
+    marker = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "estimate_line"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(quantity_source__in=QTY_SOURCES), name="estimate_line_qty_source"
+            ),
+            models.CheckConstraint(
+                condition=Q(confidence="") | Q(confidence__in=CONFIDENCE),
+                name="estimate_line_confidence",
+            ),
+            models.CheckConstraint(
+                condition=Q(marker="") | Q(marker__in=LINE_MARKERS), name="estimate_line_marker"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} estimate line {self.item_id}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
