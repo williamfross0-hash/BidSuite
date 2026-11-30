@@ -4,7 +4,9 @@ A Grid describes one 7.4c table: its Word columns in Word order (header text exa
 column kinds and how each is entered. The same engine pages, sorts and filters in the
 database (11.6), edits one row at a time and exports a CSV with the Word headers. B19b
 adds T8 and T1 (app/estimating/registers.py) with register(), and the column kinds money,
-items and unit, references to another register, and a per-grid row check.
+items and unit, references to another register, and a per-grid row check. B20b adds T5
+(app/estimating/estimategrid.py) with the kinds tracked (5.1 input with Not applicable and
+Known zero) and formula (read-only, worked out by the grid's own save hook, formula shown).
 
 Rules built here:
 - rows are never deleted (Stamped.delete refuses); IDs are typed once and never changed;
@@ -53,6 +55,9 @@ LEAD_DAYS_SOURCE = "Entered on the bid calendar (T3)"
 TEXT_KINDS = frozenset({"text", "tz", "ref"})
 UNSORTED_KINDS = frozenset({"items"})
 NUMBER_KINDS = frozenset({"rank", "days", "money"})  # formatted here, never a formula
+TRACKED_KINDS = frozenset({"days", "money", "tracked", "formula"})  # sort on <name>_value
+NOT_APPLICABLE = "not applicable:"
+KNOWN_ZERO = "known zero:"
 
 
 class GridInputError(Exception):
@@ -79,6 +84,9 @@ class Column:
     export: bool = True  # False for system columns (7.4c: not exported)
     target: type[Model] | None = None  # ref: another register; items: the link table
     target_id: str = ""  # ref: the ID column of target
+    formula: str = ""  # formula: the formula as shown in the grid (7.6, B20b)
+    read: Callable[[Any], str] | None = None  # a cell reader for a derived column (B20b)
+    listed: bool = True  # False: an input on the row form only, not a grid column (B20b)
 
 
 @dataclass(frozen=True)
@@ -91,6 +99,9 @@ class Grid:
     initial: Callable[[Bid], dict[str, str]] = field(default=lambda bid: {})
     prepare: Callable[[Any], None] = field(default=lambda row: None)
     check: Callable[[dict[str, Any]], dict[str, str]] = field(default=lambda values: {})
+    # save(bid, user, row_id, values, row) replaces the generic save (B20b: T5 lines are saved
+    # through estimate.save_line, which works out every formula column).
+    save: Callable[[Bid, User, str, dict[str, Any], Any], Any] | None = None
 
     @property
     def id_column(self) -> Column:
@@ -112,8 +123,9 @@ def register(grid: Grid) -> Grid:
 
 
 def _order_field(col: Column) -> str:
-    return {"days": f"{col.name}_value", "money": f"{col.name}_value",
-            "person": f"{col.name}__username", "file": f"{col.name}__name",
+    if col.kind in TRACKED_KINDS and col.read is None:
+        return f"{col.name}_value"
+    return {"person": f"{col.name}__username", "file": f"{col.name}__name",
             "unit": f"{col.name}_id"}.get(col.kind, col.name)  # fmt: skip
 
 
@@ -123,7 +135,7 @@ def rows(grid: Grid, bid: Bid, params: Mapping[str, str]) -> QuerySet[Any]:
     qs = grid.model._default_manager.filter(bid=bid)
     for col in grid.columns:
         wanted = (params.get(f"f_{col.name}") or "").strip()
-        if not wanted:
+        if not wanted or not col.listed or col.read is not None:  # derived: not filtered
             continue
         if col.kind == "choice":
             qs = qs.filter(**{col.name: wanted})
@@ -139,7 +151,7 @@ def rows(grid: Grid, bid: Bid, params: Mapping[str, str]) -> QuerySet[Any]:
     sort = params.get("sort") or ""
     sort_col = grid.column(sort.lstrip("-"))
     order = grid.id_column.name
-    if sort_col is not None and sort_col.kind not in UNSORTED_KINDS:
+    if sort_col is not None and sort_col.listed and sort_col.kind not in UNSORTED_KINDS:
         order = ("-" if sort.startswith("-") else "") + _order_field(sort_col)
     qs = qs.select_related(*_related(grid)).order_by(order, grid.id_column.name)
     if any(c.kind == "items" for c in grid.columns):
@@ -155,8 +167,43 @@ def page(grid: Grid, bid: Bid, params: Mapping[str, str]) -> Page[Any]:
     return Paginator(rows(grid, bid, params), PAGE_SIZE).get_page(params.get("page"))
 
 
+def tracked_text(t: Tracked) -> str:
+    """A Tracked cell (B20b): the marker in words when there is no value, Not verified and
+    Known zero written after the value; never 0 for Unknown (5.1, 11.6 accessibility)."""
+    if t.value is None:
+        return str(t.marker.value)
+    text = f"{t.value.normalize():f}"
+    if t.marker in (Marker.NOT_VERIFIED, Marker.KNOWN_ZERO):
+        return f"{text} ({t.marker.value})"
+    return text
+
+
+def tracked_input(t: Tracked) -> str:
+    """A Tracked value as typed on the row form (the inverse of _parse for kind tracked)."""
+    if t.marker is Marker.UNKNOWN:
+        return ""
+    if t.marker is Marker.NOT_APPLICABLE:
+        return f"Not applicable: {t.reason}"
+    if t.marker is Marker.KNOWN_ZERO:
+        return f"Known zero: {t.reason}"
+    return "" if t.value is None else f"{t.value.normalize():f}"
+
+
+def source(row: Any, col: Column) -> str:
+    """Where a formula cell's value came from, or why it is Unknown (shown on the row form)."""
+    t = getattr(row, col.name)
+    if not isinstance(t, Tracked):  # a derived text cell (T5 Unit)
+        return ""
+    parts = [t.source_ref or "", f"as of {t.as_of.isoformat()}" if t.as_of else "", t.reason]
+    return "; ".join(p for p in parts if p)
+
+
 def cell(row: Any, col: Column) -> str:
     """A cell as shown on the page and written to the export."""
+    if col.read is not None:
+        return col.read(row)
+    if col.kind in ("tracked", "formula"):
+        return tracked_text(getattr(row, col.name))
     if col.kind == "rank":
         value = getattr(row, col.name)
         return "Unknown" if value is None else str(value)
@@ -181,6 +228,8 @@ def cell(row: Any, col: Column) -> str:
 
 def raw(row: Any, col: Column) -> str:
     """A cell as the edit form's initial value."""
+    if col.kind == "tracked" and col.read is None:
+        return tracked_input(getattr(row, col.name))
     if col.kind in ("person", "file", "unit"):
         value = getattr(row, f"{col.name}_id")
         return "" if value is None else str(value)
@@ -272,7 +321,7 @@ def _parse(grid: Grid, bid: Bid, col: Column, text: str, row_id: str) -> Any:
             raise ValueError("required")
         if col.kind == "days":
             return Tracked.unknown("not entered on the bid calendar")
-        if col.kind == "money":
+        if col.kind in ("money", "tracked"):
             return Tracked.unknown(f"not entered on the {grid.title} ({grid.template})")
         if col.kind == "items":
             return []
@@ -295,6 +344,8 @@ def _parse(grid: Grid, bid: Bid, col: Column, text: str, row_id: str) -> Any:
         if col.kind == "rank":
             return int(text)
         return Tracked(Decimal(int(text)), Marker.NONE, source_ref=LEAD_DAYS_SOURCE)
+    if col.kind == "tracked":
+        return _parse_tracked(grid, text)
     if col.kind == "money":
         try:
             amount = Decimal(text.replace(",", ""))
@@ -334,6 +385,36 @@ def _parse(grid: Grid, bid: Bid, col: Column, text: str, row_id: str) -> Any:
     return text
 
 
+def _parse_tracked(grid: Grid, text: str) -> Tracked:
+    """A number (at most 4 places), "Not applicable: <reason>" or "Known zero: <reason>"
+    (5.1: both need a reason). A bare 0 is refused; blank (handled above) is Unknown.
+    TODO(design): 5.1 and 7.4b give no input form for a marker and its reason in a grid."""
+    lowered = text.lower()
+    for prefix, make in (
+        (NOT_APPLICABLE, Tracked.not_applicable),
+        (KNOWN_ZERO, Tracked.known_zero),
+    ):
+        if lowered.startswith(prefix):
+            reason = text[len(prefix) :].strip()
+            if not reason:
+                raise ValueError("a reason is required after the colon (5.1)")
+            return make(reason)
+    try:
+        amount = Decimal(text.replace(",", ""))
+    except ArithmeticError:
+        raise ValueError(
+            'a number, "Not applicable: <reason>", "Known zero: <reason>" or blank for Unknown'
+        ) from None
+    exponent = amount.as_tuple().exponent
+    if not amount.is_finite() or not isinstance(exponent, int) or exponent < -4:
+        raise ValueError("a number with at most 4 decimal places, or blank for Unknown")
+    if amount == 0:
+        raise ValueError('0 needs a reason: type "Known zero: <reason>" (5.1)')
+    if abs(amount) >= Decimal(10) ** 14:
+        raise ValueError("below 100 trillion")
+    return Tracked(amount, Marker.NONE, source_ref=f"Entered on the {grid.title} ({grid.template})")
+
+
 def save_row(
     grid: Grid, bid: Bid, user: User, data: Mapping[str, str], row: Any | None = None
 ) -> Any:
@@ -351,6 +432,8 @@ def save_row(
     ):
         errors[id_col.name] = f"{row_id} is already used on this bid"
     for col in grid.columns[1:]:
+        if col.kind == "formula":
+            continue  # never typed: worked out by the grid's save (7.6)
         try:
             values[col.name] = _parse(grid, bid, col, (data.get(col.name) or "").strip(), row_id)
         except ValueError as exc:
@@ -359,6 +442,8 @@ def save_row(
         errors |= grid.check(values)
     if errors:
         raise GridInputError(errors)
+    if grid.save is not None:
+        return grid.save(bid, user, row_id, values, row)
     if row is None:
         row = grid.model(bid=bid, created_by=user, **{id_col.name: row_id})
     else:
@@ -387,7 +472,20 @@ def export_lines(grid: Grid, bid: Bid, params: Mapping[str, str]) -> Iterator[li
     cols = [c for c in grid.columns if c.export]
     yield [c.header for c in cols]
     for row in rows(grid, bid, params).iterator(chunk_size=500):
-        yield [cell(row, c) if c.kind in NUMBER_KINDS else safe_cell(cell(row, c)) for c in cols]
+        yield [_export_cell(row, c) for c in cols]
+
+
+def _export_cell(row: Any, col: Column) -> str:
+    text = cell(row, col)
+    if col.kind in NUMBER_KINDS:
+        return text
+    if col.kind in ("tracked", "formula"):
+        try:
+            Decimal(text)
+            return text  # a plain number stays a number (B19b)
+        except ArithmeticError:
+            pass
+    return safe_cell(text)
 
 
 # ---- the two B19a grids (7.4c, Word headers verbatim) ---------------------------------
