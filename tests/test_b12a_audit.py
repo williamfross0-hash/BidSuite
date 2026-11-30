@@ -273,13 +273,16 @@ BYPASS = re.compile(r"\.(update|bulk_create|bulk_update|raw|delete)\(|\bcursor\(
 
 def test_app_code_has_no_bulk_or_raw_writes() -> None:
     """QuerySet.update(), bulk writes and raw SQL skip the change log. Only the failed
-    sign-in counter (left out of the change log; failures are audit events) uses update()."""
+    sign-in counter (left out of the change log; failures are audit events) uses update().
+    B19b: a single model instance's delete() is logged by the post_delete signal; such a
+    line must say so ("instance delete: change-logged")."""
     found = []
     for path in sorted((ROOT / "app").rglob("*.py")):
         if "migrations" in path.parts:
             continue
         for number, line in enumerate(path.read_text().splitlines(), 1):
-            if BYPASS.search(line) and "failed_sign_ins" not in line:
+            allowed = "failed_sign_ins" in line or "instance delete: change-logged" in line
+            if BYPASS.search(line) and not allowed:
                 found.append(f"{path.relative_to(ROOT)}:{number}: {line.strip()}")
     assert found == []
 

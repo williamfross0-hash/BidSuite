@@ -3,7 +3,8 @@
 A Grid describes one 7.4c table: its Word columns in Word order (header text exact), the
 column kinds and how each is entered. The same engine pages, sorts and filters in the
 database (11.6), edits one row at a time and exports a CSV with the Word headers. B19b
-adds T8 and T1 with register().
+adds T8 and T1 (app/estimating/registers.py) with register(), and the column kinds money,
+items and unit, references to another register, and a per-grid row check.
 
 Rules built here:
 - rows are never deleted (Stamped.delete refuses); IDs are typed once and never changed;
@@ -33,8 +34,9 @@ from django.core.paginator import Page, Paginator
 from django.db import IntegrityError, transaction
 from django.db.models import Model, QuerySet
 
+from app.core.companysettings import business_unit_choices
 from app.core.export import safe_cell
-from app.core.models import BidFile, User
+from app.core.models import BidFile, BusinessUnit, Item, User
 from app.estimating.models import (
     CALENDAR_EVENTS,
     MARKINGS,
@@ -49,6 +51,8 @@ from app.rules.tracked import Tracked
 PAGE_SIZE = 50
 LEAD_DAYS_SOURCE = "Entered on the bid calendar (T3)"
 TEXT_KINDS = frozenset({"text", "tz", "ref"})
+UNSORTED_KINDS = frozenset({"items"})
+NUMBER_KINDS = frozenset({"rank", "days", "money"})  # formatted here, never a formula
 
 
 class GridInputError(Exception):
@@ -62,8 +66,10 @@ class GridInputError(Exception):
 @dataclass(frozen=True)
 class Column:
     """One template column. kind: text, choice, date, time, tz, rank (integer, Unknown
-    allowed), days (Tracked whole days), ref (an ID of the same grid on the same bid),
-    person (bid team) or file (a B13a file of the bid)."""
+    allowed), days (Tracked whole days), money (Tracked, B19b), ref (an ID of the same
+    bid in this grid, or in target's register), person (bid team), file (a B13a file of
+    the bid), unit (a company business unit, B19b) or items (Item IDs of the bid, kept in
+    the link table target, whose rows point back with related name "item_links", B19b)."""
 
     name: str
     header: str
@@ -71,6 +77,8 @@ class Column:
     choices: tuple[str, ...] = ()
     required: bool = False
     export: bool = True  # False for system columns (7.4c: not exported)
+    target: type[Model] | None = None  # ref: another register; items: the link table
+    target_id: str = ""  # ref: the ID column of target
 
 
 @dataclass(frozen=True)
@@ -82,6 +90,7 @@ class Grid:
     columns: tuple[Column, ...]  # the first column is the row ID
     initial: Callable[[Bid], dict[str, str]] = field(default=lambda bid: {})
     prepare: Callable[[Any], None] = field(default=lambda row: None)
+    check: Callable[[dict[str, Any]], dict[str, str]] = field(default=lambda values: {})
 
     @property
     def id_column(self) -> Column:
@@ -103,8 +112,9 @@ def register(grid: Grid) -> Grid:
 
 
 def _order_field(col: Column) -> str:
-    return {"days": f"{col.name}_value", "person": f"{col.name}__username",
-            "file": f"{col.name}__name"}.get(col.kind, col.name)  # fmt: skip
+    return {"days": f"{col.name}_value", "money": f"{col.name}_value",
+            "person": f"{col.name}__username", "file": f"{col.name}__name",
+            "unit": f"{col.name}_id"}.get(col.kind, col.name)  # fmt: skip
 
 
 def rows(grid: Grid, bid: Bid, params: Mapping[str, str]) -> QuerySet[Any]:
@@ -119,12 +129,22 @@ def rows(grid: Grid, bid: Bid, params: Mapping[str, str]) -> QuerySet[Any]:
             qs = qs.filter(**{col.name: wanted})
         elif col.kind in TEXT_KINDS:
             qs = qs.filter(**{f"{col.name}__icontains": wanted})
+        elif col.kind == "unit":
+            qs = qs.filter(**{f"{col.name}_id": wanted})
+        elif col.kind == "items":
+            links = col.target._default_manager.filter(  # type: ignore[union-attr]
+                bid=bid, item_id__icontains=wanted
+            )
+            qs = qs.filter(**{f"{grid.id_column.name}__in": links.values(grid.id_column.name)})
     sort = params.get("sort") or ""
     sort_col = grid.column(sort.lstrip("-"))
     order = grid.id_column.name
-    if sort_col is not None:
+    if sort_col is not None and sort_col.kind not in UNSORTED_KINDS:
         order = ("-" if sort.startswith("-") else "") + _order_field(sort_col)
-    return qs.select_related(*_related(grid)).order_by(order, grid.id_column.name)
+    qs = qs.select_related(*_related(grid)).order_by(order, grid.id_column.name)
+    if any(c.kind == "items" for c in grid.columns):
+        qs = qs.prefetch_related("item_links")
+    return qs
 
 
 def _related(grid: Grid) -> list[str]:
@@ -140,9 +160,13 @@ def cell(row: Any, col: Column) -> str:
     if col.kind == "rank":
         value = getattr(row, col.name)
         return "Unknown" if value is None else str(value)
-    if col.kind == "days":
+    if col.kind in ("days", "money"):
         t: Tracked = getattr(row, col.name)
         return str(t.marker.value) if t.value is None else f"{t.value.normalize():f}"
+    if col.kind == "unit":
+        return str(getattr(row, f"{col.name}_id") or "")
+    if col.kind == "items":  # prefetched by rows()
+        return "; ".join(sorted(link.item_id for link in row.item_links.all()))
     value = getattr(row, col.name)
     if value is None:
         return ""
@@ -157,10 +181,10 @@ def cell(row: Any, col: Column) -> str:
 
 def raw(row: Any, col: Column) -> str:
     """A cell as the edit form's initial value."""
-    if col.kind in ("person", "file"):
+    if col.kind in ("person", "file", "unit"):
         value = getattr(row, f"{col.name}_id")
         return "" if value is None else str(value)
-    if col.kind in ("rank", "days"):
+    if col.kind in ("rank", "days", "money"):
         text = cell(row, col)
         return "" if text == "Unknown" else text
     return cell(row, col)
@@ -182,15 +206,63 @@ def options(grid: Grid, bid: Bid, col: Column) -> list[tuple[str, str]]:
     if col.kind == "file":
         files = BidFile.objects.filter(bid_ref=str(bid.bid_id)).order_by("name", "revision")
         return blank + [(str(f.file_id), f"{f.name} (revision {f.revision})") for f in files]
+    if col.kind == "unit":
+        return blank + business_unit_choices()
     if col.kind == "ref":
-        ids = grid.model._default_manager.filter(bid=bid).values_list(
-            grid.id_column.name, flat=True
-        )
+        model, id_name = _ref_target(grid, col)
+        ids = model._default_manager.filter(bid=bid).values_list(id_name, flat=True)
         return blank + [(i, i) for i in sorted(ids)]
     return []
 
 
 # ---- writing --------------------------------------------------------------------------
+
+
+def _ref_target(grid: Grid, col: Column) -> tuple[type[Model], str]:
+    if col.target is None:
+        return grid.model, grid.id_column.name
+    return col.target, col.target_id
+
+
+def _item_ids(bid: Bid, text: str, linked: set[str]) -> list[str]:
+    """Item IDs separated by commas, semicolons or spaces. Each must be an item of this bid;
+    a newly linked item must be Active (TODO(design): 7.4c does not say whether a
+    superseded item may be linked; already linked ones are kept)."""
+    wanted = sorted({p for p in text.replace(";", " ").replace(",", " ").split() if p})
+    found = dict(Item.objects.filter(bid=bid, item_id__in=wanted).values_list("item_id", "status"))
+    missing = [i for i in wanted if i not in found]
+    if missing:
+        raise ValueError(f"no Item ID {', '.join(missing)} on this bid")
+    retired = [i for i in wanted if i not in linked and found[i] != "Active"]
+    if retired:
+        raise ValueError(f"Item ID {', '.join(retired)} is superseded")
+    return wanted
+
+
+def _linked(grid: Grid, col: Column, bid: Bid, row_id: str) -> set[str]:
+    links = col.target._default_manager.filter(  # type: ignore[union-attr]
+        bid=bid, **{grid.id_column.name: row_id}
+    )
+    return set(links.values_list("item_id", flat=True))
+
+
+def _save_links(grid: Grid, col: Column, row: Any, user: User, wanted: list[str]) -> None:
+    """Adds and removes link rows one save() / delete() at a time (change log, B12a)."""
+    row_id = getattr(row, grid.id_column.name)
+    links: list[Any] = list(
+        col.target._default_manager.filter(  # type: ignore[union-attr]
+            bid=row.bid, **{grid.id_column.name: row_id}
+        )
+    )
+    for link in links:
+        if link.item_id not in wanted:
+            link.delete()  # instance delete: change-logged (B12a post_delete)
+    have = {link.item_id for link in links}
+    for item_id in wanted:
+        if item_id not in have:
+            col.target(  # type: ignore[misc]
+                bid=row.bid, item_id=item_id, created_by=user, **{grid.id_column.name: row_id}
+            ).save()
 
 
 def _parse(grid: Grid, bid: Bid, col: Column, text: str, row_id: str) -> Any:
@@ -200,7 +272,11 @@ def _parse(grid: Grid, bid: Bid, col: Column, text: str, row_id: str) -> Any:
             raise ValueError("required")
         if col.kind == "days":
             return Tracked.unknown("not entered on the bid calendar")
-        return "" if col.kind in ("text", "choice") else None
+        if col.kind == "money":
+            return Tracked.unknown(f"not entered on the {grid.title} ({grid.template})")
+        if col.kind == "items":
+            return []
+        return "" if col.kind in ("text", "choice", "tz") else None
     if col.kind == "choice":
         if text not in col.choices:
             raise ValueError("not one of the listed values")
@@ -219,12 +295,31 @@ def _parse(grid: Grid, bid: Bid, col: Column, text: str, row_id: str) -> Any:
         if col.kind == "rank":
             return int(text)
         return Tracked(Decimal(int(text)), Marker.NONE, source_ref=LEAD_DAYS_SOURCE)
+    if col.kind == "money":
+        try:
+            amount = Decimal(text.replace(",", ""))
+        except ArithmeticError:
+            raise ValueError("an amount such as 1250.00, or blank for Unknown") from None
+        exponent = amount.as_tuple().exponent
+        if not amount.is_finite() or not isinstance(exponent, int) or exponent < -4:
+            raise ValueError("an amount with at most 4 decimal places, or blank for Unknown")
+        if amount == 0 or abs(amount) >= Decimal(10) ** 14:
+            raise ValueError("not 0 (blank = Unknown) and below 100 trillion")
+        return Tracked(
+            amount, Marker.NONE, source_ref=f"Entered on the {grid.title} ({grid.template})"
+        )
+    if col.kind == "unit":
+        if text not in dict(business_unit_choices()):
+            raise ValueError("not a business unit in company settings")
+        return BusinessUnit.objects.get(code=text)
+    if col.kind == "items":
+        return _item_ids(bid, text, _linked(grid, col, bid, row_id))
     if col.kind == "ref":
-        if text == row_id:
+        model, id_name = _ref_target(grid, col)
+        if model is grid.model and text == row_id:
             raise ValueError("a row cannot refer to itself")
-        found = grid.model._default_manager.filter(bid=bid, **{grid.id_column.name: text})
-        if not found.exists():
-            raise ValueError(f"no {grid.id_column.header} {text} on this bid")
+        if not model._default_manager.filter(bid=bid, **{id_name: text}).exists():
+            raise ValueError(f"no {text} on this bid")
         return text
     if col.kind == "person":
         user = next((u for u in team_people(bid) if str(u.pk) == text), None)
@@ -260,12 +355,15 @@ def save_row(
             values[col.name] = _parse(grid, bid, col, (data.get(col.name) or "").strip(), row_id)
         except ValueError as exc:
             errors[col.name] = str(exc) if str(exc) else "not valid"
+    if not errors:
+        errors |= grid.check(values)
     if errors:
         raise GridInputError(errors)
     if row is None:
         row = grid.model(bid=bid, created_by=user, **{id_col.name: row_id})
     else:
         row.updated_by = user
+    links = {c.name: values.pop(c.name) for c in grid.columns if c.kind == "items"}
     for name, value in values.items():
         setattr(row, name, value)
         changed = grid.column(name)
@@ -275,6 +373,8 @@ def save_row(
     try:
         with transaction.atomic():
             row.save()
+            for name, wanted in links.items():
+                _save_links(grid, grid.column(name), row, user, wanted)  # type: ignore[arg-type]
     except (IntegrityError, ValueError) as exc:
         raise GridInputError({"": f"refused by the database: {exc}"}) from exc
     return row
@@ -282,11 +382,12 @@ def save_row(
 
 def export_lines(grid: Grid, bid: Bid, params: Mapping[str, str]) -> Iterator[list[str]]:
     """The Word headers, then every row the current filter and sort select (all pages);
-    system columns are left out (7.4c). Cells pass through B12b's formula guard."""
+        system columns are left out (7.4c). Text cells pass through B12b's formula guard; numbers
+    are formatted here (a negative amount is not quoted)."""
     cols = [c for c in grid.columns if c.export]
     yield [c.header for c in cols]
     for row in rows(grid, bid, params).iterator(chunk_size=500):
-        yield [safe_cell(cell(row, c)) for c in cols]
+        yield [cell(row, c) if c.kind in NUMBER_KINDS else safe_cell(cell(row, c)) for c in cols]
 
 
 # ---- the two B19a grids (7.4c, Word headers verbatim) ---------------------------------
