@@ -21,6 +21,7 @@ class EstimatingConfig(AppConfig):
             registers,
             revision,
             riskgrid,
+            strategies,
         )
 
         revision.connect()
@@ -32,3 +33,4 @@ class EstimatingConfig(AppConfig):
         riskgrid.load()  # T9 grid (B21b)
         quotes.load()  # 7.6 double-recovery quote place (B22)
         quotegrid.load()  # T7 grids and the B3 invitation log (B22)
+        strategies.load()  # 7.5 pricing strategies and the 7.5b CostProposal (B23)
