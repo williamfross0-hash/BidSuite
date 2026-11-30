@@ -25,6 +25,7 @@ from app.core.contracts import Designation
 from app.core.models import User, WorkType
 from app.estimating.bids import DbBidTeam, confirm_bid_type
 from app.estimating.contracts import BidStartRefused, BidType, BidTypeRefused
+from app.estimating.evaluation import evaluation_for
 from app.estimating.models import Bid
 from app.estimating.parties import start_parties
 from app.estimating.snapshots import snapshot_rows
@@ -184,6 +185,7 @@ def _bid_context(bid: Bid) -> dict[str, Any]:
         "size_as_of": next(
             (s.as_of for s in snapshot_rows(bid) if s.field_id == "company_size_status"), None
         ),
+        "evaluation": evaluation_for(bid),  # B18b: 11.6 cached under (bid, revision)
     }
 
 

@@ -4,6 +4,45 @@
 <body>
 <main>
   <h1>{{ bid.name }} <small>{{ bid.bid_no }}</small></h1>
+  {% with ev=evaluation %}
+  <p id="status">Status: <strong>{{ ev.status_words }}</strong> <small>{{ ev.status }}</small>
+    <small>· worked out at revision {{ ev.revision }}</small></p>
+  <section id="hold-reasons" aria-label="HOLD reasons">
+    <h2>What is holding this bid</h2>
+    {% if ev.hold_reasons %}<ul>{% for h in ev.hold_reasons %}<li>{{ h.text }}
+      <small>owner: {{ h.owner }}</small> – <a href="{{ h.link }}">Go to it</a>{% if h.clears %} <small>{{ h.clears }}</small>{% endif %}</li>{% endfor %}</ul>
+    {% else %}<p>Nothing is holding this bid.</p>{% endif %}
+  </section>
+  <section id="steps" aria-label="Steps">
+    <h2>Steps</h2>
+    <ol start="0">{% for s in ev.steps %}<li id="step-{{ s.number }}" data-state="{{ s.state }}">
+      Step {{ s.number }} {{ s.name }}: <strong>{{ s.words }}</strong> <small>{{ s.state }}</small>
+      <small>· {{ s.owner }}</small>{% if s.note %} <small>– {{ s.note }}</small>{% endif %}</li>{% endfor %}</ol>
+  </section>
+  <section id="gates" aria-label="Gates">
+    <h2>Gates</h2>
+    <table><thead><tr><th>Gate</th><th>Result</th></tr></thead>
+      <tbody>{% for g in ev.gates %}<tr><td>{{ g.name }} <small>{{ g.check_id }}</small></td>
+        <td>{{ g.outcome }}{% for r in g.reasons %}<br><small>{{ r }}</small>{% endfor %}</td></tr>{% endfor %}</tbody></table>
+  </section>
+  <section id="release-checks" aria-label="Release checks">
+    <h2>Release checks</h2>
+    {% if ev.release_checks %}<table><thead><tr><th>Check</th><th>Result</th></tr></thead>
+      <tbody>{% for c in ev.release_checks %}<tr><td>{{ c.name }} <small>{{ c.check_id }}</small></td>
+        <td>{{ c.outcome }}{% for r in c.reasons %}<br><small>{{ r }}</small>{% endfor %}</td></tr>{% endfor %}</tbody></table>
+    {% else %}<p>Not verified <small>the release checklist (T12) is not built yet</small></p>{% endif %}
+  </section>
+  <section id="qa" aria-label="QA results">
+    <h2>QA results</h2>
+    {% if ev.qa %}<ul>{% for c in ev.qa %}<li>{{ c.name }} <small>{{ c.check_id }}</small>: {{ c.outcome }}{% for r in c.reasons %} <small>{{ r }}</small>{% endfor %}</li>{% endfor %}</ul>
+    {% else %}<p>Not verified <small>no QA checks are built yet</small></p>{% endif %}
+  </section>
+  <section id="totals" aria-label="Totals">
+    <h2>Totals</h2>
+    <dl><dt>Items on this bid</dt><dd>{{ ev.item_count }}</dd>
+      {% for t in ev.totals %}<dt>{{ t.label }}</dt><dd>{{ t.text }}</dd>{% empty %}<dt>Bid total</dt><dd>Unknown <small>no priced lines yet</small></dd>{% endfor %}</dl>
+  </section>
+  {% endwith %}
   <p>Bid type: <strong>{{ bid_type }}</strong>
     {% if bid.bid_type_confirmed_at %}<small>confirmed by {{ bid.bid_type_confirmed_by.get_username }} on {{ bid.bid_type_confirmed_at }}</small>
     {% else %}<small>proposed, not confirmed</small>{% endif %}
