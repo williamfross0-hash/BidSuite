@@ -43,6 +43,27 @@
       <td>{{ s.as_of|date:"Y-m-d"|default:"Unknown" }}</td>
     </tr>{% empty %}<tr><td colspan="4">No snapshot recorded</td></tr>{% endfor %}</tbody>
   </table>
+  <h2>Approval threshold tiers</h2>
+  {% if tiers %}<table>
+    <thead><tr><th>Tier</th><th>From</th><th>Up to</th><th>Approver</th><th>Source</th><th>As of</th></tr></thead>
+    <tbody>{% for t in tiers %}<tr><td>{{ t.tier_no }}</td><td>{{ t.lower }}</td><td>{{ t.upper }}</td>
+      <td>{{ t.approver }}</td><td>{{ t.source }}</td><td>{{ t.as_of }}</td></tr>{% endfor %}</tbody>
+  </table>{% else %}<p><strong>materiality Unknown</strong> <small>no approved threshold tiers for this business unit at bid start (G-1)</small></p>{% endif %}
+  <h2>Bid labor rates</h2>
+  {% if rates %}<table>
+    <thead><tr><th>Labor classification</th><th>Unit</th><th>Base rate</th><th>Fringe</th><th>Burden</th><th>Source</th><th>As of</th></tr></thead>
+    <tbody>{% for r in rates %}<tr><td>{{ r.key }}</td><td>{{ r.unit }}</td><td>{{ r.base_rate }}</td><td>{{ r.fringe }}</td>
+      <td>{{ r.burden_pct }}</td><td>{{ r.source }}</td><td>{{ r.as_of }}</td></tr>{% endfor %}</tbody>
+  </table>{% else %}<p><strong>rates Unknown</strong> <small>no company labor rate card in effect at bid start</small></p>{% endif %}
+  <h2>Size standard</h2>
+  {% if size_standard %}<table>
+    <thead><tr><th>Size standard</th><th>Applies</th><th>Citation</th><th>Source</th><th>As of</th><th>Checked</th></tr></thead>
+    <tbody><tr><td>{{ size_standard.verified_value }}</td><td>{{ size_standard.applies }}</td>
+      <td>{{ size_standard.citation }}{% if size_standard.section %} {{ size_standard.section }}{% endif %}</td>
+      <td>Company size status{% if size_standard.official_source %} – {{ size_standard.official_source }}{% endif %}</td>
+      <td>{{ size_as_of|date:"Y-m-d"|default:"Unknown" }}</td>
+      <td>{{ size_standard.checked_date|date:"Y-m-d"|default:"Not verified" }}</td></tr></tbody>
+  </table>{% else %}<p><strong>Unknown</strong> <small>no size standard recorded for the bid's NAICS code at bid start</small></p>{% endif %}
 </main>
 </body>
 </html>

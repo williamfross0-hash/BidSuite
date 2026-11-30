@@ -28,6 +28,7 @@ from app.estimating.contracts import BidStartRefused, BidType, BidTypeRefused
 from app.estimating.models import Bid
 from app.estimating.parties import start_parties
 from app.estimating.snapshots import snapshot_rows
+from app.estimating.typedsnapshots import bid_size_standard, rate_lines, tier_lines
 from app.estimating.wizard import (
     ADD_ROW,
     PARTIES,
@@ -177,6 +178,12 @@ def _bid_context(bid: Bid) -> dict[str, Any]:
         "primes": bid.primes.order_by("prime_name"),
         "jv": getattr(bid, "jv_detail", None),
         "snapshots": snapshot_rows(bid),
+        "tiers": tier_lines(bid),
+        "rates": rate_lines(bid),
+        "size_standard": bid_size_standard(bid),
+        "size_as_of": next(
+            (s.as_of for s in snapshot_rows(bid) if s.field_id == "company_size_status"), None
+        ),
     }
 
 

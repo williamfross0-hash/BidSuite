@@ -11,7 +11,7 @@ day. Expiry and lapse flags (licences, certifications, registration, CMMC) are n
 here; the raw dates are kept and the release checks judge them against the bid date.
 TODO(design): 4D.5 G-10 refresh, bid-side changes (override_reason) and G-11 copy-forward
 to a new version are later blocks. Typed snapshots (bid_threshold_tier, the bid rate
-table, the size standard's regulatory_check) are block B17c2b.
+table, the size standard's regulatory_check) are in app.estimating.typedsnapshots (B17c2b).
 """
 
 from collections.abc import Callable, Iterable
@@ -24,6 +24,7 @@ from django.utils import timezone
 from app.core import certifications, cmmc, defaults, licences, markupbonding, rom, timing
 from app.core.models import User
 from app.estimating.models import Bid, BidCaptureValue, BidVersion, VersionReason
+from app.estimating.typedsnapshots import company_size_status, naics_of, take_typed
 from app.rules.contracts import Marker
 from app.rules.tracked import Tracked, TrackedDate
 
@@ -264,6 +265,34 @@ def _cmmc(bid: Bid, day: date) -> Snap:
     return Snap(value, text, marker, "Company CMMC detail", as_of)
 
 
+def _size_status(bid: Bid, day: date) -> Snap:
+    """The company's size status for the bid's NAICS code (B17c2b; 4D.4 A, G-17). A blank
+    NAICS code or no company row = Unknown. Whether it is "current" is TODO(design)."""
+    found = company_size_status(bid, day)
+    code = naics_of(bid)
+    if found is None:
+        value: dict[str, Any] = {
+            "naics_code": "",
+            "status": "Unknown",
+            "as_of": None,
+            "evidence_sha256": None,
+        }
+        return Snap(
+            value, "Unknown – no NAICS code on the bid", Marker.UNKNOWN, "Bid routing", None
+        )
+    value = {
+        "naics_code": code,
+        "status": str(found.status),
+        "as_of": _date(found.as_of),
+        "size_standard": None if found.size_standard is None else found.size_standard.describe(),
+        "evidence_sha256": found.evidence.sha256 if found.evidence else None,
+    }
+    text = f"NAICS {code}: {found.status}, as of {_say(found.as_of)}"
+    marker = Marker.NONE if found.recorded else Marker.UNKNOWN
+    as_of = found.version.effective_from if found.version else None
+    return Snap(value, text, marker, "Company size status", as_of)
+
+
 # field_key → reader; the capture_field rows are seeded by migration estimating 0003.
 READERS: dict[str, Callable[[Bid, date], Snap]] = {
     "company_defaults": _defaults,
@@ -275,6 +304,7 @@ READERS: dict[str, Callable[[Bid, date], Snap]] = {
     "company_registration": _registration,
     "company_certifications": _certifications,
     "company_cmmc": _cmmc,
+    "company_size_status": _size_status,  # seeded by estimating 0004 (B17c2b)
 }
 
 
@@ -298,6 +328,7 @@ def take_snapshots(bid: Bid, *, by: User) -> BidVersion:
             as_of=snap.as_of,
             created_by=by,
         )
+    take_typed(bid, version, by=by, day=day)
     return version
 
 
