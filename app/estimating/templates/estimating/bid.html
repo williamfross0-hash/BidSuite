@@ -48,6 +48,11 @@
     {% else %}<small>proposed, not confirmed</small>{% endif %}
     – <a href="{% url 'bid_type' bid.bid_id %}">Confirm the bid type</a></p>
   {% if bid.bid_type_reason %}<p>Changed from {{ derived }}: {{ bid.bid_type_reason }}</p>{% endif %}
+  <h2>Registers</h2>
+  <ul id="registers">
+    <li><a href="{% url 'bid_grid' bid.bid_id 'documents' %}">Document register</a> <small>T2</small></li>
+    <li><a href="{% url 'bid_grid' bid.bid_id 'calendar' %}">Bid calendar</a> <small>T3</small></li>
+  </ul>
   <h2>Bid basics</h2>
   <dl>
     <dt>Business unit</dt><dd>{{ bid.business_unit_id }}</dd>

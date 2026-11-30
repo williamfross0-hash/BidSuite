@@ -1,0 +1,366 @@
+"""Bid register grids (design 7.4c T2 and T3, 11.6 grid rules; block B19a).
+
+A Grid describes one 7.4c table: its Word columns in Word order (header text exact), the
+column kinds and how each is entered. The same engine pages, sorts and filters in the
+database (11.6), edits one row at a time and exports a CSV with the Word headers. B19b
+adds T8 and T1 with register().
+
+Rules built here:
+- rows are never deleted (Stamped.delete refuses); IDs are typed once and never changed;
+- blank text is "not entered"; a blank rank or lead time is Unknown, never 0;
+- references (Superseded By, Changed By Addendum, Back-Scheduled From) must be IDs of the
+  same bid; Owner must be on the bid team; files must be the bid's own (B13a);
+- every save goes through Django's save() (change log and bid revision, B12a, B18b).
+
+TODO(design): 7.4c gives no ID format for Doc ID or Event ID: typed by the user, unique per
+bid, never changed after the first save.
+TODO(design): "Grids edit and export" names no export format; openpyxl is not a project
+dependency (pyproject is outside app/estimating/), so the export is CSV with the Word
+headers; the Product 3 template workbook export is the exports block's (7.9).
+TODO(design): 11.6 gives no page size: PAGE_SIZE = 50.
+TODO(design): T3 lead time 0 days would be Known zero, which needs a reason the grid does
+not ask for: 0 is refused (blank = Unknown).
+"""
+
+import zoneinfo
+from collections.abc import Callable, Iterator, Mapping
+from dataclasses import dataclass, field
+from datetime import date, time
+from decimal import Decimal
+from typing import Any
+
+from django.core.paginator import Page, Paginator
+from django.db import IntegrityError, transaction
+from django.db.models import Model, QuerySet
+
+from app.core.export import safe_cell
+from app.core.models import BidFile, User
+from app.estimating.models import (
+    CALENDAR_EVENTS,
+    MARKINGS,
+    VECTOR_OR_RASTER,
+    Bid,
+    CalendarEvent,
+    Document,
+)
+from app.rules.contracts import Marker
+from app.rules.tracked import Tracked
+
+PAGE_SIZE = 50
+LEAD_DAYS_SOURCE = "Entered on the bid calendar (T3)"
+TEXT_KINDS = frozenset({"text", "tz", "ref"})
+
+
+class GridInputError(Exception):
+    """A row was refused. errors maps a column name (or "" for the row) to a message."""
+
+    def __init__(self, errors: Mapping[str, str]) -> None:
+        super().__init__("; ".join(f"{k or 'row'}: {v}" for k, v in errors.items()))
+        self.errors = dict(errors)
+
+
+@dataclass(frozen=True)
+class Column:
+    """One template column. kind: text, choice, date, time, tz, rank (integer, Unknown
+    allowed), days (Tracked whole days), ref (an ID of the same grid on the same bid),
+    person (bid team) or file (a B13a file of the bid)."""
+
+    name: str
+    header: str
+    kind: str = "text"
+    choices: tuple[str, ...] = ()
+    required: bool = False
+    export: bool = True  # False for system columns (7.4c: not exported)
+
+
+@dataclass(frozen=True)
+class Grid:
+    key: str
+    template: str  # Product 3 template ID
+    title: str
+    model: type[Model]
+    columns: tuple[Column, ...]  # the first column is the row ID
+    initial: Callable[[Bid], dict[str, str]] = field(default=lambda bid: {})
+    prepare: Callable[[Any], None] = field(default=lambda row: None)
+
+    @property
+    def id_column(self) -> Column:
+        return self.columns[0]
+
+    def column(self, name: str) -> Column | None:
+        return next((c for c in self.columns if c.name == name), None)
+
+
+GRIDS: dict[str, Grid] = {}
+
+
+def register(grid: Grid) -> Grid:
+    GRIDS[grid.key] = grid
+    return grid
+
+
+# ---- reading --------------------------------------------------------------------------
+
+
+def _order_field(col: Column) -> str:
+    return {"days": f"{col.name}_value", "person": f"{col.name}__username",
+            "file": f"{col.name}__name"}.get(col.kind, col.name)  # fmt: skip
+
+
+def rows(grid: Grid, bid: Bid, params: Mapping[str, str]) -> QuerySet[Any]:
+    """The bid's rows, filtered (f_<column>) and sorted (sort=<column> or -<column>) in
+    the database. Text columns filter on "contains" (case-insensitive), choices exactly."""
+    qs = grid.model._default_manager.filter(bid=bid)
+    for col in grid.columns:
+        wanted = (params.get(f"f_{col.name}") or "").strip()
+        if not wanted:
+            continue
+        if col.kind == "choice":
+            qs = qs.filter(**{col.name: wanted})
+        elif col.kind in TEXT_KINDS:
+            qs = qs.filter(**{f"{col.name}__icontains": wanted})
+    sort = params.get("sort") or ""
+    sort_col = grid.column(sort.lstrip("-"))
+    order = grid.id_column.name
+    if sort_col is not None:
+        order = ("-" if sort.startswith("-") else "") + _order_field(sort_col)
+    return qs.select_related(*_related(grid)).order_by(order, grid.id_column.name)
+
+
+def _related(grid: Grid) -> list[str]:
+    return [c.name for c in grid.columns if c.kind in ("person", "file")]
+
+
+def page(grid: Grid, bid: Bid, params: Mapping[str, str]) -> Page[Any]:
+    return Paginator(rows(grid, bid, params), PAGE_SIZE).get_page(params.get("page"))
+
+
+def cell(row: Any, col: Column) -> str:
+    """A cell as shown on the page and written to the export."""
+    if col.kind == "rank":
+        value = getattr(row, col.name)
+        return "Unknown" if value is None else str(value)
+    if col.kind == "days":
+        t: Tracked = getattr(row, col.name)
+        return str(t.marker.value) if t.value is None else f"{t.value.normalize():f}"
+    value = getattr(row, col.name)
+    if value is None:
+        return ""
+    if col.kind == "person":
+        return str(value.username)
+    if col.kind == "file":
+        return f"{value.name} (revision {value.revision})"
+    if isinstance(value, (date, time)):
+        return value.isoformat()
+    return str(value)
+
+
+def raw(row: Any, col: Column) -> str:
+    """A cell as the edit form's initial value."""
+    if col.kind in ("person", "file"):
+        value = getattr(row, f"{col.name}_id")
+        return "" if value is None else str(value)
+    if col.kind in ("rank", "days"):
+        text = cell(row, col)
+        return "" if text == "Unknown" else text
+    return cell(row, col)
+
+
+def team_people(bid: Bid) -> list[User]:
+    """The bid's creator and team members (4A: who opens the bid)."""
+    ids = {bid.created_by_id, *bid.team.values_list("user_id", flat=True)}
+    return list(User.objects.filter(pk__in=ids).order_by("username"))
+
+
+def options(grid: Grid, bid: Bid, col: Column) -> list[tuple[str, str]]:
+    """Choices for a select input ("" first unless the column is required)."""
+    blank = [] if col.required else [("", "")]
+    if col.kind == "choice":
+        return blank + [(c, c) for c in col.choices]
+    if col.kind == "person":
+        return blank + [(str(u.pk), u.username) for u in team_people(bid)]
+    if col.kind == "file":
+        files = BidFile.objects.filter(bid_ref=str(bid.bid_id)).order_by("name", "revision")
+        return blank + [(str(f.file_id), f"{f.name} (revision {f.revision})") for f in files]
+    if col.kind == "ref":
+        ids = grid.model._default_manager.filter(bid=bid).values_list(
+            grid.id_column.name, flat=True
+        )
+        return blank + [(i, i) for i in sorted(ids)]
+    return []
+
+
+# ---- writing --------------------------------------------------------------------------
+
+
+def _parse(grid: Grid, bid: Bid, col: Column, text: str, row_id: str) -> Any:
+    """Turns one form value into what the model column holds, or raises ValueError."""
+    if not text:
+        if col.required:
+            raise ValueError("required")
+        if col.kind == "days":
+            return Tracked.unknown("not entered on the bid calendar")
+        return "" if col.kind in ("text", "choice") else None
+    if col.kind == "choice":
+        if text not in col.choices:
+            raise ValueError("not one of the listed values")
+        return text
+    if col.kind == "date":
+        return date.fromisoformat(text)
+    if col.kind == "time":
+        return time.fromisoformat(text)
+    if col.kind == "tz":
+        if text not in zoneinfo.available_timezones():
+            raise ValueError("not an IANA time zone name (for example America/New_York)")
+        return text
+    if col.kind in ("rank", "days"):
+        if not text.isdecimal() or int(text) < 1:
+            raise ValueError("a whole number of 1 or more, or blank for Unknown")
+        if col.kind == "rank":
+            return int(text)
+        return Tracked(Decimal(int(text)), Marker.NONE, source_ref=LEAD_DAYS_SOURCE)
+    if col.kind == "ref":
+        if text == row_id:
+            raise ValueError("a row cannot refer to itself")
+        found = grid.model._default_manager.filter(bid=bid, **{grid.id_column.name: text})
+        if not found.exists():
+            raise ValueError(f"no {grid.id_column.header} {text} on this bid")
+        return text
+    if col.kind == "person":
+        user = next((u for u in team_people(bid) if str(u.pk) == text), None)
+        if user is None:
+            raise ValueError("not on the bid team")
+        return user
+    if col.kind == "file":
+        bid_file = BidFile.objects.filter(bid_ref=str(bid.bid_id), file_id=text).first()
+        if not text.isdecimal() or bid_file is None:
+            raise ValueError("not a file of this bid")
+        return bid_file
+    return text
+
+
+def save_row(
+    grid: Grid, bid: Bid, user: User, data: Mapping[str, str], row: Any | None = None
+) -> Any:
+    """Adds a row (row None) or saves an edit. The row ID is taken from data only when
+    adding. Raises GridInputError with one message per refused column."""
+    id_col = grid.id_column
+    row_id = (data.get(id_col.name) or "").strip() if row is None else getattr(row, id_col.name)
+    errors: dict[str, str] = {}
+    values: dict[str, Any] = {}
+    if not row_id:
+        errors[id_col.name] = "required"
+    elif (
+        row is None
+        and grid.model._default_manager.filter(bid=bid, **{id_col.name: row_id}).exists()
+    ):
+        errors[id_col.name] = f"{row_id} is already used on this bid"
+    for col in grid.columns[1:]:
+        try:
+            values[col.name] = _parse(grid, bid, col, (data.get(col.name) or "").strip(), row_id)
+        except ValueError as exc:
+            errors[col.name] = str(exc) if str(exc) else "not valid"
+    if errors:
+        raise GridInputError(errors)
+    if row is None:
+        row = grid.model(bid=bid, created_by=user, **{id_col.name: row_id})
+    else:
+        row.updated_by = user
+    for name, value in values.items():
+        setattr(row, name, value)
+        changed = grid.column(name)
+        if changed is not None and changed.kind == "rank":
+            setattr(row, f"{name}_m", Marker.UNKNOWN if value is None else Marker.NONE)
+    grid.prepare(row)
+    try:
+        with transaction.atomic():
+            row.save()
+    except (IntegrityError, ValueError) as exc:
+        raise GridInputError({"": f"refused by the database: {exc}"}) from exc
+    return row
+
+
+def export_lines(grid: Grid, bid: Bid, params: Mapping[str, str]) -> Iterator[list[str]]:
+    """The Word headers, then every row the current filter and sort select (all pages);
+    system columns are left out (7.4c). Cells pass through B12b's formula guard."""
+    cols = [c for c in grid.columns if c.export]
+    yield [c.header for c in cols]
+    for row in rows(grid, bid, params).iterator(chunk_size=500):
+        yield [safe_cell(cell(row, c)) for c in cols]
+
+
+# ---- the two B19a grids (7.4c, Word headers verbatim) ---------------------------------
+
+
+def _fill_file_name(row: Document) -> None:
+    if not row.file_name:
+        row.file_name = row.attachment.name
+
+
+register(
+    Grid(
+        key="documents",
+        template="T2",
+        title="Document register",
+        model=Document,
+        initial=lambda bid: {"marking": ""},
+        prepare=_fill_file_name,
+        columns=(
+            Column("doc_id", "Doc ID", required=True),
+            Column("attachment", "Bid file", "file", required=True, export=False),
+            Column("file_name", "File Name"),  # blank = the bid file's name
+            Column("title", "Title"),
+            Column("document_type", "Document Type"),
+            Column("discipline", "Discipline"),
+            Column("revision", "Revision"),
+            Column("issue_date", "Issue Date", "date"),
+            Column("date_received", "Date Received", "date", required=True),
+            Column("received_from", "Received From"),
+            Column("precedence_rank", "Precedence Rank", "rank"),
+            Column("superseded_by", "Superseded By", "ref"),
+            Column("changed_by_addendum", "Changed By Addendum/SF 30", "ref"),
+            Column("pages_reviewed", "Pages Reviewed"),
+            Column("vector_or_raster", "Vector or Raster", "choice", VECTOR_OR_RASTER),
+            Column("readability_status", "Readability/OCR Status"),
+            Column(
+                "marking",
+                "Marking (None/FCI/CUI/Export-controlled)",
+                "choice",
+                MARKINGS,
+                required=True,
+            ),
+            Column("notes", "Notes"),
+        ),
+    )
+)
+
+register(
+    Grid(
+        key="calendar",
+        template="T3",
+        title="Bid calendar",
+        model=CalendarEvent,
+        initial=lambda bid: {"due_tz": bid.due_tz},
+        columns=(
+            Column("event_id", "Event ID", required=True),
+            Column(
+                "event",
+                "Event (Questions Due/Site Visit/Addenda Check/Quote Cutoff/Surety Request/"
+                "Price Approval/Sign-off/Delivery)",
+                "choice",
+                CALENDAR_EVENTS,
+                required=True,
+            ),
+            Column("controlling_source", "Controlling Source"),
+            Column("due_date", "Due Date", "date"),
+            Column("due_time", "Due Time", "time"),
+            Column("due_tz", "Time Zone", "tz", required=True),
+            Column("back_scheduled_from", "Back-Scheduled From", "ref"),
+            Column("lead_days", "Lead Time (days)", "days"),
+            Column("owner", "Owner", "person"),
+            Column("status", "Status"),
+            Column("completed_date", "Completed Date", "date"),
+            Column("evidence", "Evidence", "file"),
+        ),
+    )
+)

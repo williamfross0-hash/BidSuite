@@ -864,3 +864,188 @@ class BidRevision(models.Model):
 
     def delete(self, *args: object, **kwargs: object) -> NoReturn:
         raise BidDeleteRefused("bid records are never deleted")
+
+
+# ---- B19a: T2 document register and T3 bid calendar (7.4c) ----------------------------
+
+MARKINGS = ("None", "FCI", "CUI", "Export-controlled")  # 7.4c T2 marking
+VECTOR_OR_RASTER = ("Vector", "Raster", "Mixed", "Unknown")  # 7.4c T2 vector_or_raster
+CALENDAR_EVENTS = (  # 7.4c T3 event: exactly the eight Word values
+    "Questions Due",
+    "Site Visit",
+    "Addenda Check",
+    "Quote Cutoff",
+    "Surety Request",
+    "Price Approval",
+    "Sign-off",
+    "Delivery",
+)
+
+
+class Document(Stamped):
+    """7.4c T2 document (17 Word columns, key (bid_id, doc_id)) plus the system columns
+    attachment_id and sha256 (the B13a BidFile the row registers; sha256 copied from it)
+    and the Purchasing §12 Sources extras (not shown or exported here).
+
+    superseded_by and changed_by_addendum are Doc IDs of the same bid (composite FOREIGN
+    KEYs added by migration 0007). Blank text = not entered. precedence_rank blank =
+    Unknown (precedence_rank_m). marking has no default (7.4c note).
+    """
+
+    pk = models.CompositePrimaryKey("bid", "doc_id")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="documents")
+    doc_id = models.TextField()
+    file_name = models.TextField()
+    title = models.TextField(blank=True, default="")
+    document_type = models.TextField(blank=True, default="")
+    discipline = models.TextField(blank=True, default="")
+    revision = models.TextField(blank=True, default="")
+    issue_date = models.DateField(null=True, blank=True)
+    date_received = models.DateField()
+    received_from = models.TextField(blank=True, default="")
+    precedence_rank = models.PositiveIntegerField(null=True, blank=True)
+    precedence_rank_m = models.CharField(max_length=14, default=Marker.UNKNOWN.value)
+    superseded_by = models.TextField(null=True, blank=True)  # noqa: DJ001 (7.4c FK document)
+    superseded_by_doc = models.ForeignObject(
+        "self",
+        on_delete=models.PROTECT,
+        null=True,
+        related_name="+",
+        from_fields=("bid", "superseded_by"),
+        to_fields=("bid", "doc_id"),
+    )
+    changed_by_addendum = models.TextField(null=True, blank=True)  # noqa: DJ001 (7.4c FK)
+    changed_by_addendum_doc = models.ForeignObject(
+        "self",
+        on_delete=models.PROTECT,
+        null=True,
+        related_name="+",
+        from_fields=("bid", "changed_by_addendum"),
+        to_fields=("bid", "doc_id"),
+    )
+    pages_reviewed = models.TextField(blank=True, default="")
+    vector_or_raster = models.TextField(blank=True, default="")
+    readability_status = models.TextField(blank=True, default="")
+    marking = models.TextField()
+    notes = models.TextField(blank=True, default="")
+    attachment = models.ForeignKey(
+        "core.BidFile", on_delete=models.PROTECT, db_column="attachment_id", related_name="+"
+    )
+    sha256 = models.CharField(max_length=64)
+    purchasing_role = models.TextField(blank=True, default="")  # Purchasing §12 extras
+    is_current = models.BooleanField(null=True, blank=True)
+    gaps = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "document"
+        constraints = [
+            models.CheckConstraint(condition=~Q(doc_id=""), name="document_id_filled"),
+            models.CheckConstraint(condition=~Q(file_name=""), name="document_file_name_filled"),
+            models.CheckConstraint(condition=Q(marking__in=MARKINGS), name="document_marking"),
+            models.CheckConstraint(
+                condition=Q(vector_or_raster__in=("", *VECTOR_OR_RASTER)),
+                name="document_vector_or_raster",
+            ),
+            models.CheckConstraint(
+                condition=Q(precedence_rank__isnull=True, precedence_rank_m=Marker.UNKNOWN)
+                | Q(precedence_rank__isnull=False, precedence_rank_m=Marker.NONE),
+                name="document_precedence_rank_marker",
+            ),
+            models.CheckConstraint(condition=~Q(sha256=""), name="document_sha256_filled"),
+        ]
+        indexes = [  # 11.6: an index on every foreign key
+            models.Index(fields=["bid", "superseded_by"], name="document_superseded_idx"),
+            models.Index(fields=["bid", "changed_by_addendum"], name="document_addendum_idx"),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} document {self.doc_id}"
+
+    def save(self, *args: object, **kwargs: object) -> None:
+        """The attachment must be a file of the same bid; sha256 is copied from it."""
+        if self.attachment.bid_ref != str(self.bid_id):
+            raise ValueError("the attached file belongs to another bid")
+        self.sha256 = self.attachment.sha256
+        super().save(*args, **kwargs)  # type: ignore[arg-type]
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class CalendarEvent(Stamped):
+    """7.4c T3 calendar_event (12 Word columns, key (bid_id, event_id)).
+
+    back_scheduled_from is an Event ID of the same bid (composite FOREIGN KEY, migration
+    0007); lead_days is Tracked whole days (blank = Unknown, never 0); owner is a person
+    on the bid team; evidence is a B13a file of the same bid.
+
+    TODO(design): 7.4c T3 "Built back from the receipt deadline": no rule computes
+    due dates from lead_days; both are entered.
+    """
+
+    pk = models.CompositePrimaryKey("bid", "event_id")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="calendar_events")
+    event_id = models.TextField()
+    event = models.TextField()
+    controlling_source = models.TextField(blank=True, default="")
+    due_date = models.DateField(null=True, blank=True)
+    due_time = models.TimeField(null=True, blank=True)
+    due_tz = models.TextField()
+    back_scheduled_from = models.TextField(null=True, blank=True)  # noqa: DJ001 (7.4c FK)
+    back_scheduled_from_event = models.ForeignObject(
+        "self",
+        on_delete=models.PROTECT,
+        null=True,
+        related_name="+",
+        from_fields=("bid", "back_scheduled_from"),
+        to_fields=("bid", "event_id"),
+    )
+    lead_days = TrackedField()
+    owner = models.ForeignKey(
+        "core.User", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    status = models.TextField(blank=True, default="")
+    completed_date = models.DateField(null=True, blank=True)
+    evidence = models.ForeignKey(
+        "core.BidFile",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        db_column="evidence_attachment_id",
+        related_name="+",
+    )
+
+    class Meta:
+        db_table = "calendar_event"
+        constraints = [
+            models.CheckConstraint(condition=~Q(event_id=""), name="calendar_event_id_filled"),
+            models.CheckConstraint(
+                condition=Q(event__in=CALENDAR_EVENTS), name="calendar_event_event"
+            ),
+            models.CheckConstraint(condition=~Q(due_tz=""), name="calendar_event_tz_filled"),
+            models.CheckConstraint(  # whole days (build choice)
+                condition=Q(lead_days_value__isnull=True)
+                | Q(
+                    lead_days_value__gte=0,
+                    lead_days_value=models.functions.Floor("lead_days_value"),
+                ),
+                name="calendar_event_lead_days_whole",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["bid", "back_scheduled_from"], name="calendar_event_back_idx"),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} calendar event {self.event_id}"
+
+    def save(self, *args: object, **kwargs: object) -> None:
+        """The evidence file must belong to the same bid."""
+        if self.evidence is not None and self.evidence.bid_ref != str(self.bid_id):
+            raise ValueError("the evidence file belongs to another bid")
+        super().save(*args, **kwargs)  # type: ignore[arg-type]
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
