@@ -14,7 +14,7 @@ from app.core.access import grant_designation
 from app.core.contracts import Designation
 from app.core.models import ChangeLog, CompanyRole, User
 from app.core.roledefaults import save_role_default
-from app.estimating import acceptance, steps
+from app.estimating import acceptance, reconcile, steps
 from app.estimating.acceptance import BidContext, Outcome, TestResult
 from app.estimating.bids import confirm_bid_type
 from app.estimating.contracts import BidRole, BidType, ProcurementPhase, TeamAssignment
@@ -31,6 +31,15 @@ from app.estimating.steps import StepRefused
 from app.rules.approvals import ApprovalRecord
 
 pytestmark = pytest.mark.django_db
+
+
+@pytest.fixture(autouse=True)
+def step6_stand_in() -> Iterator[None]:
+    """Since B24a the app registers AT-S6 (bid-form reconciliation); these step-engine
+    tests walk step 6 without T10 lines, so they use the Not built yet stand-in."""
+    acceptance.unregister(reconcile.TEST_ID)
+    yield
+    reconcile.load()
 
 
 class Team(People):

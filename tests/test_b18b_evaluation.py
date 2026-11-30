@@ -22,7 +22,7 @@ from test_b18a_steps import Team, _bid, _through
 
 from app.core.items import create_item
 from app.core.models import Item, ItemOrigin
-from app.estimating import evaluation, revision, steps
+from app.estimating import acceptance, evaluation, reconcile, revision, steps
 from app.estimating.acceptance import TestResult
 from app.estimating.evaluation import GATES, Kind
 from app.estimating.models import Bid, BidRevision, ChangeTrigger
@@ -32,6 +32,15 @@ from app.rules.tracked import Tracked, total
 
 pytestmark = pytest.mark.django_db
 Commit = Callable[..., AbstractContextManager[Any]]
+
+
+@pytest.fixture(autouse=True)
+def step6_stand_in() -> Iterator[None]:
+    """Since B24a the app registers AT-S6 (bid-form reconciliation); these step-engine
+    tests walk step 6 without T10 lines, so they use the Not built yet stand-in."""
+    acceptance.unregister(reconcile.TEST_ID)
+    yield
+    reconcile.load()
 
 
 @pytest.fixture
