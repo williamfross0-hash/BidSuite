@@ -489,3 +489,167 @@ class BidCaptureValue(Stamped):
     @property
     def audit_bid_ref(self) -> str:
         return str(self.bid_id)
+
+
+# --- typed bid-start snapshots (block B17c2b; 4D.6, 4D.3 "Bid labor rates", 4D.4 A) ---
+
+TIER_SOURCE = "Company threshold tiers"
+RATE_SOURCE = "Company rate card"
+APPLIES = ("Yes", "No", "Not verified")
+MATERIAL = ("Y", "N", "Unknown")
+
+
+class BidThresholdTier(Stamped):
+    """4D.6 bid_threshold_tier, key (bid_id, version_id, tier_no): the unit's approved tiers
+    copied at bid start (provenance CompanyDefault). No rows = "materiality Unknown" (G-1).
+
+    TODO(design): 4D.6 gives numeric(18,4) bounds without markers; kept as TrackedField
+    (CLAUDE.md 5.1, as B15c1) so a Not applicable upper bound stays Not applicable.
+    """
+
+    pk = models.CompositePrimaryKey("bid", "version", "tier_no")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="threshold_tiers")
+    version = models.ForeignKey(
+        BidVersion, on_delete=models.PROTECT, related_name="threshold_tiers"
+    )
+    tier_no = models.PositiveIntegerField()
+    lower_amount = TrackedField()
+    upper_amount = TrackedField()
+    approver_designation = models.TextField()
+    provenance = models.TextField(default="CompanyDefault")
+
+    class Meta:
+        db_table = "bid_threshold_tier"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(provenance__in=PROVENANCE), name="bid_threshold_tier_provenance"
+            ),
+            models.CheckConstraint(
+                condition=Q(approver_designation__in=[d.value for d in Designation]),
+                name="bid_threshold_tier_designation",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} version {self.version_id} tier {self.tier_no}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class BidRate(Stamped):
+    """The bid rate table (4D.3 "Bid labor rates"), key (bid_id, version_id, key): one row
+    per labor classification copied from the company rate card in effect at bid start, with
+    the company value kept beside it. No rows = rates Unknown.
+
+    TODO(design): 4D.3 names no table or columns for the bid rate table (not in 4D.6 or
+    7.4); bid_rate is the build choice approved at the B17c2b prompt. card_id is a plain
+    number, not a foreign key, so the bid never reads the company card live (4D.6).
+    TODO(design): 4D.3 bid-side rate changes (who, date, reason, source "Bid rate"),
+    refresh (G-10), PD-10 wage floor and the full AT-C14 are later blocks.
+    """
+
+    pk = models.CompositePrimaryKey("bid", "version", "key")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="rates")
+    version = models.ForeignKey(BidVersion, on_delete=models.PROTECT, related_name="rates")
+    kind = models.TextField(default="Labor")
+    key = models.TextField()
+    unit = models.TextField(blank=True, default="")
+    base_rate = TrackedField()
+    fringe = TrackedField()
+    burden_pct = TrackedField()  # a fraction 0–1, as on the company card (B15c2 Q1)
+    company_base_rate = TrackedField()
+    company_fringe = TrackedField()
+    company_burden_pct = TrackedField()
+    source = models.TextField(default=RATE_SOURCE)
+    card_name = models.TextField()
+    card_id = models.BigIntegerField()
+    as_of = models.DateField()
+
+    class Meta:
+        db_table = "bid_rate"
+        constraints = [
+            models.CheckConstraint(condition=Q(kind="Labor"), name="bid_rate_kind"),
+            models.CheckConstraint(condition=~Q(key=""), name="bid_rate_key_filled"),
+            *[
+                models.CheckConstraint(
+                    condition=Q(**{f"{n}_value__isnull": True}) | Q(**{f"{n}_value__gte": 0}),
+                    name=f"bid_rate_{n}_not_negative",
+                )
+                for n in ("base_rate", "fringe", "company_base_rate", "company_fringe")
+            ],
+            *[
+                models.CheckConstraint(
+                    condition=Q(**{f"{n}_value__isnull": True})
+                    | (Q(**{f"{n}_value__gte": 0}) & Q(**{f"{n}_value__lte": 1})),
+                    name=f"bid_rate_{n}_range",
+                )
+                for n in ("burden_pct", "company_burden_pct")
+            ],
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} version {self.version_id} rate {self.key}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class RegulatoryCheck(Stamped):
+    """4D.6 regulatory_check. B17c2b writes the size standard row (4D.4 A: "size_standard
+    (copied from the company row for that NAICS, with its regulatory_check)"), one per
+    version, only when the company row has one (citation NOT NULL).
+
+    TODO(design): 4D.6 req_id, package_item_id and material are bid-level and not stated
+    for the size standard; left blank ("" = not set).
+    """
+
+    check_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="regulatory_checks")
+    version = models.ForeignKey(
+        BidVersion,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="regulatory_checks",
+    )
+    subject_type = models.TextField()
+    citation = models.TextField()
+    official_source = models.TextField(blank=True, default="")
+    section = models.TextField(blank=True, default="")
+    url = models.TextField(blank=True, default="")
+    applies = models.TextField(default="Not verified")
+    verified_value = models.TextField(blank=True, default="")
+    rationale = models.TextField(blank=True, default="")
+    checked_by = models.TextField(blank=True, default="")
+    checked_date = models.DateField(null=True, blank=True)
+    req_id = models.TextField(blank=True, default="")
+    package_item_id = models.TextField(blank=True, default="")
+    material = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "regulatory_check"
+        constraints = [
+            models.CheckConstraint(condition=~Q(citation=""), name="regulatory_check_citation"),
+            models.CheckConstraint(
+                condition=Q(applies__in=APPLIES), name="regulatory_check_applies"
+            ),
+            models.CheckConstraint(
+                condition=Q(material="") | Q(material__in=MATERIAL),
+                name="regulatory_check_material",
+            ),
+            models.UniqueConstraint(
+                fields=["version", "subject_type"],
+                condition=Q(subject_type="Size standard"),
+                name="regulatory_check_one_size_standard",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} {self.subject_type}: {self.citation}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
