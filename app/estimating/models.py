@@ -1399,3 +1399,73 @@ class EstimateLine(Stamped):
     @property
     def audit_bid_ref(self) -> str:
         return str(self.bid_id)
+
+
+# 7.4b Lists, spelled exactly as in Product 3 (Category, Basis, MarkupType, YN).
+T6_CATEGORIES = (
+    "GC Time-Related",
+    "GC Fixed",
+    "Overhead",
+    "Escalation",
+    "Tax",
+    "Insurance",
+    "Bond",
+    "Permit",
+    "Allowance",
+    "Contingency",
+    "Fee",
+)
+T6_BASES = ("Fixed", "% of Cost", "Per Duration")
+T6_TYPES = ("Markup on Cost", "Margin on Revenue")
+T6_TRACKED = ("rate", "base_amount", "duration", "amount")
+
+
+class Markup(Stamped):
+    """7.4 markup, Product 3 T6 Indirects and Markups (7.4b), one row per (bid, markup_id).
+
+    amount (T6 Calculated Amount) is written by app.estimating.markups (7.4b formula I),
+    never typed.
+    TODO(design): 7.4 declares markup_id TEXT PRIMARY KEY beside bid_id; every other bid
+    register is keyed per bid, so the key here is (bid, markup_id).
+    TODO(design): 7.4's CHECK spells the type 'MarkupOnCost' / 'MarginOnRevenue'; 7.4b and
+    7.4c say Product 3 list spellings are kept exactly, so the Lists values are stored.
+    TODO(design): 7.4 duration_driver and approval_id have no T6 column; approval_id needs
+    the core approval_record table (not built). Neither is built here.
+    """
+
+    pk = models.CompositePrimaryKey("bid", "markup_id")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="markups")
+    markup_id = models.TextField()
+    category = models.TextField()
+    basis = models.TextField()
+    applies_to = models.TextField(blank=True, default="")
+    rate = TrackedField()  # Rate or Amount (a fraction for % of Cost: 0.10 = 10%)
+    base_amount = TrackedField()
+    duration = TrackedField()
+    duration_unit = models.TextField(blank=True, default="")
+    amount = TrackedField()
+    on_cost_or_margin = models.TextField(blank=True, default="")
+    source_approval = models.TextField(blank=True, default="")
+    ocip_enrolled = models.BooleanField(null=True, blank=True)  # Y / N / not given
+    contingency_owner = models.TextField(blank=True, default="")
+    approver = models.ForeignKey(
+        "core.User", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+
+    class Meta:
+        db_table = "markup"
+        constraints = [
+            models.CheckConstraint(condition=Q(category__in=T6_CATEGORIES), name="markup_category"),
+            models.CheckConstraint(condition=Q(basis__in=T6_BASES), name="markup_basis"),
+            models.CheckConstraint(
+                condition=Q(on_cost_or_margin="") | Q(on_cost_or_margin__in=T6_TYPES),
+                name="markup_type",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} markup {self.markup_id}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
