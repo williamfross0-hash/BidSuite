@@ -320,13 +320,48 @@ def price_bid(c: PricingContext) -> tuple[PricingResult, list[Finding]]:
     return strategy.price(c), strategy.validate(c) + design_build_findings(c)
 
 
+def _bidform(bid: Bid) -> tuple[tuple[BidformLine, ...], Decimal | None]:
+    """The latest version's T10 lines (B24b) and the bid's one rounding step.
+
+    TODO(design): 7.7 "where the buyer gives no quantity, the internal quantity is used and
+    recorded as the basis": a SellingPriceOverInternalQty line feeds its internal quantity as
+    the owner quantity. 7.5 gives the Unit price strategy no lump-sum rule: a LumpSumLine is
+    fed as stored (a blank owner quantity prices as Unknown, never guessed).
+    TODO(design): 7.5 "rounded by the buyer's rule" is one rule for the bid, 7.4 one per line:
+    the step is used only when every line has the same valid rule; otherwise Unknown.
+    """
+    from app.estimating import reconcile  # reconcile imports this module
+
+    if not bid.versions.exists():
+        return (), None
+    rows = reconcile.lines(bid)
+    out = []
+    for ln in rows:
+        internal = reconcile.tracked(ln, "internal_qty")
+        owner = (
+            internal
+            if ln.unit_rate_basis == reconcile.INTERNAL
+            else (reconcile.tracked(ln, "owner_qty"))
+        )
+        out.append(
+            BidformLine(ln.bid_line, reconcile.tracked(ln, "selling_price"), owner, internal)
+        )
+    rules = {ln.rounding_rule.strip() for ln in rows}
+    step = reconcile.rounding_step(rules.pop()) if len(rules) == 1 else None
+    return tuple(out), step
+
+
 def context_for(bid: Bid) -> PricingContext:
-    """The bid's own inputs that exist so far: Q4 (exact payment type only), the CPPC flag and
-    the 7.6 selling price (markups.price_summary). Every other input is Unknown."""
+    """The bid's own inputs that exist so far: Q4 (exact payment type only), the CPPC flag,
+    the 7.6 selling price (markups.price_summary) and the T10 bid lines with the buyer's
+    rounding step (B24b). Every other input is Unknown."""
     routing = getattr(bid, "routing", None)
     q4 = routing.q4_payment.strip() if routing is not None else ""
+    lines, rounding = _bidform(bid)
     return PricingContext(
         payment_type=q4 if q4 in _STRATEGIES else "",
         price=markups.price_summary(bid).price,
         cpppc_flag=bool(routing.cpppc_flag) if routing is not None else False,
+        bidform_lines=lines,
+        rounding=rounding,
     )

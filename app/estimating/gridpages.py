@@ -134,7 +134,7 @@ def grid_row(
     user, bid = opened
     row = None
     if row_id is not None:
-        row = grid.model._default_manager.filter(bid=bid, **{grid.id_column.name: row_id}).first()
+        row = grid.of(bid).filter(**{grid.id_column.name: row_id}).first()
         if row is None:
             raise Http404
     if request.method == "POST":

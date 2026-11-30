@@ -12,6 +12,7 @@ class EstimatingConfig(AppConfig):
 
     def ready(self) -> None:
         from app.estimating import (
+            bidformgrid,
             estimate,
             estimategrid,
             markupgrid,
@@ -36,3 +37,4 @@ class EstimatingConfig(AppConfig):
         quotegrid.load()  # T7 grids and the B3 invitation log (B22)
         strategies.load()  # 7.5 pricing strategies and the 7.5b CostProposal (B23)
         reconcile.load()  # AT-S6 bid-form reconciliation (B24a)
+        bidformgrid.load()  # T10 grid (B24b)

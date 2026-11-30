@@ -104,6 +104,12 @@ class Grid:
     # through estimate.save_line, which works out every formula column).
     save: Callable[[Bid, User, str, dict[str, Any], Any], Any] | None = None
     prefetch: tuple[str, ...] = ()  # related rows a reader uses, one query per page (B22)
+    # scope(bid) -> extra filter for the grid's rows (B24b: T10 shows the latest version only)
+    scope: Callable[[Bid], dict[str, Any]] = field(default=lambda bid: {})
+
+    def of(self, bid: Bid) -> QuerySet[Any]:
+        """The bid's rows of this grid (before any filter or sort)."""
+        return self.model._default_manager.filter(bid=bid, **self.scope(bid))
 
     @property
     def id_column(self) -> Column:
@@ -134,7 +140,7 @@ def _order_field(col: Column) -> str:
 def rows(grid: Grid, bid: Bid, params: Mapping[str, str]) -> QuerySet[Any]:
     """The bid's rows, filtered (f_<column>) and sorted (sort=<column> or -<column>) in
     the database. Text columns filter on "contains" (case-insensitive), choices exactly."""
-    qs = grid.model._default_manager.filter(bid=bid)
+    qs = grid.of(bid)
     for col in grid.columns:
         wanted = (params.get(f"f_{col.name}") or "").strip()
         derived = col.read is not None and col.kind != "items"  # items: a shown reader (B21b)
@@ -457,10 +463,7 @@ def save_row(
     values: dict[str, Any] = {}
     if not row_id:
         errors[id_col.name] = "required"
-    elif (
-        row is None
-        and grid.model._default_manager.filter(bid=bid, **{id_col.name: row_id}).exists()
-    ):
+    elif row is None and grid.of(bid).filter(**{id_col.name: row_id}).exists():
         errors[id_col.name] = f"{row_id} is already used on this bid"
     for col in grid.columns[1:]:
         if col.kind == "formula":
