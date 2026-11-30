@@ -74,7 +74,7 @@ def grid_page(request: HttpRequest, bid_id: uuid.UUID, key: str) -> HttpResponse
                 {
                     "col": c,
                     "sort": c.name if sort != c.name else f"-{c.name}",
-                    "filterable": c.read is None
+                    "filterable": (c.read is None or c.kind == "items")  # B21b
                     and c.kind in ("text", "tz", "ref", "choice", "unit", "items"),
                     "filter": params.get(f"f_{c.name}", ""),
                     "options": options(grid, bid, c) if c.kind == "choice" else [],

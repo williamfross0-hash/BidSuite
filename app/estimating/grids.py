@@ -135,7 +135,8 @@ def rows(grid: Grid, bid: Bid, params: Mapping[str, str]) -> QuerySet[Any]:
     qs = grid.model._default_manager.filter(bid=bid)
     for col in grid.columns:
         wanted = (params.get(f"f_{col.name}") or "").strip()
-        if not wanted or not col.listed or col.read is not None:  # derived: not filtered
+        derived = col.read is not None and col.kind != "items"  # items: a shown reader (B21b)
+        if not wanted or not col.listed or derived:  # derived: not filtered
             continue
         if col.kind == "choice":
             qs = qs.filter(**{col.name: wanted})
@@ -213,7 +214,7 @@ def cell(row: Any, col: Column) -> str:
     if col.kind == "unit":
         return str(getattr(row, f"{col.name}_id") or "")
     if col.kind == "items":  # prefetched by rows()
-        return "; ".join(sorted(link.item_id for link in row.item_links.all()))
+        return item_ids_text(row)
     value = getattr(row, col.name)
     if value is None:
         return ""
@@ -226,8 +227,16 @@ def cell(row: Any, col: Column) -> str:
     return str(value)
 
 
+def item_ids_text(row: Any) -> str:
+    """A row's linked Item IDs, sorted, joined by "; " (B19b)."""
+    return "; ".join(sorted(link.item_id for link in row.item_links.all()))
+
+
 def raw(row: Any, col: Column) -> str:
-    """A cell as the edit form's initial value."""
+    """A cell as the edit form's initial value (an items column: its Item IDs only, even
+    when a reader shows more in the grid, B21b)."""
+    if col.kind == "items":
+        return item_ids_text(row)
     if col.kind == "tracked" and col.read is None:
         return tracked_input(getattr(row, col.name))
     if col.kind in ("person", "file", "unit"):

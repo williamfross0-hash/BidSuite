@@ -1469,3 +1469,81 @@ class Markup(Stamped):
     @property
     def audit_bid_ref(self) -> str:
         return str(self.bid_id)
+
+
+# 7.4c T9 value lists, spelled as in the Word T9 headers.
+T9_TREATMENTS = ("Price", "Contingency", "Exclude", "Qualify", "Accept")
+T9_MATERIAL = ("Y", "N", "Unknown")
+
+
+class Risk(Stamped):
+    """7.4c T9 risk (14 Word columns, key (bid_id, risk_id); Affected Item IDs =
+    risk_item, plus the work_package text). low, likely, high and carried are Tracked money
+    (blank = Unknown, never 0). basis is required (Estimating §4); owner is a bid-team
+    person (user NOT NULL); version is a system column (not exported, 7.4c).
+
+    TODO(design): 7.4c approval_id "REFERENCES approval_record" and CHECK (material <> 'Y'
+    OR approval_id IS NOT NULL): no approval_record table exists (B18a); neither is built,
+    so a Material = Y row is not approval-checked yet (the approvals block adds both).
+    TODO(design): 7.4c version_id "REFERENCES bid_version": set to the bid's latest version
+    when the row is added, never changed; copy-forward to a new version (G-11) is later.
+    """
+
+    pk = models.CompositePrimaryKey("bid", "risk_id")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="risks")
+    version = models.ForeignKey(
+        BidVersion, on_delete=models.PROTECT, null=True, blank=True, related_name="risks"
+    )
+    risk_id = models.TextField()
+    description = models.TextField()
+    category = models.TextField(blank=True, default="")
+    work_package = models.TextField(blank=True, default="")
+    low = TrackedField()
+    likely = TrackedField()
+    high = TrackedField()
+    treatment = models.TextField(blank=True, default="")
+    carried = TrackedField()
+    basis = models.TextField()
+    owner = models.ForeignKey("core.User", on_delete=models.PROTECT, related_name="+")
+    approver = models.ForeignKey(
+        "core.User", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    material = models.TextField(default="Unknown")
+    status = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "risk"
+        constraints = [
+            models.CheckConstraint(condition=~Q(risk_id=""), name="risk_id_filled"),
+            models.CheckConstraint(condition=~Q(description=""), name="risk_description_filled"),
+            models.CheckConstraint(condition=~Q(basis=""), name="risk_basis_filled"),
+            models.CheckConstraint(
+                condition=Q(treatment="") | Q(treatment__in=T9_TREATMENTS), name="risk_treatment"
+            ),
+            models.CheckConstraint(condition=Q(material__in=T9_MATERIAL), name="risk_material"),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} risk {self.risk_id}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class RiskItem(ItemLink):
+    """7.4c risk_item: T9 "Affected Item IDs"."""
+
+    pk = models.CompositePrimaryKey("bid", "risk_id", "item_id")
+    risk_id = models.TextField()
+    risk = models.ForeignObject(
+        Risk,
+        on_delete=models.PROTECT,
+        related_name="item_links",
+        from_fields=("bid", "risk_id"),
+        to_fields=("bid", "risk_id"),
+    )
+
+    class Meta:
+        db_table = "risk_item"
+        indexes = [models.Index(fields=["bid", "item_id"], name="risk_item_item_idx")]
