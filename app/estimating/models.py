@@ -836,3 +836,31 @@ class StepApproval(Stamped):
     @property
     def audit_bid_ref(self) -> str:
         return str(self.bid_id)
+
+
+class BidRevision(models.Model):
+    """11.6 Evaluation and caching: "Each bid has a revision counter that every write to
+    the bid's records increments in the same database transaction" (B18b,
+    app.estimating.revision). A table of its own, so the counter's write is not itself a
+    write to the bid row. Never deleted.
+
+    TODO(design): 11.6 names no table or column for the counter; bid_revision is the build
+    choice.
+    """
+
+    bid = models.OneToOneField(
+        Bid, on_delete=models.PROTECT, primary_key=True, related_name="revision_row"
+    )
+    revision = models.PositiveBigIntegerField(default=1)
+
+    class Meta:
+        db_table = "bid_revision"
+        constraints = [
+            models.CheckConstraint(condition=Q(revision__gte=1), name="bid_revision_positive")
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} revision {self.revision}"
+
+    def delete(self, *args: object, **kwargs: object) -> NoReturn:
+        raise BidDeleteRefused("bid records are never deleted")
