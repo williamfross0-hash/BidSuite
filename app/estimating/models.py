@@ -653,3 +653,186 @@ class RegulatoryCheck(Stamped):
     @property
     def audit_bid_ref(self) -> str:
         return str(self.bid_id)
+
+
+# ---- Step engine (design 7.3, 7.3b, Appendix D3, 11.6 permission matrix; block B18a) ----
+
+
+class StepState(models.TextChoices):
+    """7.3 StepState."""
+
+    NOT_STARTED = "not_started"
+    IN_PROGRESS = "in_progress"
+    AWAITING_APPROVAL = "awaiting_approval"
+    ACCEPTED = "accepted"
+    FAILED = "failed"
+    REOPENED = "reopened"
+
+
+class StepDefinition(models.Model):
+    """7.3 StepDefinition, seeded from Appendix D3 and 7.3b (migration 0005).
+
+    accountable_designation is the 11.6 permission-matrix name the engine checks;
+    accountable_text keeps the D3 cell. start_after entries are "step:N", "decision:bid",
+    "decision:price_approved", "status:SUBMITTED" or "output:<key>"; "a|b" means either.
+    TODO(design): 7.3 "editable by Administrators": no edit page yet.
+    """
+
+    number = models.PositiveSmallIntegerField(primary_key=True)
+    name = models.TextField()
+    accountable_designation = models.TextField()
+    accountable_text = models.TextField()
+    ai_task = models.TextField()
+    inputs = models.TextField()
+    outputs = models.TextField()
+    approval_evidence = models.TextField()
+    acceptance_test_id = models.TextField()
+    acceptance_test = models.TextField()
+    failure_action = models.TextField()
+    runs_parallel_with = models.JSONField(default=list)
+    start_after = models.JSONField(default=list)
+    required_before_price_approval = models.BooleanField()
+
+    class Meta:
+        db_table = "step_definition"
+        constraints = [
+            models.CheckConstraint(condition=Q(number__lte=10), name="step_definition_number"),
+        ]
+
+    def __str__(self) -> str:
+        return f"Step {self.number} – {self.name}"
+
+
+class BidStep(Stamped):
+    """One step's state on one bid (7.3). Rows are made when a step is first touched."""
+
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="steps")
+    step = models.ForeignKey(StepDefinition, on_delete=models.PROTECT, related_name="+")
+    state = models.TextField(choices=StepState.choices, default=StepState.NOT_STARTED)
+    note = models.TextField(blank=True, default="")  # failure action or reopen reason
+
+    class Meta:
+        db_table = "bid_step"
+        constraints = [
+            models.UniqueConstraint(fields=["bid", "step"], name="bid_step_unique"),
+            models.CheckConstraint(
+                condition=Q(state__in=StepState.values), name="bid_step_state_valid"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} step {self.step_id} {self.state}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class ChangeTrigger(models.TextChoices):
+    """7.3 reopen-rule triggers, plus the 7.3b step 7 failure."""
+
+    ADDENDUM = "Addendum", "New addendum or SF 30 amendment"
+    REVISED_DRAWING = "Revised drawing", "Revised drawing"
+    LATE_QUOTE = "Late quote", "Late quote"
+    WAGE_CHANGE = "Wage change", "Wage-decision modification"
+    PRICE_CHANGE = "Price change", "Any change to the approved price"
+    BID_TYPE_CHANGE = "Bid type change", "Bid type change (4D.4 A)"
+    STEP7_FAILURE = "Step 7 failure", "Step 7 failure: return to steps 4–6"
+
+
+class ChangeEvent(Stamped):
+    """A change that reopens steps (7.3 StepEngine.reopen); created_by recorded it.
+
+    TODO(design): 7.3 "EST-13 proposes them and a person confirms": the AI proposal is
+    not built; the person who records the event is the one who confirms it.
+    """
+
+    change_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="changes")
+    trigger = models.TextField(choices=ChangeTrigger.choices)
+    detail = models.TextField()
+    steps_reopened = models.JSONField(default=list)
+
+    class Meta:
+        db_table = "change_event"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(trigger__in=ChangeTrigger.values), name="change_event_trigger_valid"
+            ),
+            models.CheckConstraint(condition=~Q(detail=""), name="change_event_detail_filled"),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} change {self.trigger}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class ApprovalAction(models.TextChoices):
+    """What a step approval records (7.3, 7.3b step 7 parts 1 and 2)."""
+
+    ACCEPT = "Accept"
+    SECOND_REVIEW = "Second review"
+    PRICE_APPROVAL = "Price approval"
+
+
+class StepApproval(Stamped):
+    """A human approval on a bid step (5.4 ApprovalRecord fields; 11.6 evidence).
+
+    Never deleted: a reopen sets cleared_at and cleared_by_change. decision is the step 1
+    bid/no-bid decision ("Bid" or "No bid"), "" for other steps.
+    TODO(design): 5.4 ApprovalRecord's database model belongs to app.core (B08 plan);
+    this table holds step approvals until it exists.
+    """
+
+    approval_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="step_approvals")
+    step = models.ForeignKey(StepDefinition, on_delete=models.PROTECT, related_name="+")
+    action = models.TextField(choices=ApprovalAction.choices)
+    person = models.ForeignKey("core.User", on_delete=models.PROTECT, related_name="+")
+    official_name = models.TextField()
+    designation = models.TextField()
+    on = models.DateField()
+    evidence_file = models.TextField()
+    decision = models.TextField(blank=True, default="")
+    test_id = models.TextField(blank=True, default="")
+    test_outcome = models.TextField(blank=True, default="")
+    test_notes = models.TextField(blank=True, default="")
+    cleared_at = models.DateTimeField(null=True, blank=True)
+    cleared_by_change = models.ForeignKey(
+        ChangeEvent, on_delete=models.PROTECT, null=True, blank=True, related_name="cleared"
+    )
+
+    class Meta:
+        db_table = "step_approval"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(action__in=ApprovalAction.values), name="step_approval_action_valid"
+            ),
+            models.CheckConstraint(
+                condition=Q(decision__in=["", "Bid", "No bid"]),
+                name="step_approval_decision_valid",
+            ),
+            models.CheckConstraint(
+                condition=Q(test_outcome__in=["", "Passed", "Not verified"]),
+                name="step_approval_outcome_valid",
+            ),
+            models.CheckConstraint(
+                condition=~Q(evidence_file="") & ~Q(official_name="") & ~Q(designation=""),
+                name="step_approval_filled",
+            ),
+            models.CheckConstraint(
+                condition=Q(cleared_at__isnull=True) | Q(cleared_by_change__isnull=False),
+                name="step_approval_cleared_by_change",
+            ),
+        ]
+        indexes = [models.Index(fields=["bid", "step"], name="step_approval_bid_step")]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} step {self.step_id} {self.action}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
