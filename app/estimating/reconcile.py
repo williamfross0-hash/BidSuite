@@ -142,6 +142,9 @@ def _step(rule: str) -> Decimal | None:
     return step if ok else None
 
 
+rounding_step = _step  # the buyer's rounding step of a rule ("0.01"); None = Unknown (B24b)
+
+
 def compute(inputs: LineInputs, rollup: list[Tracked]) -> dict[str, Tracked]:
     """7.7 steps 1–4 for one line: every worked-out Tracked column."""
     cost = (
