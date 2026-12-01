@@ -15,7 +15,8 @@ finding per line; the T9 row (bidform_line.qty_variance_risk_id) is B24's.
 TODO(design): D2 JOC "Book edition verified before use": an unverified edition makes the
 price Unknown. D2 cost-plus "fee basis": the fee is entered as an amount with its basis text.
 TODO(design): 7.5b names no payment-type label for CostProposal: "Cost proposal". G-16's
-CAS, accounting-system and threshold checks (AT-CP3) are not built: a Not verified finding.
+CAS, accounting-system and threshold checks (AT-CP3, B72) are not built: a Not verified
+finding. An Unknown indirect rate is a HOLD (7.5b "A missing rate is Unknown", B50).
 """
 
 from __future__ import annotations
@@ -309,6 +310,11 @@ class CostProposalStrategy:
             for r in c.indirect_rates
             if not (r.rate.source_ref or "").strip()
         ]
+        f += [
+            Finding.hold(f"Rate Unknown: indirect {r.name}")
+            for r in c.indirect_rates
+            if r.rate.marker is Marker.UNKNOWN
+        ]
         if _missing(c.data_requirement):
             f.append(Finding.hold("Data requirement (certified, other or none) not decided"))
         elif c.data_requirement == "Certified" and c.data_currency_date is None:
@@ -321,7 +327,7 @@ class CostProposalStrategy:
             ]
         f.append(
             Finding.not_verified(
-                "Gate G-16 checks (CAS, accounting system, certified data threshold) Not verified"
+                "CAS, accounting system and certified-data threshold (AT-CP3) Not verified"
             )
         )
         return f

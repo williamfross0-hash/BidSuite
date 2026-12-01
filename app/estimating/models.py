@@ -1982,6 +1982,7 @@ class BidAction(models.TextChoices):
 
     INDEPENDENT_PRICE = "Independent price (release check 17)"
     WITHDRAW = "Withdraw bid"
+    COST_DATA_CERTIFICATE = "Certificate of current cost or pricing data"  # 7.5b (B50)
 
 
 class BidApproval(Stamped):
@@ -2020,6 +2021,120 @@ class BidApproval(Stamped):
 
     def __str__(self) -> str:
         return f"bid {self.bid_id} {self.action} by {self.person_id} on {self.on}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+# ---- 7.5b cost proposals (block B50) ----
+
+DATA_REQUIREMENTS = ("Certified", "Other data", "No data", "Unknown")
+ALLOWABILITY = ("Allowable", "Unallowable", "Not verified")
+# 7.5b cost elements (app.estimating.pricing.COST_ELEMENTS; indirect costs are rate rows).
+COST_ELEMENT_NAMES = (
+    "Direct labor",
+    "Direct material",
+    "Subcontracts",
+    "Other direct costs",
+    "Facilities capital cost of money",
+    "Profit or fee",
+)
+
+
+class CostProposal(Stamped):
+    """7.5b cost-proposal header, one per bid version. data_requirement is the decision
+    the data_check regulatory_check supports; "Unknown" until decided.
+
+    TODO(design): 7.5b names these fields but no table; the header is keyed by version.
+    """
+
+    version = models.OneToOneField(
+        BidVersion, on_delete=models.PROTECT, primary_key=True, related_name="cost_proposal"
+    )
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="cost_proposals")
+    data_requirement = models.TextField(default="Unknown")
+    data_check = models.ForeignKey(
+        RegulatoryCheck, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    data_currency_date = models.DateField(null=True, blank=True)
+    fccm_claimed = models.BooleanField(default=False)
+    cost_type_work = models.BooleanField(default=False)
+
+    class Meta:
+        db_table = "cost_proposal"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(data_requirement__in=DATA_REQUIREMENTS),
+                name="cost_proposal_data_requirement",
+            ),
+            models.CheckConstraint(
+                condition=Q(data_requirement="Unknown") | Q(data_check__isnull=False),
+                name="cost_proposal_decision_has_check",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} cost proposal ({self.data_requirement})"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class CostElement(Stamped):
+    """One 7.5b cost element line of a cost proposal. rate_source: None = no rate on the
+    line; "" = a rate with no source (G-16 holds)."""
+
+    line_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    proposal = models.ForeignKey(CostProposal, on_delete=models.PROTECT, related_name="elements")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    element = models.TextField()
+    description = models.TextField()
+    amount = TrackedField()
+    allowability = models.TextField(default="Not verified")
+    basis = models.TextField(blank=True, default="")
+    rate_source = models.TextField(null=True, blank=True)  # noqa: DJ001
+
+    class Meta:
+        db_table = "cost_element"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(element__in=COST_ELEMENT_NAMES), name="cost_element_element"
+            ),
+            models.CheckConstraint(
+                condition=Q(allowability__in=ALLOWABILITY), name="cost_element_allowability"
+            ),
+            models.CheckConstraint(condition=~Q(description=""), name="cost_element_filled"),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} {self.element}: {self.description}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class CostIndirectRate(Stamped):
+    """A 7.5b indirect cost (overhead, G&A …): a rate applied to a stated base. The rate's
+    source is rate_source (company rate record or forward-pricing basis)."""
+
+    rate_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    proposal = models.ForeignKey(
+        CostProposal, on_delete=models.PROTECT, related_name="indirect_rates"
+    )
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    name = models.TextField()
+    rate = TrackedField()  # a fraction
+    base = TrackedField()
+
+    class Meta:
+        db_table = "cost_indirect_rate"
+        constraints = [models.CheckConstraint(condition=~Q(name=""), name="cost_indirect_filled")]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} indirect {self.name}"
 
     @property
     def audit_bid_ref(self) -> str:
