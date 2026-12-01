@@ -14,7 +14,7 @@ from enum import StrEnum
 from typing import Any, NoReturn
 
 from django.db import models
-from django.db.models import Q
+from django.db.models import F, Q
 from django.utils import timezone
 
 from app.core.contracts import Designation
@@ -1895,6 +1895,131 @@ class ReleaseCheck(Stamped):
 
     def __str__(self) -> str:
         return f"bid {self.bid_id} release check {self.check_id}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class PackageItem(Stamped):
+    """7.4c package_item, Product 3 Word T11 (B25b), key (bid_id, version_id, pkg_item_id).
+    version and is_price_item are the 7.4c extensions; edition_explanation is a B25b
+    extension (7.4c Form Edition Used: "must equal required or carry an explanation (T12
+    check 10)", with no column for it). Written only by app.estimating.packages.
+
+    form_edition_required_m is "Not verified" until a FormEdition regulatory_check (4D.4 D)
+    verifies the required edition for this package item. req_id references compliance_req
+    (bid_id, req_id) (composite FOREIGN KEY added by migration 0015).
+    TODO(design): 7.4c form_number "FK form library when mapped": text until B31.
+    """
+
+    pk = models.CompositePrimaryKey("bid", "version", "pkg_item_id")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="package_items")
+    version = models.ForeignKey(BidVersion, on_delete=models.PROTECT, related_name="+")
+    pkg_item_id = models.TextField()
+    req_id = models.TextField(null=True, blank=True)  # noqa: DJ001 (7.4c FK compliance_req)
+    req = _same_bid("ComplianceReq", "req_id", "req_id")
+    item = models.TextField()
+    form_number = models.TextField(blank=True, default="")
+    form_edition_required = models.TextField(blank=True, default="")
+    form_edition_required_m = models.CharField(max_length=14, default=Marker.NOT_VERIFIED.value)
+    form_edition_used = models.TextField(blank=True, default="")
+    edition_explanation = models.TextField(blank=True, default="")  # extension (B25b)
+    volume = models.TextField(blank=True, default="")
+    format = models.TextField(blank=True, default="")
+    page_limit = models.PositiveIntegerField(null=True, blank=True)
+    page_limit_m = models.CharField(max_length=14, default=Marker.UNKNOWN.value)
+    copies = models.PositiveIntegerField(null=True, blank=True)
+    copies_m = models.CharField(max_length=14, default=Marker.UNKNOWN.value)
+    signature_required = models.BooleanField(null=True, blank=True)
+    signer = models.ForeignKey(
+        "core.User", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    prepared_by = models.ForeignKey(
+        "core.User", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    status = models.TextField(blank=True, default="")
+    file = models.ForeignKey(
+        "core.BidFile",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        db_column="file_attachment_id",
+        related_name="+",
+    )
+    checked_by = models.ForeignKey(
+        "core.User", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    check_date = models.DateField(null=True, blank=True)
+    is_price_item = models.BooleanField(default=False)  # extension (AT-E2, Appendix B Q25)
+
+    class Meta:
+        db_table = "package_item"
+        constraints = [
+            models.CheckConstraint(condition=~Q(pkg_item_id=""), name="package_item_id_filled"),
+            models.CheckConstraint(condition=~Q(item=""), name="package_item_item_filled"),
+            models.CheckConstraint(  # 7.4c "proposed rule"
+                condition=Q(checked_by__isnull=True) | ~Q(checked_by=F("prepared_by")),
+                name="package_item_checker_not_preparer",
+            ),
+            models.CheckConstraint(
+                condition=Q(form_edition_required_m__in=["", Marker.NOT_VERIFIED.value]),
+                name="package_item_edition_marker",
+            ),
+        ]
+        indexes = [models.Index(fields=["bid", "req_id"], name="package_item_req_idx")]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} package item {self.pkg_item_id}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class BidAction(models.TextChoices):
+    """The bid-level Authorized Official actions of B25b (5.6 check 17, 5.3 WITHDRAWN)."""
+
+    INDEPENDENT_PRICE = "Independent price (release check 17)"
+    WITHDRAW = "Withdraw bid"
+
+
+class BidApproval(Stamped):
+    """A bid-level human approval (5.4 ApprovalRecord fields: action, official's name and
+    role, date, evidence file) on one bid version. Never deleted. req_id: the T1 row of the
+    solicitation's own certificate, when check 17 points to one (5.6).
+
+    TODO(design): 5.4's approval_record table belongs to app.core (B08 plan); this table
+    holds the bid-level Authorized Official records until it exists.
+    """
+
+    approval_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="approvals")
+    version = models.ForeignKey(BidVersion, on_delete=models.PROTECT, related_name="+")
+    action = models.TextField(choices=BidAction.choices)
+    person = models.ForeignKey("core.User", on_delete=models.PROTECT, related_name="+")
+    official_name = models.TextField()
+    designation = models.TextField()
+    on = models.DateField()
+    evidence = models.ForeignKey(
+        "core.BidFile", on_delete=models.PROTECT, db_column="evidence_file", related_name="+"
+    )
+    req_id = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "bid_approval"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(action__in=BidAction.values), name="bid_approval_action_valid"
+            ),
+            models.CheckConstraint(
+                condition=~Q(official_name="") & ~Q(designation=""), name="bid_approval_filled"
+            ),
+        ]
+        indexes = [models.Index(fields=["bid", "version", "action"], name="bid_approval_idx")]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} {self.action} by {self.person_id} on {self.on}"
 
     @property
     def audit_bid_ref(self) -> str:
