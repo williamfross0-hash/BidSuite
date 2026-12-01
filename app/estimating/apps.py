@@ -13,6 +13,7 @@ class EstimatingConfig(AppConfig):
     def ready(self) -> None:
         from app.estimating import (
             bidformgrid,
+            costproposal,
             estimate,
             estimategrid,
             markupgrid,
@@ -44,3 +45,4 @@ class EstimatingConfig(AppConfig):
         release.load()  # the 21 T12 release checks (B25a)
         releasegrid.load()  # T12 grid (B25a)
         packagegrid.load()  # T11 grid (B25b)
+        costproposal.load()  # gate G-16 and its hold on steps 6 and 7 (B50)

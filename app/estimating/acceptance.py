@@ -10,6 +10,7 @@ TODO(design): D3 gives the test text but no IDs, and AT-S1 is a service-quote te
 are "D3-S<n>", except step 6, which keeps "AT-S6" as 7.3 names it.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Protocol
@@ -103,5 +104,29 @@ def test_for(step: StepDefinition) -> AcceptanceTest:
 test_for.__test__ = False  # type: ignore[attr-defined]
 
 
+# Gates that hold a step's acceptance (4D.5 "Blocks" column), by step number (B50).
+# A guard returns the reasons the step is held; none = not held.
+Guard = Callable[[Bid], list[str]]
+_GUARDS: dict[int, dict[str, Guard]] = {}
+
+
+def register_guard(step: int, gate_id: str, guard: Guard | None) -> None:
+    """Add (or with None remove) a gate's hold on a step's acceptance."""
+    if guard is None:
+        _GUARDS.get(step, {}).pop(gate_id, None)
+    else:
+        _GUARDS.setdefault(step, {})[gate_id] = guard
+
+
 def run(bid: Bid, step: StepDefinition) -> TestResult:
-    return test_for(step).evaluate(BidContext(bid, step))
+    """The step's test; a failing guard makes it Failed with the gate's reasons."""
+    result = test_for(step).evaluate(BidContext(bid, step))
+    held = [
+        f"{gate_id}: {reason}"
+        for gate_id, guard in _GUARDS.get(step.number, {}).items()
+        for reason in guard(bid)
+    ]
+    if not held:
+        return result
+    kept = result.reasons if result.outcome is Outcome.FAILED else ()
+    return TestResult.failed((*kept, *held))
