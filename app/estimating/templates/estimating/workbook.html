@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Estimate workbook – {{ bid.name }} – BidSuite</title></head>
+<body>
+<main>
+  <h1>Estimate workbook <small>T1–T12 · {{ bid.bid_no }}</small></h1>
+  <p><a id="download" href="{% url 'bid_workbook_download' bid.bid_id %}">Download the estimate workbook</a>
+    <small>.xlsx with every template grid of the bid; shaded columns are worked out by BidSuite and are not imported</small></p>
+  <h2>Import a changed workbook</h2>
+  <p>Upload the workbook to the bid's documents first, then choose it here. Rows are matched by their ID, never by row number. Rows you left out are kept. If any row is refused, nothing is saved.</p>
+  {% if errors %}<ul id="errors" role="alert">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+  {% if report and not errors %}
+  <p id="imported" role="status">Imported.</p>
+  <ul>{% for s in report.sheets %}<li>{{ s.name }}: {{ s.added|length }} added, {{ s.changed|length }} changed, {{ s.unchanged }} unchanged</li>{% endfor %}</ul>
+  {% endif %}
+  <form method="post" id="import-form">{% csrf_token %}
+    <label>Uploaded workbook
+      <select name="file" required><option value=""></option>{% for f in files %}<option value="{{ f.file_id }}">{{ f.name }} (revision {{ f.revision }})</option>{% endfor %}</select></label>
+    <button type="submit">Import the workbook</button>
+  </form>
+  <p><a href="{% url 'bid_page' bid.bid_id %}">Back to the bid</a></p>
+</main>
+</body>
+</html>

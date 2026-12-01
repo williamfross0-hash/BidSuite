@@ -42,7 +42,7 @@ def test_docstring_cites_design_sections(name: str) -> None:
     assert EXPECTED[name] in module.__doc__
 
 
-CONTRACTS_WRITTEN = {"rules", "core", "estimating"}  # B07, B10, B17a
+CONTRACTS_WRITTEN = {"rules", "core", "estimating", "exports"}  # B07, B10, B17a, B26a
 
 
 @pytest.mark.parametrize("name", sorted(set(EXPECTED) - CONTRACTS_WRITTEN))
