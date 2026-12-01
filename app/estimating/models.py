@@ -380,6 +380,9 @@ class BidVersion(Stamped):
     price_approval_id = models.TextField(blank=True, default="")
     submitted_snapshot_attachment_id = models.TextField(blank=True, default="")
     receipt_attachment_id = models.TextField(blank=True, default="")
+    # Extension (B25a): 5.3 "AWARDED/NOT AWARDED only with an attached notice or
+    # tabulation"; 7.4 bid_version has no column for it. TODO(design).
+    outcome_attachment_id = models.TextField(blank=True, default="")
 
     class Meta:
         db_table = "bid_version"
@@ -1835,6 +1838,63 @@ class BidformLine(Stamped):
 
     def __str__(self) -> str:
         return f"bid {self.bid_id} bid line {self.bid_line}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+T12_RESULTS = ("Pass", "Fail", "N/A")
+
+
+class ReleaseCheck(Stamped):
+    """7.4c release_check, Product 3 Word T12 (B25a), key (bid_id, version_id, check_id).
+    version and na_reason are the 7.4c extensions. result "" = not checked yet (the 7.4c
+    DDL allows NULL). Written only by app.estimating.release (seed and record_check()).
+
+    TODO(design): 7.4c evidence_attachment_id "FK attachment" and reopened_by_change "FK
+    change_log": they reference the B13a bid file and the 7.3 change_event row.
+    """
+
+    pk = models.CompositePrimaryKey("bid", "version", "check_id")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="release_checks")
+    version = models.ForeignKey(BidVersion, on_delete=models.PROTECT, related_name="+")
+    check_id = models.TextField()
+    check_text = models.TextField()
+    evidence_required = models.TextField(blank=True, default="")
+    result = models.TextField(blank=True, default="")
+    na_reason = models.TextField(blank=True, default="")
+    evidence = models.ForeignKey(
+        "core.BidFile",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        db_column="evidence_attachment_id",
+        related_name="+",
+    )
+    checked_by = models.ForeignKey(
+        "core.User", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    check_date = models.DateField(null=True, blank=True)
+    reopened_by_change = models.ForeignKey(
+        ChangeEvent, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+
+    class Meta:
+        db_table = "release_check"
+        constraints = [
+            models.CheckConstraint(condition=~Q(check_id=""), name="release_check_id_filled"),
+            models.CheckConstraint(condition=~Q(check_text=""), name="release_check_text_filled"),
+            models.CheckConstraint(
+                condition=Q(result__in=["", *T12_RESULTS]), name="release_check_result_valid"
+            ),
+            models.CheckConstraint(
+                condition=~Q(result="N/A") | ~Q(na_reason=""), name="release_check_na_reason"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} release check {self.check_id}"
 
     @property
     def audit_bid_ref(self) -> str:

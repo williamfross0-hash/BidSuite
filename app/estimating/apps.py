@@ -21,6 +21,8 @@ class EstimatingConfig(AppConfig):
             quotes,
             reconcile,
             registers,
+            release,
+            releasegrid,
             revision,
             riskgrid,
             strategies,
@@ -38,3 +40,5 @@ class EstimatingConfig(AppConfig):
         strategies.load()  # 7.5 pricing strategies and the 7.5b CostProposal (B23)
         reconcile.load()  # AT-S6 bid-form reconciliation (B24a)
         bidformgrid.load()  # T10 grid (B24b)
+        release.load()  # the 21 T12 release checks (B25a)
+        releasegrid.load()  # T12 grid (B25a)

@@ -31,6 +31,8 @@
       <tbody>{% for c in ev.release_checks %}<tr><td>{{ c.name }} <small>{{ c.check_id }}</small></td>
         <td>{{ c.outcome }}{% for r in c.reasons %}<br><small>{{ r }}</small>{% endfor %}</td></tr>{% endfor %}</tbody></table>
     {% else %}<p>Not verified <small>the release checklist (T12) is not built yet</small></p>{% endif %}
+    <p><a href="{% url 'bid_grid' bid.bid_id 'release' %}">Release checklist</a> <small>T12</small>
+      – <a href="{% url 'bid_status' bid.bid_id %}">Submit the bid or record the award result</a></p>
   </section>
   <section id="qa" aria-label="QA results">
     <h2>QA results</h2>
@@ -61,6 +63,7 @@
     <li><a href="{% url 'bid_grid' bid.bid_id 'level-adjustments' %}">Leveling adjustments</a> <small>T7</small></li>
     <li><a href="{% url 'bid_grid' bid.bid_id 'invitations' %}">Quote invitations</a> <small>B3</small></li>
     <li><a href="{% url 'bid_grid' bid.bid_id 'bidform' %}">Bid-form reconciliation</a> <small>T10</small></li>
+    <li><a href="{% url 'bid_grid' bid.bid_id 'release' %}">Release checklist</a> <small>T12</small></li>
   </ul>
   <h2>Bid basics</h2>
   <dl>
