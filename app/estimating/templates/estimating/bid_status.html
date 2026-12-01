@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Submit or record the result – {{ bid.name }} – BidSuite</title></head>
+<body>
+<main>
+  <h1>Submit or record the result <small>{{ bid.bid_no }}</small></h1>
+  <p id="status">Status: <strong>{{ evaluation.status_words }}</strong> <small>{{ evaluation.status }}</small></p>
+  {% if errors %}<ul id="errors" role="alert">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+  {% if evaluation.status == "READY FOR AUTHORIZED SUBMISSION" or evaluation.status == "HOLD" %}
+  <form method="post" id="submit-form">{% csrf_token %}
+    <input type="hidden" name="action" value="submit">
+    <label>Receipt evidence file <small>required (5.3)</small>
+      <select name="file" required><option value=""></option>{% for f in files %}<option value="{{ f.file_id }}">{{ f.name }} (revision {{ f.revision }})</option>{% endfor %}</select></label>
+    <button type="submit"{% if evaluation.status != "READY FOR AUTHORIZED SUBMISSION" %} disabled{% endif %}>Submit the bid</button>
+    {% if evaluation.status != "READY FOR AUTHORIZED SUBMISSION" %}<small>The bid is on hold: see what is holding it on the bid page.</small>{% endif %}
+    <small>The bid's Authorized Official submits.</small>
+  </form>
+  {% elif evaluation.status == "SUBMITTED" %}
+  <form method="post" id="outcome-form">{% csrf_token %}
+    <label>Notice or tabulation file <small>required (5.3)</small>
+      <select name="file" required><option value=""></option>{% for f in files %}<option value="{{ f.file_id }}">{{ f.name }} (revision {{ f.revision }})</option>{% endfor %}</select></label>
+    <button type="submit" name="action" value="awarded">Record awarded</button>
+    <button type="submit" name="action" value="not_awarded">Record not awarded</button>
+  </form>
+  {% else %}<p>No further status change is available here.</p>{% endif %}
+  <p><a href="{% url 'bid_page' bid.bid_id %}">Back to the bid</a></p>
+</main>
+</body>
+</html>

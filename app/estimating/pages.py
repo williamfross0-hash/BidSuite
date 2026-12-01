@@ -22,13 +22,14 @@ from django.views.decorators.http import require_http_methods
 from app.core.access import DbRoleTable, can_open_bid, is_administrator, is_user, person_id
 from app.core.companysettings import work_type_enabled
 from app.core.contracts import Designation
-from app.core.models import User, WorkType
+from app.core.models import BidFile, User, WorkType
 from app.estimating.bids import DbBidTeam, confirm_bid_type
 from app.estimating.contracts import BidStartRefused, BidType, BidTypeRefused
 from app.estimating.evaluation import evaluation_for
 from app.estimating.models import Bid
 from app.estimating.parties import start_parties
 from app.estimating.snapshots import snapshot_rows
+from app.estimating.transitions import record_outcome, submit
 from app.estimating.typedsnapshots import bid_size_standard, rate_lines, tier_lines
 from app.estimating.wizard import (
     ADD_ROW,
@@ -49,6 +50,7 @@ from app.estimating.wizard import (
     role_of,
     screens_for,
 )
+from app.rules.status import TransitionRefused
 
 
 def _signed_in_user(request: HttpRequest) -> User | HttpResponse:
@@ -229,3 +231,32 @@ def bid_type_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
         "entered": request.POST,
     }
     return render(request, "estimating/bid_type.html", context, status=status)
+
+
+@require_http_methods(["GET", "POST"])
+def bid_status_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
+    """Submit the bid with its receipt evidence, or record AWARDED / NOT AWARDED with the
+    notice or tabulation (5.3, B25a). A refusal shows every reason (11.2a)."""
+    opened = _open_bid(request, bid_id)
+    if isinstance(opened, HttpResponse):
+        return opened
+    user, bid = opened
+    errors: tuple[str, ...] = ()
+    status = 200
+    if request.method == "POST":
+        action = request.POST.get("action", "")
+        file_id = request.POST.get("file", "")
+        try:
+            if action == "submit":
+                submit(bid, file_id, by=user)
+            elif action in ("awarded", "not_awarded"):
+                record_outcome(bid, awarded=action == "awarded", notice_file_id=file_id, by=user)
+            else:
+                raise Http404
+        except TransitionRefused as exc:
+            errors, status = exc.result.reasons, 400
+        else:
+            return redirect("bid_page", bid_id=bid_id)
+    files = BidFile.objects.filter(bid_ref=str(bid.bid_id), superseded=False).order_by("name")
+    context = _bid_context(bid) | {"files": files, "errors": errors}
+    return render(request, "estimating/bid_status.html", context, status=status)

@@ -23,6 +23,7 @@ from django.utils import timezone
 
 from app.core import certifications, cmmc, defaults, licences, markupbonding, rom, timing
 from app.core.models import User
+from app.estimating import release
 from app.estimating.models import Bid, BidCaptureValue, BidVersion, VersionReason
 from app.estimating.typedsnapshots import company_size_status, naics_of, take_typed
 from app.rules.contracts import Marker
@@ -329,6 +330,7 @@ def take_snapshots(bid: Bid, *, by: User) -> BidVersion:
             created_by=by,
         )
     take_typed(bid, version, by=by, day=day)
+    release.seed(version, by=by)  # the 21 T12 rows (B25a)
     return version
 
 

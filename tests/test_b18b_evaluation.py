@@ -22,7 +22,7 @@ from test_b18a_steps import Team, _bid, _through
 
 from app.core.items import create_item
 from app.core.models import Item, ItemOrigin
-from app.estimating import acceptance, evaluation, reconcile, revision, steps
+from app.estimating import acceptance, evaluation, reconcile, release, revision, steps
 from app.estimating.acceptance import TestResult
 from app.estimating.evaluation import GATES, Kind
 from app.estimating.models import Bid, BidRevision, ChangeTrigger
@@ -274,5 +274,10 @@ def test_b18b_evaluation_is_set_based_and_unknown_never_passes(
     assert any(h.text.startswith("Step 0 ") for h in result.hold_reasons)
 
     evaluation.unregister(Kind.RELEASE, "RC-SAMPLE")
-    result = evaluation.evaluate(bid)  # no release checks built: the checklist cannot pass
+    for check_id in release.CHECK_IDS:  # since B25a the app registers the 21 T12 checks
+        evaluation.unregister(Kind.RELEASE, check_id)
+    try:
+        result = evaluation.evaluate(bid)  # no release checks built: the checklist cannot pass
+    finally:
+        release.load()
     assert any(h.text.startswith("Release checklist (T12)") for h in result.hold_reasons)
