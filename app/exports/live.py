@@ -1,0 +1,40 @@
+"""Live parts of an exported workbook (design 7.4b, 7.9, 7.9a; block B26b).
+
+Not a contract (app/exports/contracts.py is frozen): what write_live_workbook() adds to the
+contract's text Sheets. A live formula is only ever a BidSuite-made template with cell
+references filled in; text a person typed is never written as a formula.
+"""
+
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from decimal import Decimal
+
+from app.exports.contracts import Sheet
+
+
+@dataclass(frozen=True)
+class LiveCell:
+    """One cell written as a live formula or a number instead of the Sheet's text."""
+
+    formula: str = ""  # "=…", made by BidSuite from its own template
+    number: Decimal | None = None
+    note: str = ""  # a cell note, for example "Not verified" (11.6: never colour alone)
+
+
+@dataclass(frozen=True)
+class LiveSheet:
+    """The live parts of one Sheet (rows and columns counted from 0 as in Sheet.rows)."""
+
+    cells: Mapping[tuple[int, int], LiveCell] = field(default_factory=dict)
+    blank_formulas: Mapping[int, str] = field(default_factory=dict)  # column → "…{r}…"
+    blank_rows: int = 0  # empty rows below the data pre-filled with blank_formulas
+    lists: Mapping[int, str] = field(default_factory=dict)  # column → Lists column name
+
+
+@dataclass(frozen=True)
+class LiveBook:
+    """Live parts of a whole workbook."""
+
+    lists: tuple[tuple[str, tuple[str, ...]], ...] = ()  # Lists sheet columns, in order
+    sheets: Mapping[str, LiveSheet] = field(default_factory=dict)  # by Sheet.key
+    extra: tuple[tuple[Sheet, LiveSheet], ...] = ()  # read-only sheets, never imported

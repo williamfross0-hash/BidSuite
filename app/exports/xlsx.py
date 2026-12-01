@@ -10,6 +10,11 @@ read_workbook() reads only what write_workbook() wrote: the _bidsuite sheet and 
 it names. Uploaded files are untrusted: the zip is checked for size before openpyxl opens
 it, and openpyxl parses through defusedxml.
 
+write_live_workbook() (B26b) adds what live.LiveBook gives: live formulas made by BidSuite,
+number cells, cell notes, formula rows pre-filled below the data, named Lists columns
+(Product 3 Lists, 7.4b) that dropdowns point at, and read-only extra sheets. A formula
+cell is read back by read_workbook() as its cached value (blank until Excel saves it).
+
 TODO(design): 11.6 and 7.9 give no size limit for an imported workbook; MAX_FILE_BYTES,
 MAX_UNZIPPED_BYTES, MAX_SHEETS and MAX_ROWS below are this block's.
 """
@@ -22,11 +27,13 @@ from decimal import Decimal
 from typing import Any
 
 from openpyxl import Workbook, load_workbook
+from openpyxl.comments import Comment
 from openpyxl.styles import Font, PatternFill
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.datavalidation import DataValidation
 
 from app.exports.contracts import ReadBook, ReadSheet, Sheet, WorkbookMeta, WorkbookUnreadable
+from app.exports.live import LiveBook, LiveCell, LiveSheet
 
 META_SHEET = "_bidsuite"
 LISTS_SHEET = "Lists"
@@ -46,10 +53,79 @@ def _text_cell(ws: Any, row: int, col: int, value: str, bold: bool = False) -> N
 
 def write_workbook(meta: WorkbookMeta, sheets: tuple[Sheet, ...], /) -> bytes:
     """The .xlsx bytes for these sheets, in order, then Lists and _bidsuite."""
+    return write_live_workbook(meta, sheets, LiveBook())
+
+
+class _Lists:
+    """The Lists sheet: named columns first (Product 3, B26b), then any other list."""
+
+    def __init__(self, ws: Any, named: tuple[tuple[str, tuple[str, ...]], ...]) -> None:
+        self.ws = ws
+        self.columns: dict[str, tuple[str, tuple[str, ...]]] = {}
+        for name, choices in named:
+            self.add(name, choices)
+
+    def add(self, name: str, choices: tuple[str, ...]) -> str:
+        col = len(self.columns) + 1
+        _text_cell(self.ws, 1, col, name, bold=True)
+        for r, choice in enumerate(choices, start=2):
+            _text_cell(self.ws, r, col, choice)
+        self.columns[name] = (get_column_letter(col), choices)
+        return name
+
+    def find(self, choices: tuple[str, ...]) -> str | None:
+        return next((n for n, (_, c) in self.columns.items() if set(c) == set(choices)), None)
+
+    def bind(self, ws: Any, column: int, name: str, last: int) -> None:
+        letter, choices = self.columns[name]
+        if not choices:
+            return  # an empty list (no business units yet): no dropdown
+        rule = DataValidation(
+            type="list",
+            formula1=f"{LISTS_SHEET}!${letter}$2:${letter}${len(choices) + 1}",
+            allow_blank=True,
+        )
+        ws.add_data_validation(rule)
+        col = get_column_letter(column + 1)
+        rule.add(f"{col}2:{col}{last}")
+
+
+def _live_cell(ws: Any, row: int, col: int, live: LiveCell) -> None:
+    cell = ws.cell(row=row, column=col)
+    if live.formula:
+        cell.value = live.formula  # BidSuite's own template: a live formula
+    elif live.number is not None:
+        cell.value = Decimal(f"{live.number:f}")
+        cell.data_type = "n"
+    if live.note:
+        cell.comment = Comment(live.note, "BidSuite")
+
+
+def _write_sheet(ws: Any, sheet: Sheet, live: LiveSheet) -> None:
+    for c, header in enumerate(sheet.headers, start=1):
+        _text_cell(ws, 1, c, header, bold=True)
+        ws.column_dimensions[get_column_letter(c)].width = max(12, min(40, len(header) + 2))
+    for r, line in enumerate(sheet.rows, start=2):
+        for c, value in enumerate(line, start=1):
+            _text_cell(ws, r, c, value)
+            if c - 1 in sheet.read_only:
+                ws.cell(row=r, column=c).fill = SHADE
+    for (r, c), cell in live.cells.items():
+        _live_cell(ws, r + 2, c + 1, cell)
+    for r in range(len(sheet.rows) + 2, len(sheet.rows) + 2 + live.blank_rows):
+        for c, template in live.blank_formulas.items():
+            ws.cell(row=r, column=c + 1, value=template.format(r=r)).fill = SHADE
+    ws.freeze_panes = "B2"
+
+
+def write_live_workbook(meta: WorkbookMeta, sheets: tuple[Sheet, ...], live: LiveBook) -> bytes:
+    """As write_workbook(), plus live formulas, numbers, notes and named Lists (B26b).
+    Extra sheets follow the keyed sheets; they are not named in _bidsuite, so an import
+    never reads them."""
     book = Workbook()
     book.remove(book.active)  # type: ignore[arg-type]
-    lists = book.create_sheet(LISTS_SHEET) if any(s.choices for s in sheets) else None
-    list_col = 0
+    wanted = live.lists or any(s.choices for s in sheets)
+    lists = _Lists(book.create_sheet(LISTS_SHEET), live.lists) if wanted else None
     info = book.create_sheet(META_SHEET)
     values = [
         ("kind", meta.kind),
@@ -62,31 +138,20 @@ def write_workbook(meta: WorkbookMeta, sheets: tuple[Sheet, ...], /) -> bytes:
     for index, sheet in enumerate(sheets):
         ws = book.create_sheet(sheet.name, index)
         values.append((f"sheet:{sheet.name}", sheet.key))
-        for c, header in enumerate(sheet.headers, start=1):
-            _text_cell(ws, 1, c, header, bold=True)
-            ws.column_dimensions[get_column_letter(c)].width = max(12, min(40, len(header) + 2))
-        for r, line in enumerate(sheet.rows, start=2):
-            for c, value in enumerate(line, start=1):
-                _text_cell(ws, r, c, value)
-                if c - 1 in sheet.read_only:
-                    ws.cell(row=r, column=c).fill = SHADE
-        ws.freeze_panes = "B2"
+        part = live.sheets.get(sheet.key, LiveSheet())
+        _write_sheet(ws, sheet, part)
+        if lists is None:
+            continue
+        last = max(len(sheet.rows) + 1, 2) + max(500, part.blank_rows)
+        for c, name in part.lists.items():
+            lists.bind(ws, c, name, last)
         for c, choices in sheet.choices.items():
-            if lists is None or not choices:
+            if c in part.lists or not choices:
                 continue
-            list_col += 1
-            letter = get_column_letter(list_col)
-            _text_cell(lists, 1, list_col, f"{sheet.name}: {sheet.headers[c]}", bold=True)
-            for r, choice in enumerate(choices, start=2):
-                _text_cell(lists, r, list_col, choice)
-            rule = DataValidation(
-                type="list",
-                formula1=f"{LISTS_SHEET}!${letter}$2:${letter}${len(choices) + 1}",
-                allow_blank=True,
-            )
-            ws.add_data_validation(rule)
-            column = get_column_letter(c + 1)
-            rule.add(f"{column}2:{column}{max(len(sheet.rows) + 1, 2) + 500}")
+            name = lists.find(choices) or lists.add(f"{sheet.name}: {sheet.headers[c]}", choices)
+            lists.bind(ws, c, name, last)
+    for index, (sheet, part) in enumerate(live.extra, start=len(sheets)):
+        _write_sheet(book.create_sheet(sheet.name, index), sheet, part)
     for r, (name, value) in enumerate(values, start=1):
         _text_cell(info, r, 1, name)
         _text_cell(info, r, 2, value)

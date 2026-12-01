@@ -20,8 +20,8 @@ TODO(design): 7.9 does not say whether one refused row refuses the whole import 
 nothing here) or whether a row left out of the file is kept (kept: rows are never deleted).
 TODO(design): T4 (takeoff, Section 8) and T5-S (service quotes, 7.11) have no grid yet, so
 they are not in the workbook; T7's invitations grid (B3) is not a T1–T12 template.
-TODO(design): live Excel formulas, cross-sheet links and the remaining Product 3 Lists are
-B26b (7.4b "Formulas are copied from row 2 of each sheet").
+B26b: live Excel formulas, cross-sheet links, the Price Check sheet and the Product 3 Lists
+come from app.estimating.workbooklive; formula cells are still never imported.
 TODO(design): a person column is written as the username (the row form takes the user ID);
 a file column as the file ID. 7.4c names no display form for either.
 TODO(design): 4C "Documents page: every upload and output": the exported workbook is
@@ -43,8 +43,9 @@ from app.estimating import grids
 from app.estimating.grids import Column, Grid, GridInputError, raw
 from app.estimating.models import Bid
 from app.estimating.release import latest_version
+from app.estimating.workbooklive import live_book
 from app.exports.contracts import ReadBook, ReadSheet, Sheet, WorkbookMeta, WorkbookUnreadable
-from app.exports.xlsx import read_workbook, write_workbook
+from app.exports.xlsx import read_workbook, write_live_workbook
 
 KIND = "estimate-workbook"
 UNKNOWN = "Unknown"
@@ -125,29 +126,42 @@ def _meta(bid: Bid, username: str) -> WorkbookMeta:
     )
 
 
-def sheets_for(bid: Bid) -> tuple[Sheet, ...]:
-    """One Sheet per T1–T12 grid with the bid's current rows (latest version where the
-    grid is per version)."""
-    sheets = []
-    for grid in workbook_grids():
-        cols = _columns(grid)
-        rows = grids.rows(grid, bid, {}).iterator(chunk_size=500)
-        sheets.append(
-            Sheet(
-                key=grid.key,
-                name=_sheet_name(grid),
-                headers=tuple(c.header for c in cols),
-                rows=tuple(tuple(_out(r, c) for c in cols) for r in rows),
-                choices={i: c.choices for i, c in enumerate(cols) if c.choices},
-                read_only=frozenset(i for i, c in enumerate(cols) if c.kind == "formula"),
-            )
+def _grid_data(bid: Bid) -> dict[str, tuple[list[Column], list[Any]]]:
+    """Each T1–T12 grid's exported columns and the bid's current rows (latest version
+    where the grid is per version), by grid key, in template order."""
+    return {
+        g.key: (_columns(g), list(grids.rows(g, bid, {}).iterator(chunk_size=500)))
+        for g in workbook_grids()
+    }
+
+
+def _sheets(data: dict[str, tuple[list[Column], list[Any]]]) -> tuple[Sheet, ...]:
+    grid_of = grids.GRIDS
+    return tuple(
+        Sheet(
+            key=key,
+            name=_sheet_name(grid_of[key]),
+            headers=tuple(c.header for c in cols),
+            rows=tuple(tuple(_out(r, c) for c in cols) for r in rows),
+            choices={i: c.choices for i, c in enumerate(cols) if c.choices},
+            read_only=frozenset(i for i, c in enumerate(cols) if c.kind == "formula"),
         )
-    return tuple(sheets)
+        for key, (cols, rows) in data.items()
+    )
+
+
+def sheets_for(bid: Bid) -> tuple[Sheet, ...]:
+    """One Sheet per T1–T12 grid with the bid's current rows, as text."""
+    return _sheets(_grid_data(bid))
 
 
 def export_workbook(bid: Bid, username: str) -> bytes:
-    """The estimate workbook (.xlsx) for the bid's current data."""
-    return write_workbook(_meta(bid, username), sheets_for(bid))
+    """The estimate workbook (.xlsx) for the bid's current data, with the live formulas,
+    cross-sheet links, Price Check sheet and Product 3 Lists of B26b."""
+    data = _grid_data(bid)
+    sheets = _sheets(data)
+    live = live_book(bid, data, {s.key: s for s in sheets})
+    return write_live_workbook(_meta(bid, username), sheets, live)
 
 
 def file_name(bid: Bid) -> str:
