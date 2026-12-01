@@ -15,6 +15,11 @@ number cells, cell notes, formula rows pre-filled below the data, named Lists co
 (Product 3 Lists, 7.4b) that dropdowns point at, and read-only extra sheets. A formula
 cell is read back by read_workbook() as its cached value (blank until Excel saves it).
 
+B26c1 (Bid Raw Data, 7.9a): LiveBook.front sheets come first (read-only, never named in
+_bidsuite), and LiveBook.banner is printed in the centre header and footer of every sheet.
+TODO(design): 4C/7.9a give no banner wording or placement; a banner row on every sheet
+would move B26b's formula rows, so the banner is the print header and footer here.
+
 TODO(design): 11.6 and 7.9 give no size limit for an imported workbook; MAX_FILE_BYTES,
 MAX_UNZIPPED_BYTES, MAX_SHEETS and MAX_ROWS below are this block's.
 """
@@ -135,7 +140,9 @@ def write_live_workbook(meta: WorkbookMeta, sheets: tuple[Sheet, ...], live: Liv
         ("exported_at", meta.exported_at.isoformat()),
         ("exported_by", meta.exported_by),
     ]
-    for index, sheet in enumerate(sheets):
+    for index, front in enumerate(live.front):
+        _write_sheet(book.create_sheet(front.name, index), front, LiveSheet())
+    for index, sheet in enumerate(sheets, start=len(live.front)):
         ws = book.create_sheet(sheet.name, index)
         values.append((f"sheet:{sheet.name}", sheet.key))
         part = live.sheets.get(sheet.key, LiveSheet())
@@ -150,8 +157,13 @@ def write_live_workbook(meta: WorkbookMeta, sheets: tuple[Sheet, ...], live: Liv
                 continue
             name = lists.find(choices) or lists.add(f"{sheet.name}: {sheet.headers[c]}", choices)
             lists.bind(ws, c, name, last)
-    for index, (sheet, part) in enumerate(live.extra, start=len(sheets)):
+    for index, (sheet, part) in enumerate(live.extra, start=len(live.front) + len(sheets)):
         _write_sheet(book.create_sheet(sheet.name, index), sheet, part)
+    if live.banner:
+        for ws in book.worksheets:
+            for edge in (ws.oddHeader, ws.oddFooter):
+                if edge is not None:
+                    edge.center.text = live.banner
     for r, (name, value) in enumerate(values, start=1):
         _text_cell(info, r, 1, name)
         _text_cell(info, r, 2, value)

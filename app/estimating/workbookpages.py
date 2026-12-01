@@ -2,14 +2,17 @@
 
     /bids/<bid_id>/workbook/           GET: download and import choices; POST: import
     /bids/<bid_id>/workbook/download/  the estimate workbook (.xlsx), T1–T12
+    /bids/<bid_id>/raw-data/download/  Bid Raw Data (.xlsx, 7.9a; B26c1), export only
 
 Only the bid's creator and team open these pages (B17b _open_bid). Every download,
-allowed or refused, is one download-log row ("workbook:estimate:<bid>"); an import reads a
+allowed or refused, is one download-log row ("workbook:estimate:<bid>" or "rawdata:<bid>",
+7.9a "the download is logged"); an import reads a
 workbook already uploaded to the bid's Documents (scanned and logged there, 4C) and saves
 through the grids, so every saved row is change-logged.
 """
 
 import uuid
+from collections.abc import Callable
 
 from django.core.exceptions import PermissionDenied
 from django.http import HttpRequest, HttpResponse
@@ -18,6 +21,7 @@ from django.shortcuts import render
 from django.views.decorators.http import require_GET, require_http_methods
 
 from app.core.audit import record_download
+from app.estimating import rawdata
 from app.estimating.models import Bid
 from app.estimating.pages import _open_bid
 from app.estimating.workbook import (
@@ -63,7 +67,24 @@ def workbook_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
 
 @require_GET
 def workbook_download(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponseBase:
-    file_ref = f"workbook:estimate:{bid_id}"
+    return _download(request, bid_id, f"workbook:estimate:{bid_id}", file_name, export_workbook)
+
+
+@require_GET
+def raw_data_download(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponseBase:
+    """7.9a: any User who can see the bid, in any status; generated on demand."""
+    return _download(
+        request, bid_id, f"rawdata:{bid_id}", rawdata.file_name, rawdata.export_raw_data
+    )
+
+
+def _download(
+    request: HttpRequest,
+    bid_id: uuid.UUID,
+    file_ref: str,
+    name_of: Callable[[Bid], str],
+    export: Callable[[Bid, str], bytes],
+) -> HttpResponseBase:
     try:
         opened = _open_bid(request, bid_id)
     except PermissionDenied:
@@ -75,8 +96,8 @@ def workbook_download(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponseBa
                         detail={"reason": "signed out"})  # fmt: skip
         return opened
     user, bid = opened
-    name = file_name(bid)
-    data = export_workbook(bid, user.username)
+    name = name_of(bid)
+    data = export(bid, user.username)
     record_download(user.pk, file_ref, allowed=True, bid_id=str(bid.bid_id), detail={"name": name})
     response = HttpResponse(data, content_type=XLSX)
     response["Content-Disposition"] = f'attachment; filename="{name}"'

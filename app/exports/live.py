@@ -38,3 +38,5 @@ class LiveBook:
     lists: tuple[tuple[str, tuple[str, ...]], ...] = ()  # Lists sheet columns, in order
     sheets: Mapping[str, LiveSheet] = field(default_factory=dict)  # by Sheet.key
     extra: tuple[tuple[Sheet, LiveSheet], ...] = ()  # read-only sheets, never imported
+    front: tuple[Sheet, ...] = ()  # read-only text sheets before the keyed sheets (B26c1)
+    banner: str = ""  # marking banner for every sheet's header and footer (4C, 7.9a; B26c1)

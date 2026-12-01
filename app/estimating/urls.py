@@ -30,4 +30,9 @@ urlpatterns: list[URLPattern] = [
         workbookpages.workbook_download,
         name="bid_workbook_download",
     ),
+    path(
+        "bids/<uuid:bid_id>/raw-data/download/",
+        workbookpages.raw_data_download,
+        name="bid_raw_data_download",
+    ),
 ]
