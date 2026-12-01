@@ -28,6 +28,7 @@ class EstimatingConfig(AppConfig):
             revision,
             riskgrid,
             scope,
+            scopeterms,
             strategies,
         )
 
@@ -48,3 +49,4 @@ class EstimatingConfig(AppConfig):
         packagegrid.load()  # T11 grid (B25b)
         costproposal.load()  # gate G-16 and its hold on steps 6 and 7 (B50)
         scope.load()  # gate G-12 scope coverage and its hold on step 6 (B54a)
+        scopeterms.load()  # release check 15, automatic part (B54b)

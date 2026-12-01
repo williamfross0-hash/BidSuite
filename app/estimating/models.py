@@ -2401,3 +2401,167 @@ class QuoteScopeItem(Stamped):
     @property
     def audit_bid_ref(self) -> str:
         return str(self.bid_id)
+
+
+# 7.4f qualifications and flowdown exceptions, 7.4e quote distribution (B54b) -------------
+QUALIFICATION_KINDS = ("Qualification", "Clarification", "Assumption", "Substitution")
+YES_NO_UNKNOWN = ("Yes", "No", "Unknown")
+
+
+class Qualification(Stamped):
+    """7.4f qualification (F-5, F-6), key (bid_id, version_id, qual_id); permitted_req_id is
+    the T1 row stating the solicitation allows it (composite FK, migration 0018)."""
+
+    pk = models.CompositePrimaryKey("bid", "version", "qual_id")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="qualifications")
+    version = models.ForeignKey(BidVersion, on_delete=models.PROTECT, related_name="+")
+    qual_id = models.TextField()
+    kind = models.TextField()
+    text = models.TextField()
+    applies_to = models.TextField(blank=True, default="")
+    bid_prime = models.ForeignKey(
+        BidPrime, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    permitted_req_id = models.TextField(null=True, blank=True)  # noqa: DJ001 (7.4f FK T1)
+    disclosed = models.BooleanField(default=True)
+
+    class Meta:
+        db_table = "qualification"
+        constraints = [
+            models.CheckConstraint(
+                condition=~Q(qual_id="") & ~Q(text=""), name="qualification_filled"
+            ),
+            models.CheckConstraint(
+                condition=Q(kind__in=QUALIFICATION_KINDS), name="qualification_kind"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} qualification {self.qual_id}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class QuoteFlowdownException(Stamped):
+    """7.4f quote_flowdown_exception (F-13): a sub's exception to a T1 requirement, key
+    (bid_id, level_id, req_id); FKs to quote_level and compliance_req (migration 0018)."""
+
+    pk = models.CompositePrimaryKey("bid", "level_id", "req_id")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    level_id = models.TextField()
+    req_id = models.TextField()
+    exception = models.TextField()
+
+    class Meta:
+        db_table = "quote_flowdown_exception"
+        constraints = [
+            models.CheckConstraint(
+                condition=~Q(exception=""), name="quote_flowdown_exception_filled"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} quote {self.level_id} flowdown exception {self.req_id}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class PackageRevision(Stamped):
+    """Extension (B54b): 7.3b "Trade packages released from it carry revision P1 … each
+    affected package gets a new revision". 7.4f trade_package has no revision column, so each
+    released revision is a row (never edited or deleted), key (bid_id, version_id,
+    package_id, revision); seq orders them (the highest is current). (version_id,
+    package_id) is a composite FK to trade_package (migration 0018)."""
+
+    pk = models.CompositePrimaryKey("bid", "version", "package_id", "revision")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    version = models.ForeignKey(BidVersion, on_delete=models.PROTECT, related_name="+")
+    package_id = models.TextField()
+    revision = models.TextField()
+    seq = models.PositiveIntegerField()
+
+    class Meta:
+        db_table = "package_revision"
+        constraints = [
+            models.CheckConstraint(condition=~Q(revision=""), name="package_revision_filled"),
+            models.UniqueConstraint(
+                fields=["bid", "version", "package_id", "seq"], name="package_revision_seq"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} package {self.package_id} revision {self.revision}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class QuoteDistribution(Stamped):
+    """7.4e quote_distribution: who received each package revision and whether their quote
+    covers it, key (bid_id, package, package_revision, recipient); quote_level_id is a
+    composite FK (migration 0018). TODO(design): released_by_approval_id references 7.4
+    approval_record (core, not built): text."""
+
+    pk = models.CompositePrimaryKey("bid", "package", "package_revision", "recipient")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    package = models.TextField()
+    package_revision = models.TextField()
+    recipient = models.TextField()
+    released_by_approval_id = models.TextField(null=True, blank=True)  # noqa: DJ001 (7.4e FK)
+    sent_date = models.DateField(null=True, blank=True)
+    quote_level_id = models.TextField(null=True, blank=True)  # noqa: DJ001 (7.4e quote_level)
+    covers_revision = models.TextField(default="Unknown")
+
+    class Meta:
+        db_table = "quote_distribution"
+        constraints = [
+            models.CheckConstraint(
+                condition=~Q(package="") & ~Q(package_revision="") & ~Q(recipient=""),
+                name="quote_distribution_filled",
+            ),
+            models.CheckConstraint(
+                condition=Q(covers_revision__in=YES_NO_UNKNOWN),
+                name="quote_distribution_covers_revision",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} distribution {self.package} {self.package_revision}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class ScopePermission(Stamped):
+    """Extension (B54b): 7.4f "Step 2 records, as a T1 row, whether the solicitation
+    permits exclusions, qualifications and substitutions" (F-5). One row per bid naming that
+    T1 row (composite FK, migration 0018) and its answer, read by release check 15.
+    TODO(design): T1 (7.4c) has no column marking that row or its answer."""
+
+    bid = models.OneToOneField(
+        Bid, on_delete=models.PROTECT, primary_key=True, related_name="scope_permission"
+    )
+    req_id = models.TextField()
+    permits = models.TextField(default="Unknown")
+
+    class Meta:
+        db_table = "scope_permission"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(permits__in=YES_NO_UNKNOWN), name="scope_permission_permits"
+            ),
+            models.CheckConstraint(condition=~Q(req_id=""), name="scope_permission_req_filled"),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} scope permission {self.req_id}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)

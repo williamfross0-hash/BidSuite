@@ -143,6 +143,14 @@ def assign(
     for name, value in responsibility.items():
         _one_of(name, ("furnish", "install", "test", "warrant"), name)
         _one_of(value, RESPONSIBILITY, name)
+    line = EstimateLine.objects.filter(bid=bid, item_id=item_id).first()
+    if performer == "Service quote" and line is not None:
+        if any(_marker(line, n) is not Marker.NOT_APPLICABLE for n in SELF_COST):
+            raise _refuse(
+                "the T5 line carries self-performed labor, material or equipment cost "
+                "(Not applicable on a Service quote item, 7.4f F-10)",
+                "performer",
+            )
     version = _version(bid)
     values = {
         "package_id": package_id,
