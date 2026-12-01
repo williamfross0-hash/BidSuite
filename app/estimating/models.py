@@ -2139,3 +2139,265 @@ class CostIndirectRate(Stamped):
     @property
     def audit_bid_ref(self) -> str:
         return str(self.bid_id)
+
+
+# 7.4f scope assignment, trade packages and coverage (B54a) ------------------------------
+PACKAGE_PERFORMERS = ("Self-perform", "Subcontract", "Supplier", "Service quote", "Mixed")
+SCOPE_PERFORMERS = (
+    *PACKAGE_PERFORMERS[:4],
+    "Owner-furnished",
+    "Allowance",
+    "Alternate",
+    "Excluded",
+    "Unknown",
+)
+RESPONSIBILITY = ("Company", "Sub", "Owner", "Other", "Unknown")
+COVERAGE = ("Included", "Excluded", "Qualified")
+TREATMENTS = ("Allowance", "Exclusion", "Unknown")
+
+
+def _item_ref(null: bool = False) -> models.ForeignObject[Any, Any]:
+    """A ForeignObject on (bid, item_id) → core.Item (6.2); FK added by migration 0017."""
+    return models.ForeignObject(
+        "core.Item",
+        on_delete=models.PROTECT,
+        null=null,
+        related_name="+",
+        from_fields=("bid", "item_id"),
+        to_fields=("bid", "item_id"),
+    )
+
+
+class TradePackage(Stamped):
+    """7.4f trade_package, key (bid_id, version_id, package_id).
+    TODO(design): make_or_buy_approval_id references 7.4 approval_record (core, not built)."""
+
+    pk = models.CompositePrimaryKey("bid", "version", "package_id")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="trade_packages")
+    version = models.ForeignKey(BidVersion, on_delete=models.PROTECT, related_name="+")
+    package_id = models.TextField()
+    title = models.TextField()
+    scope_description = models.TextField(blank=True, default="")
+    inclusions_to_confirm = models.TextField(blank=True, default="")
+    exclusions_to_confirm = models.TextField(blank=True, default="")
+    drawing_refs = models.TextField(blank=True, default="")
+    work_package = models.TextField(blank=True, default="")
+    performer = models.TextField(default="Unknown")
+    make_or_buy_basis = models.TextField(blank=True, default="")
+    make_or_buy_approval_id = models.TextField(null=True, blank=True)  # noqa: DJ001 (7.4f FK)
+
+    class Meta:
+        db_table = "trade_package"
+        constraints = [
+            models.CheckConstraint(condition=~Q(package_id=""), name="trade_package_id_filled"),
+            models.CheckConstraint(condition=~Q(title=""), name="trade_package_title_filled"),
+            models.CheckConstraint(
+                condition=Q(performer__in=[*PACKAGE_PERFORMERS, "Unknown"]),
+                name="trade_package_performer",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} trade package {self.package_id}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class Exclusion(Stamped):
+    """7.4 exclusion (every bid type, 7.4f F-7), key (bid_id, exclusion_id).
+    TODO(design): 7.4 gives exclusion_id alone as the key: (bid_id, exclusion_id) here, as
+    every other register. bid_item is a B54a extension (7.4f G-12 condition 2 "a disclosed
+    exclusion" for a bid item / CLIN; 7.4 exclusion has only item_id)."""
+
+    pk = models.CompositePrimaryKey("bid", "exclusion_id")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="exclusions")
+    exclusion_id = models.TextField()
+    version = models.ForeignKey(
+        BidVersion, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    item_id = models.TextField(null=True, blank=True)  # noqa: DJ001 (7.4 FK item, may be blank)
+    item = _item_ref(null=True)
+    bid_item = models.TextField(blank=True, default="")  # extension (B54a)
+    description = models.TextField()
+    reason = models.TextField()
+    owner = models.TextField()
+    disclosed_in_package = models.BooleanField(default=True)
+
+    class Meta:
+        db_table = "exclusion"
+        constraints = [
+            models.CheckConstraint(
+                condition=~Q(exclusion_id="") & ~Q(description="") & ~Q(reason="") & ~Q(owner=""),
+                name="exclusion_filled",
+            ),
+        ]
+        indexes = [models.Index(fields=["bid", "item_id"], name="exclusion_item_idx")]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} exclusion {self.exclusion_id}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class Allowance(Stamped):
+    """7.4 allowance, key (bid_id, allowance_id) (as Exclusion).
+    TODO(design): approval_id references 7.4 approval_record (core, not built)."""
+
+    pk = models.CompositePrimaryKey("bid", "allowance_id")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="allowances")
+    allowance_id = models.TextField()
+    version = models.ForeignKey(
+        BidVersion, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    item_id = models.TextField(null=True, blank=True)  # noqa: DJ001 (7.4 FK item, may be blank)
+    item = _item_ref(null=True)
+    description = models.TextField()
+    basis = models.TextField()
+    amount = TrackedField()
+    owner = models.TextField()
+    in_gmp = models.BooleanField(null=True, blank=True)
+    approval_id = models.TextField(null=True, blank=True)  # noqa: DJ001 (7.4 FK approval_record)
+
+    class Meta:
+        db_table = "allowance"
+        constraints = [
+            models.CheckConstraint(
+                condition=~Q(allowance_id="") & ~Q(description="") & ~Q(basis="") & ~Q(owner=""),
+                name="allowance_filled",
+            ),
+        ]
+        indexes = [models.Index(fields=["bid", "item_id"], name="allowance_item_idx")]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} allowance {self.allowance_id}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class ScopeAssignment(Stamped):
+    """7.4f scope_assignment: one performer per item and version, key (bid_id, version_id,
+    item_id). package_id, exclusion_id and allowance_id are composite FKs (migration 0017).
+    split_explanation is a B54a extension (G-12 condition 4 "split into separate lines with
+    an explanation"; estimate_line holds one line per item)."""
+
+    pk = models.CompositePrimaryKey("bid", "version", "item_id")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="scope_assignments")
+    version = models.ForeignKey(BidVersion, on_delete=models.PROTECT, related_name="+")
+    item_id = models.TextField()
+    item = _item_ref()
+    package_id = models.TextField(null=True, blank=True)  # noqa: DJ001 (7.4f FK trade_package)
+    performer = models.TextField()
+    furnish = models.TextField(default="Unknown")
+    install = models.TextField(default="Unknown")
+    test = models.TextField(default="Unknown")
+    warrant = models.TextField(default="Unknown")
+    exclusion_id = models.TextField(null=True, blank=True)  # noqa: DJ001 (7.4f FK exclusion)
+    allowance_id = models.TextField(null=True, blank=True)  # noqa: DJ001 (7.4f FK allowance)
+    basis = models.TextField(blank=True, default="")
+    split_explanation = models.TextField(blank=True, default="")  # extension (B54a)
+
+    class Meta:
+        db_table = "scope_assignment"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(performer__in=SCOPE_PERFORMERS), name="scope_assignment_performer"
+            ),
+            *(
+                models.CheckConstraint(
+                    condition=Q(**{f"{c}__in": RESPONSIBILITY}), name=f"scope_assignment_{c}"
+                )
+                for c in ("furnish", "install", "test", "warrant")
+            ),
+            models.CheckConstraint(
+                condition=~Q(performer="Excluded") | Q(exclusion_id__isnull=False),
+                name="scope_assignment_excluded_needs_exclusion",
+            ),
+            models.CheckConstraint(
+                condition=~Q(performer="Allowance") | Q(allowance_id__isnull=False),
+                name="scope_assignment_allowance_needs_allowance",
+            ),
+        ]
+        indexes = [models.Index(fields=["bid", "item_id"], name="scope_assignment_item_idx")]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} scope assignment {self.item_id}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class UnresolvedScope(Stamped):
+    """7.4 unresolved_scope (every bid type, 7.4f F-7), key (bid_id, scope_id) (as
+    Exclusion). allowance_id, exclusion_id and risk_id are composite FKs (migration 0017)."""
+
+    pk = models.CompositePrimaryKey("bid", "scope_id")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="unresolved_scope")
+    scope_id = models.TextField()
+    description = models.TextField()
+    treatment = models.TextField(default="Unknown")
+    allowance_id = models.TextField(null=True, blank=True)  # noqa: DJ001 (7.4 FK allowance)
+    exclusion_id = models.TextField(null=True, blank=True)  # noqa: DJ001 (7.4 FK exclusion)
+    owner = models.TextField(blank=True, default="")
+    risk_id = models.TextField(null=True, blank=True)  # noqa: DJ001 (7.4 FK risk)
+
+    class Meta:
+        db_table = "unresolved_scope"
+        constraints = [
+            models.CheckConstraint(
+                condition=~Q(scope_id="") & ~Q(description=""), name="unresolved_scope_filled"
+            ),
+            models.CheckConstraint(
+                condition=Q(treatment__in=TREATMENTS), name="unresolved_scope_treatment"
+            ),
+            models.CheckConstraint(
+                condition=~Q(treatment="Allowance") | Q(allowance_id__isnull=False),
+                name="unresolved_scope_allowance",
+            ),
+            models.CheckConstraint(
+                condition=~Q(treatment="Exclusion") | Q(exclusion_id__isnull=False),
+                name="unresolved_scope_exclusion",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} unresolved scope {self.scope_id}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class QuoteScopeItem(Stamped):
+    """7.4f quote_scope_item: a quote's coverage of one Item ID (F-3), key (bid_id,
+    level_id, item_id); FKs to quote_level and item (migration 0017)."""
+
+    pk = models.CompositePrimaryKey("bid", "level_id", "item_id")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="quote_scope_items")
+    level_id = models.TextField()
+    item_id = models.TextField()
+    item = _item_ref()
+    coverage = models.TextField()
+    note = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "quote_scope_item"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(coverage__in=COVERAGE), name="quote_scope_item_coverage"
+            ),
+        ]
+        indexes = [models.Index(fields=["bid", "item_id"], name="quote_scope_item_item_idx")]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} quote {self.level_id} scope {self.item_id}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
