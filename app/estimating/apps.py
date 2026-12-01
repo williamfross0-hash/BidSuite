@@ -1,7 +1,7 @@
 """App configuration for app.estimating (B18b: connects the bid revision counter; B19b:
 registers the T8 and T1 grids; B20a: registers the T5 direct-cost total; B20b: the T5
 grid; B21a: the T6 grid, totals and 7.6 checks; B21b: the T9 grid; B22: the T7 grids,
-the B3 invitation log and the 7.6 quote place; B24a: AT-S6)."""
+the B3 invitation log and the 7.6 quote place; B24a: AT-S6; B25b: the T11 grid)."""
 
 from django.apps import AppConfig
 
@@ -17,6 +17,7 @@ class EstimatingConfig(AppConfig):
             estimategrid,
             markupgrid,
             markups,
+            packagegrid,
             quotegrid,
             quotes,
             reconcile,
@@ -42,3 +43,4 @@ class EstimatingConfig(AppConfig):
         bidformgrid.load()  # T10 grid (B24b)
         release.load()  # the 21 T12 release checks (B25a)
         releasegrid.load()  # T12 grid (B25a)
+        packagegrid.load()  # T11 grid (B25b)

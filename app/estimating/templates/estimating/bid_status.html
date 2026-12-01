@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><title>Submit or record the result – {{ bid.name }} – BidSuite</title></head>
+<head><meta charset="utf-8"><title>Bid status – {{ bid.name }} – BidSuite</title></head>
 <body>
 <main>
   <h1>Submit or record the result <small>{{ bid.bid_no }}</small></h1>
@@ -23,6 +23,25 @@
     <button type="submit" name="action" value="not_awarded">Record not awarded</button>
   </form>
   {% else %}<p>No further status change is available here.</p>{% endif %}
+  {% if evaluation.status == "READY FOR AUTHORIZED SUBMISSION" or evaluation.status == "HOLD" %}
+  <form method="post" id="independent-price-form">{% csrf_token %}
+    <h2>Price arrived at independently <small>release check 17</small></h2>
+    <p>The bid's Authorized Official records that the price was arrived at independently, without consultation or agreement with other offerors, and that no competitor or source-selection information was improperly obtained or used.</p>
+    <label>Evidence file <small>required</small>
+      <select name="file" required><option value=""></option>{% for f in files %}<option value="{{ f.file_id }}">{{ f.name }} (revision {{ f.revision }})</option>{% endfor %}</select></label>
+    <label>Solicitation certificate row <small>T1 Req ID, optional</small> <input name="req_id"></label>
+    <button type="submit" name="action" value="independent_price">Record independent price</button>
+  </form>
+  {% endif %}
+  {% if evaluation.status == "READY FOR AUTHORIZED SUBMISSION" or evaluation.status == "HOLD" or evaluation.status == "SUBMITTED" %}
+  <form method="post" id="withdraw-form">{% csrf_token %}
+    <h2>Withdraw the bid</h2>
+    <label>Withdrawal evidence file <small>required (5.3)</small>
+      <select name="file" required><option value=""></option>{% for f in files %}<option value="{{ f.file_id }}">{{ f.name }} (revision {{ f.revision }})</option>{% endfor %}</select></label>
+    <button type="submit" name="action" value="withdraw">Withdraw the bid</button>
+    <small>The bid's Authorized Official withdraws; this creates the approval record.</small>
+  </form>
+  {% endif %}
   <p><a href="{% url 'bid_page' bid.bid_id %}">Back to the bid</a></p>
 </main>
 </body>

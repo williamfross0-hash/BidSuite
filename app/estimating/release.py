@@ -19,8 +19,22 @@ Build choices (B25a plan, standing approval 2026-11-30), each TODO(design):
   Evidence Reference file of the bid. Who records a result is not stated: a bid-team
   member; an N/A on checks 7 to 9 only by the Contracts Lead (Q22).
 - 7.4c does not say a check runs by itself: every result is recorded by a person. The
-  automatic parts of check 9 (9.4: assessment missing or older than allowed), check 17
-  (5.6: an Authorized Official approval record, B25b) and check 18 (7.4h) are not built.
+  automatic parts of check 9 (9.4: assessment missing or older than allowed) and check 18
+  (7.4h) are not built.
+
+B25b (plan, standing approval 2026-11-30):
+- Check 10 "Form editions match those the solicitation requires" is linked to T11 (7.4c
+  Form Edition Used: "must equal required or carry an explanation (T12 check 10)"): it
+  passes only when its T12 row passes and every T11 form row of the latest version has a
+  verified required edition (4D.4 D FormEdition regulatory_check) and uses it, or carries
+  an explanation. A Pass is refused while a T11 row fails; N/A is refused while T11 has a
+  form row.
+- Check 17 (5.6): "the Authorized Official records that the price was arrived at
+  independently ... The record is an approval record." record_independent_price() creates
+  it (bid_approval) and records row 17 as Pass with its file; a plain Pass or N/A on 17 is
+  refused, and the check passes only with the record on the latest version.
+  TODO(design): 5.6 "Where the solicitation includes its own certificate, the check points
+  to that T1 row instead": the record is still required and may name that T1 Req ID.
 - 7.4c "Reopened By (Change ID)" and 7.3 reopening of affected T12 rows are not built; a
   new bid version (G-11) gets no seeded rows until copy-forward exists, and its checks fail.
 """
@@ -38,7 +52,19 @@ from app.estimating import evaluation
 from app.estimating.acceptance import Outcome, TestResult
 from app.estimating.contracts import BidType
 from app.estimating.grids import GridInputError, team_people
-from app.estimating.models import T12_RESULTS, Bid, BidVersion, ReleaseCheck
+from app.estimating.models import (
+    T12_RESULTS,
+    Bid,
+    BidAction,
+    BidApproval,
+    BidVersion,
+    ComplianceReq,
+    PackageItem,
+    RegulatoryCheck,
+    ReleaseCheck,
+)
+from app.estimating.transitions import file_of, is_authorized_official
+from app.rules.contracts import Marker
 
 # 7.4c "Seed rows (Product 3 Word T12, 21 checks)", word for word.
 CHECKS: tuple[str, ...] = (
@@ -71,6 +97,8 @@ CHECKS: tuple[str, ...] = (
 CHECK_IDS: tuple[str, ...] = tuple(f"{n:02d}" for n in range(1, len(CHECKS) + 1))
 FEDERAL_ONLY = frozenset({"07", "08", "09"})  # 7.4c: N/A on other bids, Contracts Lead confirms
 FEDERAL_TYPES = frozenset({BidType.FEDERAL.value, BidType.DEFENSE.value})
+FORM_EDITIONS = "10"  # linked to the T11 form editions (B25b)
+INDEPENDENT_PRICE = "17"  # the Authorized Official record (5.6, B25b)
 
 
 def _seed_reason(bid: Bid, check_id: str) -> str:
@@ -162,6 +190,19 @@ def _refusals(
         return {"evidence": "not a file of this bid"}
     if result == "Pass" and evidence is None:
         return {"evidence": "a Pass needs its Evidence Reference file"}
+    if check_id == INDEPENDENT_PRICE and result in ("Pass", "N/A"):
+        return {"result": "check 17 passes only by the Authorized Official's record (5.6)"}
+    if check_id == FORM_EDITIONS and result in ("Pass", "N/A"):
+        problems = edition_problems(bid)
+        if (
+            result == "N/A"
+            and PackageItem.objects.filter(bid=bid, version=latest_version(bid))
+            .exclude(form_number="", form_edition_required="")
+            .exists()
+        ):
+            return {"result": "the package index (T11) has form rows: check 10 applies"}
+        if problems:
+            return {"result": "; ".join(problems)}
     if result == "N/A":
         if not na_reason:
             return {"na_reason": "N/A needs a reason (7.4c)"}
@@ -173,37 +214,147 @@ def _refusals(
     return {}
 
 
+def verified_editions(bid: Bid, version: BidVersion, required: dict[str, str]) -> set[str]:
+    """The package item IDs (of required: ID → required edition text) whose required
+    edition a FormEdition regulatory_check of this version verifies (4D.4 D: official
+    source, section and url "Required to clear Not verified"; applies Yes; checked by and
+    date; verified_value = the edition). TODO(design): 4D.4 D regulation baseline per
+    check is not stored on regulatory_check yet; not read."""
+    found = (
+        RegulatoryCheck.objects.filter(
+            bid=bid,
+            version=version,
+            subject_type="FormEdition",
+            applies="Yes",
+            package_item_id__in=list(required),
+            checked_date__isnull=False,
+        )
+        .exclude(official_source="")
+        .exclude(section="")
+        .exclude(url="")
+        .exclude(checked_by="")
+        .values_list("package_item_id", "verified_value")
+    )
+    return {pid for pid, value in found if value and value == required[pid]}
+
+
+def edition_problems(bid: Bid) -> list[str]:
+    """Why the latest version's T11 form rows fail check 10 (empty = none fail); two
+    set queries."""
+    version = latest_version(bid)
+    if version is None:
+        return []
+    forms = list(
+        PackageItem.objects.filter(bid=bid, version=version)
+        .exclude(form_number="", form_edition_required="")
+        .order_by("pkg_item_id")
+        .values_list(
+            "pkg_item_id", "form_edition_required", "form_edition_used", "edition_explanation"
+        )
+    )
+    verified = verified_editions(bid, version, {f[0]: f[1] for f in forms})
+    problems = []
+    for pid, required, used, explanation in forms:
+        if pid not in verified:
+            problems.append(f"{pid}: Form Edition Required is {Marker.NOT_VERIFIED.value}")
+        elif used != required and not explanation.strip():
+            problems.append(f"{pid}: Form Edition Used differs and carries no explanation")
+    return problems
+
+
+def _official_record(bid: Bid) -> bool:
+    """An independent-price record on the latest version by a person who still holds the
+    bid's Authorized Official designation."""
+    version = latest_version(bid)
+    rows = BidApproval.objects.filter(
+        bid=bid, version=version, action=BidAction.INDEPENDENT_PRICE
+    ).select_related("person")
+    return any(is_authorized_official(bid, row.person) for row in rows)
+
+
+def record_independent_price(
+    bid: Bid, evidence_file_id: str, *, by: User, req_id: str = ""
+) -> BidApproval:
+    """Release check 17 (5.6): the bid's Authorized Official records that the price was
+    arrived at independently. Creates the approval record and records row 17 as Pass with
+    its file. Raises GridInputError."""
+    version = latest_version(bid)
+    evidence = file_of(bid, evidence_file_id)
+    errors: dict[str, str] = {}
+    if version is None:
+        errors[""] = "the bid has no version"
+    if not is_authorized_official(bid, by):
+        errors[""] = "only the bid's Authorized Official records check 17 (5.6)"
+    if evidence is None:
+        errors["evidence"] = "the record needs an evidence file of this bid (5.4)"
+    if req_id and not ComplianceReq.objects.filter(bid=bid, req_id=req_id).exists():
+        errors["req_id"] = f"no T1 row {req_id} on this bid"
+    if errors or version is None or evidence is None:
+        raise GridInputError(errors)
+    with transaction.atomic(), audit_context(person=str(by.pk), source="user"):
+        record = BidApproval.objects.create(
+            bid=bid,
+            version=version,
+            action=BidAction.INDEPENDENT_PRICE,
+            person=by,
+            official_name=by.get_full_name() or by.username,
+            designation=Designation.AUTHORIZED_OFFICIAL.value,
+            on=timezone.localdate(),
+            evidence=evidence,
+            req_id=req_id,
+            created_by=by,
+        )
+        row = ReleaseCheck.objects.get(bid=bid, version=version, check_id=INDEPENDENT_PRICE)
+        row.result, row.na_reason, row.evidence = "Pass", "", evidence
+        row.checked_by, row.check_date, row.updated_by = by, timezone.localdate(), by
+        row.save()
+    return record
+
+
 def _check(check_id: str) -> evaluation.Check:
     def run(bid: Bid) -> TestResult:
-        version = latest_version(bid)
-        row = (
-            None
-            if version is None
-            else ReleaseCheck.objects.filter(bid=bid, version=version, check_id=check_id)
-            .values("result", "checked_by_id")
-            .first()
-        )
-        if row is None:
-            return TestResult(Outcome.FAILED, ("no T12 row on the latest bid version",))
-        result, checked_by = row["result"], row["checked_by_id"]
-        if result == "Pass":
-            return TestResult.passed()
-        if result == "Fail":
-            return TestResult(Outcome.FAILED, ("recorded as Fail",))
-        if result == "N/A":
-            if check_id in FEDERAL_ONLY and bid.bid_type in FEDERAL_TYPES:
-                return TestResult(
-                    Outcome.FAILED, ("N/A is not allowed on a Federal or Defense bid (7.4c)",)
-                )
-            if checked_by is None:
-                return TestResult(
-                    Outcome.NOT_VERIFIED,
-                    ("seeded N/A: the Contracts Lead confirms the reason (Appendix B Q22)",),
-                )
-            return TestResult.passed()
-        return TestResult(Outcome.NOT_VERIFIED, ("not checked yet",))
+        result = _row_result(bid, check_id)
+        if result.outcome is not Outcome.PASSED:
+            return result
+        if check_id == FORM_EDITIONS:
+            problems = edition_problems(bid)
+            if problems:
+                return TestResult(Outcome.FAILED, tuple(problems))
+        if check_id == INDEPENDENT_PRICE and not _official_record(bid):
+            return TestResult(Outcome.FAILED, ("no Authorized Official record (5.6)",))
+        return result
 
     return run
+
+
+def _row_result(bid: Bid, check_id: str) -> TestResult:
+    version = latest_version(bid)
+    row = (
+        None
+        if version is None
+        else ReleaseCheck.objects.filter(bid=bid, version=version, check_id=check_id)
+        .values("result", "checked_by_id")
+        .first()
+    )
+    if row is None:
+        return TestResult(Outcome.FAILED, ("no T12 row on the latest bid version",))
+    result, checked_by = row["result"], row["checked_by_id"]
+    if result == "Pass":
+        return TestResult.passed()
+    if result == "Fail":
+        return TestResult(Outcome.FAILED, ("recorded as Fail",))
+    if result == "N/A":
+        if check_id in FEDERAL_ONLY and bid.bid_type in FEDERAL_TYPES:
+            return TestResult(
+                Outcome.FAILED, ("N/A is not allowed on a Federal or Defense bid (7.4c)",)
+            )
+        if checked_by is None:
+            return TestResult(
+                Outcome.NOT_VERIFIED,
+                ("seeded N/A: the Contracts Lead confirms the reason (Appendix B Q22)",),
+            )
+        return TestResult.passed()
+    return TestResult(Outcome.NOT_VERIFIED, ("not checked yet",))
 
 
 def load() -> None:

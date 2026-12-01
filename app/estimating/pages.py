@@ -26,10 +26,12 @@ from app.core.models import BidFile, User, WorkType
 from app.estimating.bids import DbBidTeam, confirm_bid_type
 from app.estimating.contracts import BidStartRefused, BidType, BidTypeRefused
 from app.estimating.evaluation import evaluation_for
+from app.estimating.grids import GridInputError
 from app.estimating.models import Bid
 from app.estimating.parties import start_parties
+from app.estimating.release import record_independent_price
 from app.estimating.snapshots import snapshot_rows
-from app.estimating.transitions import record_outcome, submit
+from app.estimating.transitions import record_outcome, submit, withdraw
 from app.estimating.typedsnapshots import bid_size_standard, rate_lines, tier_lines
 from app.estimating.wizard import (
     ADD_ROW,
@@ -236,7 +238,8 @@ def bid_type_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
 @require_http_methods(["GET", "POST"])
 def bid_status_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
     """Submit the bid with its receipt evidence, or record AWARDED / NOT AWARDED with the
-    notice or tabulation (5.3, B25a). A refusal shows every reason (11.2a)."""
+    notice or tabulation (5.3, B25a); withdraw it, or record release check 17 (5.3, 5.6,
+    B25b). A refusal shows every reason (11.2a)."""
     opened = _open_bid(request, bid_id)
     if isinstance(opened, HttpResponse):
         return opened
@@ -251,10 +254,17 @@ def bid_status_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
                 submit(bid, file_id, by=user)
             elif action in ("awarded", "not_awarded"):
                 record_outcome(bid, awarded=action == "awarded", notice_file_id=file_id, by=user)
+            elif action == "withdraw":
+                withdraw(bid, file_id, by=user)
+            elif action == "independent_price":
+                req_id = request.POST.get("req_id", "").strip()
+                record_independent_price(bid, file_id, by=user, req_id=req_id)
             else:
                 raise Http404
         except TransitionRefused as exc:
             errors, status = exc.result.reasons, 400
+        except GridInputError as exc:
+            errors, status = tuple(exc.errors.values()), 400
         else:
             return redirect("bid_page", bid_id=bid_id)
     files = BidFile.objects.filter(bid_ref=str(bid.bid_id), superseded=False).order_by("name")
