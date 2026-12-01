@@ -22,7 +22,7 @@ from test_b18a_steps import Team, _bid, _through
 
 from app.core.items import create_item
 from app.core.models import Item, ItemOrigin
-from app.estimating import acceptance, evaluation, reconcile, release, revision, steps
+from app.estimating import acceptance, evaluation, reconcile, release, revision, scope, steps
 from app.estimating.acceptance import TestResult
 from app.estimating.evaluation import GATES, Kind
 from app.estimating.models import Bid, BidRevision, ChangeTrigger
@@ -95,6 +95,7 @@ def sample_checks() -> Iterator[None]:
     ):
         evaluation.unregister(kind, check_id)
     evaluation.unregister(None, "SAMPLE total")
+    scope.load()  # since B54a the app registers the real G-12: put it back
 
 
 def _add_item(team: Team, bid: Bid, item_id: str) -> None:

@@ -8,7 +8,7 @@ The SAMPLE bid (as B21a's _priced_bid, with bid item 0001 on its T5 line): T5 di
 T6 GC Fixed 500 (indirect), Fee 25 % of 6000 (markup 1500) → 7.6 cost 6000, price 7500.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from contextlib import AbstractContextManager
 from dataclasses import replace
 from datetime import date
@@ -25,7 +25,7 @@ from test_b21b_risks import _risk
 
 from app.core.contracts import Designation
 from app.core.models import ChangeLog, User
-from app.estimating import acceptance, reconcile, steps
+from app.estimating import acceptance, reconcile, scope, steps
 from app.estimating.acceptance import Outcome
 from app.estimating.estimate import save_line as save_estimate_line
 from app.estimating.grids import GridInputError
@@ -45,6 +45,15 @@ from app.rules.tracked import Tracked
 pytestmark = pytest.mark.django_db
 Commit = Callable[..., AbstractContextManager[Any]]
 ROUNDING = "BuyerRounding"
+
+
+@pytest.fixture(autouse=True)
+def no_g12_guard() -> Iterator[None]:
+    """AT-S6 alone: since B54a, gate G-12 also holds step 6 (its SAMPLE item has no scope
+    assignment); B54a's tests cover that hold."""
+    acceptance.register_guard(6, scope.GATE_ID, None)
+    yield
+    acceptance.register_guard(6, scope.GATE_ID, scope.problems)
 
 
 def _t(v: str) -> Tracked:
