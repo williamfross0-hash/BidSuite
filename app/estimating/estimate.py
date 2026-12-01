@@ -38,7 +38,14 @@ from django.db import transaction
 from app.core.models import BusinessUnit, Item, ItemOrigin, ItemStatus, User
 from app.estimating import evaluation
 from app.estimating.grids import GridInputError, team_people
-from app.estimating.models import CONFIDENCE, LINE_MARKERS, QTY_SOURCES, Bid, EstimateLine
+from app.estimating.models import (
+    CONFIDENCE,
+    LINE_MARKERS,
+    QTY_SOURCES,
+    Bid,
+    EstimateLine,
+    ScopeAssignment,
+)
 from app.estimating.typedsnapshots import bid_rates
 from app.rules.tracked import Marker, NotApplicableFactor, Total, Tracked, total
 
@@ -200,6 +207,33 @@ def _check_texts(texts: Mapping[str, str]) -> None:
         raise GridInputError(errors)
 
 
+SELF_PERFORMED = {
+    "labor_cost": "prod_rate",
+    "mat_cost": "mat_unit_cost",
+    "equip_cost": "equip_hours",
+}
+
+
+def service_quote_item(bid: Bid, item_id: str) -> bool:
+    """7.4f F-10: the item's scope assignment on the latest version is "Service quote"."""
+    version = bid.versions.order_by("-seq").first()
+    return ScopeAssignment.objects.filter(
+        bid=bid, version=version, item_id=item_id, performer="Service quote"
+    ).exists()
+
+
+def _service_line(calc: Mapping[str, Tracked]) -> None:
+    """7.4f F-10 / 8.6: a Service quote item carries no self-performed labor, material or
+    equipment cost; those columns are locked to Not applicable (AT-SC6)."""
+    errors = {
+        driver: f"{name.replace('_', ' ')}: Not applicable on a Service quote item (7.4f F-10)"
+        for name, driver in SELF_PERFORMED.items()
+        if calc[name].marker is not Marker.NOT_APPLICABLE
+    }
+    if errors:
+        raise GridInputError(errors)
+
+
 @transaction.atomic
 def save_line(bid: Bid, item_id: str, inputs: LineInputs, *, by: User) -> EstimateLine:
     """Create or change the T5 line for an item: recompute every formula column and save the
@@ -216,6 +250,8 @@ def save_line(bid: Bid, item_id: str, inputs: LineInputs, *, by: User) -> Estima
     qty, unit = cost_quantity(bid, item, inputs)
     texts = {k: inputs.texts.get(k, "") for k in TEXT_COLUMNS}
     calc = compute(qty, inputs, line_rate(bid, texts["wage_class"], texts["wage_decision"]))
+    if service_quote_item(bid, item_id):
+        _service_line(calc)
 
     line = EstimateLine.objects.filter(bid=bid, item_id=item_id).first()
     if line is None:

@@ -41,6 +41,8 @@ B25b (plan, standing approval 2026-11-30):
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from django.db import transaction
 from django.utils import timezone
 
@@ -99,6 +101,19 @@ FEDERAL_ONLY = frozenset({"07", "08", "09"})  # 7.4c: N/A on other bids, Contrac
 FEDERAL_TYPES = frozenset({BidType.FEDERAL.value, BidType.DEFENSE.value})
 FORM_EDITIONS = "10"  # linked to the T11 form editions (B25b)
 INDEPENDENT_PRICE = "17"  # the Authorized Official record (5.6, B25b)
+
+# Automatic parts of checks, registered by the block that builds them (check 15: B54b
+# scopeterms). fn(bid) → a TestResult; anything but Passed refuses a Pass and fails the check.
+Automatic = Callable[[Bid], TestResult]
+AUTOMATIC: dict[str, Automatic] = {}
+
+
+def register_automatic(check_id: str, fn: Automatic | None) -> None:
+    """Register (or with None remove) the automatic part of a T12 check."""
+    if fn is None:
+        AUTOMATIC.pop(check_id, None)
+    else:
+        AUTOMATIC[check_id] = fn
 
 
 def _seed_reason(bid: Bid, check_id: str) -> str:
@@ -190,6 +205,10 @@ def _refusals(
         return {"evidence": "not a file of this bid"}
     if result == "Pass" and evidence is None:
         return {"evidence": "a Pass needs its Evidence Reference file"}
+    if result == "Pass" and check_id in AUTOMATIC:
+        auto = AUTOMATIC[check_id](bid)
+        if auto.outcome is not Outcome.PASSED:
+            return {"result": "; ".join(auto.reasons)}
     if check_id == INDEPENDENT_PRICE and result in ("Pass", "N/A"):
         return {"result": "check 17 passes only by the Authorized Official's record (5.6)"}
     if check_id == FORM_EDITIONS and result in ("Pass", "N/A"):
@@ -320,6 +339,10 @@ def _check(check_id: str) -> evaluation.Check:
             problems = edition_problems(bid)
             if problems:
                 return TestResult(Outcome.FAILED, tuple(problems))
+        if check_id in AUTOMATIC:
+            auto = AUTOMATIC[check_id](bid)
+            if auto.outcome is not Outcome.PASSED:
+                return auto
         if check_id == INDEPENDENT_PRICE and not _official_record(bid):
             return TestResult(Outcome.FAILED, ("no Authorized Official record (5.6)",))
         return result
