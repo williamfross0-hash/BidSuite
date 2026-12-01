@@ -1,10 +1,10 @@
-"""Bid-start wizard and bid pages (B17b), register grids (B19a).
+"""Bid-start wizard and bid pages (B17b), register grids (B19a), the estimate workbook (B26a).
 
 Included from app/config/urls.py."""
 
 from django.urls import URLPattern, path
 
-from app.estimating import gridpages, pages
+from app.estimating import gridpages, pages, workbookpages
 
 urlpatterns: list[URLPattern] = [
     path("bids/new/", pages.bid_new, name="bid_new"),
@@ -23,5 +23,11 @@ urlpatterns: list[URLPattern] = [
         "bids/<uuid:bid_id>/grids/<slug:key>/export/",
         gridpages.grid_export,
         name="bid_grid_export",
+    ),
+    path("bids/<uuid:bid_id>/workbook/", workbookpages.workbook_page, name="bid_workbook"),
+    path(
+        "bids/<uuid:bid_id>/workbook/download/",
+        workbookpages.workbook_download,
+        name="bid_workbook_download",
     ),
 ]
