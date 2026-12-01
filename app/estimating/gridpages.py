@@ -81,7 +81,7 @@ def grid_page(request: HttpRequest, bid_id: uuid.UUID, key: str) -> HttpResponse
                 }
                 for c in cols
             ],
-            "cells": [(r, [cell(r, c) for c in cols]) for r in rows],
+            "cells": [(grid.ident(r), [cell(r, c) for c in cols]) for r in rows],
             "query": query.urlencode(),
             "sort": sort,
         },
@@ -109,7 +109,7 @@ def _form(
             "source": source(row, c) if row is not None and c.kind == "formula" else "",
             "options": options(grid, bid, c),
             "error": errors.get(c.name, ""),
-            "locked": row is not None and c is grid.id_column,
+            "locked": row is not None and c.name in grid.key_names,
         }
         for c in grid.columns
     ]
@@ -134,7 +134,8 @@ def grid_row(
     user, bid = opened
     row = None
     if row_id is not None:
-        row = grid.of(bid).filter(**{grid.id_column.name: row_id}).first()
+        found = grid.lookup(row_id)
+        row = None if found is None else grid.of(bid).filter(**found).first()
         if row is None:
             raise Http404
     if request.method == "POST":

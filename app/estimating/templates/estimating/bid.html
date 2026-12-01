@@ -68,6 +68,18 @@
     <li><a href="{% url 'bid_workbook' bid.bid_id %}">Estimate workbook</a> <small>T1–T12 export and import</small></li>
     <li><a href="{% url 'bid_raw_data_download' bid.bid_id %}">Download Bid Raw Data</a> <small>every sheet of the bid, for reading (7.9a)</small></li>
   </ul>
+  <h2>Scope coverage</h2>
+  <ul>
+    <li><a href="{% url 'bid_grid' bid.bid_id 'trade-packages' %}">Trade packages</a> <small>7.4f</small></li>
+    <li><a href="{% url 'bid_grid' bid.bid_id 'scope-assignments' %}">Scope assignments</a> <small>7.4f</small></li>
+    <li><a href="{% url 'bid_grid' bid.bid_id 'exclusions' %}">Exclusions</a> <small>7.4</small></li>
+    <li><a href="{% url 'bid_grid' bid.bid_id 'allowances' %}">Allowances</a> <small>7.4</small></li>
+    <li><a href="{% url 'bid_grid' bid.bid_id 'unresolved-scope' %}">Unresolved scope</a> <small>7.4</small></li>
+    <li><a href="{% url 'bid_grid' bid.bid_id 'quote-coverage' %}">Quote coverage by Item ID</a> <small>7.4f</small></li>
+    <li><a href="{% url 'bid_grid' bid.bid_id 'qualifications' %}">Qualifications and substitutions</a> <small>7.4f</small></li>
+    <li><a href="{% url 'bid_grid' bid.bid_id 'flowdown-exceptions' %}">Quote flowdown exceptions</a> <small>7.4f</small></li>
+    <li><a href="{% url 'bid_grid' bid.bid_id 'quote-distribution' %}">Quote distribution log</a> <small>7.4e</small></li>
+  </ul>
   <h2>Bid basics</h2>
   <dl>
     <dt>Business unit</dt><dd>{{ bid.business_unit_id }}</dd>

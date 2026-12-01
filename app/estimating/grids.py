@@ -52,6 +52,7 @@ from app.rules.contracts import Marker
 from app.rules.tracked import Tracked
 
 PAGE_SIZE = 50
+KEY_SEP = " | "  # joins the IDs of a several-ID row key (Grid.keys, B54c)
 LEAD_DAYS_SOURCE = "Entered on the bid calendar (T3)"
 TEXT_KINDS = frozenset({"text", "tz", "ref"})
 UNSORTED_KINDS = frozenset({"items"})
@@ -106,14 +107,36 @@ class Grid:
     prefetch: tuple[str, ...] = ()  # related rows a reader uses, one query per page (B22)
     # scope(bid) -> extra filter for the grid's rows (B24b: T10 shows the latest version only)
     scope: Callable[[Bid], dict[str, Any]] = field(default=lambda bid: {})
+    # keys: the ID columns of a table keyed by several IDs; the row ID is their values
+    # joined by KEY_SEP (B54c: quote_scope_item, quote_flowdown_exception, quote_distribution)
+    keys: tuple[str, ...] = ()
+    # annotate() -> database annotations a reader uses, in the page's one query (B54c)
+    annotate: Callable[[], dict[str, Any]] = field(default=lambda: {})
 
     def of(self, bid: Bid) -> QuerySet[Any]:
         """The bid's rows of this grid (before any filter or sort)."""
-        return self.model._default_manager.filter(bid=bid, **self.scope(bid))
+        qs = self.model._default_manager.filter(bid=bid, **self.scope(bid))
+        extra = self.annotate()
+        return qs.annotate(**extra) if extra else qs
 
     @property
     def id_column(self) -> Column:
         return self.columns[0]
+
+    @property
+    def key_names(self) -> tuple[str, ...]:
+        return self.keys or (self.id_column.name,)
+
+    def ident(self, row: Any) -> str:
+        """The row ID used in the row page's URL."""
+        return KEY_SEP.join(str(getattr(row, n)) for n in self.key_names)
+
+    def lookup(self, row_id: str) -> dict[str, str] | None:
+        """The key filter for a row ID, or None when it has the wrong number of parts."""
+        parts = row_id.split(KEY_SEP, len(self.key_names) - 1)
+        return dict(zip(self.key_names, parts, strict=True)) if len(parts) == len(
+            self.key_names
+        ) else None  # fmt: skip
 
     def column(self, name: str) -> Column | None:
         return next((c for c in self.columns if c.name == name), None)
@@ -458,18 +481,25 @@ def save_row(
     """Adds a row (row None) or saves an edit. The row ID is taken from data only when
     adding. Raises GridInputError with one message per refused column."""
     id_col = grid.id_column
-    row_id = (data.get(id_col.name) or "").strip() if row is None else getattr(row, id_col.name)
-    errors: dict[str, str] = {}
+    typed = [n for n in grid.key_names if getattr(grid.column(n), "kind", "") != "formula"]
+    if row is None:
+        parts = {n: (data.get(n) or "").strip() for n in typed}
+    else:  # key columns are locked on an edit (B54c: every key column)
+        parts = {n: str(getattr(row, n)) for n in grid.key_names}
+    row_id = KEY_SEP.join(parts.values())
+    errors: dict[str, str] = {n: "required" for n, v in parts.items() if not v}
     values: dict[str, Any] = {}
-    if not row_id:
-        errors[id_col.name] = "required"
-    elif row is None and grid.of(bid).filter(**{id_col.name: row_id}).exists():
-        errors[id_col.name] = f"{row_id} is already used on this bid"
+    bad = [n for n in typed[:-1] if KEY_SEP.strip() in parts[n]]
+    errors |= {n: f'cannot contain "{KEY_SEP.strip()}"' for n in bad if row is None}
+    if row is None and not errors and len(typed) == len(grid.key_names):
+        if grid.of(bid).filter(**parts).exists():  # a formula key part: the save checks
+            errors[id_col.name] = f"{row_id} is already used on this bid"
     for col in grid.columns[1:]:
         if col.kind == "formula":
             continue  # never typed: worked out by the grid's save (7.6)
+        text = parts[col.name] if col.name in parts else (data.get(col.name) or "").strip()
         try:
-            values[col.name] = _parse(grid, bid, col, (data.get(col.name) or "").strip(), row_id)
+            values[col.name] = _parse(grid, bid, col, text, row_id)
         except ValueError as exc:
             errors[col.name] = str(exc) if str(exc) else "not valid"
     if not errors:
