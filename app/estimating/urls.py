@@ -4,7 +4,7 @@ Included from app/config/urls.py."""
 
 from django.urls import URLPattern, path
 
-from app.estimating import gridpages, pages, plugpages, rompages, workbookpages
+from app.estimating import gridpages, latepages, pages, plugpages, rompages, workbookpages
 
 urlpatterns: list[URLPattern] = [
     path("bids/new/", pages.bid_new, name="bid_new"),
@@ -12,6 +12,11 @@ urlpatterns: list[URLPattern] = [
     path("bids/<uuid:bid_id>/", pages.bid_page, name="bid_page"),
     path("bids/<uuid:bid_id>/bid-type/", pages.bid_type_page, name="bid_type"),
     path("bids/<uuid:bid_id>/status/", pages.bid_status_page, name="bid_status"),
+    path(
+        "bids/<uuid:bid_id>/late-change/<uuid:change_id>/",
+        latepages.late_change_page,
+        name="bid_late_change",
+    ),
     path("bids/<uuid:bid_id>/grids/<slug:key>/", gridpages.grid_page, name="bid_grid"),
     path("bids/<uuid:bid_id>/grids/<slug:key>/new/", gridpages.grid_row, name="bid_grid_new"),
     path(

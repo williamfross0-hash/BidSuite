@@ -391,16 +391,32 @@ def _record(bid: Bid, trigger: str, *, by: str, detail: str) -> ChangeEvent:
     return change
 
 
-def record_change(bid_id: uuid.UUID, trigger: str, *, by: str, detail: str) -> ChangeEvent:
+# Called after record_change() in its transaction: fn(change, rows) (B57c: the 7.3
+# late-addendum escalation). rows = the rows the recorder says the change reopened.
+AFTER_CHANGE: list[Callable[[ChangeEvent, tuple[str, ...]], object]] = []
+
+
+def register_after_change(fn: Callable[[ChangeEvent, tuple[str, ...]], object]) -> None:
+    if fn not in AFTER_CHANGE:
+        AFTER_CHANGE.append(fn)
+
+
+def record_change(
+    bid_id: uuid.UUID, trigger: str, *, by: str, detail: str, rows: tuple[str, ...] = ()
+) -> ChangeEvent:
     """A bid team member records a change (addendum, drawing, quote, wage, price) and
-    confirms the steps it reopens (7.3; AT-E4)."""
+    confirms the steps it reopens (7.3; AT-E4), optionally listing the rows it reopens."""
     if not detail.strip():
         raise StepRefused("describe the change")
     with transaction.atomic(), audit_context(person=by, source="user", reason=detail):
         bid = _bid(bid_id)
         if not _on_team(bid, by):
             raise StepRefused("only the bid team records changes")
-        return _record(bid, trigger, by=by, detail=detail.strip())
+        change = _record(bid, trigger, by=by, detail=detail.strip())
+        listed = tuple(r.strip() for r in rows if r.strip())
+        for after in AFTER_CHANGE:
+            after(change, listed)
+        return change
 
 
 def record_bid_type_change(bid: Bid, *, by: str, detail: str) -> ChangeEvent:

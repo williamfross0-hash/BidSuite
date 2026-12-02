@@ -2842,3 +2842,59 @@ class RomPlugApproval(Stamped):
     @property
     def audit_bid_ref(self) -> str:
         return str(self.bid_id)
+
+
+LATE_CHANGE_CHOICES = (  # 7.3 late-addendum escalation: the Bid Manager's three choices
+    "Rework and re-approve",
+    "Ask the buyer for an extension",
+    "No-bid or withdraw",
+)
+
+
+class LateChangeDecision(Stamped):
+    """7.3 late-addendum escalation (block B57c, AT-E13): an addendum or SF 30 recorded
+    inside the bid's late-change window places a decision for the Bid Manager. One row per
+    change event; choice "" = waiting. Once chosen it is never changed or deleted.
+
+    window_hours/window_marker: the bid's company_late_change_window snapshot (4D.6) as it
+    was read; deadline: bid.due_utc then. rows: the rows the change reopened, as the
+    recorder listed them (TODO(design): 7.3 "EST-13 lists them"; EST-13 is not built).
+    TODO(design): 11.2a / AT-E19 Approvals inbox does not exist yet; approval_record (5.4).
+    """
+
+    change = models.OneToOneField(
+        ChangeEvent, on_delete=models.PROTECT, primary_key=True, related_name="late_decision"
+    )
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="late_decisions")
+    window_hours = models.TextField(blank=True, default="")  # "" = Unknown
+    window_marker = models.TextField()
+    deadline = models.DateTimeField()
+    rows = models.JSONField(default=list)
+    choice = models.TextField(blank=True, default="")
+    chosen_by = models.ForeignKey(
+        "core.User", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    chosen_at = models.DateTimeField(null=True, blank=True)
+    note = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "late_change_decision"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(choice="") | Q(choice__in=LATE_CHANGE_CHOICES),
+                name="late_change_decision_choice",
+            ),
+            models.CheckConstraint(
+                condition=(Q(choice="") & Q(chosen_by__isnull=True) & Q(chosen_at__isnull=True))
+                | (~Q(choice="") & Q(chosen_by__isnull=False) & Q(chosen_at__isnull=False)),
+                name="late_change_decision_who_chose",
+            ),
+        ]
+        indexes = [models.Index(fields=["bid", "choice"], name="late_change_decision_idx")]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} late change {self.change_id} {self.choice or 'waiting'}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)

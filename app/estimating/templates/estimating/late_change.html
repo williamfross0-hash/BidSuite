@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Late addendum decision – {{ bid.name }} – BidSuite</title></head>
+<body>
+<main>
+  <h1>Late addendum: decision for the Bid Manager <small>7.3 late-addendum escalation</small></h1>
+  <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small></p>
+  <p id="status">{% if decision.choice %}Decided: <strong>{{ decision.choice }}</strong>
+    <small>by {{ decision.chosen_by.get_full_name|default:decision.chosen_by.username }} on {{ decision.chosen_at|date:"Y-m-d H:i" }}</small>
+    {% else %}<strong>Waiting for the Bid Manager</strong>{% endif %}</p>
+
+  <section id="what-arrived" aria-label="What arrived">
+    <h2>What arrived</h2>
+    <p>{{ decision.change.detail }} <small>{{ decision.change.get_trigger_display }}</small></p>
+    <p>Recorded {{ arrived|date:"Y-m-d H:i" }} ({{ bid.due_tz }}), inside the {{ window }} before the deadline {{ deadline|date:"Y-m-d H:i" }}.</p>
+    <p>Steps reopened: {{ decision.change.steps_reopened|join:", " }}. Rows reopened:
+      {% if decision.rows %}{{ decision.rows|join:", " }}{% else %}Unknown <small>none listed when the addendum was recorded</small>{% endif %}</p>
+    <p id="review-scope">The next second review covers <strong>{{ scope.words }}</strong>; the Pricing Approver then re-approves the price.</p>
+  </section>
+
+  {% if errors %}<ul id="errors" role="alert">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+
+  {% if decision.choice %}
+  <section id="next-work" aria-label="Next">
+    <h2>What happens next</h2>
+    {% if decision.note %}<p>{{ decision.note }}</p>{% endif %}
+    <p><a href="{{ next.1 }}">{{ next.0 }}</a> <small>the decision orders the work; no control is skipped</small></p>
+  </section>
+  {% else %}
+  <section id="main-action" aria-label="Main action">
+    <form method="post">{% csrf_token %}
+      <fieldset{% if why_not %} disabled{% endif %}>
+        <legend>Record the decision</legend>
+        {% for c in choices %}<label><input type="radio" name="choice" value="{{ c }}"> {{ c }}</label>{% endfor %}
+        <label>Note <input name="note"></label>
+        <button type="submit">Record the decision</button>
+      </fieldset>
+      {% if why_not %}<p><small>{{ why_not }}</small></p>{% endif %}
+    </form>
+  </section>
+  {% endif %}
+</main>
+</body>
+</html>
