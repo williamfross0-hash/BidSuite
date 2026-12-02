@@ -2565,3 +2565,138 @@ class ScopePermission(Stamped):
     @property
     def audit_bid_ref(self) -> str:
         return str(self.bid_id)
+
+
+ROM_PURPOSES = ("Pre-quote", "Plug", "Benchmark")
+ROM_CLASSES = ("R1 Quantity-based", "R2 Unit-cost from history", "R3 Budget allowance")
+ROM_EVIDENCE = ("Calculation", "Judgment", "Open item")
+ROM_STATUSES = ("Draft", "Accepted", "Stale", "Superseded")
+ROM_COST_KINDS = ("Labor", "Material", "Equipment", "Sub-tier", "Other", "Sub OH&P")
+ROM_RATE_SOURCES = ("RateCard", "History", "BidInput", "WageDecision")
+ROM_CONFIDENCE = ("High", "Medium", "Low")
+
+
+class RomEstimate(Stamped):
+    """7.4g rom_estimate, key (bid_id, version_id, rom_id); (version_id, package_id) is a
+    composite FK to trade_package (migration 0019). Totals are Tracked (5.1 columns).
+
+    Extensions (B55a): package_revision (the package's current revision when built; a later
+    revision makes the ROM stale, 7.4g §5 "scope map ... changes") and ohp_trade (the trade
+    whose company Sub OH&P allowance the ROM uses, 4D.3 "by trade"; trade_package has no
+    trade column). TODO(design): approval_id references approval_record (core, not built):
+    text; the CHECK "purpose <> 'Plug' OR approval_id IS NOT NULL OR status = 'Draft'" is
+    B55b's (plugs). prepared_by is a bid-team user (7.4g TEXT).
+    """
+
+    pk = models.CompositePrimaryKey("bid", "version", "rom_id")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    version = models.ForeignKey(BidVersion, on_delete=models.PROTECT, related_name="+")
+    rom_id = models.TextField()
+    package_id = models.TextField()
+    purpose = models.TextField()
+    rom_class = models.TextField()
+    basis = models.TextField()
+    prepared_by = models.ForeignKey("core.User", on_delete=models.PROTECT, related_name="+")
+    prepared_at = models.DateTimeField(default=timezone.now)
+    total_low = TrackedField()
+    total_likely = TrackedField()
+    total_high = TrackedField()
+    evidence_class = models.TextField()
+    status = models.TextField(default="Draft")
+    approval_id = models.TextField(null=True, blank=True)  # noqa: DJ001 (7.4g FK, B55b)
+    package_revision = models.TextField(blank=True, default="")
+    ohp_trade = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "rom_estimate"
+        constraints = [
+            models.CheckConstraint(condition=~Q(rom_id=""), name="rom_estimate_id_filled"),
+            models.CheckConstraint(condition=~Q(basis=""), name="rom_estimate_basis_filled"),
+            models.CheckConstraint(condition=Q(purpose__in=ROM_PURPOSES), name="rom_purpose"),
+            models.CheckConstraint(condition=Q(rom_class__in=ROM_CLASSES), name="rom_class"),
+            models.CheckConstraint(
+                condition=Q(evidence_class__in=ROM_EVIDENCE), name="rom_evidence_class"
+            ),
+            models.CheckConstraint(condition=Q(status__in=ROM_STATUSES), name="rom_status"),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} ROM {self.rom_id}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class RomLine(Stamped):
+    """7.4g rom_line, key (bid_id, version_id, rom_id, line_no); (version_id, rom_id) →
+    rom_estimate and (bid_id, item_id) → item (migration 0019). Every number is a Tracked
+    value (5.1 columns) rather than 7.4g's one unit_cost_m / amount_m per three values.
+    CHECK "no rate without a source" (7.4g). Extensions (B55a): rate_reference (the rate
+    card key, history references or bid-input source as text; 7.4g's rate_card_id,
+    historical_cost_id and wd_id point at tables not built) and history_count. 7.4g's
+    qty_source rule column is quantity_source (qty's 5.1 companion is qty_source), as T5.
+    """
+
+    pk = models.CompositePrimaryKey("bid", "version", "rom_id", "line_no")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    version = models.ForeignKey(BidVersion, on_delete=models.PROTECT, related_name="+")
+    rom_id = models.TextField()
+    line_no = models.PositiveIntegerField()
+    item_id = models.TextField(null=True, blank=True)  # noqa: DJ001 (7.4g FK item, may be blank)
+    item = models.ForeignObject(
+        "core.Item",
+        on_delete=models.PROTECT,
+        null=True,
+        related_name="+",
+        from_fields=("bid", "item_id"),
+        to_fields=("bid", "item_id"),
+    )
+    qty = TrackedField()
+    unit = models.TextField(blank=True, default="")
+    quantity_source = models.TextField(null=True, blank=True)  # noqa: DJ001 (7.4g qty_source)
+    prod_rate = TrackedField()  # units per labor-hour (7.6)
+    labor_hours = TrackedField()
+    cost_kind = models.TextField()
+    unit_cost_low = TrackedField()
+    unit_cost_likely = TrackedField()
+    unit_cost_high = TrackedField()
+    rate_source_kind = models.TextField(null=True, blank=True)  # noqa: DJ001 (7.4g CHECK)
+    rate_reference = models.TextField(blank=True, default="")
+    rate_as_of = models.DateField(null=True, blank=True)
+    history_count = models.PositiveIntegerField(default=0)
+    amount_low = TrackedField()
+    amount_likely = TrackedField()
+    amount_high = TrackedField()
+    confidence = models.TextField(null=True, blank=True)  # noqa: DJ001 (7.4g CHECK)
+
+    class Meta:
+        db_table = "rom_line"
+        constraints = [
+            models.CheckConstraint(condition=Q(cost_kind__in=ROM_COST_KINDS), name="rom_cost_kind"),
+            models.CheckConstraint(
+                condition=Q(quantity_source__isnull=True) | Q(quantity_source__in=QTY_SOURCES),
+                name="rom_line_qty_source",
+            ),
+            models.CheckConstraint(
+                condition=Q(rate_source_kind__isnull=True)
+                | Q(rate_source_kind__in=ROM_RATE_SOURCES),
+                name="rom_line_rate_source_kind",
+            ),
+            models.CheckConstraint(
+                condition=Q(confidence__isnull=True) | Q(confidence__in=ROM_CONFIDENCE),
+                name="rom_line_confidence",
+            ),
+            models.CheckConstraint(
+                condition=Q(unit_cost_likely_value__isnull=True)
+                | Q(rate_source_kind__isnull=False),
+                name="rom_line_rate_has_source",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} ROM {self.rom_id} line {self.line_no}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)

@@ -16,6 +16,7 @@ amount still counts, as B21a counts T6 rows).
 TODO(design): 7.4/7.4b give no rule on how many quotes may be selected per item or package.
 """
 
+from collections.abc import Callable
 from typing import Any
 
 from django.db import IntegrityError, transaction
@@ -32,6 +33,17 @@ SOURCE = "Calculated on T7 (7.4b Y)"
 NO_ADJUSTMENTS = "no adjustments on T7"
 PRICED = {"tax": "Tax", "bond": "Bond"}  # T7 column → T6 category (7.6 double recovery)
 YN = {"Y": True, "N": False}
+
+type SelectionGuard = Callable[[QuoteLevel], str | None]
+_guards: list[SelectionGuard] = []
+
+
+def register_selection_guard(fn: SelectionGuard | None) -> None:
+    """B55a's ROM check: fn(row) → a message when selecting the quote needs a selection
+    reason (7.4g §5, AT-ROM4), or None. None clears."""
+    _guards.clear()
+    if fn is not None:
+        _guards.append(fn)
 
 
 def _t(row: Any, name: str) -> Tracked:
@@ -69,6 +81,11 @@ def prepare(row: QuoteLevel) -> None:
         if isinstance(value, str):
             setattr(row, name, YN.get(value))
     setattr(row, "leveled_amount", leveled(row))  # noqa: B010 (TrackedField property)
+    if row.selected is True and not row.selection_reason.strip():
+        for guard in _guards:
+            message = guard(row)
+            if message:
+                raise GridInputError({"selection_reason": message})
 
 
 def relevel(bid: Bid, level_id: str, by: Any) -> None:
