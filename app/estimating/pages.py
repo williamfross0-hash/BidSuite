@@ -23,6 +23,7 @@ from app.core.access import DbRoleTable, can_open_bid, is_administrator, is_user
 from app.core.companysettings import work_type_enabled
 from app.core.contracts import Designation
 from app.core.models import BidFile, User, WorkType
+from app.estimating.bidrates import changed_rates
 from app.estimating.bids import DbBidTeam, confirm_bid_type
 from app.estimating.contracts import BidStartRefused, BidType, BidTypeRefused
 from app.estimating.evaluation import _total_text, evaluation_for
@@ -197,6 +198,9 @@ def _bid_context(bid: Bid) -> dict[str, Any]:
         "missing": missing_inputs(bid),  # 4D.2 5 Missing Inputs panel (B57c)
         "late_decisions": decisions(bid),  # 7.3 late-addendum escalation (B57c)
         "review_scope": review_scope(bid),
+        # 4D.3 "Changed rates are listed for the second review" (B57d; TODO(design): no
+        # second-review or price-approval page yet, so they are listed next to the steps)
+        "changed_rates": {r.key for r in changed_rates(bid)},
     }
 
 

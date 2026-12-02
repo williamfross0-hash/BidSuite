@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Approval threshold override – {{ bid.name }} – BidSuite</title></head>
+<body>
+<main>
+  <h1>Approval threshold tiers for this bid <small>4D.4 A material_threshold_override</small></h1>
+  <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small></p>
+  {% if errors %}<ul id="errors" role="alert">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+
+  <section id="in-effect" aria-label="Tiers in effect">
+    <h2>In effect</h2>
+    {% if tiers %}<table><thead><tr><th>Tier</th><th>From</th><th>Up to</th><th>Approver</th><th>Source</th></tr></thead>
+      <tbody>{% for t in tiers %}<tr><td>{{ t.tier_no }}</td><td>{{ t.lower }}</td><td>{{ t.upper }}</td><td>{{ t.approver }}</td><td>{{ t.source }}</td></tr>{% endfor %}</tbody></table>
+    {% else %}<p><strong>materiality Unknown</strong> <small>no threshold tiers on this bid (G-1)</small></p>{% endif %}
+  </section>
+  <section id="company" aria-label="Company table">
+    <h2>Company table at bid start <small>the override can never be below it</small></h2>
+    {% if company %}<table><thead><tr><th>Tier</th><th>From</th><th>Up to</th><th>Approver</th></tr></thead>
+      <tbody>{% for n, low, up, who in company %}<tr><td>{{ n }}</td><td>{{ low }}</td><td>{{ up }}</td><td>{{ who }}</td></tr>{% endfor %}</tbody></table>
+    {% else %}<p>None copied at bid start <small>an override is refused without the company table</small></p>{% endif %}
+  </section>
+
+  <section id="main-action" aria-label="Main action">
+    <form method="post">{% csrf_token %}
+      <fieldset{% if why_not %} disabled{% endif %}>
+        <legend>Override the tiers (Bid Manager approval)</legend>
+        <p><small>Leave the last tier's "Up to" blank for no upper limit. Leave unused rows blank.</small></p>
+        <table><thead><tr><th>Tier</th><th>From</th><th>Up to</th><th>Approver designation</th></tr></thead>
+          <tbody>{% for n in rows %}<tr><td>{{ n }}</td>
+            <td><input name="lower_{{ n }}" aria-label="Tier {{ n }} from"></td>
+            <td><input name="upper_{{ n }}" aria-label="Tier {{ n }} up to"></td>
+            <td><input name="approver_{{ n }}" aria-label="Tier {{ n }} approver"></td></tr>{% endfor %}</tbody></table>
+        <label>Reason <input name="reason" value="{{ entered.reason }}"></label>
+        <label>Approval evidence <select name="file"><option value="">Choose a file of this bid</option>
+          {% for f in files %}<option value="{{ f.file_id }}">{{ f.name }} (revision {{ f.revision }})</option>{% endfor %}</select></label>
+        <button type="submit">Record the override</button>
+      </fieldset>
+      {% if why_not %}<p><small>{{ why_not }}</small></p>{% endif %}
+    </form>
+  </section>
+</main>
+</body>
+</html>

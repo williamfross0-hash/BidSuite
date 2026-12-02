@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Refresh from company settings – {{ bid.name }} – BidSuite</title></head>
+<body>
+<main>
+  <h1>Refresh from company settings <small>4D.2 2 · G-10</small></h1>
+  <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small></p>
+  {% if errors %}<ul id="errors" role="alert">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+
+  {% if result %}
+  <section id="result" aria-label="Refresh result">
+    <h2>Refreshed</h2>
+    <h3>Updated</h3>
+    <ul id="updated">{% for u in result.updated %}<li>{{ u }}</li>{% empty %}<li>Nothing</li>{% endfor %}</ul>
+    <h3>Kept <small>changed on this bid</small></h3>
+    <ul id="kept">{% for k in result.kept %}<li>{{ k }}</li>{% empty %}<li>Nothing</li>{% endfor %}</ul>
+    <h3>Not refreshed</h3>
+    <ul id="not-refreshed">{% for n in result.not_refreshed %}<li>{{ n }}</li>{% empty %}<li>Nothing</li>{% endfor %}</ul>
+    <p id="reopened">{% if reopened %}Steps reopened: {{ reopened|join:", " }} <small>{{ result.change.get_trigger_display }}; the Pricing Approver approval was cleared</small>{% else %}No price input changed: no step was reopened.{% endif %}</p>
+  </section>
+  {% else %}
+  <section id="pending" aria-label="Company changes not taken">
+    <h2>Company changes this bid has not taken</h2>
+    {% if pending %}<ul>{% for p in pending %}<li>{{ p }}</li>{% endfor %}</ul>
+    {% else %}<p>None: the bid matches the company settings.</p>{% endif %}
+    <p><small>Rates changed on this bid keep their bid value; a changed price input reopens steps 6 and 7 (7.3).</small></p>
+  </section>
+  <section id="main-action" aria-label="Main action">
+    <form method="post">{% csrf_token %}
+      <fieldset{% if why_not %} disabled{% endif %}>
+        <legend>Refresh</legend>
+        <button type="submit">Refresh from company settings</button>
+      </fieldset>
+      {% if why_not %}<p><small>{{ why_not }}</small></p>{% endif %}
+    </form>
+  </section>
+  {% endif %}
+</main>
+</body>
+</html>

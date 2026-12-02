@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Record a change – {{ bid.name }} – BidSuite</title></head>
+<body>
+<main>
+  <h1>Record a change <small>7.3 reopen rules</small></h1>
+  <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small></p>
+  {% if errors %}<ul id="errors" role="alert">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+  <p><small>The change reopens the steps its 7.3 row names and clears their approvals. An addendum recorded inside the bid's late-change window goes to the Bid Manager for a decision.</small></p>
+
+  <section id="main-action" aria-label="Main action">
+    <form method="post">{% csrf_token %}
+      <fieldset>
+        <legend>What arrived</legend>
+        {% for value, label in triggers %}<label><input type="radio" name="trigger" value="{{ value }}"{% if entered.trigger == value %} checked{% endif %}> {{ label }}</label>{% endfor %}
+        <label>What changed <input name="detail" value="{{ entered.detail }}"> <small>for example "Addendum 4: revised valve schedule"</small></label>
+        <label>Rows it reopens, one per line <textarea name="rows">{{ entered.rows }}</textarea> <small>for example "T5 MP-EST-0001"; none listed means the next second review covers the whole bid</small></label>
+        <button type="submit">Record the change</button>
+      </fieldset>
+    </form>
+  </section>
+</main>
+</body>
+</html>
