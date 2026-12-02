@@ -26,6 +26,7 @@ class EstimatingConfig(AppConfig):
             reconcile,
             refresh,
             registers,
+            regulatory,
             release,
             releasegrid,
             revision,
@@ -62,3 +63,4 @@ class EstimatingConfig(AppConfig):
         capturegates.load()  # gates G-1 thresholds absent and G-2 role not assigned (B57a)
         refresh.load()  # gate G-10 company default changed mid-bid (B57b)
         latechange.load()  # 7.3 late-addendum escalation after record_change (B57c)
+        regulatory.load()  # gate G-6 and release check 3's automatic part (B58a)

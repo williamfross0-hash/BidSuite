@@ -20,12 +20,13 @@ from test_b19a_grids import _csv, _file
 from test_b21a_markups import team as team  # noqa: PLC0414
 
 from app.core.models import DownloadLog, User
-from app.estimating import evaluation, grids, release, transitions
+from app.estimating import evaluation, grids, regulatory, release, transitions
 from app.estimating.models import (
     Bid,
     BidAction,
     BidApproval,
     PackageItem,
+    RegulationBaseline,
     RegulatoryCheck,
     ReleaseCheck,
 )
@@ -52,15 +53,27 @@ def _refused(bid: Bid, by: User, data: dict[str, Any], row: Any = None) -> dict[
 
 
 def _verify(bid: Bid, pkg_item_id: str, edition: str, by: User) -> RegulatoryCheck:
-    """A SAMPLE 4D.4 D FormEdition regulatory check for one package item."""
+    """A SAMPLE 4D.4 D FormEdition regulatory check for one package item, checked against
+    the version's current regulation baseline (B58a: no baseline = Not verified)."""
+    version = release.latest_version(bid)
+    assert version is not None
+    baseline = regulatory.current_baseline(bid) or RegulationBaseline.objects.create(
+        bid=bid,
+        version=version,
+        basis="Codified FAR and DFARS",
+        source_ref="SAMPLE solicitation section I",
+        created_by=by,
+    )
     return RegulatoryCheck.objects.create(
         bid=bid,
-        version=release.latest_version(bid),
+        version=version,
+        baseline=baseline,
+        rationale="SAMPLE rationale",
         subject_type="FormEdition",
         citation="SAMPLE SF 1442 edition",
         official_source="SAMPLE official source",
         section="SAMPLE section",
-        url="https://sample.invalid/forms",
+        url="https://www.acquisition.gov/sample-forms",
         applies="Yes",
         verified_value=edition,
         checked_by=str(by.pk),

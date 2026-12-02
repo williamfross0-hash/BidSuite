@@ -14,12 +14,12 @@ TODO(design): 4D.4 C wage decision records (7.4d) are not built: every field is 
 so are each rate's governing wage-decision rate and the below-decision flag (4D.3, PD-10).
 TODO(design): 4D.3 bid-side rate changes (who, date, reason) are not recorded yet: a row whose
 source is not the company rate card shows "Changed by" Unknown.
-TODO(design): 4D.4 D "a check with no baseline stays Not verified": no regulation_baseline is
-recorded yet, so every regulatory check is shown Not verified here, while B25b's release
-check 10 reads a FormEdition check's verified value without a baseline.
+B58a: each regulatory check shows its 4D.4 D state (regulatory.state: Not verified with the
+reason while it has no current regulation baseline), and the current baseline is shown.
 """
 
 from app.core import defaults
+from app.estimating import regulatory
 from app.estimating.contracts import BidType
 from app.estimating.models import RATE_SOURCE, Bid, BidRate, RegulatoryCheck
 from app.estimating.rawdatacells import (
@@ -79,9 +79,6 @@ DEFAULTS = (
     "Reason",
 )
 NO_WAGE_DECISION = "no wage decision record yet (4D.4 C)"
-NO_BASELINE = (
-    "no regulation baseline recorded (4D.4 D: a check with no baseline stays Not verified)"
-)
 WAGE_FIELDS = (
     "wd_identifier",
     "modification_no",
@@ -142,24 +139,14 @@ def labor_rates(bid: Bid) -> Sheet:
     return text_sheet("rawdata:rates", "Labor Rates", RATES, rows)
 
 
-def _check_marker(c: RegulatoryCheck) -> tuple[str, str]:
-    missing = [
-        name
-        for name, value in (
-            ("official source", c.official_source),
-            ("checked by", c.checked_by),
-            ("checked date", c.checked_date),
-            ("verified value", c.verified_value),
-        )
-        if not value
-    ]
-    if missing:
-        return "Not verified", "missing: " + ", ".join(missing) + " (4D.4 D)"
-    return "Not verified", NO_BASELINE
+def _check_marker(c: RegulatoryCheck, current: regulatory.Current) -> tuple[str, str]:
+    """4D.4 D state of the check (B58a: regulatory.state, baseline included)."""
+    marker, why = regulatory.state(c, current)
+    return (marker.value or "Verified"), why
 
 
-def _check_row(c: RegulatoryCheck) -> Line:
-    marker, reason = _check_marker(c)
+def _check_row(c: RegulatoryCheck, current: regulatory.Current) -> Line:
+    marker, reason = _check_marker(c, current)
     linked = [
         f"{label} {value}"
         for label, value in (("Req", c.req_id), ("Package item", c.package_item_id))
@@ -189,10 +176,21 @@ def wage_and_checks(bid: Bid) -> Sheet:
         ("Wage decision", name, "", "", UNKNOWN, UNKNOWN, NO_WAGE_DECISION, "", "", "", "")
         for name in WAGE_FIELDS
     ]
-    baseline = f"{NOT_HELD} (4D.4 D)"
-    rows.append(("Regulation baseline", "", "", "", UNKNOWN, UNKNOWN, baseline) + ("",) * 4)
-    checks = bid.regulatory_checks.select_related("version").order_by("subject_type", "citation")
-    rows += [_check_row(c) for c in checks]
+    base = regulatory.current_baseline(bid)
+    if base is None:
+        rows.append(
+            ("Regulation baseline", "", "", "", UNKNOWN, UNKNOWN, f"{NOT_HELD} (4D.4 D)")
+            + ("",) * 4
+        )
+    else:
+        named = f"{base.deviation} of {iso_day(base.deviation_date)}" if base.deviation else ""
+        rows.append(
+            ("Regulation baseline", base.basis, named, "", base.clause_dates or UNKNOWN, "", "")
+            + (base.source_ref, base.created_by.username, iso_day(base.created_at.date()), "")
+        )
+    current = regulatory.current_ids(bid)
+    checks = bid.regulatory_checks.select_related("version", "baseline")
+    rows += [_check_row(c, current) for c in checks.order_by("subject_type", "citation")]
     return text_sheet("rawdata:checks", "Wage Decision and Reg Checks", CHECKS, rows)
 
 
