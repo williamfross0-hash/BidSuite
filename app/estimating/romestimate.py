@@ -497,6 +497,8 @@ def accept(rom: RomEstimate, *, by: User) -> RomEstimate:
     """A person accepts a Draft ROM; earlier Accepted ROMs of the package and purpose are
     superseded (never deleted). A stale ROM is recomputed first."""
     _check_team(rom.bid, by)
+    if rom.purpose == "Plug":  # 7.4g CHECK: a Plug ROM is accepted by its approval (B55b)
+        raise _refuse("a Plug ROM is accepted only by the Pricing Approver's approval")
     if status(rom) != "Draft":
         raise _refuse(f"only a current Draft ROM can be accepted (this one is {status(rom)})")
     older = RomEstimate.objects.filter(

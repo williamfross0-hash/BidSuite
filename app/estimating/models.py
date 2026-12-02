@@ -2700,3 +2700,100 @@ class RomLine(Stamped):
     @property
     def audit_bid_ref(self) -> str:
         return str(self.bid_id)
+
+
+# ---- 7.4g plug numbers (block B55b) ----
+
+PLUG_DESIGNATIONS = tuple(d.value for d in Designation)
+
+
+class RomPlug(Stamped):
+    """7.4g §6 plug: a ROM carried as a package price, key (bid_id, version_id, rom_id) →
+    rom_estimate (migration 0020). Extension table for 7.4g's estimate_line plug_rom_id,
+    plug_risk_id and plug_open_item_id: new estimate_line columns would rebuild that table
+    on SQLite and drop its triggers (B54b note). item_id is the T5 line whose sub_cost
+    carries the plug; risk_id the T9 row with the exposure (composite FKs).
+
+    TODO(design): 7.4g "an open item ... with owner and deadline": no open-item table exists;
+    the open item is the three open_item columns here.
+    """
+
+    pk = models.CompositePrimaryKey("bid", "version", "rom_id")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    version = models.ForeignKey(BidVersion, on_delete=models.PROTECT, related_name="+")
+    rom_id = models.TextField()
+    package_id = models.TextField()
+    item_id = models.TextField()
+    item = models.ForeignObject(
+        "core.Item",
+        on_delete=models.PROTECT,
+        related_name="+",
+        from_fields=("bid", "item_id"),
+        to_fields=("bid", "item_id"),
+    )
+    risk_id = models.TextField()
+    open_item = models.TextField(default="quote needed")
+    open_item_owner = models.ForeignKey(
+        "core.User", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    open_item_deadline = models.DateField(null=True, blank=True)
+
+    class Meta:
+        db_table = "rom_plug"
+        constraints = [
+            models.CheckConstraint(condition=~Q(risk_id=""), name="rom_plug_risk_filled"),
+            models.CheckConstraint(condition=~Q(open_item=""), name="rom_plug_open_item_filled"),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} plug {self.rom_id}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class RomPlugApproval(Stamped):
+    """A plug's human approval (5.4 ApprovalRecord fields): Bid Manager before the quote
+    cutoff, Pricing Approver, and the threshold tier's approver for a material amount
+    (7.4g §6 1 and 3). Never deleted. (version_id, rom_id) → rom_estimate (migration 0020):
+    the Bid Manager's comes before the plug row exists.
+
+    TODO(design): 7.4g approval_id "REFERENCES approval_record": core's table is not built;
+    these rows hold the plug approvals until it is.
+    """
+
+    approval_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    version = models.ForeignKey(BidVersion, on_delete=models.PROTECT, related_name="+")
+    rom_id = models.TextField()
+    designation = models.TextField()
+    person = models.ForeignKey("core.User", on_delete=models.PROTECT, related_name="+")
+    official_name = models.TextField()
+    on = models.DateField()
+    evidence = models.ForeignKey(
+        "core.BidFile", on_delete=models.PROTECT, db_column="evidence_file", related_name="+"
+    )
+    # The figures approved (Pricing Approver and tier rows): a recomputed ROM needs a new
+    # approval. Plain numbers of the ROM's likely total and high − likely when approved.
+    plug_amount = models.DecimalField(max_digits=18, decimal_places=4, null=True, blank=True)
+    exposure = models.DecimalField(max_digits=18, decimal_places=4, null=True, blank=True)
+
+    class Meta:
+        db_table = "rom_plug_approval"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(designation__in=PLUG_DESIGNATIONS), name="rom_plug_approval_designation"
+            ),
+            models.CheckConstraint(
+                condition=~Q(official_name=""), name="rom_plug_approval_name_filled"
+            ),
+        ]
+        indexes = [models.Index(fields=["bid", "version", "rom_id"], name="rom_plug_approval_idx")]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} plug {self.rom_id} {self.designation} by {self.person_id}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
