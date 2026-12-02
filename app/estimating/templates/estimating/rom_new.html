@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Build a ROM – {{ bid.name }} – BidSuite</title></head>
+<body>
+<main>
+  <h1>Build a ROM <small>7.4g · internal</small></h1>
+  <p><a href="{% url 'bid_rom' bid.bid_id %}">ROM estimates per package</a> · <a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a></p>
+  {% if errors %}<ul id="errors" role="alert">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+  <form method="post" id="rom-form">{% csrf_token %}
+    <label>Package <select name="package_id" required><option value=""></option>{% for p in packages %}<option value="{{ p.package_id }}"{% if p.package_id == values.package_id %} selected{% endif %}>{{ p.title }} ({{ p.package_id }})</option>{% endfor %}</select></label>
+    <label>How is it built? <select name="rom_class" required><option value=""></option>{% for c in classes %}<option{% if c == values.rom_class %} selected{% endif %}>{{ c }}</option>{% endfor %}</select></label>
+    <small>R1: every line an Item ID with a quantity and a rate. R2: line 1 is history records × one driving quantity. R3: line 1's bid-time low / likely / high, no quantities.</small>
+    <label>What is it for? <select name="purpose" required><option value=""></option>{% for p in purposes %}<option{% if p == values.purpose %} selected{% endif %}>{{ p }}</option>{% endfor %}</select></label>
+    <label>Basis <input name="basis" value="{{ values.basis }}" required></label>
+    <label>Trade for the sub overhead and profit line <input name="ohp_trade" value="{{ values.ohp_trade }}"></label>
+    <table>
+      <thead><tr><th scope="col">Line</th><th scope="col">Item ID</th><th scope="col">What it costs</th><th scope="col">Quantity source</th><th scope="col">Quantity</th><th scope="col">Quantity formula and source</th><th scope="col">Unit</th><th scope="col">Production rate (units per hour)</th><th scope="col">Rate source</th><th scope="col">Wage class</th><th scope="col">Wage decision</th><th scope="col">History records (; between)</th><th scope="col">Low</th><th scope="col">Likely</th><th scope="col">High</th><th scope="col">Reference or source</th><th scope="col">As of</th></tr></thead>
+      <tbody>{% for i, f in lines %}
+        <tr><th scope="row">{{ i }}</th>
+          <td><input name="l{{ i }}-item_id" value="{{ f.item_id }}" aria-label="Line {{ i }} Item ID"></td>
+          <td><select name="l{{ i }}-cost_kind" aria-label="Line {{ i }} what it costs"><option value=""></option>{% for k in cost_kinds %}<option{% if k == f.cost_kind %} selected{% endif %}>{{ k }}</option>{% endfor %}</select></td>
+          <td><select name="l{{ i }}-quantity_source" aria-label="Line {{ i }} quantity source"><option value=""></option>{% for q in qty_sources %}<option{% if q == f.quantity_source %} selected{% endif %}>{{ q }}</option>{% endfor %}</select></td>
+          <td><input name="l{{ i }}-qty" value="{{ f.qty }}" aria-label="Line {{ i }} quantity"></td>
+          <td><input name="l{{ i }}-qty_basis" value="{{ f.qty_basis }}" aria-label="Line {{ i }} quantity formula and source"></td>
+          <td><input name="l{{ i }}-unit" value="{{ f.unit }}" aria-label="Line {{ i }} unit"></td>
+          <td><input name="l{{ i }}-prod_rate" value="{{ f.prod_rate }}" aria-label="Line {{ i }} production rate"></td>
+          <td><select name="l{{ i }}-rate_kind" aria-label="Line {{ i }} rate source">{% for k, label in rate_kinds %}<option value="{{ k }}"{% if k == f.rate_kind %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></td>
+          <td><input name="l{{ i }}-wage_class" value="{{ f.wage_class }}" aria-label="Line {{ i }} wage class"></td>
+          <td><input name="l{{ i }}-wage_decision" value="{{ f.wage_decision }}" aria-label="Line {{ i }} wage decision"></td>
+          <td><input name="l{{ i }}-records" value="{{ f.records }}" aria-label="Line {{ i }} history records"></td>
+          <td><input name="l{{ i }}-low" value="{{ f.low }}" aria-label="Line {{ i }} low"></td>
+          <td><input name="l{{ i }}-likely" value="{{ f.likely }}" aria-label="Line {{ i }} likely"></td>
+          <td><input name="l{{ i }}-high" value="{{ f.high }}" aria-label="Line {{ i }} high"></td>
+          <td><input name="l{{ i }}-reference" value="{{ f.reference }}" aria-label="Line {{ i }} reference"></td>
+          <td><input name="l{{ i }}-as_of" value="{{ f.as_of }}" placeholder="YYYY-MM-DD" aria-label="Line {{ i }} as of"></td>
+        </tr>{% endfor %}
+      </tbody>
+    </table>
+    <p><small>A line with no rate source stays Unknown, never zero. A blank figure is Unknown.</small></p>
+    <button type="submit">Build the ROM</button>
+  </form>
+</main>
+</body>
+</html>

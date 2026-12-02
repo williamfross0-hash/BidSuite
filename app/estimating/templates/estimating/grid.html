@@ -5,6 +5,7 @@
 <main>
   <h1>{{ grid.title }} <small>{{ grid.template }}</small></h1>
   <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small></p>
+  {% if grid.key == "quotes" %}<nav id="quote-tabs" aria-label="Quotes page"><strong>Quote leveling</strong> · <a href="{% url 'bid_rom' bid.bid_id %}">ROM estimates per package</a> <small>7.4g, internal</small></nav>{% endif %}
   <p><a href="{% url 'bid_grid_new' bid.bid_id grid.key %}">Add a row</a>
     · <a href="{% url 'bid_grid_export' bid.bid_id grid.key %}?{{ query }}">Export these rows (CSV)</a></p>
   <form method="get" id="grid-filter">

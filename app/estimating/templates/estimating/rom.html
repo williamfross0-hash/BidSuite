@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>ROM estimates – {{ bid.name }} – BidSuite</title></head>
+<body>
+<main>
+  <h1>ROM estimates per package <small>7.4g · internal: never sent to a buyer or prime</small></h1>
+  <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small></p>
+  <nav id="quote-tabs" aria-label="Quotes page"><a href="{% url 'bid_grid' bid.bid_id 'quotes' %}">Quote leveling</a> · <strong>ROM estimates per package</strong></nav>
+  {% if errors %}<ul id="errors" role="alert">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+  <p><a id="build" href="{% url 'bid_rom_new' bid.bid_id %}">Build a ROM</a></p>
+  {% for p in packages %}
+  <section id="pkg-{{ p.package.package_id }}">
+    <h2>{{ p.package.title }} <small>{{ p.package.package_id }}</small></h2>
+    {% for v in p.roms %}
+    <article id="rom-{{ v.rom.rom_id }}">
+      <h3>{{ v.rom.rom_id }} · {{ v.rom.purpose }}: <span class="status">{{ v.status_words }}</span> <small>{{ v.status }}</small></h3>
+      {% if v.stale %}<ul class="stale">{% for s in v.stale %}<li>{{ s }}</li>{% endfor %}</ul>{% endif %}
+      <dl>
+        <dt>How it was built</dt><dd>{{ v.rom.rom_class }}</dd>
+        <dt>Estimate class</dt><dd class="mapped-class">{{ v.mapped_class }}</dd>
+        <dt>Basis</dt><dd>{{ v.rom.basis }}</dd>
+        <dt>Prepared by</dt><dd>{{ v.rom.prepared_by.username }}</dd>
+        <dt>Evidence class</dt><dd>{{ v.rom.evidence_class }}</dd>
+      </dl>
+      <table class="totals"><caption>Totals</caption>
+        <tr>{% for label, text in v.totals %}<th scope="col">{{ label }}</th>{% endfor %}</tr>
+        <tr>{% for label, text in v.totals %}<td>{{ text }}</td>{% endfor %}</tr>
+      </table>
+      <table class="lines"><caption>Lines (T5 layout)</caption>
+        <thead><tr><th scope="col">Line</th><th scope="col">Item ID</th><th scope="col">What it costs</th><th scope="col">Quantity</th><th scope="col">Unit</th><th scope="col">Quantity source</th><th scope="col">Production rate</th><th scope="col">Labor hours</th><th scope="col">Rate source</th><th scope="col">Unit cost low</th><th scope="col">Unit cost likely</th><th scope="col">Unit cost high</th><th scope="col">Low</th><th scope="col">Likely</th><th scope="col">High</th><th scope="col">Confidence</th></tr></thead>
+        <tbody>{% for l in v.lines %}
+          <tr><td>{{ l.row.line_no }}</td><td>{{ l.row.item_id|default:"" }}</td><td>{{ l.row.cost_kind }}</td><td>{{ l.qty }}</td><td>{{ l.row.unit }}</td><td>{{ l.row.quantity_source|default:"" }}</td><td>{{ l.prod_rate }}</td><td>{{ l.hours }}</td><td>{{ l.source }}{% if l.source_detail %} <small>{{ l.source_detail }}</small>{% endif %}</td>{% for c in l.unit_costs %}<td>{{ c }}</td>{% endfor %}{% for a in l.amounts %}<td>{{ a }}</td>{% endfor %}<td>{{ l.row.confidence|default:"" }}</td></tr>
+        {% endfor %}</tbody>
+      </table>
+      {% if v.may_recompute %}<form method="post">{% csrf_token %}<input type="hidden" name="rom_id" value="{{ v.rom.rom_id }}"><button name="action" value="recompute">Recompute from current quantities</button></form>{% endif %}
+      {% if v.may_accept %}<form method="post">{% csrf_token %}<input type="hidden" name="rom_id" value="{{ v.rom.rom_id }}"><button name="action" value="accept">Accept this ROM</button> <small>it then checks this package's quotes</small></form>{% elif v.rom.purpose == "Plug" and v.status == "Draft" %}<p><small>A plug ROM is accepted only by the Pricing Approver's approval.</small></p>{% endif %}
+    </article>
+    {% empty %}
+    <p>No ROM yet. A ROM is an internal low / likely / high estimate of this package, built from rate cards, history records or bid-time figures; once accepted, quotes are checked against it. <a href="{% url 'bid_rom_new' bid.bid_id %}?package_id={{ p.package.package_id }}">Build one</a>.</p>
+    {% endfor %}
+  </section>
+  {% empty %}
+  <p>No trade packages yet. Add the bid's packages first: <a href="{% url 'bid_grid' bid.bid_id 'trade-packages' %}">Trade packages</a>.</p>
+  {% endfor %}
+</main>
+</body>
+</html>

@@ -26,7 +26,7 @@ not ask for: 0 is refused (blank = Unknown).
 """
 
 import zoneinfo
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date, time
 from decimal import Decimal
@@ -112,6 +112,8 @@ class Grid:
     keys: tuple[str, ...] = ()
     # annotate() -> database annotations a reader uses, in the page's one query (B54c)
     annotate: Callable[[], dict[str, Any]] = field(default=lambda: {})
+    # preload(rows): read per-page data once before cells are shown (B55c1: T7 ROM check)
+    preload: Callable[[Sequence[Any]], None] = field(default=lambda rows: None)
 
     def of(self, bid: Bid) -> QuerySet[Any]:
         """The bid's rows of this grid (before any filter or sort)."""

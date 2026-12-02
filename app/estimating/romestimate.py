@@ -590,9 +590,16 @@ def package_rom(bid_id: Any, package_id: str) -> RomEstimate | None:
     )
 
 
-def quote_check(row: QuoteLevel) -> QuoteCheck:
-    """Variance = (leveled − ROM likely) ÷ ROM likely, and the 7.4g flag (prompts only)."""
-    rom = package_rom(row.bid_id, row.work_package) if row.work_package else None
+def package_check(bid_id: Any, package_id: str) -> tuple[RomEstimate | None, str]:
+    """The package's Accepted ROM and its status, read once per package (B55c1 T7 page)."""
+    rom = package_rom(bid_id, package_id) if package_id else None
+    return rom, status(rom) if rom is not None else ""
+
+
+def quote_check(row: QuoteLevel, found: tuple[RomEstimate | None, str] | None = None) -> QuoteCheck:
+    """Variance = (leveled − ROM likely) ÷ ROM likely, and the 7.4g flag (prompts only).
+    found: package_check() already read for the row's package (no further queries)."""
+    rom, rom_status = found if found is not None else package_check(row.bid_id, row.work_package)
     u = Tracked.unknown("no Accepted ROM for this package")
     if rom is None:
         return QuoteCheck(None, u, u, u, u, NO_CHECK)
@@ -603,7 +610,7 @@ def quote_check(row: QuoteLevel) -> QuoteCheck:
         variance = ((leveled - likely) / likely).rounded()
     except NotApplicableFactor:
         pass
-    if status(rom) == "Stale":
+    if rom_status == "Stale":
         return QuoteCheck(rom.rom_id, low, likely, high, variance, STALE)
     try:
         below, above = low.ge(leveled), leveled.ge(high)

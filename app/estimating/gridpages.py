@@ -59,6 +59,8 @@ def grid_page(request: HttpRequest, bid_id: uuid.UUID, key: str) -> HttpResponse
     _, bid = opened
     params = _params(request)
     rows = page(grid, bid, params)
+    rows.object_list = list(rows.object_list)  # one read, kept for preload and the cells
+    grid.preload(rows.object_list)
     sort = params.get("sort", "")
     query = request.GET.copy()
     query.pop("page", None)

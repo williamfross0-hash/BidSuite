@@ -16,15 +16,24 @@ TODO(design): T7 "SAM.gov Exclusion Check Date ... Unchecked = Not verified": a 
 is shown and exported as "Not verified".
 TODO(design): level_adjustment and sub_invitation have no Product 3 or Word columns: the
 headers are the 7.4 / 7.9b field names.
+
+B55c1 adds the 7.4g §5 / §10 columns "ROM likely", "ROM range" and "Variance" (with the
+flag in words), worked out on read from the package's Accepted ROM (romestimate.
+quote_check), once per package on a page (Grid.preload). They are not exported: a ROM is
+internal and never goes to a buyer or prime (7.4g §4, AT-ROM8).
+TODO(design): 7.4g §10 names the three columns but not where the flag is shown: it is
+written after the variance in the same cell.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
 from app.core.models import Item
-from app.estimating import quotes
+from app.estimating import quotes, romestimate
 from app.estimating.grids import Column, Grid, register, tracked_text
 from app.estimating.models import B3_RESPONSES, LevelAdjustment, QuoteLevel, SubInvitation
+from app.rules.tracked import Tracked
 
 YN = ("Y", "N")  # 7.4b Lists YN
 
@@ -46,6 +55,52 @@ def _adj_amount(row: QuoteLevel) -> str:
     return tracked_text(quotes.adjustment_total(quotes.adjustments(row)))
 
 
+ROM_FORMULA = "package's Accepted ROM (7.4g §5); internal, not exported"
+CHECK = "_rom_check"  # the row's QuoteCheck, set by _preload or on first read
+
+
+def _preload(rows: Sequence[Any]) -> None:
+    """One ROM lookup per package shown on the page, shared by the three ROM columns."""
+    found: dict[tuple[Any, str], tuple[Any, str]] = {}
+    for row in rows:
+        key = (row.bid_id, row.work_package)
+        if key not in found:
+            found[key] = romestimate.package_check(*key)
+        setattr(row, CHECK, romestimate.quote_check(row, found[key]))
+
+
+def _check(row: QuoteLevel) -> romestimate.QuoteCheck:
+    check: romestimate.QuoteCheck | None = getattr(row, CHECK, None)
+    if check is None:
+        check = romestimate.quote_check(row)
+        setattr(row, CHECK, check)
+    return check
+
+
+def _rom_likely(row: QuoteLevel) -> str:
+    check = _check(row)
+    return f"{tracked_text(check.likely)} ({check.rom_id})" if check.rom_id else "No ROM accepted"
+
+
+def _rom_range(row: QuoteLevel) -> str:
+    check = _check(row)
+    if check.rom_id is None:
+        return "No ROM accepted"
+    return f"{tracked_text(check.low)} to {tracked_text(check.high)}"
+
+
+def _percent(t: Tracked) -> str:
+    if t.value is None:
+        return str(t.marker.value)
+    return f"{(t.value * 100).quantize(Decimal('0.1'), ROUND_HALF_UP)} %"
+
+
+def _variance(row: QuoteLevel) -> str:
+    """Variance and the flag in words (prompts, not rejections: 7.4g §5)."""
+    check = _check(row)
+    return f"{_percent(check.variance)} – {check.flag}: {check.message}"
+
+
 QUOTES = Grid(
     key="quotes",
     template="T7",
@@ -53,6 +108,7 @@ QUOTES = Grid(
     model=QuoteLevel,
     prepare=quotes.prepare,
     prefetch=("adjustments",),
+    preload=_preload,
     columns=(
         Column("level_id", "Level ID", required=True),
         Column("item_id", "Item ID", "ref", target=Item, target_id="item_id"),
@@ -100,6 +156,20 @@ QUOTES = Grid(
             read=_adj_text("basis"),
         ),
         Column("leveled_amount", "Leveled Amount", "formula", formula=quotes.FORMULA),
+        Column(
+            "rom_likely",
+            "ROM likely",
+            "formula",
+            formula=ROM_FORMULA,
+            export=False,
+            read=_rom_likely,
+        ),  # fmt: skip
+        Column(
+            "rom_range", "ROM range", "formula", formula=ROM_FORMULA, export=False, read=_rom_range
+        ),  # fmt: skip
+        Column(
+            "rom_variance", "Variance", "formula", formula=ROM_FORMULA, export=False, read=_variance
+        ),  # fmt: skip
         Column("selected", "Selected (Y/N)", "choice", YN, read=_yn("selected")),
         Column("selection_reason", "Selection Reason"),
         Column("gap_note", "Gap/Overlap Note"),
