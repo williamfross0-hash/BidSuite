@@ -28,6 +28,7 @@ class EstimatingConfig(AppConfig):
             revision,
             riskgrid,
             romestimate,
+            romplug,
             scope,
             scopegrids,
             scopeterms,
@@ -54,4 +55,4 @@ class EstimatingConfig(AppConfig):
         scopeterms.load()  # release check 15, automatic part (B54b)
         scopegrids.load()  # the nine scope entry grids (B54c)
         romestimate.load()  # 7.4g quote-vs-ROM selection guard on T7 (B55a)
-        romestimate.load()  # 7.4g quote-vs-ROM selection guard on T7 (B55a)
+        romplug.load()  # 7.4g plugs: gate G-13, its hold on step 7, release check 16 (B55b)
