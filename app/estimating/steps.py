@@ -178,6 +178,12 @@ def _check_approval(bid: Bid, approval: ApprovalRecord, designation: str) -> Non
     if approval.designation != designation:
         raise StepRefused(f"this approval needs the {designation} designation")
     if not _may_act(bid, approval.person, designation):
+        team = BidTeamMember.objects.filter(bid=bid).values_list("user_id", flat=True)
+        if not any(_may_act(bid, str(user_id), designation) for user_id in set(team)):
+            # 4D.5 G-2 (B57a; AT-C2): nobody on the bid holds the step's designation.
+            raise StepRefused(
+                f"G-2 Role not assigned: no {designation} on this bid (Unknown owner)"
+            )
         raise StepRefused(f"the approver does not hold {designation} on this bid")
 
 

@@ -147,7 +147,7 @@ def test_b17c2a_bid_page_shows_snapshot_values_with_source_and_as_of(people: Peo
     client = _client(people.estimator, people.estimator_secret)
     html = client.get(reverse("bid_page", args=[bid.bid_id])).content.decode()
     assert "Company settings at bid start" in html
-    for field in CaptureField.objects.all():
+    for field in CaptureField.objects.filter(field_key__in=READERS):  # B57a adds 4D.4 rows
         assert field.label in html
     assert markupbonding.BONDING_SOURCE in html and "SAMPLE surety" in html
     assert earlier.isoformat() in html
@@ -159,8 +159,9 @@ def test_b17c2a_bid_page_shows_snapshot_values_with_source_and_as_of(people: Peo
 
 
 def test_b17c2a_capture_fields_seeded_and_rows_refused_when_bad(people: People) -> None:
-    assert set(CaptureField.objects.values_list("field_key", flat=True)) == set(READERS)
-    assert set(CaptureField.objects.values_list("scope", flat=True)) == {"BidVersion"}
+    company = CaptureField.objects.filter(asked_at="CompanySettings")  # B57a adds 4D.4 rows
+    assert set(company.values_list("field_key", flat=True)) == set(READERS)
+    assert set(company.values_list("scope", flat=True)) == {"BidVersion"}
     bid = _bid(people, "SAMPLE-B17C2-DB")
     version = BidVersion.objects.get(bid=bid)
     me = people.estimator
