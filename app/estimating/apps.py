@@ -17,6 +17,7 @@ class EstimatingConfig(AppConfig):
             costproposal,
             estimate,
             estimategrid,
+            latechange,
             markupgrid,
             markups,
             packagegrid,
@@ -60,3 +61,4 @@ class EstimatingConfig(AppConfig):
         romplug.load()  # 7.4g plugs: gate G-13, its hold on step 7, release check 16 (B55b)
         capturegates.load()  # gates G-1 thresholds absent and G-2 role not assigned (B57a)
         refresh.load()  # gate G-10 company default changed mid-bid (B57b)
+        latechange.load()  # 7.3 late-addendum escalation after record_change (B57c)

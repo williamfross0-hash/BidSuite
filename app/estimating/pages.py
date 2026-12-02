@@ -27,6 +27,8 @@ from app.estimating.bids import DbBidTeam, confirm_bid_type
 from app.estimating.contracts import BidStartRefused, BidType, BidTypeRefused
 from app.estimating.evaluation import _total_text, evaluation_for
 from app.estimating.grids import GridInputError
+from app.estimating.latechange import decisions, review_scope
+from app.estimating.missing import missing_inputs
 from app.estimating.models import Bid
 from app.estimating.parties import start_parties
 from app.estimating.release import record_independent_price
@@ -192,6 +194,9 @@ def _bid_context(bid: Bid) -> dict[str, Any]:
         ),
         "evaluation": evaluation_for(bid),  # B18b: 11.6 cached under (bid, revision)
         "plugs": plug_line(bid),
+        "missing": missing_inputs(bid),  # 4D.2 5 Missing Inputs panel (B57c)
+        "late_decisions": decisions(bid),  # 7.3 late-addendum escalation (B57c)
+        "review_scope": review_scope(bid),
     }
 
 

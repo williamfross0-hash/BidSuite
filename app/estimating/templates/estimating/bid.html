@@ -14,6 +14,25 @@
     {% else %}<p>Nothing is holding this bid.</p>{% endif %}
     <p id="plug-summary">Plugs on this bid: <strong>{{ plugs }}</strong> <small>7.4g ROM carried as a package price</small> – <a href="{% url 'bid_rom' bid.bid_id %}">ROM estimates per package</a></p>
   </section>
+  <section id="late-decisions" aria-label="Late addendum decisions">
+    <h2>Decisions for the Bid Manager <small>7.3 late-addendum escalation</small></h2>
+    {% if late_decisions %}<ul>{% for d in late_decisions %}<li>{{ d.change.detail }}:
+      {% if d.choice %}<strong>{{ d.choice }}</strong> <small>chosen by {{ d.chosen_by.username }}</small>{% else %}<strong>Waiting for the Bid Manager</strong>{% endif %}
+      – <a href="{% url 'bid_late_change' bid.bid_id d.change_id %}">Open the decision</a></li>{% endfor %}</ul>
+    <p>The next second review covers {{ review_scope.words }}.</p>
+    {% else %}<p>No late addendum on this bid.</p>{% endif %}
+  </section>
+  <section id="missing-inputs" aria-label="Missing inputs">
+    <h2>Missing inputs <small>4D.2 5</small></h2>
+    {% if missing %}<table>
+      <thead><tr><th>Input</th><th>Effect</th><th>Step blocked</th><th>Owner</th><th>Due</th><th>Materiality</th><th>Why it is needed</th><th>Default</th></tr></thead>
+      <tbody>{% for m in missing %}<tr data-field="{{ m.field_key }}">
+        <td>{% if m.url %}<a href="{{ m.url }}">{{ m.label }}</a>{% else %}{{ m.label }}{% endif %} <small>{{ m.marker }}</small></td>
+        <td>{{ m.effect }}</td><td>{{ m.step_words }}</td><td>{{ m.owner }}</td>
+        <td>{{ m.due|default:"Unknown" }}</td><td>{{ m.materiality }}</td>
+        <td>{{ m.why }} <small>{{ m.cite }}</small></td><td>{{ m.default }}</td></tr>{% endfor %}</tbody>
+    </table>{% else %}<p>No required input is missing.</p>{% endif %}
+  </section>
   <section id="steps" aria-label="Steps">
     <h2>Steps</h2>
     <ol start="0">{% for s in ev.steps %}<li id="step-{{ s.number }}" data-state="{{ s.state }}">
