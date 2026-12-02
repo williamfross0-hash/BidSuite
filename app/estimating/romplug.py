@@ -30,7 +30,7 @@ T5 line carries a package plug: the estimator names an item assigned to the pack
 from __future__ import annotations
 
 from collections.abc import Iterable
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import date, datetime, time
 from decimal import Decimal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -62,7 +62,7 @@ from app.estimating.models import Risk as RiskRow
 from app.estimating.release import latest_version
 from app.estimating.transitions import file_of
 from app.rules.status import BidStatus
-from app.rules.tracked import Marker, Tracked
+from app.rules.tracked import Marker, Total, Tracked, total
 
 GATE_ID = "G-13"
 HELD_STEP = 7
@@ -415,6 +415,32 @@ def problems(bid: Bid) -> list[str]:
         if not p.open_item or p.open_item_owner_id is None or p.open_item_deadline is None:
             out.append(f"plug {p.rom_id}: no open item with owner and deadline")
     return out
+
+
+def approval_state(rom: RomEstimate) -> tuple[set[str], str, set[str]]:
+    """(designations needed, why that is Unknown or "", designations recorded for the
+    ROM's current figures): what the plug dialog shows (B55c2)."""
+    needed, why = required(rom, _tiers(rom.bid))
+    rows = RomPlugApproval.objects.filter(bid=rom.bid, version=rom.version, rom_id=rom.rom_id)
+    return needed or {PRICING_APPROVER}, why, _current(rom, rows)
+
+
+@dataclass(frozen=True)
+class PlugSummary:
+    """Plug count and total plug exposure per bid (7.4g §10 "My Bids and HOLD reasons")."""
+
+    count: int
+    exposure: Total  # 5.1 Total of (high − likely): known subtotal + unpriced count
+    held: int  # plugs that G-13 still holds
+
+
+def plug_summary(bid: Bid) -> PlugSummary:
+    """The bid's plugs on its latest version (fixed number of queries). TODO(design): 11.2a
+    My Bids is not built: the home-page block shows this per bid."""
+    plugs, roms, _ = _plugs(bid)
+    exposure = total(figures(roms[p.rom_id])[1] for p in plugs)
+    held = {reason.split(":", 1)[0] for reason in problems(bid)} if plugs else set()
+    return PlugSummary(len(plugs), exposure, len(held))
 
 
 def gate(bid: Bid) -> TestResult:

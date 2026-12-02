@@ -34,6 +34,7 @@
       </table>
       {% if v.may_recompute %}<form method="post">{% csrf_token %}<input type="hidden" name="rom_id" value="{{ v.rom.rom_id }}"><button name="action" value="recompute">Recompute from current quantities</button></form>{% endif %}
       {% if v.may_accept %}<form method="post">{% csrf_token %}<input type="hidden" name="rom_id" value="{{ v.rom.rom_id }}"><button name="action" value="accept">Accept this ROM</button> <small>it then checks this package's quotes</small></form>{% elif v.rom.purpose == "Plug" and v.status == "Draft" %}<p><small>A plug ROM is accepted only by the Pricing Approver's approval.</small></p>{% endif %}
+      {% if v.is_plug %}<p><a class="plug" href="{% url 'bid_rom_plug' bid.bid_id v.rom.rom_id %}">Plug approvals</a> <small>carried as the package price</small></p>{% elif v.may_plug %}<p><a class="plug" role="button" href="{% url 'bid_rom_plug' bid.bid_id v.rom.rom_id %}">Use ROM as plug</a></p>{% endif %}
     </article>
     {% empty %}
     <p>No ROM yet. A ROM is an internal low / likely / high estimate of this package, built from rate cards, history records or bid-time figures; once accepted, quotes are checked against it. <a href="{% url 'bid_rom_new' bid.bid_id %}?package_id={{ p.package.package_id }}">Build one</a>.</p>

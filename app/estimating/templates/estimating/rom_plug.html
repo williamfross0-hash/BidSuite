@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Use ROM as plug – {{ rom.rom_id }} – {{ bid.name }} – BidSuite</title></head>
+<body>
+<main>
+  <h1>Use ROM as plug: {{ rom.rom_id }} <small>7.4g §6 · internal: never sent to a buyer or prime</small></h1>
+  <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small>
+    · <a href="{% url 'bid_rom' bid.bid_id %}#rom-{{ rom.rom_id }}">ROM estimates per package</a></p>
+  <p id="status">{% if plug %}Plug for package {{ rom.package_id }}{% else %}Not a plug yet{% endif %}:
+    <strong>{{ status_words }}</strong> <small>{{ status }}</small></p>
+
+  <section id="plug-holds" aria-label="What is holding this plug">
+    <h2>What is holding this plug</h2>
+    {% if holds %}<ul>{% for h in holds %}<li>{{ h }} <small>G-13 Plug approval</small></li>{% endfor %}</ul>
+    {% elif plug %}<p>Nothing: the plug is approved, in the risk log and has its open item. <small>G-13 Passed</small></p>
+    {% else %}<p>The ROM is not carried as a plug yet.</p>{% endif %}
+  </section>
+
+  {% if errors %}<ul id="errors" role="alert">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+
+  <section id="main-action" aria-label="Main action">
+    <form method="post">{% csrf_token %}
+      <fieldset{% if main.why or not main.action %} disabled{% endif %}>
+        <legend>{{ main.label }}</legend>
+        {% if main.action == "early" or main.action == "approve" %}
+        <label>Evidence file <select name="file_id"><option value=""></option>{% for f in files %}<option value="{{ f.file_id }}"{% if values.file_id == f.file_id|stringformat:"s" %} selected{% endif %}>{{ f.name }}</option>{% endfor %}</select></label>
+        {% elif main.action == "use" %}
+        <label>Which estimate line carries the plug? <select name="item_id"><option value=""></option>{% for a in items %}<option value="{{ a.item_id }}"{% if values.item_id == a.item_id %} selected{% endif %}>{{ a.item_id }}</option>{% endfor %}</select> <small>Item ID in package {{ rom.package_id }}</small></label>
+        <label>New risk-log ID <input name="risk_id" value="{{ values.risk_id|default:'' }}"> <small>T9 Risk ID</small></label>
+        <label>Who owns the risk? <select name="risk_owner"><option value=""></option>{% for p in people %}<option value="{{ p.pk }}"{% if values.risk_owner == p.pk|stringformat:"s" %} selected{% endif %}>{{ p.username }}</option>{% endfor %}</select></label>
+        <label>Who gets the quote? <select name="open_item_owner"><option value=""></option>{% for p in people %}<option value="{{ p.pk }}"{% if values.open_item_owner == p.pk|stringformat:"s" %} selected{% endif %}>{{ p.username }}</option>{% endfor %}</select> <small>open item "quote needed"</small></label>
+        <label>Quote needed by <input type="date" name="deadline" value="{{ values.deadline|default:'' }}"></label>
+        {% endif %}
+        {% if main.action %}<button name="action" value="{{ main.action }}">{{ main.label }}</button>{% else %}<p><strong>{{ main.label }}</strong></p>{% endif %}
+        {% if main.why %}<p class="disabled-reason"><small>{{ main.why }}</small></p>{% endif %}
+      </fieldset>
+    </form>
+  </section>
+
+  <section id="plug-figures" aria-label="The plug">
+    <h2>The plug</h2>
+    <dl>
+      <dt>Plug (the ROM's likely total)</dt><dd>{{ plug_value }}</dd>
+      <dt>Exposure (high − likely)</dt><dd>{{ exposure }}</dd>
+      <dt>Has the quote cutoff passed?</dt><dd id="cutoff"><strong>{{ cutoff }}</strong> <small>{{ cutoff_note }} (T3)</small></dd>
+      <dt>Evidence class</dt><dd>{{ rom.evidence_class }}</dd>
+      {% if plug %}<dt>Estimate line</dt><dd>{{ plug.item_id }}</dd>
+      <dt>Risk log</dt><dd>{{ plug.risk_id }} <small>T9</small></dd>
+      <dt>Open item</dt><dd>{{ plug.open_item }} – {{ plug.open_item_owner.username }} by {{ plug.open_item_deadline }}</dd>{% endif %}
+    </dl>
+  </section>
+
+  <section id="approvals" aria-label="Approvals">
+    <h2>Approvals</h2>
+    <p>Needed for the current figures: {{ needed|join:", " }}{% if materiality %} <small>{{ materiality }}</small>{% endif %}</p>
+    <p>Recorded for the current figures: {% if have %}{{ have|join:", " }}{% else %}none{% endif %}</p>
+    {% if approvals %}<table><thead><tr><th>Approval</th><th>Person</th><th>Date</th><th>Plug</th><th>Exposure</th><th>Evidence</th></tr></thead>
+      <tbody>{% for a in approvals %}<tr><td>{% if a.designation == "Bid Manager" %}Allowed before the quote cutoff{% else %}Plug approved{% endif %} <small>{{ a.designation }}</small></td><td>{{ a.official_name }}</td><td>{{ a.on }}</td><td>{{ a.plug_amount|default:"" }}</td><td>{{ a.exposure|default:"" }}</td><td>{{ a.evidence.name }}</td></tr>{% endfor %}</tbody></table>
+    {% else %}<p>No approval recorded yet.</p>{% endif %}
+  </section>
+</main>
+</body>
+</html>

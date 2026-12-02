@@ -25,11 +25,12 @@ from app.core.contracts import Designation
 from app.core.models import BidFile, User, WorkType
 from app.estimating.bids import DbBidTeam, confirm_bid_type
 from app.estimating.contracts import BidStartRefused, BidType, BidTypeRefused
-from app.estimating.evaluation import evaluation_for
+from app.estimating.evaluation import _total_text, evaluation_for
 from app.estimating.grids import GridInputError
 from app.estimating.models import Bid
 from app.estimating.parties import start_parties
 from app.estimating.release import record_independent_price
+from app.estimating.romplug import plug_summary
 from app.estimating.snapshots import snapshot_rows
 from app.estimating.transitions import record_outcome, submit, withdraw
 from app.estimating.typedsnapshots import bid_size_standard, rate_lines, tier_lines
@@ -190,7 +191,18 @@ def _bid_context(bid: Bid) -> dict[str, Any]:
             (s.as_of for s in snapshot_rows(bid) if s.field_id == "company_size_status"), None
         ),
         "evaluation": evaluation_for(bid),  # B18b: 11.6 cached under (bid, revision)
+        "plugs": plug_line(bid),
     }
+
+
+def plug_line(bid: Bid) -> str:
+    """Plug count and total plug exposure, next to the HOLD reasons (7.4g §10, B55c2)."""
+    s = plug_summary(bid)
+    if not s.count:
+        return "No plugs on this bid"
+    held = f" · {s.held} still held by G-13 Plug approval" if s.held else ""
+    exposure = _total_text(s.exposure)
+    return f"{s.count} plug{'s' if s.count != 1 else ''} · total plug exposure {exposure}{held}"
 
 
 @require_http_methods(["GET"])
