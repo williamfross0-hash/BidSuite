@@ -139,10 +139,20 @@ def _latest(bid: Bid) -> BidVersion | None:
     return bid.versions.order_by("-seq").first()
 
 
-def bid_tiers(bid: Bid) -> list[BidThresholdTier]:
-    """[] = "materiality Unknown" (G-1)."""
+def snapshot_tiers(bid: Bid) -> list[BidThresholdTier]:
+    """The company tiers copied at bid start (or by a G-10 refresh); [] = Unknown."""
     version = _latest(bid)
     return [] if version is None else list(version.threshold_tiers.order_by("tier_no"))
+
+
+def bid_tiers(bid: Bid) -> list[BidThresholdTier]:
+    """The bid's tiers: the Bid Manager's override (4D.4 A, B57b) while it is not below
+    the company snapshot, else the snapshot. [] = "materiality Unknown" (G-1)."""
+    from app.estimating import tieroverride
+
+    snapshot = snapshot_tiers(bid)
+    override = tieroverride.effective(bid, snapshot) if snapshot else None
+    return snapshot if override is None else tieroverride.as_tiers(override)
 
 
 def bid_rates(bid: Bid) -> list[BidRate]:
@@ -203,6 +213,15 @@ def rate_lines(bid: Bid) -> list[dict[str, str]]:
                 "burden_pct": say(getattr(row, "burden_pct"), percent=True),  # noqa: B009
                 "source": f"{row.source} – {row.card_name}",
                 "as_of": row.as_of.isoformat(),
+                "company": _company_beside(row),
             }
         )
     return lines
+
+
+def _company_beside(row: BidRate) -> str:
+    """4D.3: the company value stays visible beside a bid rate ("" when they agree)."""
+    parts = [("base_rate", False), ("fringe", False), ("burden_pct", True)]
+    bid = [say(getattr(row, n), percent=p) for n, p in parts]
+    company = [say(getattr(row, f"company_{n}"), percent=p) for n, p in parts]
+    return "" if bid == company else "Company: " + " / ".join(company)

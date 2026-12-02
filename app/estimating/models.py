@@ -600,6 +600,51 @@ class BidRate(Stamped):
         return str(self.bid_id)
 
 
+class BidTierOverride(Stamped):
+    """4D.4 A material_threshold_override on one bid version, with the 4D.2 3 Bid Manager
+    approval record (5.4 ApprovalRecord fields). Never edited or deleted: a later override
+    replaces an earlier one (block B57b). tiers: [{"tier_no", "lower", "upper", "approver"}],
+    amounts as text, upper "" = no upper limit.
+
+    TODO(design): the capture_field row names storage bid_threshold_tier; the override is
+    kept in its own table so the company snapshot stays beside it ("Never below the company
+    table") and bid rows are never deleted. approval_record (5.4) is not built yet.
+    """
+
+    override_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="tier_overrides")
+    version = models.ForeignKey(BidVersion, on_delete=models.PROTECT, related_name="+")
+    tiers = models.JSONField()
+    reason = models.TextField()
+    person = models.ForeignKey("core.User", on_delete=models.PROTECT, related_name="+")
+    official_name = models.TextField()
+    designation = models.TextField(default=Designation.BID_MANAGER.value)
+    on = models.DateField()
+    evidence = models.ForeignKey(
+        "core.BidFile", on_delete=models.PROTECT, db_column="evidence_file", related_name="+"
+    )
+
+    class Meta:
+        db_table = "bid_tier_override"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(designation=Designation.BID_MANAGER.value),
+                name="bid_tier_override_bid_manager",
+            ),
+            models.CheckConstraint(
+                condition=~Q(reason="") & ~Q(official_name=""), name="bid_tier_override_filled"
+            ),
+        ]
+        indexes = [models.Index(fields=["bid", "version"], name="bid_tier_override_idx")]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} threshold override by {self.person_id} on {self.on}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
 class RegulatoryCheck(Stamped):
     """4D.6 regulatory_check. B17c2b writes the size standard row (4D.4 A: "size_standard
     (copied from the company row for that NAICS, with its regulatory_check)"), one per
