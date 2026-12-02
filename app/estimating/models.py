@@ -2957,3 +2957,59 @@ class LateChangeDecision(Stamped):
     @property
     def audit_bid_ref(self) -> str:
         return str(self.bid_id)
+
+
+class ReleaseTerms(Stamped):
+    """4D.6 release_terms (block B58b): the 4D.4 E release inputs (steps 8–9), one row per
+    bid version. Blank text, a null date and an Unknown Tracked value are Unknown.
+
+    TODO(design): 4D.4 E names fields 4D.6 gives no column for; extensions here:
+    security_required ("Required if the solicitation requires security": whether it does),
+    reps_certs_current ("reps_certs_current (SAM.gov) ... boolean"; Yes/No/Unknown),
+    flowdowns_confirmed ("cmmc_required ..., flowdowns confirmed") and sprs_assessment_date
+    (9.4 "Release inputs (4D.4 E) include sprs_assessment_date"). 4D.4 E calls
+    bid_security_type and delivery_method "enum" but lists no values: text.
+    """
+
+    pk = models.CompositePrimaryKey("bid", "version")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="release_terms")
+    version = models.ForeignKey(BidVersion, on_delete=models.PROTECT, related_name="+")
+    security_required = models.TextField(default="Unknown")
+    bid_security_type = models.TextField(blank=True, default="")
+    penal_sum = TrackedField()
+    penal_pct = TrackedField()  # a fraction, as numeric(9,6) in 4D.6
+    surety = models.TextField(blank=True, default="")
+    bid_validity_days = TrackedField()
+    delivery_method = models.TextField(blank=True, default="")
+    delivery_address = models.TextField(blank=True, default="")
+    deadline = models.DateTimeField(null=True, blank=True)
+    deadline_tz = models.TextField(blank=True, default="")
+    reps_certs_current = models.TextField(default="Unknown")
+    reps_certs_checked_date = models.DateField(null=True, blank=True)
+    cmmc_required = models.TextField(blank=True, default="")
+    flowdowns_confirmed = models.TextField(blank=True, default="")
+    sprs_assessment_date = models.DateField(null=True, blank=True)
+
+    class Meta:
+        db_table = "release_terms"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(security_required__in=YES_NO_UNKNOWN),
+                name="release_terms_security_required",
+            ),
+            models.CheckConstraint(
+                condition=Q(reps_certs_current__in=YES_NO_UNKNOWN),
+                name="release_terms_reps_current",
+            ),
+            models.CheckConstraint(
+                condition=Q(deadline__isnull=True) | ~Q(deadline_tz=""),
+                name="release_terms_deadline_tz",  # 4D.4 E "Time zone mandatory"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} release terms (version {self.version_id})"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
