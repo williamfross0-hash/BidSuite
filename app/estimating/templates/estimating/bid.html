@@ -124,9 +124,9 @@
   </table>{% else %}<p><strong>materiality Unknown</strong> <small>no approved threshold tiers for this business unit at bid start (G-1)</small></p>{% endif %}
   <h2>Bid labor rates</h2>
   {% if rates %}<table>
-    <thead><tr><th>Labor classification</th><th>Unit</th><th>Base rate</th><th>Fringe</th><th>Burden</th><th>Source</th><th>As of</th></tr></thead>
+    <thead><tr><th>Labor classification</th><th>Unit</th><th>Base rate</th><th>Fringe</th><th>Burden</th><th>Source</th><th>As of</th><th>Company value</th></tr></thead>
     <tbody>{% for r in rates %}<tr><td>{{ r.key }}</td><td>{{ r.unit }}</td><td>{{ r.base_rate }}</td><td>{{ r.fringe }}</td>
-      <td>{{ r.burden_pct }}</td><td>{{ r.source }}</td><td>{{ r.as_of }}</td></tr>{% endfor %}</tbody>
+      <td>{{ r.burden_pct }}</td><td>{{ r.source }}</td><td>{{ r.as_of }}</td><td>{{ r.company|default:"Same" }}</td></tr>{% endfor %}</tbody>
   </table>{% else %}<p><strong>rates Unknown</strong> <small>no company labor rate card in effect at bid start</small></p>{% endif %}
   <h2>Size standard</h2>
   {% if size_standard %}<table>
