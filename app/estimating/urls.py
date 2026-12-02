@@ -4,7 +4,7 @@ Included from app/config/urls.py."""
 
 from django.urls import URLPattern, path
 
-from app.estimating import gridpages, pages, workbookpages
+from app.estimating import gridpages, pages, rompages, workbookpages
 
 urlpatterns: list[URLPattern] = [
     path("bids/new/", pages.bid_new, name="bid_new"),
@@ -24,6 +24,8 @@ urlpatterns: list[URLPattern] = [
         gridpages.grid_export,
         name="bid_grid_export",
     ),
+    path("bids/<uuid:bid_id>/quotes/rom/", rompages.rom_tab, name="bid_rom"),
+    path("bids/<uuid:bid_id>/quotes/rom/new/", rompages.rom_new, name="bid_rom_new"),
     path("bids/<uuid:bid_id>/workbook/", workbookpages.workbook_page, name="bid_workbook"),
     path(
         "bids/<uuid:bid_id>/workbook/download/",
