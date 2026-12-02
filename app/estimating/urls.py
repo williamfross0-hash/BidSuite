@@ -4,7 +4,15 @@ Included from app/config/urls.py."""
 
 from django.urls import URLPattern, path
 
-from app.estimating import gridpages, latepages, pages, plugpages, rompages, workbookpages
+from app.estimating import (
+    changepages,
+    gridpages,
+    latepages,
+    pages,
+    plugpages,
+    rompages,
+    workbookpages,
+)
 
 urlpatterns: list[URLPattern] = [
     path("bids/new/", pages.bid_new, name="bid_new"),
@@ -16,6 +24,18 @@ urlpatterns: list[URLPattern] = [
         "bids/<uuid:bid_id>/late-change/<uuid:change_id>/",
         latepages.late_change_page,
         name="bid_late_change",
+    ),
+    path("bids/<uuid:bid_id>/rates/<path:key>/", changepages.rate_page, name="bid_rate"),
+    path("bids/<uuid:bid_id>/refresh/", changepages.refresh_page, name="bid_refresh"),
+    path(
+        "bids/<uuid:bid_id>/threshold-override/",
+        changepages.override_page,
+        name="bid_threshold_override",
+    ),
+    path(
+        "bids/<uuid:bid_id>/changes/new/",
+        changepages.record_change_page,
+        name="bid_record_change",
     ),
     path("bids/<uuid:bid_id>/grids/<slug:key>/", gridpages.grid_page, name="bid_grid"),
     path("bids/<uuid:bid_id>/grids/<slug:key>/new/", gridpages.grid_row, name="bid_grid_new"),

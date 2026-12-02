@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Bid labor rate – {{ row.key }} – {{ bid.name }} – BidSuite</title></head>
+<body>
+<main>
+  <h1>Bid labor rate: {{ row.key }} <small>4D.3 Bid labor rates</small></h1>
+  <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small></p>
+  <p id="status">{% if changed %}<strong>Bid rate</strong> <small>changed on this bid; the company value is shown beside it</small>{% else %}<strong>Company value</strong> <small>{{ row.source }}</small>{% endif %}</p>
+  {% if errors %}<ul id="errors" role="alert">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+
+  <table id="rate">
+    <thead><tr><th>Part</th><th>Bid value</th><th>Company value</th></tr></thead>
+    <tbody>{% for label, mine, company in parts %}<tr><td>{{ label }}</td><td>{{ mine }}</td><td>{{ company }}</td></tr>{% endfor %}</tbody>
+  </table>
+  <p><small>Source {{ row.source }} – {{ row.card_name }}, as of {{ row.as_of|date:"Y-m-d" }}{% if row.updated_by %}; changed by {{ row.updated_by.username }}{% endif %}</small></p>
+
+  <section id="main-action" aria-label="Main action">
+    <form method="post">{% csrf_token %}
+      <fieldset>
+        <legend>Change the bid rate</legend>
+        <p><small>Leave a part blank to keep it. Type a number, or "Known zero: reason". This bid only; the company rate card is not changed.</small></p>
+        <label>Base rate <input name="base_rate" value="{{ entered.base_rate }}"></label>
+        <label>Fringe <input name="fringe" value="{{ entered.fringe }}"></label>
+        <label>Burden % <input name="burden_pct" value="{{ entered.burden_pct }}"> <small>for example 35</small></label>
+        <label>Reason or source <input name="reason" value="{{ entered.reason }}"> <small>for example the governing wage decision, a project labor agreement or a negotiated crew rate</small></label>
+        <button type="submit" name="action" value="change">Change the bid rate</button>
+      </fieldset>
+    </form>
+  </section>
+  {% if changed %}
+  <form method="post" id="reset">{% csrf_token %}
+    <button type="submit" name="action" value="reset">Reset to the company value</button>
+  </form>
+  {% endif %}
+</main>
+</body>
+</html>

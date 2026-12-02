@@ -39,6 +39,14 @@
       Step {{ s.number }} {{ s.name }}: <strong>{{ s.words }}</strong> <small>{{ s.state }}</small>
       <small>· {{ s.owner }}</small>{% if s.note %} <small>– {{ s.note }}</small>{% endif %}</li>{% endfor %}</ol>
   </section>
+  <section id="review-list" aria-label="For the second review and price approval">
+    <h2>For the second review and price approval <small>7.3b · 4D.3</small></h2>
+    <p>The next second review covers <strong>{{ review_scope.words }}</strong>.</p>
+    {% if changed_rates %}<p>Labor rates changed on this bid:</p>
+    <ul id="changed-rates">{% for r in rates %}{% if r.key in changed_rates %}<li>{{ r.key }}: {{ r.base_rate }} / {{ r.fringe }} / {{ r.burden_pct }} <small>{{ r.company }}</small></li>{% endif %}{% endfor %}</ul>
+    {% else %}<p>No labor rate changed on this bid.</p>{% endif %}
+    <p><a href="{% url 'bid_record_change' bid.bid_id %}">Record a change</a> · <a href="{% url 'bid_refresh' bid.bid_id %}">Refresh from company settings</a></p>
+  </section>
   <section id="gates" aria-label="Gates">
     <h2>Gates</h2>
     <table><thead><tr><th>Gate</th><th>Result</th></tr></thead>
@@ -141,11 +149,13 @@
     <tbody>{% for t in tiers %}<tr><td>{{ t.tier_no }}</td><td>{{ t.lower }}</td><td>{{ t.upper }}</td>
       <td>{{ t.approver }}</td><td>{{ t.source }}</td><td>{{ t.as_of }}</td></tr>{% endfor %}</tbody>
   </table>{% else %}<p><strong>materiality Unknown</strong> <small>no approved threshold tiers for this business unit at bid start (G-1)</small></p>{% endif %}
+  <p><a href="{% url 'bid_threshold_override' bid.bid_id %}">Override the threshold tiers for this bid</a> <small>Bid Manager</small></p>
   <h2>Bid labor rates</h2>
   {% if rates %}<table>
-    <thead><tr><th>Labor classification</th><th>Unit</th><th>Base rate</th><th>Fringe</th><th>Burden</th><th>Source</th><th>As of</th><th>Company value</th></tr></thead>
+    <thead><tr><th>Labor classification</th><th>Unit</th><th>Base rate</th><th>Fringe</th><th>Burden</th><th>Source</th><th>As of</th><th>Company value</th><th></th></tr></thead>
     <tbody>{% for r in rates %}<tr><td>{{ r.key }}</td><td>{{ r.unit }}</td><td>{{ r.base_rate }}</td><td>{{ r.fringe }}</td>
-      <td>{{ r.burden_pct }}</td><td>{{ r.source }}</td><td>{{ r.as_of }}</td><td>{{ r.company|default:"Same" }}</td></tr>{% endfor %}</tbody>
+      <td>{{ r.burden_pct }}</td><td>{{ r.source }}</td><td>{{ r.as_of }}</td><td>{{ r.company|default:"Same" }}</td>
+      <td><a href="{% url 'bid_rate' bid.bid_id r.key %}">Change</a></td></tr>{% endfor %}</tbody>
   </table>{% else %}<p><strong>rates Unknown</strong> <small>no company labor rate card in effect at bid start</small></p>{% endif %}
   <h2>Size standard</h2>
   {% if size_standard %}<table>
