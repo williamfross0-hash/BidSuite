@@ -40,6 +40,7 @@ from app.estimating.models import (
     Bid,
     RomEstimate,
     RomLine,
+    RomPlug,
     TradePackage,
 )
 from app.estimating.pages import _open_bid
@@ -89,7 +90,7 @@ def _line_view(row: RomLine) -> dict[str, Any]:
     }
 
 
-def _rom_view(rom: RomEstimate, rows: list[RomLine]) -> dict[str, Any]:
+def _rom_view(rom: RomEstimate, rows: list[RomLine], plugs: set[str]) -> dict[str, Any]:
     status = r.status(rom)
     totals = r.totals(rom)
     return {
@@ -102,6 +103,8 @@ def _rom_view(rom: RomEstimate, rows: list[RomLine]) -> dict[str, Any]:
         "lines": [_line_view(x) for x in rows],
         "may_accept": status == "Draft" and rom.purpose != "Plug",
         "may_recompute": rom.status != "Superseded",
+        "is_plug": rom.rom_id in plugs,  # B55c2: the plug dialog
+        "may_plug": rom.purpose == "Plug" and status == "Draft",
     }
 
 
@@ -115,7 +118,8 @@ def _packages(bid: Bid) -> list[dict[str, Any]]:
     lines: dict[str, list[RomLine]] = {}
     for row in RomLine.objects.filter(bid=bid, version=version).order_by("rom_id", "line_no"):
         lines.setdefault(row.rom_id, []).append(row)
-    views = [(x.package_id, _rom_view(x, lines.get(x.rom_id, []))) for x in roms]
+    plugs = set(RomPlug.objects.filter(bid=bid, version=version).values_list("rom_id", flat=True))
+    views = [(x.package_id, _rom_view(x, lines.get(x.rom_id, []), plugs)) for x in roms]
     return [
         {"package": p, "roms": [v for key, v in views if key == p.package_id]}
         for p in TradePackage.objects.filter(bid=bid, version=version).order_by("package_id")

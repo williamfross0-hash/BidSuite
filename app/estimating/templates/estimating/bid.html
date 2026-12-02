@@ -12,6 +12,7 @@
     {% if ev.hold_reasons %}<ul>{% for h in ev.hold_reasons %}<li>{{ h.text }}
       <small>owner: {{ h.owner }}</small> – <a href="{{ h.link }}">Go to it</a>{% if h.clears %} <small>{{ h.clears }}</small>{% endif %}</li>{% endfor %}</ul>
     {% else %}<p>Nothing is holding this bid.</p>{% endif %}
+    <p id="plug-summary">Plugs on this bid: <strong>{{ plugs }}</strong> <small>7.4g ROM carried as a package price</small> – <a href="{% url 'bid_rom' bid.bid_id %}">ROM estimates per package</a></p>
   </section>
   <section id="steps" aria-label="Steps">
     <h2>Steps</h2>
