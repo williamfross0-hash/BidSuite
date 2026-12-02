@@ -237,24 +237,25 @@ def verified_editions(bid: Bid, version: BidVersion, required: dict[str, str]) -
     """The package item IDs (of required: ID → required edition text) whose required
     edition a FormEdition regulatory_check of this version verifies (4D.4 D: official
     source, section and url "Required to clear Not verified"; applies Yes; checked by and
-    date; verified_value = the edition). TODO(design): 4D.4 D regulation baseline per
-    check is not stored on regulatory_check yet; not read."""
-    found = (
-        RegulatoryCheck.objects.filter(
-            bid=bid,
-            version=version,
-            subject_type="FormEdition",
-            applies="Yes",
-            package_item_id__in=list(required),
-            checked_date__isnull=False,
-        )
-        .exclude(official_source="")
-        .exclude(section="")
-        .exclude(url="")
-        .exclude(checked_by="")
-        .values_list("package_item_id", "verified_value")
-    )
-    return {pid for pid, value in found if value and value == required[pid]}
+    date; verified_value = the edition), checked against the version's current regulation
+    baseline (B58a, regulatory.state: "a check with no baseline stays Not verified")."""
+    from app.estimating import regulatory
+
+    current = regulatory.current_ids(bid)
+    found = RegulatoryCheck.objects.filter(
+        bid=bid,
+        version=version,
+        subject_type="FormEdition",
+        applies="Yes",
+        package_item_id__in=list(required),
+    ).select_related("baseline")
+    return {
+        c.package_item_id
+        for c in found
+        if c.verified_value
+        and c.verified_value == required[c.package_item_id]
+        and regulatory.state(c, current) == regulatory.VERIFIED
+    }
 
 
 def edition_problems(bid: Bid) -> list[str]:

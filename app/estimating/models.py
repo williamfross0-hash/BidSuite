@@ -645,6 +645,53 @@ class BidTierOverride(Stamped):
         return str(self.bid_id)
 
 
+BASELINE_BASES = ("Codified FAR and DFARS", "Agency class deviation")  # 4D.4 D wording
+
+
+class RegulationBaseline(Stamped):
+    """4D.4 D regulation_baseline (block B58a): "Each bid version records
+    regulation_baseline: the text the solicitation incorporates, either the codified FAR
+    and DFARS or a named agency class deviation ... with its date, plus the clause dates the
+    solicitation lists."
+
+    TODO(design): 4D.6 defines no regulation_baseline table: its own table, one row per
+    recording, never edited; the newest row of a version is its current baseline and a
+    check made against an older one stays Not verified (app.estimating.regulatory).
+    """
+
+    baseline_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="regulation_baselines")
+    version = models.ForeignKey(
+        BidVersion, on_delete=models.PROTECT, related_name="regulation_baselines"
+    )
+    basis = models.TextField()
+    deviation = models.TextField(blank=True, default="")
+    deviation_date = models.DateField(null=True, blank=True)
+    clause_dates = models.TextField(blank=True, default="")
+    source_ref = models.TextField()  # where the solicitation states it
+
+    class Meta:
+        db_table = "regulation_baseline"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(basis__in=BASELINE_BASES), name="regulation_baseline_basis"
+            ),
+            models.CheckConstraint(
+                condition=Q(basis="Codified FAR and DFARS")
+                | (~Q(deviation="") & Q(deviation_date__isnull=False)),
+                name="regulation_baseline_deviation",
+            ),
+            models.CheckConstraint(condition=~Q(source_ref=""), name="regulation_baseline_source"),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} regulation baseline: {self.basis} {self.deviation}".strip()
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
 class RegulatoryCheck(Stamped):
     """4D.6 regulatory_check. B17c2b writes the size standard row (4D.4 A: "size_standard
     (copied from the company row for that NAICS, with its regulatory_check)"), one per
@@ -652,6 +699,10 @@ class RegulatoryCheck(Stamped):
 
     TODO(design): 4D.6 req_id, package_item_id and material are bid-level and not stated
     for the size standard; left blank ("" = not set).
+
+    B58a: baseline (4D.4 D "Every regulatory_check records the baseline it was checked
+    against") and alternate_reason (4D.4 D "the user records an alternate with a reason"
+    for a url host not on the list) are extensions of the 4D.6 table.
     """
 
     check_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -676,6 +727,14 @@ class RegulatoryCheck(Stamped):
     req_id = models.TextField(blank=True, default="")
     package_item_id = models.TextField(blank=True, default="")
     material = models.TextField(blank=True, default="")
+    baseline = models.ForeignKey(
+        RegulationBaseline,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="checks",
+    )
+    alternate_reason = models.TextField(blank=True, default="")
 
     class Meta:
         db_table = "regulatory_check"
