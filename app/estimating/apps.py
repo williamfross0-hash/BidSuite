@@ -29,6 +29,7 @@ class EstimatingConfig(AppConfig):
             regulatory,
             release,
             releasegrid,
+            releaseterms,
             revision,
             riskgrid,
             romestimate,
@@ -64,3 +65,5 @@ class EstimatingConfig(AppConfig):
         refresh.load()  # gate G-10 company default changed mid-bid (B57b)
         latechange.load()  # 7.3 late-addendum escalation after record_change (B57c)
         regulatory.load()  # gate G-6 and release check 3's automatic part (B58a)
+        releaseterms.load()  # gate G-7, release checks 6, 8, 9 and 12 automatic parts (B58b)
+        releaseterms.load()  # gate G-7 and release checks 6, 8, 9, 12 automatic parts (B58b)
