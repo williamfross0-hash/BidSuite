@@ -10,6 +10,7 @@ from app.estimating import (
     latepages,
     pages,
     plugpages,
+    pricingpages,
     regpages,
     rompages,
     workbookpages,
@@ -58,6 +59,12 @@ urlpatterns: list[URLPattern] = [
         regpages.release_inputs_page,
         name="bid_release_inputs",
     ),
+    path(
+        "bids/<uuid:bid_id>/pricing-inputs/",
+        pricingpages.pricing_inputs_page,
+        name="bid_pricing_inputs",
+    ),
+    path("bids/<uuid:bid_id>/new-version/", pricingpages.new_version_page, name="bid_new_version"),
     path("bids/<uuid:bid_id>/grids/<slug:key>/", gridpages.grid_page, name="bid_grid"),
     path("bids/<uuid:bid_id>/grids/<slug:key>/new/", gridpages.grid_row, name="bid_grid_new"),
     path(

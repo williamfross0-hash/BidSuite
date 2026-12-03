@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>New bid version – {{ bid.name }} – BidSuite</title></head>
+<body>
+<main>
+  <h1>Create a new bid version <small>7.4 bid_version · gate G-11</small></h1>
+  <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small> · <a href="{% url 'bid_pricing_inputs' bid.bid_id %}">Pricing inputs</a></p>
+  <p id="current">Current version: <strong>{{ version.seq }}</strong> <small>{{ version.reason }}</small></p>
+  {% if errors %}<ul id="errors" role="alert">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+
+  {% if made %}
+  <section id="result" aria-label="New version created">
+    <h2>Version {{ made.version.seq }} created <small>{{ made.version.reason }}</small></h2>
+    <p>The values of version {{ made.version.parent_version.seq }} were copied forward with their sources. Approvals were not copied.</p>
+    <table id="copied"><thead><tr><th>Table</th><th>Rows copied</th></tr></thead>
+      <tbody>{% for name, rows in copied %}<tr><td><code>{{ name }}</code></td><td>{{ rows }}</td></tr>{% endfor %}</tbody></table>
+    <p id="reopened">Steps reopened: {% for s in reopened %}{{ s }}{% if not forloop.last %}, {% endif %}{% empty %}none{% endfor %} <small>the price must be approved again</small></p>
+  </section>
+  {% else %}
+  <section id="main-action" aria-label="Main action">
+    <form method="post">{% csrf_token %}
+      <fieldset{% if blocked %} disabled{% endif %}>
+        <legend>Create a new bid version</legend>
+        {% if blocked %}<p id="blocked"><strong>Not available:</strong> {{ blocked }}</p>{% endif %}
+        <p><small>Pricing inputs, wage decisions, rates and other version values are copied forward. Approvals are not: steps 6 and 7 reopen and the price needs a new approval.</small></p>
+        <label>Why a new version <select name="reason"><option value=""></option>{% for value, words in reasons %}<option value="{{ value }}"{% if entered.reason == value %} selected{% endif %}>{{ words }}</option>{% endfor %}</select> <small>bid_version.reason</small></label>
+        <label>What changed <textarea name="detail">{{ entered.detail }}</textarea></label>
+        <button type="submit">Create a new bid version</button>
+      </fieldset>
+    </form>
+  </section>
+  {% endif %}
+</main>
+</body>
+</html>

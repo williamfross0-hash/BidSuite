@@ -56,6 +56,9 @@
       <a href="{% url 'bid_regulation_baseline' bid.bid_id %}">Regulation baseline</a> ·
       <a href="{% url 'bid_regulatory_checks' bid.bid_id %}">Regulatory checks</a> <small>G-6</small> ·
       <a href="{% url 'bid_release_inputs' bid.bid_id %}">Release inputs</a> <small>G-7</small></p>
+    <p id="pricing-links">Pricing and versions:
+      <a href="{% url 'bid_pricing_inputs' bid.bid_id %}">Pricing inputs</a> <small>G-4</small> ·
+      <a href="{% url 'bid_new_version' bid.bid_id %}">Create a new bid version</a> <small>G-11</small></p>
   </section>
   <section id="release-checks" aria-label="Release checks">
     <h2>Release checks</h2>
