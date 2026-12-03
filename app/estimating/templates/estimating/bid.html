@@ -59,6 +59,8 @@
     <p id="pricing-links">Pricing and versions:
       <a href="{% url 'bid_pricing_inputs' bid.bid_id %}">Pricing inputs</a> <small>G-4</small> ·
       <a href="{% url 'bid_new_version' bid.bid_id %}">Create a new bid version</a> <small>G-11</small></p>
+    <p id="wage-links">Wage decisions:
+      <a href="{% url 'bid_wage_decisions' bid.bid_id %}">Wage decisions and rates</a> <small>G-5</small></p>
   </section>
   <section id="release-checks" aria-label="Release checks">
     <h2>Release checks</h2>

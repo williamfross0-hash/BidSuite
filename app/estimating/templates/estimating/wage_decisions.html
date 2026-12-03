@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Wage decisions – {{ bid.name }} – BidSuite</title></head>
+<body>
+<main>
+  <h1>Wage decisions <small>4D.4 C · 7.4d · gate G-5</small></h1>
+  <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small> · Version {{ version.seq }}</p>
+  {% if reasons %}<section id="hold-reasons" aria-label="Hold reasons"><h2>On hold · {{ reasons|length }} <small>HOLD · G-5</small></h2>
+    <ul>{% for r in reasons %}<li>{{ r }}</li>{% endfor %}</ul></section>{% endif %}
+  {% if errors %}<ul id="errors" role="alert">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+
+  <section id="main-action" aria-label="Main action">
+    <form method="post">{% csrf_token %}
+      <fieldset{% if blocked %} disabled{% endif %}>
+        <legend>Add a wage decision</legend>
+        {% if blocked %}<p id="blocked"><strong>Not available:</strong> {{ blocked }}</p>{% endif %}
+        <label>Wage decision number <input name="identifier" value="{{ entered.identifier }}"> <small>wd_identifier, as published on SAM.gov</small></label>
+        <label>Modification number <input name="modification_no" value="{{ entered.modification_no }}"> <small>modification_no</small></label>
+        <label>Locality <input name="locality" value="{{ entered.locality }}"> <small>locality</small></label>
+        <label>Construction type <input name="construction_type" list="construction-types" value="{{ entered.construction_type }}"> <small>construction_type</small></label>
+        <datalist id="construction-types">{% for t in types %}<option value="{{ t }}">{% endfor %}</datalist>
+        <label>Which part of the work it covers <input name="applies_to" value="{{ entered.applies_to }}"> <small>applies_to, e.g. building or heavy portion</small></label>
+        <label>Published on <input name="published_date" type="date" value="{{ entered.published_date }}"> <small>published_date</small></label>
+        <label>Where it is published <input name="source_url" value="{{ entered.source_url }}"> <small>source_url</small></label>
+        <label>Source document <input name="source_doc_id" value="{{ entered.source_doc_id }}"> <small>source_doc_id (T2)</small></label>
+        <button type="submit">Add a wage decision</button>
+      </fieldset>
+    </form>
+  </section>
+
+  <section id="decisions" aria-label="Wage decisions">
+    <h2>Decisions on this version</h2>
+    {% if rows %}<table><thead><tr><th>Decision</th><th>Status</th><th>Checked</th><th>Covers</th><th>Replaces</th></tr></thead>
+      <tbody>{% for r in rows %}<tr>
+        <td><a href="{% url 'bid_wage_decision' bid.bid_id r.decision.wd_id %}">{{ r.label }}</a><br><small>{{ r.decision.locality }} · {{ r.decision.construction_type }}</small></td>
+        <td>{{ r.words }} <small>{{ r.decision.status }}</small></td>
+        <td>{{ r.checked }}</td>
+        <td>{{ r.decision.applies_to|default:"Whole bid" }}</td>
+        <td>{{ r.supersedes|default:"—" }}</td>
+      </tr>{% endfor %}</tbody></table>
+    {% else %}<p>No wage decision is recorded on this version.</p>{% endif %}
+  </section>
+</main>
+</body>
+</html>

@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>{{ row.label }} – {{ bid.name }} – BidSuite</title></head>
+<body>
+<main>
+  <h1>Wage decision {{ row.label }} <small>4D.4 C · 7.4d</small></h1>
+  <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small> · <a href="{% url 'bid_wage_decisions' bid.bid_id %}">All wage decisions</a></p>
+  <p id="status">{{ row.words }} <small>{{ d.status }}</small> · {{ row.checked }} · Covers {{ d.applies_to|default:"the whole bid" }}{% if row.supersedes %} · Replaces {{ row.supersedes }}{% endif %}{% for s in successors %} · Replaced by {{ s }}{% endfor %}</p>
+  {% if reasons %}<section id="hold-reasons" aria-label="Hold reasons"><h2>On hold · {{ reasons|length }} <small>HOLD · G-5</small></h2>
+    <ul>{% for r in reasons %}<li>{{ r }}</li>{% endfor %}</ul></section>{% endif %}
+  {% if errors %}<ul id="errors" role="alert">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+
+  {% if received %}
+  <section id="result" aria-label="Modification received">
+    <h2>Modification {{ received.label }} received <small>Proposed</small></h2>
+    <p><a href="{% url 'bid_wage_decision' bid.bid_id received.decision.wd_id %}">Open {{ received.label }}</a>: enter its rates, record the check, then the Contracts Lead's determination.</p>
+    <p id="reopened">Steps reopened: {% for s in received.reopened %}{{ s }}{% if not forloop.last %}, {% endif %}{% empty %}none{% endfor %} <small>the Pricing Approver's approval was cleared</small></p>
+    <p id="flagged">Lines to re-price: {% for i in received.flagged %}{{ i }}{% if not forloop.last %}, {% endif %}{% empty %}none{% endfor %} <small>re-price: wage modification</small></p>
+  </section>
+  {% endif %}
+
+  <section id="main-action" aria-label="Main action">
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="rate">
+      <fieldset{% if blocked %} disabled{% endif %}>
+        <legend>Add a classification rate</legend>
+        {% if blocked %}<p class="blocked"><strong>Not available:</strong> {{ blocked }}</p>{% endif %}
+        <p><small>Type a number, "Unknown" or "Known zero: &lt;reason&gt;". A blank part keeps the stored value of a classification already listed.</small></p>
+        <label>Classification <input name="classification" value="{{ entered.classification }}"> <small>wage_rate.classification</small></label>
+        <label>Base rate per hour <input name="base_rate" value="{{ entered.base_rate }}"></label>
+        <label>Where the base rate comes from <input name="base_rate_source" value="{{ entered.base_rate_source }}"></label>
+        <label>Fringe per hour <input name="fringe" value="{{ entered.fringe }}"></label>
+        <label>Where the fringe comes from <input name="fringe_source" value="{{ entered.fringe_source }}"></label>
+        <button type="submit">Add a classification rate</button>
+      </fieldset>
+    </form>
+  </section>
+
+  <section id="rates" aria-label="Classification rates">
+    <h2>Classification rates</h2>
+    {% if rates %}<table><thead><tr><th>Classification</th><th>Base rate</th><th>Fringe</th></tr></thead>
+      <tbody>{% for name, base, fringe in rates %}<tr><td>{{ name }}</td><td>{{ base }}</td><td>{{ fringe }}</td></tr>{% endfor %}</tbody></table>
+    {% else %}<p>No classification recorded: a T5 line on this decision shows labor cost Unknown.</p>{% endif %}
+  </section>
+
+  <section id="check" aria-label="Record the check">
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="check">
+      <fieldset{% if blocked %} disabled{% endif %}>
+        <legend>Record the check <small>checked_by, checked_date</small></legend>
+        <p><small>You checked this decision against its published text.</small></p>
+        <label>Checked on <input name="checked_date" type="date" value="{{ entered.checked_date }}"> <small>blank = today</small></label>
+        <button type="submit">Record the check</button>
+      </fieldset>
+    </form>
+  </section>
+
+  <section id="modification" aria-label="Receive a modification">
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="modification">
+      <fieldset{% if blocked %} disabled{% endif %}>
+        <legend>Receive a modification <small>7.4d rule 3</small></legend>
+        <p><small>Lines on {{ row.label }} are flagged to re-price, steps reopen and the price approval is cleared.</small></p>
+        <label>Modification number <input name="modification_no" value="{{ entered.modification_no }}"></label>
+        <label>Published on <input name="published_date" type="date" value="{{ entered.published_date }}"></label>
+        <label>Source document <input name="source_doc_id" value="{{ entered.source_doc_id }}"> <small>the SF 30 or attachment (T2)</small></label>
+        <button type="submit">Receive a modification</button>
+      </fieldset>
+    </form>
+  </section>
+
+  <section id="determination" aria-label="Contracts Lead determination">
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="determine">
+      <fieldset{% if lead_blocked %} disabled{% endif %}>
+        <legend>Record the determination that this decision governs <small>governs_bid · Contracts Lead</small></legend>
+        {% if lead_blocked %}<p id="lead-blocked"><strong>Not available:</strong> {{ lead_blocked }}</p>{% endif %}
+        <label>Authority <input name="authority" value="{{ entered.authority }}"></label>
+        <label>Evidence file <select name="file_id"><option value=""></option>{% for f in files %}<option value="{{ f.file_id }}"{% if entered.file_id == f.file_id|stringformat:"s" %} selected{% endif %}>{{ f.name }}</option>{% endfor %}</select></label>
+        <label>Publication timing check{% if is_modification %} (needed for a modification){% endif %} <select name="timing_check"><option value=""></option>{% for c in timing_checks %}<option value="{{ c.check_id }}">{{ c.citation }}</option>{% endfor %}</select> <small>regulatory_check, WageDecision</small></label>
+        <button type="submit">Record the determination</button>
+      </fieldset>
+    </form>
+  </section>
+</main>
+</body>
+</html>
