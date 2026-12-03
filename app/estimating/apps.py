@@ -39,6 +39,7 @@ class EstimatingConfig(AppConfig):
             scopegrids,
             scopeterms,
             strategies,
+            wagedecisions,
         )
 
         revision.connect()
@@ -68,3 +69,4 @@ class EstimatingConfig(AppConfig):
         regulatory.load()  # gate G-6 and release check 3's automatic part (B58a)
         releaseterms.load()  # gate G-7, release checks 6, 8, 9 and 12 automatic parts (B58b)
         pricingterms.load()  # gate G-4, its step 6/7 guards and Missing Inputs (B59a)
+        wagedecisions.load()  # gate G-5, its step 3/6/7 guards and T5 wage rates (B59b)
