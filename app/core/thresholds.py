@@ -35,7 +35,7 @@ from decimal import Decimal
 from typing import cast
 
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Q, QuerySet
 from django.utils import timezone
 
 from app.core import roledefaults
@@ -98,16 +98,17 @@ def can_view(user: AnyUser) -> bool:
 # --- reading ---
 
 
-def current_set(code: str, at: datetime | None = None) -> ThresholdTierSet | None:
+def _effective_sets(at: datetime | None) -> QuerySet[ThresholdTierSet]:
     when = _now(at)
-    return (
-        ThresholdTierSet.objects.filter(
-            unit_id=code, status=RequestStatus.APPROVED, effective_from__lte=when
-        )
-        .filter(Q(superseded_at__isnull=True) | Q(superseded_at__gt=when))
-        .order_by("-effective_from")
-        .first()
+    return ThresholdTierSet.objects.filter(
+        Q(superseded_at__isnull=True) | Q(superseded_at__gt=when),
+        status=RequestStatus.APPROVED,
+        effective_from__lte=when,
     )
+
+
+def current_set(code: str, at: datetime | None = None) -> ThresholdTierSet | None:
+    return _effective_sets(at).filter(unit_id=code).order_by("-effective_from").first()
 
 
 def tiers_in_effect(code: str, at: datetime | None = None) -> list[ThresholdTier]:
@@ -138,7 +139,8 @@ def pending_sets() -> list[ThresholdTierSet]:
 
 
 def units_without_tiers(at: datetime | None = None) -> list[str]:
-    return [u.unit_id for u in business_units(at) if current_set(u.unit_id, at) is None]
+    covered = set(_effective_sets(at).values_list("unit_id", flat=True))
+    return [u.unit_id for u in business_units(at) if u.unit_id not in covered]
 
 
 # --- asking for, approving, declining, withdrawing ---

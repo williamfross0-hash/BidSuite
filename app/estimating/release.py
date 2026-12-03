@@ -42,6 +42,7 @@ B25b (plan, standing approval 2026-11-30):
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import dataclass
 
 from django.db import transaction
 from django.utils import timezone
@@ -331,9 +332,24 @@ def record_independent_price(
     return record
 
 
-def _check(check_id: str) -> evaluation.Check:
-    def run(bid: Bid) -> TestResult:
-        result = _row_result(bid, check_id)
+@dataclass(frozen=True)
+class ChecklistCheck:
+    check_id: str
+
+    def __call__(self, bid: Bid) -> TestResult:
+        version = latest_version(bid)
+        row = (
+            None
+            if version is None
+            else ReleaseCheck.objects.filter(
+                bid=bid, version=version, check_id=self.check_id
+            ).first()
+        )
+        return self.with_row(bid, row)
+
+    def with_row(self, bid: Bid, row: ReleaseCheck | None) -> TestResult:
+        check_id = self.check_id
+        result = _row_result(bid, check_id, row)
         if result.outcome is not Outcome.PASSED:
             return result
         if check_id == FORM_EDITIONS:
@@ -348,21 +364,11 @@ def _check(check_id: str) -> evaluation.Check:
             return TestResult(Outcome.FAILED, ("no Authorized Official record (5.6)",))
         return result
 
-    return run
 
-
-def _row_result(bid: Bid, check_id: str) -> TestResult:
-    version = latest_version(bid)
-    row = (
-        None
-        if version is None
-        else ReleaseCheck.objects.filter(bid=bid, version=version, check_id=check_id)
-        .values("result", "checked_by_id")
-        .first()
-    )
+def _row_result(bid: Bid, check_id: str, row: ReleaseCheck | None) -> TestResult:
     if row is None:
         return TestResult(Outcome.FAILED, ("no T12 row on the latest bid version",))
-    result, checked_by = row["result"], row["checked_by_id"]
+    result, checked_by = row.result, row.checked_by_id
     if result == "Pass":
         return TestResult.passed()
     if result == "Fail":
@@ -386,5 +392,5 @@ def load() -> None:
     HOLD reason, 5.3). TODO(design): 7.4c names no owner per check: "Unknown"."""
     for check_id, text in zip(CHECK_IDS, CHECKS, strict=True):
         evaluation.register(
-            evaluation.Kind.RELEASE, check_id, _check(check_id), name=text, holds=True
+            evaluation.Kind.RELEASE, check_id, ChecklistCheck(check_id), name=text, holds=True
         )

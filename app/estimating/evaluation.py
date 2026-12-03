@@ -174,9 +174,18 @@ class BidEvaluation:
 
 
 def _run(kind: Kind, bid: Bid) -> list[tuple[CheckLine, Registered]]:
+    from app.estimating import release
+
     rows = []
+    checklist = None
     for check_id, reg in sorted(_CHECKS[kind].items()):
-        result = reg.check(bid)
+        check = reg.check
+        if isinstance(check, release.ChecklistCheck):
+            if checklist is None:
+                checklist = {row.check_id: row for row in release.rows(bid)}
+            result = check.with_row(bid, checklist.get(check.check_id))
+        else:
+            result = check(bid)
         rows.append((CheckLine(check_id, reg.name, result.outcome.value, result.reasons), reg))
     return rows
 

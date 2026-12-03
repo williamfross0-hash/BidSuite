@@ -29,7 +29,8 @@ from dataclasses import dataclass
 from datetime import date, datetime
 
 from django.db import transaction
-from django.db.models import QuerySet
+from django.db.models import F, QuerySet, Window
+from django.db.models.functions import RowNumber
 from django.utils import timezone
 
 from app.core.access import DbRoleTable, is_administrator
@@ -199,7 +200,29 @@ def setup_tasks(at: datetime | None = None) -> list[str]:
         if role_default(role, None, day).known:
             return []
         return ["Name an Authorized Official (Company settings: Role defaults)."]
-    missing = [u for u in units if not role_default(role, u, day).known]
+    # Pick the version first. An explicitly unassigned unit overrides the all-units default.
+    versions = dict(
+        RoleDefault.objects.filter(role=role, effective_from__lte=_today(day))
+        .annotate(
+            position=Window(
+                RowNumber(),
+                partition_by="unit_id",
+                order_by=[F("effective_from").desc(), F("role_default_id").desc()],
+            )
+        )
+        .filter(position=1)
+        .values_list("unit_id", "role_default_id")
+    )
+    qualified = set(
+        RoleDefaultMember.objects.filter(
+            role_default_id__in=versions.values(),
+            user__is_active=True,
+            user__role=Role.USER,
+            user__designation_grants__designation=Designation.AUTHORIZED_OFFICIAL,
+            user__designation_grants__revoked_at__isnull=True,
+        ).values_list("role_default_id", flat=True)
+    )
+    missing = [u for u in units if versions.get(u, versions.get(None)) not in qualified]
     if not missing:
         return []
     return [

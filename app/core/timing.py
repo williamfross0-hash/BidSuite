@@ -172,13 +172,14 @@ def rates_state(day: date | None = None) -> str:
     """The Defaults page B.3 row "Labor and service process rates" in words (plan Q7)."""
     today = day or timezone.localdate()
     units = [v.unit_id for v in business_units()]
+    scopes = ratecards.active_scopes(today)
     parts = []
     for kind, label in ((RateCardKind.LABOR, "Labor"), (RateCardKind.SERVICE_PROCESS, "Service")):
         if not units:
-            known = ratecards.card_in_effect(kind, None, today) is not None
+            known = (kind, None) in scopes
             parts.append(f"{label}: " + ("in effect for all units" if known else "Unknown"))
             continue
-        missing = [u for u in units if ratecards.card_in_effect(kind, u, today) is None]
+        missing = [u for u in units if (kind, u) not in scopes and (kind, None) not in scopes]
         state = "Unknown for: " + ", ".join(missing) if missing else "in effect for every unit"
         parts.append(f"{label}: {state}")
     return "; ".join(parts)

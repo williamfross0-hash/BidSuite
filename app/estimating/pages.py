@@ -178,6 +178,7 @@ def _open_bid(request: HttpRequest, bid_id: uuid.UUID) -> tuple[User, Bid] | Htt
 
 
 def _bid_context(bid: Bid) -> dict[str, Any]:
+    snapshots = snapshot_rows(bid)
     return {
         "bid": bid,
         "bid_type": BidType(bid.bid_type).label(),
@@ -186,12 +187,12 @@ def _bid_context(bid: Bid) -> dict[str, Any]:
         "categories": [c.category for c in bid.categories.order_by("category")],
         "primes": bid.primes.order_by("prime_name"),
         "jv": getattr(bid, "jv_detail", None),
-        "snapshots": snapshot_rows(bid),
+        "snapshots": snapshots,
         "tiers": tier_lines(bid),
         "rates": rate_lines(bid),
         "size_standard": bid_size_standard(bid),
         "size_as_of": next(
-            (s.as_of for s in snapshot_rows(bid) if s.field_id == "company_size_status"), None
+            (s.as_of for s in snapshots if s.field_id == "company_size_status"), None
         ),
         "evaluation": evaluation_for(bid),  # B18b: 11.6 cached under (bid, revision)
         "plugs": plug_line(bid),
@@ -247,7 +248,10 @@ def bid_type_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
             error, status = str(exc), 403 if not allowed else 400
         else:
             return redirect("bid_page", bid_id=bid_id)
-    context = _bid_context(bid) | {
+    context = {
+        "bid": bid,
+        "bid_type": BidType(bid.bid_type).label(),
+        "derived": BidType(bid.derived_bid_type).label(),
         "allowed": allowed,
         "types": [(t.value, t.label()) for t in BidType],
         "error": error,
@@ -289,5 +293,5 @@ def bid_status_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
         else:
             return redirect("bid_page", bid_id=bid_id)
     files = BidFile.objects.filter(bid_ref=str(bid.bid_id), superseded=False).order_by("name")
-    context = _bid_context(bid) | {"files": files, "errors": errors}
+    context = {"bid": bid, "evaluation": evaluation_for(bid), "files": files, "errors": errors}
     return render(request, "estimating/bid_status.html", context, status=status)

@@ -14,10 +14,9 @@ TODO(design): 4D.2 3 "Overriding a dollar threshold or an approver also needs an
 record from the Bid Manager" and "refresh from company settings" (G-10): block B57b.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import date
-from typing import Any
 
 from django.db import transaction
 
@@ -68,25 +67,21 @@ def _flag(value: bool) -> str:
     return "true" if value else "false"
 
 
-def _routing_column(name: str) -> Callable[[Bid], Any]:
-    return lambda bid: getattr(_routing(bid), name, "")
-
-
 # Typed columns written by the bid-start wizard (B17a/B17b), read in place.
-TYPED: dict[str, Callable[[Bid], Any]] = {
+BID_COLUMNS: dict[str, Callable[[Bid], str]] = {
     "bid.procurement_phase": lambda bid: bid.procurement_phase,
     "bid.price_required_this_phase": lambda bid: _flag(bid.price_required_this_phase),
     "bid.bid_type": lambda bid: bid.bid_type,
-    **{
-        f"bid_routing.{name}": _routing_column(name)
-        for name in (
-            "funding_source",
-            "evaluated_price_rule",
-            "naics_code",
-            "set_aside_type",
-            "subcontracting_plan_required",
-        )
-    },
+}
+ROUTING_COLUMNS = {
+    f"bid_routing.{name}": name
+    for name in (
+        "funding_source",
+        "evaluated_price_rule",
+        "naics_code",
+        "set_aside_type",
+        "subcontracting_plan_required",
+    )
 }
 
 
@@ -101,8 +96,8 @@ def _unknown(key: str) -> Resolved:
     return Resolved(key, None, Marker.UNKNOWN, "", "", None, "Unknown")
 
 
-def _typed(spec: CaptureField, bid: Bid) -> Resolved:
-    raw = str(TYPED[spec.storage](bid) or "").strip()
+def _typed(spec: CaptureField, value: object) -> Resolved:
+    raw = str(value or "").strip()
     if raw in ("", Marker.UNKNOWN.value):
         return _unknown(spec.field_key)
     if raw == Marker.NOT_VERIFIED.value:
@@ -130,27 +125,49 @@ def latest_version(bid: Bid) -> BidVersion | None:
 
 
 def resolve(bid: Bid, field_key: str, version: BidVersion | None = None) -> Resolved:
-    """4D.2 2: bid-version value → bid value (an earlier version's) → company default
-    snapshot → Unknown. One query for a bid_capture_value field."""
+    """Read a single capture value with the same precedence as the Missing Inputs panel."""
     spec = field(field_key)
-    if spec.storage in TYPED:
-        return _typed(spec, bid)
-    if spec.storage != CAPTURE_STORAGE:
+    found = resolve_fields(bid, [spec], version)
+    if field_key not in found:
         raise CaptureRefused(f"{field_key} lives in {spec.storage}; read it with its service")
+    return found[field_key]
+
+
+def resolve_fields(
+    bid: Bid, specs: Sequence[CaptureField], version: BidVersion | None = None
+) -> dict[str, Resolved]:
+    """Read supported fields together. Other tables have their own gates and services."""
+    routing = _routing(bid) if any(s.storage in ROUTING_COLUMNS for s in specs) else None
+    found: dict[str, Resolved] = {}
+    stored = []
+    for spec in specs:
+        if spec.storage in BID_COLUMNS:
+            found[spec.field_key] = _typed(spec, BID_COLUMNS[spec.storage](bid))
+        elif spec.storage in ROUTING_COLUMNS:
+            raw = getattr(routing, ROUTING_COLUMNS[spec.storage], "")
+            found[spec.field_key] = _typed(spec, raw)
+        elif spec.storage == CAPTURE_STORAGE:
+            stored.append(spec.field_key)
+            found[spec.field_key] = _unknown(spec.field_key)
+    if not stored:
+        return found
     version = version or latest_version(bid)
     if version is None:
-        return _unknown(field_key)
-    rows = list(
-        BidCaptureValue.objects.filter(bid=bid, field_id=field_key, version__seq__lte=version.seq)
-        .select_related("version")
-        .order_by("-version__seq")
-    )
-    entered = [r for r in rows if r.provenance != COMPANY_DEFAULT]
-    for row in entered:
-        return _from_row(row, "Bid version" if row.version_id == version.pk else "Bid")
+        return found
+    rows = BidCaptureValue.objects.filter(
+        bid=bid, field_id__in=stored, version__seq__lte=version.seq
+    ).order_by("-version__seq")
+    # Newest entered value wins, even over a more recent company default.
     for row in rows:
-        return _from_row(row, "Company default")
-    return _unknown(field_key)
+        previous = found[row.field_id]
+        if previous.level == "Unknown" or (
+            previous.provenance == COMPANY_DEFAULT and row.provenance != COMPANY_DEFAULT
+        ):
+            level = "Bid version" if row.version_id == version.pk else "Bid"
+            if row.provenance == COMPANY_DEFAULT:
+                level = "Company default"
+            found[row.field_id] = _from_row(row, level)
+    return found
 
 
 def _on_team(bid: Bid, person: str) -> bool:

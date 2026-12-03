@@ -2,6 +2,14 @@
 
 One entry per finished block, 15 lines or fewer.
 
+## Bid and administration page performance
+
+Bid type and status pages load the data each form displays. The summary reads snapshots once.
+Each evaluation reads its version's T12 checklist together. Its automatic checks still run individually.
+Missing Inputs resolves required fields together with the existing value and provenance precedence.
+Company setup panels read effective thresholds, rate coverage and Authorized Official assignments across units.
+Tests cover form queries, T12 reads and company panel scaling in tests/test_navigation_queries.py.
+
 ## B01a
 Built: uv project (Python 3.14, hashed uv.lock: Django 6.1.3, Gunicorn 27.0.1; dev: mypy 2.4.1 + django-stubs 6.1.2, Ruff 0.17.6, pytest 9.2.0, pytest-django 4.14.0, detect-secrets 1.5.0, pre-commit 4.7.0).
 Settings: app.config.settings.{base,dev,test,prod}. read_secret(NAME) reads NAME_FILE, then NAME. Prod refuses to start without DJANGO_SECRET_KEY, DJANGO_ALLOWED_HOSTS or POSTGRES_PASSWORD; sets secure cookies and the proxy TLS header.

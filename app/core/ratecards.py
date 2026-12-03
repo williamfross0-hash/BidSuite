@@ -145,6 +145,11 @@ def _covers(day: date) -> Q:
     return Q(effective_from__lte=day) & (Q(effective_to__isnull=True) | Q(effective_to__gte=day))
 
 
+def active_scopes(day: date) -> set[tuple[str, str | None]]:
+    """Rate-card kinds and scopes that cover the day. None covers all units."""
+    return set(RateCard.objects.filter(_covers(day)).values_list("kind", "unit_id").distinct())
+
+
 def card_in_effect(kind: str, unit: str | None, day: date) -> RateCard | None:
     """The card of a kind in effect for a unit on a day: the unit's own card, else the
     all-units card (B15c); None = no rates (Unknown, B.3)."""

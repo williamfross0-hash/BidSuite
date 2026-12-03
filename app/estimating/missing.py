@@ -116,13 +116,13 @@ def _entry(
 def _bid_entries(bid: Bid) -> Iterable[MissingEntry]:
     now = current_step(bid)
     names = dict(StepDefinition.objects.values_list("number", "name"))
-    required = CaptureField.objects.filter(required_rule__startswith="Required").order_by(
-        "field_key"
+    required = list(
+        CaptureField.objects.filter(required_rule__startswith="Required").order_by("field_key")
     )
+    values = capture.resolve_fields(bid, required)
     for spec in required:
-        try:
-            found = capture.resolve(bid, spec.field_key)
-        except capture.CaptureRefused:
+        found = values.get(spec.field_key)
+        if found is None:
             continue  # kept in its own table: its own gate or service reports it
         if spec.field_key == "bid_type" and found.known and not bid.bid_type_confirmed:
             why = "Derived from the routing; the Contracts Lead has not confirmed it (4D.4 A)"
