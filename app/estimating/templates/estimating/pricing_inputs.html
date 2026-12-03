@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Pricing inputs – {{ bid.name }} – BidSuite</title></head>
+<body>
+<main>
+  <h1>Pricing inputs <small>4D.4 B pricing_terms · gate G-4</small></h1>
+  <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small> · version {{ version.seq }} · <a href="{% url 'bid_new_version' bid.bid_id %}">Create a new bid version</a></p>
+  <p id="payment-type">How the buyer pays: <strong>{{ payment_type }}</strong> <small>Q4</small></p>
+  {% if other_reasons %}<section id="hold-reasons" aria-label="What is holding pricing"><h2>What is holding pricing <small>G-4 HOLD</small></h2>
+    <ul>{% for r in other_reasons %}<li>{{ r }}</li>{% endfor %}</ul></section>{% endif %}
+  {% if errors %}<ul id="errors" role="alert">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+
+  <section id="main-action" aria-label="Main action">
+    <form method="post">{% csrf_token %}
+      <fieldset{% if blocked %} disabled{% endif %}>
+        <legend>Save the pricing inputs</legend>
+        {% if blocked %}<p id="blocked"><strong>Not available:</strong> {{ blocked }}</p>{% endif %}
+        <p><small>Type a number, "Unknown", "Known zero: &lt;reason&gt;" or "Not applicable: &lt;reason&gt;", with where it comes from. A blank field keeps what is recorded. Percent inputs are typed as a percent, for example 10.</small></p>
+        <table id="inputs">
+          <thead><tr><th>Input</th><th>Recorded</th><th>Value</th><th>Text</th><th>Source</th><th>Missing</th></tr></thead>
+          <tbody>{% for item in items %}{% for row in item.rows %}
+            <tr id="input-{{ row.name }}">
+              <td>{% if forloop.first %}{{ item.label }} <small>{{ item.key }}</small>{% endif %}
+                {% if item.per_entry %}<br>{% if row.new %}<label>New entry <input name="entry__{{ row.name }}" value="{{ row.typed.entry }}"></label>{% else %}<strong>{{ row.entry }}</strong>{% endif %}{% endif %}</td>
+              {% if item.kind == "T10" %}
+                <td colspan="4">Entered on the <a href="{% url 'bid_grid' bid.bid_id 'bidform' %}">bid-form lines</a> <small>T10</small></td>
+              {% else %}
+                <td>{{ row.recorded }}{% if row.text %} {{ row.text }}{% endif %}</td>
+                <td>{% if item.kind != "text" %}<input name="value__{{ row.name }}" value="{{ row.typed.value }}" aria-label="{{ item.label }} value">{% endif %}</td>
+                <td>{% if item.key == "escalation.bearer" %}<select name="text__{{ row.name }}" aria-label="{{ item.label }}"><option value=""></option>{% for b in bearers %}<option{% if row.typed.text == b %} selected{% endif %}>{{ b }}</option>{% endfor %}</select>
+                  {% elif item.kind != "amount" %}<input name="text__{{ row.name }}" value="{{ row.typed.text }}" aria-label="{{ item.label }} text">{% endif %}</td>
+                <td><input name="source__{{ row.name }}" value="{{ row.typed.source }}" aria-label="{{ item.label }} source">{% if row.source %} <small>{{ row.source }}</small>{% endif %}</td>
+              {% endif %}
+              <td>{% if forloop.first %}{% for m in item.missing %}<small class="missing">{{ m }}</small><br>{% endfor %}{% endif %}</td>
+            </tr>{% endfor %}{% endfor %}</tbody>
+        </table>
+        <button type="submit">Save the pricing inputs</button>
+      </fieldset>
+    </form>
+  </section>
+</main>
+</body>
+</html>

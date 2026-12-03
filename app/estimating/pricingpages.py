@@ -1,0 +1,242 @@
+"""Entry pages for pricing inputs and a new bid version (block B59d1; design 4D.4 B, 7.5a,
+4D.5 G-4 and G-11, 7.4 bid_version, 11.2a).
+
+Each page has one main action and saves only through its service: pricingterms.record_term
+(B59a) or versions.new_version (B59c1), which keep the rules (bid team, latest version, the
+keys the payment type requires, entries, the bearer list, reasons). A refusal is listed on
+the page (id="errors") with status 400; an action the person may not take is disabled with
+the reason (11.2a). Only people who may open the bid open these pages (pages._open_bid).
+
+- /bids/<uuid>/pricing-inputs/ (bid_pricing_inputs): every input pricingterms.required()
+  names for the bid's payment type (Q4), the recorded value, text and source, each input's
+  missing reasons beside it and the strategy's other G-4 reasons at the top; "Save the
+  pricing inputs" records every filled field in one transaction (all or nothing).
+- /bids/<uuid>/new-version/ (bid_new_version): the latest version; "Create a new bid
+  version" (reason, detail); afterwards the rows copied per table and the steps reopened.
+
+TODO(design): 4D.4 B gives no input syntax: a number, "Unknown", "Known zero: <reason>" or
+"Not applicable: <reason>" with a source (as B58c, plus Not applicable for an input the
+contract does not have, e.g. a T&M ceiling); a blank field keeps the stored value; a "%"
+input is typed as a percent and stored as a fraction (pricingterms stores 0.1 for 10 %).
+TODO(design): 4D.4 B per-entry inputs (rate schedule per classification, coefficients,
+reimbursable categories) have no entry form: three new rows are offered per input.
+TODO(design): 7.4 bid_version reason values have no plain labels: the words below.
+"""
+
+from __future__ import annotations
+
+import uuid
+from dataclasses import dataclass, field
+
+from django.db import transaction
+from django.http import HttpRequest, HttpResponse
+from django.shortcuts import redirect, render
+from django.views.decorators.http import require_http_methods
+
+from app.core.models import User
+from app.estimating import pricing, pricingterms, versions
+from app.estimating.capture import latest_version
+from app.estimating.grids import GridInputError, team_people
+from app.estimating.models import Bid, PricingTerm, VersionReason
+from app.estimating.pages import _open_bid
+from app.estimating.regpages import _listed, _tracked
+from app.estimating.typedsnapshots import say
+from app.rules.tracked import Tracked
+
+NEW_ROWS = 3
+NOT_APPLICABLE = "not applicable:"
+REASON_WORDS = {
+    VersionReason.PHASE1: "Phase 1 submission",
+    VersionReason.PHASE2: "Phase 2 submission",
+    VersionReason.NEGOTIATED_REVISION: "Revision after negotiation",
+    VersionReason.BAFO: "Best and final offer",
+    VersionReason.POST_CLOSING_CORRECTION: "Correction after closing",
+    VersionReason.WITHDRAWAL: "Withdrawal",
+}
+TEAM_ONLY = "Only the bid team records pricing inputs and creates bid versions."
+
+
+@dataclass
+class Entry:
+    """One recorded or new row of an input (entry "" for an input without entries)."""
+
+    name: str  # form field suffix
+    entry: str = ""
+    recorded: str = ""
+    text: str = ""
+    source: str = ""
+    new: bool = False
+    typed: dict[str, str] = field(default_factory=dict)  # what was posted, shown on a refusal
+
+
+@dataclass
+class Input:
+    key: str
+    label: str
+    kind: str
+    per_entry: bool
+    percent: bool
+    missing: list[str] = field(default_factory=list)
+    rows: list[Entry] = field(default_factory=list)
+
+
+def _value(text: str, source: str, what: str, percent: bool) -> Tracked | None:
+    """Blank = keep; "Not applicable: <reason>"; otherwise B58c's syntax (5.1)."""
+    if text.strip().lower().startswith(NOT_APPLICABLE):
+        reason = text.strip()[len(NOT_APPLICABLE) :].strip()
+        if not reason:
+            raise ValueError(f"{what}: a reason is required after the colon (5.1)")
+        return Tracked.not_applicable(reason)
+    return _tracked(text, source, what, percent, False)
+
+
+def _inputs(bid: Bid, payment_type: str) -> list[Input]:
+    """The page's rows: one Input per required key, with its recorded entries."""
+    stored = pricingterms.terms(bid, payment_type)
+    gaps: dict[str, list[str]] = {}
+    for key, why in pricingterms.missing_inputs(bid):
+        gaps.setdefault(key, []).append(why)
+    out = []
+    for key in pricingterms.required(payment_type):
+        spec = pricingterms.SPECS.get(key)
+        if spec is None:
+            continue
+        item = Input(key, spec.label, spec.kind, spec.per_entry, "%" in spec.label,
+                     gaps.get(key, []))  # fmt: skip
+        for i, row in enumerate(r for r in stored if r.field_key.split(pricingterms.SEP)[0] == key):
+            entry = row.field_key.partition(pricingterms.SEP)[2]
+            amount: Tracked = getattr(row, "value")  # noqa: B009 (TrackedField property)
+            shown = say(amount, item.percent) if spec.kind != pricingterms.TEXT else ""
+            reason = f" – {amount.reason}" if amount.reason and amount.value is None else ""
+            item.rows.append(Entry(f"{key}__{i}", entry, shown + reason, row.text_value,
+                                   row.source_ref))  # fmt: skip
+        if spec.per_entry:
+            item.rows += [Entry(f"{key}__new{n}", new=True) for n in range(NEW_ROWS)]
+        elif not item.rows:
+            item.rows.append(Entry(f"{key}__0"))
+        out.append(item)
+    return out
+
+
+def _save(bid: Bid, user: User, payment_type: str, items: list[Input], data: dict[str, str]
+          ) -> list[str]:  # fmt: skip
+    """Parse every filled field first, then record them in one transaction: all or nothing."""
+    stored = {r.field_key: r for r in pricingterms.terms(bid, payment_type)}
+    errors: list[str] = []
+    calls: list[tuple[str, str, dict[str, object]]] = []
+    for item in items:
+        if item.kind == pricingterms.T10:
+            continue
+        for row in item.rows:
+            typed, text, source = (data.get(f"{p}__{row.name}", "").strip()
+                                   for p in ("value", "text", "source"))  # fmt: skip
+            entry = data.get(f"entry__{row.name}", "").strip() if row.new else row.entry
+            if not (typed or text or source):
+                continue
+            what = f"{item.label}{f' – {entry}' if entry else ''}"
+            old: PricingTerm | None = stored.get(
+                f"{item.key}{pricingterms.SEP}{entry}" if entry else item.key
+            )
+            try:
+                value = _value(typed, source or (old.source_ref if old else ""), what, item.percent)
+            except ValueError as refused:
+                errors.append(str(refused))
+                continue
+            if value is None and old is not None and item.kind != pricingterms.TEXT:
+                value = getattr(old, "value")  # noqa: B009 (TrackedField property)
+            kw: dict[str, object] = {
+                "value": value,
+                "text": text or (old.text_value if old else "") or None,
+                "entry": entry,
+                "source_ref": source or (old.source_ref if old else ""),
+            }
+            if item.kind == pricingterms.TEXT:
+                kw["value"] = None
+            calls.append((item.key, what, kw))
+    if errors:
+        return errors
+    with transaction.atomic():
+        for key, what, kw in calls:
+            try:
+                pricingterms.record_term(bid, payment_type, key, by=user, **kw)  # type: ignore[arg-type]
+            except GridInputError as refused:
+                errors += [f"{what}: {line}" for line in _listed(refused.errors)]
+        if errors:
+            transaction.set_rollback(True)
+    return errors
+
+
+@require_http_methods(["GET", "POST"])
+def pricing_inputs_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
+    """Record the latest version's pricing inputs for the bid's payment type (4D.4 B)."""
+    opened = _open_bid(request, bid_id)
+    if isinstance(opened, HttpResponse):
+        return opened
+    user, bid = opened
+    payment_type = pricingterms.context(bid).payment_type
+    blocked = ""
+    if payment_type == pricingterms.COST_PROPOSAL:
+        blocked = "Cost proposal bids record cost elements instead (gate G-16, 7.5b)."
+    elif pricing.strategy_for(payment_type) is None:
+        blocked = pricingterms.PAYMENT_UNKNOWN
+    elif user.pk not in {u.pk for u in team_people(bid)}:
+        blocked = TEAM_ONLY
+    items = _inputs(bid, payment_type) if not blocked or blocked == TEAM_ONLY else []
+    errors: list[str] = []
+    if request.method == "POST":
+        if blocked:
+            errors.append(blocked)
+        else:
+            errors = _save(bid, user, payment_type, items,
+                           {k: str(v) for k, v in request.POST.items()})  # fmt: skip
+            if not errors:
+                return redirect("bid_pricing_inputs", bid_id=bid_id)
+            for row in (r for item in items for r in item.rows):
+                row.typed = {p: str(request.POST.get(f"{p}__{row.name}", ""))
+                             for p in ("entry", "value", "text", "source")}  # fmt: skip
+    keyed = {item.key for item in items}
+    other = [r for r in pricingterms.problems(bid) if not any(f"({k})" in r for k in keyed)]
+    context = {
+        "bid": bid,
+        "version": latest_version(bid),
+        "payment_type": payment_type or "Unknown",
+        "items": items,
+        "other_reasons": other,
+        "bearers": pricingterms.BEARERS,
+        "blocked": blocked,
+        "errors": errors,
+    }
+    return render(request, "estimating/pricing_inputs.html", context, status=400 if errors else 200)
+
+
+@require_http_methods(["GET", "POST"])
+def new_version_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
+    """G-11: create the next bid version through versions.new_version (7.4 bid_version)."""
+    opened = _open_bid(request, bid_id)
+    if isinstance(opened, HttpResponse):
+        return opened
+    user, bid = opened
+    blocked = "" if user.pk in {u.pk for u in team_people(bid)} else TEAM_ONLY
+    errors: list[str] = []
+    made: versions.NewVersion | None = None
+    if request.method == "POST":
+        try:
+            if blocked:
+                raise versions.VersionRefused(blocked)
+            made = versions.new_version(
+                bid, request.POST.get("reason", ""), by=user, detail=request.POST.get("detail", "")
+            )
+        except versions.VersionRefused as refused:
+            errors.append(str(refused))
+    context = {
+        "bid": bid,
+        "version": latest_version(bid),
+        "reasons": [(r.value, words) for r, words in REASON_WORDS.items()],
+        "made": made,
+        "copied": sorted(made.copied.items()) if made else [],
+        "reopened": made.change.steps_reopened if made else [],
+        "blocked": blocked,
+        "errors": errors,
+        "entered": request.POST if request.method == "POST" and errors else {},
+    }
+    return render(request, "estimating/new_version.html", context, status=400 if errors else 200)
