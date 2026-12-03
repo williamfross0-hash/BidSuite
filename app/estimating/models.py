@@ -3049,3 +3049,137 @@ class PricingTerm(Stamped):
     @property
     def audit_bid_ref(self) -> str:
         return str(self.bid_id)
+
+
+WD_STATUSES = ("Proposed", "Governing", "Superseded", "NotApplicable")  # 7.4d
+
+
+class WageDecision(Stamped):
+    """4D.6 wage_decision extended by 7.4d (block B59b): one published wage decision (or a
+    modification of one) on a bid version. Never deleted: a modification is a new row whose
+    supersedes points at the old one. checked_by / checked_date: until both are set the
+    decision is Not verified (4D.4 C). governs: the Contracts Lead determination that made
+    it Governing (4D.6 governs_determination_id)."""
+
+    wd_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="wage_decisions")
+    version = models.ForeignKey(BidVersion, on_delete=models.PROTECT, related_name="+")
+    identifier = models.TextField()
+    modification_no = models.TextField()
+    locality = models.TextField()
+    construction_type = models.TextField()
+    applies_to = models.TextField(blank=True, default="")
+    source_url = models.TextField(blank=True, default="")
+    source_doc_id = models.TextField(blank=True, default="")
+    published_date = models.DateField(null=True, blank=True)
+    checked_by = models.ForeignKey(
+        "core.User", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    checked_date = models.DateField(null=True, blank=True)
+    status = models.TextField(default="Proposed")
+    supersedes = models.ForeignKey(
+        "self", null=True, blank=True, on_delete=models.PROTECT, related_name="successors"
+    )
+    governs = models.ForeignKey(
+        "WageDetermination", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+
+    class Meta:
+        db_table = "wage_decision"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(status__in=WD_STATUSES), name="wage_decision_status_valid"
+            ),
+            models.CheckConstraint(
+                condition=~Q(identifier="")
+                & ~Q(modification_no="")
+                & ~Q(locality="")
+                & ~Q(construction_type=""),
+                name="wage_decision_filled",
+            ),
+            models.CheckConstraint(
+                condition=~Q(status="Governing") | Q(governs__isnull=False),
+                name="wage_decision_governing_determined",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.identifier} / Mod {self.modification_no}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class WageRate(Stamped):
+    """4D.6 wage_rate: one classification of a wage decision; base rate and fringe are
+    Tracked (5.1 columns). Never deleted."""
+
+    pk = models.CompositePrimaryKey("decision", "classification")
+    decision = models.ForeignKey(
+        WageDecision, on_delete=models.PROTECT, db_column="wd_id", related_name="rates"
+    )
+    classification = models.TextField()
+    base_rate = TrackedField()
+    fringe = TrackedField()
+
+    class Meta:
+        db_table = "wage_rate"
+        constraints = [
+            models.CheckConstraint(
+                condition=~Q(classification=""), name="wage_rate_classification_filled"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.decision_id} {self.classification}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.decision.bid_id)
+
+
+class WageDetermination(Stamped):
+    """7.4d rule 2 / 4D.4 C "governs_bid determination": the Contracts Lead's record (5.4
+    fields: person, official name, designation, date, evidence file) with its authority.
+    timing_check: the WageDecision regulatory_check of publication timing versus bid
+    opening (needed for a modification). Never edited or deleted.
+
+    TODO(design): 5.4's approval_record table belongs to app.core; this table holds the
+    determination until it exists (as bid_approval does).
+    """
+
+    determination_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    decision = models.ForeignKey(
+        WageDecision, on_delete=models.PROTECT, related_name="determinations"
+    )
+    person = models.ForeignKey("core.User", on_delete=models.PROTECT, related_name="+")
+    official_name = models.TextField()
+    designation = models.TextField()
+    on = models.DateField()
+    authority = models.TextField()
+    evidence = models.ForeignKey(
+        "core.BidFile", on_delete=models.PROTECT, db_column="evidence_file", related_name="+"
+    )
+    timing_check = models.ForeignKey(
+        RegulatoryCheck, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+
+    class Meta:
+        db_table = "wage_determination"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(designation=Designation.CONTRACTS_LEAD.value)
+                & ~Q(authority="")
+                & ~Q(official_name=""),
+                name="wage_determination_filled",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"determination {self.determination_id} for {self.decision_id}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)

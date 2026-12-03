@@ -1,0 +1,404 @@
+"""Wage decisions and gate G-5 (block B59b; design 7.4d, 4D.4 C, 4D.5 G-5, 4D.6
+wage_decision / wage_rate).
+
+A bid version holds one or more wage decisions (wage_decision, with its classifications in
+wage_rate). A T5 line names one in Wage Decision ID/Mod as "<identifier> / Mod <n>" (7.4d
+rule 4) and takes base rate and fringe from that decision's row for its wage class; a class
+not in the decision gives Unknown labor cost (AT-E10). A decision becomes Governing only by a
+Contracts Lead determination (rule 2). A modification is a new Proposed row that supersedes
+the old one; in the same transaction the wage-change reopen fires (steps of Appendix B Q8,
+Pricing Approver approval cleared) and every line on the old decision is flagged "re-price:
+wage modification" (rule 3). G-5 holds steps 3, 6 and 7 while any reason stands.
+
+TODO(design): 4D.4 C "Required when funding or clauses trigger Davis-Bacon or related acts":
+no field records the trigger. G-5 applies when the latest version holds a wage decision; a
+bid with none keeps B20a's T5 behaviour (Wage Decision ID/Mod is free text, and a blank one
+leaves base rate and fringe Not verified).
+TODO(design): 7.4d replaces estimate_line.wage_decision with a wd_id reference; adding a
+column rebuilds estimate_line on SQLite (B54b note), so the text column stays and is resolved
+by the rule 4 format. The "re-price" flag is worked out (lines on a decision that has a
+successor), not stored. Once the bid holds decisions, a text naming none is refused (rule 4).
+TODO(design): wage_rate has no burden: a prevailing-wage line keeps the burden % of the bid
+rate row with the same key (Unknown when there is none). Rule 1 rate overrides with a reason,
+PD-10, NotApplicable marking and "a prevailing-wage line with no wd_id" (rule 5: nothing marks
+a line as prevailing-wage when its Wage Decision ID/Mod is blank) are not built.
+TODO(design): 4D.5 places G-5 on step 3, 7.4d rule 5 on step 6 and 4D.4 C on price
+approval: the gate guards steps 3, 6 and 7. Who records decisions, rates and checks (not
+stated): the bid team. A modification's rates are entered anew (not copied).
+"""
+
+from __future__ import annotations
+
+from dataclasses import replace
+from datetime import date
+
+from django.db import transaction
+from django.utils import timezone
+
+from app.core.access import DbRoleTable
+from app.core.audit import audit_context
+from app.core.contracts import Designation
+from app.core.models import ItemStatus, User
+from app.estimating import acceptance, estimate, evaluation, regulatory, steps
+from app.estimating.acceptance import Outcome, TestResult
+from app.estimating.capture import latest_version
+from app.estimating.grids import GridInputError, team_people
+from app.estimating.models import (
+    Bid,
+    ChangeTrigger,
+    EstimateLine,
+    RegulatoryCheck,
+    WageDecision,
+    WageDetermination,
+    WageRate,
+)
+from app.estimating.transitions import file_of
+from app.rules.tracked import Marker, Tracked
+
+GATE_ID = "G-5"
+GUARDED_STEPS = (3, 6, 7)
+LIVE = ("Proposed", "Governing")
+REPRICE = "re-price: wage modification"
+NOT_CHECKED = "Not verified: checked_by and checked_date not set (4D.4 C)"
+
+
+def label(d: WageDecision) -> str:
+    """7.4d rule 4: identifier + " / Mod " + modification_no."""
+    return f"{d.identifier} / Mod {d.modification_no}"
+
+
+def _label(fields: dict[str, str]) -> str:
+    return f"{fields['identifier']} / Mod {fields['modification_no']}"
+
+
+def decisions(bid: Bid) -> list[WageDecision]:
+    """The latest version's wage decisions, oldest first."""
+    version = latest_version(bid)
+    if version is None:
+        return []
+    return list(
+        WageDecision.objects.filter(bid=bid, version=version)
+        .prefetch_related("rates", "successors")
+        .order_by("created_at", "wd_id")
+    )
+
+
+def resolve(found: list[WageDecision], text: str) -> WageDecision | None:
+    """The decision a T5 Wage Decision ID/Mod names, or None."""
+    return next((d for d in found if label(d) == text.strip()), None)
+
+
+def _checked(d: WageDecision) -> bool:
+    return d.checked_by_id is not None and d.checked_date is not None
+
+
+def _rate(d: WageDecision, classification: str) -> WageRate | None:
+    return next((r for r in d.rates.all() if r.classification == classification), None)
+
+
+def line_wage(bid: Bid, wage_class: str, text: str) -> tuple[Tracked, Tracked] | None:
+    """Base rate and fringe of a T5 line from its wage decision (7.4d rule 1); None when the
+    line names none or the bid holds none (estimate.line_rate then uses the bid rate row).
+    Refused (GridInputError) when the bid holds decisions and the text names none of them."""
+    if not text.strip():
+        return None
+    found = decisions(bid)
+    if not found:
+        return None
+    d = resolve(found, text)
+    if d is None:
+        raise GridInputError(
+            {"wage_decision": f"not a wage decision of this bid version: {text} (7.4d rule 4)"}
+        )
+    row = _rate(d, wage_class)
+    if row is None:
+        missing = Tracked.unknown(
+            f"classification {wage_class or '(blank)'} not in wage decision {label(d)} (AT-E10)"
+        )
+        return missing, missing
+
+    def cite(t: Tracked) -> Tracked:
+        t = replace(t, source_ref=t.source_ref or f"Wage decision {label(d)}")
+        t = replace(t, as_of=t.as_of or d.published_date)
+        if t.marker is Marker.NONE and not _checked(d):
+            return replace(t, marker=Marker.NOT_VERIFIED, reason=f"{label(d)}: {NOT_CHECKED}")
+        return t
+
+    return (
+        cite(getattr(row, "base_rate")),  # noqa: B009 (TrackedField property)
+        cite(getattr(row, "fringe")),  # noqa: B009
+    )
+
+
+def _team(bid: Bid, by: User) -> None:
+    if by.pk not in {u.pk for u in team_people(bid)}:
+        raise GridInputError({"": "only the bid team records wage decisions"})
+
+
+def _current(d: WageDecision) -> None:
+    if d.version_id != getattr(latest_version(d.bid), "pk", None):
+        raise GridInputError({"": "only the latest bid version's wage decisions change"})
+
+
+@transaction.atomic
+def add_decision(
+    bid: Bid,
+    *,
+    by: User,
+    identifier: str,
+    modification_no: str,
+    locality: str,
+    construction_type: str,
+    applies_to: str = "",
+    source_url: str = "",
+    source_doc_id: str = "",
+    published_date: date | None = None,
+    supersedes: WageDecision | None = None,
+) -> WageDecision:
+    """Record a wage decision (status Proposed) on the latest version (4D.4 C)."""
+    _team(bid, by)
+    version = latest_version(bid)
+    fields = {
+        "identifier": identifier.strip(),
+        "modification_no": modification_no.strip(),
+        "locality": locality.strip(),
+        "construction_type": construction_type.strip(),
+    }
+    errors = {k: "required (4D.4 C)" for k, v in fields.items() if not v}
+    if version is None:
+        errors[""] = "the bid has no version"
+    elif any(label(d) == _label(fields) for d in decisions(bid)):
+        errors["modification_no"] = "this decision and modification is already recorded"
+    if errors or version is None:
+        raise GridInputError(errors)
+    with audit_context(person=str(by.pk), source="user", reason="wage decision"):
+        return WageDecision.objects.create(
+            bid=bid,
+            version=version,
+            applies_to=applies_to.strip(),
+            source_url=source_url.strip(),
+            source_doc_id=source_doc_id.strip(),
+            published_date=published_date,
+            supersedes=supersedes,
+            created_by=by,
+            **fields,
+        )
+
+
+@transaction.atomic
+def add_rate(
+    d: WageDecision, classification: str, *, by: User, base_rate: Tracked, fringe: Tracked
+) -> WageRate:
+    """Record (or change) one classification of a decision (4D.6 wage_rate)."""
+    _team(d.bid, by)
+    _current(d)
+    if not classification.strip():
+        raise GridInputError({"classification": "required (4D.4 C)"})
+    row = WageRate.objects.filter(decision=d, classification=classification.strip()).first()
+    if row is None:
+        row = WageRate(decision=d, classification=classification.strip(), created_by=by)
+    else:
+        row.updated_by = by
+    setattr(row, "base_rate", base_rate)  # noqa: B010 (TrackedField property)
+    setattr(row, "fringe", fringe)  # noqa: B010
+    with audit_context(person=str(by.pk), source="user", reason="wage rate"):
+        row.save()
+    return row
+
+
+@transaction.atomic
+def record_check(d: WageDecision, *, by: User, checked_date: date | None = None) -> None:
+    """Record who checked the decision against its published text, and when (4D.4 C)."""
+    _team(d.bid, by)
+    _current(d)
+    day = checked_date or timezone.localdate()
+    if day > timezone.localdate():
+        raise GridInputError({"checked_date": "not in the future"})
+    d.checked_by, d.checked_date, d.updated_by = by, day, by
+    with audit_context(person=str(by.pk), source="user", reason="wage decision checked"):
+        d.save()
+
+
+@transaction.atomic
+def receive_modification(
+    old: WageDecision,
+    *,
+    by: User,
+    modification_no: str,
+    published_date: date | None = None,
+    source_doc_id: str = "",
+) -> WageDecision:
+    """7.4d rule 3: a new Proposed decision superseding old; in the same transaction the
+    wage-change reopen fires (Q8 steps, Pricing Approver approval cleared) and every line on
+    old is flagged "re-price: wage modification" (reprice_lines)."""
+    _current(old)
+    if old.status not in LIVE or old.successors.exists():
+        raise GridInputError({"": f"{label(old)} already has a modification or is not live"})
+    new = add_decision(
+        old.bid,
+        by=by,
+        identifier=old.identifier,
+        modification_no=modification_no,
+        locality=old.locality,
+        construction_type=old.construction_type,
+        applies_to=old.applies_to,
+        source_url=old.source_url,
+        source_doc_id=source_doc_id,
+        published_date=published_date,
+        supersedes=old,
+    )
+    try:
+        steps.record_change(
+            old.bid.bid_id,
+            ChangeTrigger.WAGE_CHANGE,
+            by=str(by.pk),
+            detail=f"Wage modification {label(new)} supersedes {label(old)}",
+            rows=tuple(reprice_lines(old.bid)),
+        )
+    except steps.StepRefused as exc:
+        raise GridInputError({"": str(exc)}) from exc
+    return new
+
+
+def is_contracts_lead(bid: Bid, user: User) -> bool:
+    return user.pk in {u.pk for u in team_people(bid)} and DbRoleTable().holds(
+        str(user.pk), Designation.CONTRACTS_LEAD
+    )
+
+
+@transaction.atomic
+def determine(
+    d: WageDecision,
+    *,
+    by: User,
+    authority: str,
+    file_id: str,
+    timing_check: RegulatoryCheck | None = None,
+) -> WageDetermination:
+    """7.4d rule 2: the Contracts Lead's determination that d governs the bid (authority,
+    date, evidence file). A modification also needs a verified WageDecision regulatory_check
+    of publication timing versus bid opening that applies. Any other Governing decision of
+    the same applies_to scope, and the decision d supersedes, become Superseded."""
+    bid = d.bid
+    errors: dict[str, str] = {}
+    if not is_contracts_lead(bid, by):
+        errors[""] = "only the bid's Contracts Lead records the determination (7.4d rule 2)"
+    _current(d)
+    if d.status != "Proposed":
+        errors["status"] = f"{label(d)} is {d.status}, not Proposed"
+    if not authority.strip():
+        errors["authority"] = "state the authority (4D.4 C)"
+    evidence = file_of(bid, file_id)
+    if evidence is None:
+        errors["file_id"] = "a current file of this bid"
+    if d.supersedes_id is not None and not _timing_ok(d, timing_check):
+        errors["timing_check"] = (
+            "a modification governs only with a verified WageDecision regulatory check of "
+            "publication timing versus bid opening that applies (7.4d rule 2)"
+        )
+    if errors or evidence is None:
+        raise GridInputError(errors)
+    with audit_context(person=str(by.pk), source="user", reason="wage determination"):
+        det = WageDetermination.objects.create(
+            bid=bid,
+            decision=d,
+            person=by,
+            official_name=by.get_full_name() or by.username,
+            designation=Designation.CONTRACTS_LEAD.value,
+            on=timezone.localdate(),
+            authority=authority.strip(),
+            evidence=evidence,
+            timing_check=timing_check,
+            created_by=by,
+        )
+        for other in decisions(bid):
+            if other.pk != d.pk and (
+                other.pk == d.supersedes_id
+                or (other.status == "Governing" and other.applies_to == d.applies_to)
+            ):
+                other.status, other.updated_by = "Superseded", by
+                other.save()
+        d.status, d.governs, d.updated_by = "Governing", det, by
+        d.save()
+    return det
+
+
+def _timing_ok(d: WageDecision, check: RegulatoryCheck | None) -> bool:
+    return (
+        check is not None
+        and check.bid_id == d.bid_id
+        and check.version_id == d.version_id
+        and check.subject_type == "WageDecision"
+        and check.applies == "Yes"
+        and regulatory.state(check) == regulatory.VERIFIED
+    )
+
+
+def _lines(bid: Bid) -> list[EstimateLine]:
+    return list(
+        EstimateLine.objects.filter(bid=bid, item__status=ItemStatus.ACTIVE)
+        .exclude(wage_decision="")
+        .order_by("item_id")
+    )
+
+
+def reprice_lines(bid: Bid) -> list[str]:
+    """Item IDs of T5 lines on a decision that a modification supersedes (7.4d rule 3)."""
+    found = decisions(bid)
+    return [
+        line.item_id
+        for line in _lines(bid)
+        if (d := resolve(found, line.wage_decision)) is not None and d.successors.all()
+    ]
+
+
+def problems(bid: Bid) -> list[str]:
+    """G-5 reasons (4D.5, 7.4d rule 5): unchecked decisions, a scope with no Governing
+    decision, a modification awaiting its determination, and each T5 line that names an
+    unrecorded, superseded or non-Governing decision or an unmapped classification."""
+    found = decisions(bid)
+    if not found:
+        return []  # TODO(design): not triggered (see the module docstring)
+    lines = _lines(bid)
+    live = [d for d in found if d.status in LIVE]
+    reasons = [f"{label(d)}: {NOT_CHECKED}" for d in live if not _checked(d)]
+    for scope in sorted({d.applies_to for d in live}):
+        if not any(d.status == "Governing" for d in live if d.applies_to == scope):
+            where = f" for {scope}" if scope else ""
+            reasons.append(f"no Governing wage decision{where}: Contracts Lead determination")
+    reasons += [
+        f"{label(d)}: modification awaits the Contracts Lead determination (7.4d rule 3)"
+        for d in live
+        if d.supersedes_id is not None and d.status == "Proposed"
+    ]
+    for line in lines:
+        d = resolve(found, line.wage_decision)
+        where = f"T5 {line.item_id}"
+        if d is None:
+            reasons.append(f"{where}: wage decision {line.wage_decision} not recorded")
+        elif d.successors.all():
+            reasons.append(f"{where}: {REPRICE} ({label(d)})")
+        elif d.status != "Governing":
+            reasons.append(f"{where}: {label(d)} is {d.status}, not Governing (7.4d rule 5)")
+        elif _rate(d, line.wage_class) is None:
+            reasons.append(
+                f"{where}: classification {line.wage_class or '(blank)'} not in {label(d)}: "
+                "labor cost Unknown (G-5)"
+            )
+    return reasons
+
+
+def gate(bid: Bid) -> TestResult:
+    """4D.5 G-5: Not verified while any reason stands."""
+    reasons = problems(bid)
+    return TestResult(Outcome.NOT_VERIFIED, tuple(reasons)) if reasons else TestResult.passed()
+
+
+def load() -> None:
+    """Called by apps.py: gate G-5 (holds), its step guards and the T5 wage-rate source."""
+    evaluation.register(
+        evaluation.Kind.GATE, GATE_ID, gate, name=dict(evaluation.GATES)[GATE_ID], holds=True
+    )
+    for step in GUARDED_STEPS:
+        acceptance.register_guard(step, GATE_ID, problems)
+    estimate.register_wage_rates(line_wage)

@@ -86,6 +86,19 @@ def register_quantity_lookup(fn: QuantityLookup | None) -> None:
         _lookup.append(fn)
 
 
+# 7.4d (B59b): fn(bid, wage_class, wage_decision) → (base rate, fringe) from the named wage
+# decision, or None to use the bid rate row (wagedecisions.line_wage).
+type WageRates = Callable[[Bid, str, str], tuple[Tracked, Tracked] | None]
+_wage: list[WageRates] = []
+
+
+def register_wage_rates(fn: WageRates | None) -> None:
+    """Block B59b registers the wage-decision rates (None clears)."""
+    _wage.clear()
+    if fn is not None:
+        _wage.append(fn)
+
+
 def _unknown(reason: str) -> Tracked:
     return Tracked.unknown(reason)
 
@@ -121,11 +134,13 @@ class Rate:
 
 def line_rate(bid: Bid, wage_class: str, wage_decision: str) -> Rate:
     """Base rate, fringe and burden % for a wage class from the bid's own rate table, each
-    with the row's source ("Company rate card – <card>" or "Bid rate") and as-of."""
+    with the row's source ("Company rate card – <card>" or "Bid rate") and as-of; base rate
+    and fringe come from the named wage decision once the bid holds one (7.4d, B59b)."""
+    wage = _wage[0](bid, wage_class, wage_decision) if _wage else None
     row = next((r for r in bid_rates(bid) if wage_class and r.key == wage_class), None)
     if row is None:
         missing = _unknown(f"no bid rate for wage class {wage_class or '(blank)'}")
-        return Rate(missing, missing, missing)
+        return Rate(*(wage or (missing, missing)), missing)
     source = f"{row.source} – {row.card_name}"
 
     def cite(t: Tracked, wage: bool) -> Tracked:
@@ -134,10 +149,13 @@ def line_rate(bid: Bid, wage_class: str, wage_decision: str) -> Rate:
             return replace(t, marker=Marker.NOT_VERIFIED, reason=NO_WAGE_DECISION)
         return t
 
+    burden = cite(getattr(row, "burden_pct"), False)  # noqa: B009 (TrackedField property)
+    if wage is not None:  # 7.4d rule 1: base rate and fringe from the wage decision
+        return Rate(wage[0], wage[1], burden)
     return Rate(
-        cite(getattr(row, "base_rate"), True),  # noqa: B009 (TrackedField property)
+        cite(getattr(row, "base_rate"), True),  # noqa: B009
         cite(getattr(row, "fringe"), True),  # noqa: B009
-        cite(getattr(row, "burden_pct"), False),  # noqa: B009
+        burden,
     )
 
 

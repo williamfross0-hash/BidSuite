@@ -270,7 +270,7 @@ def test_b18b_evaluation_is_set_based_and_unknown_never_passes(
     gates = {g.check_id: g for g in result.gates}
     assert [g for g, _ in GATES] == list(gates)  # every 4D.5 gate is listed
     assert gates["G-12"].outcome == "Passed"
-    assert gates["G-5"].outcome == "Not verified: check not built yet"  # G-1 built in B57a
+    assert gates["G-8"].outcome == "Not verified: check not built yet"  # G-5 built in B59b
     assert result.status == BidStatus.HOLD.value  # steps not accepted: HOLD (7.3, 5.3)
     assert evaluation.compute_status(bid) is BidStatus.HOLD
     assert any(h.text.startswith("Step 0 ") for h in result.hold_reasons)
