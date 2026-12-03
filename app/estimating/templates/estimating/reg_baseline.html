@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Regulation baseline – {{ bid.name }} – BidSuite</title></head>
+<body>
+<main>
+  <h1>Regulation baseline <small>4D.4 D regulation_baseline</small></h1>
+  <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small> · <a href="{% url 'bid_regulatory_checks' bid.bid_id %}">Regulatory checks</a></p>
+  <p id="status">{% if current %}<strong>Recorded</strong>: {{ current.basis }}{% if current.deviation %} – {{ current.deviation }}, {{ current.deviation_date|date:"Y-m-d" }}{% endif %} <small>source {{ current.source_ref }}</small>{% else %}<strong>Not recorded</strong> <small>every regulatory check stays Not verified until the baseline is recorded</small>{% endif %}</p>
+  {% if errors %}<ul id="errors" role="alert">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+
+  <section id="main-action" aria-label="Main action">
+    <form method="post">{% csrf_token %}
+      <fieldset>
+        <legend>Record the regulation baseline</legend>
+        <p><small>The text the solicitation incorporates. A new baseline replaces the current one; checks made against the old one become Not verified until they are checked again.</small></p>
+        <label>What the solicitation incorporates <select name="basis">{% for b in bases %}<option{% if entered.basis == b %} selected{% endif %}>{{ b }}</option>{% endfor %}</select></label>
+        <label>Class deviation name <input name="deviation" value="{{ entered.deviation }}"> <small>only for an agency class deviation</small></label>
+        <label>Deviation date <input name="deviation_date" type="date" value="{{ entered.deviation_date }}"></label>
+        <label>Clause dates the solicitation lists <textarea name="clause_dates">{{ entered.clause_dates }}</textarea></label>
+        <label>Where the solicitation states it <input name="source_ref" value="{{ entered.source_ref }}"> <small>for example a section and page</small></label>
+        <button type="submit">Record the regulation baseline</button>
+      </fieldset>
+    </form>
+  </section>
+
+  <h2>Baselines of this version</h2>
+  {% if rows %}<table id="baselines">
+    <thead><tr><th>Recorded</th><th>Basis</th><th>Clause dates</th><th>Source</th><th>By</th></tr></thead>
+    <tbody>{% for r in rows %}<tr><td>{{ r.created_at|date:"Y-m-d H:i" }}{% if r.pk == current.pk %} <strong>current</strong>{% else %} <small>replaced</small>{% endif %}</td>
+      <td>{{ r.basis }}{% if r.deviation %} – {{ r.deviation }} ({{ r.deviation_date|date:"Y-m-d" }}){% endif %}</td><td>{{ r.clause_dates }}</td><td>{{ r.source_ref }}</td><td>{{ r.created_by.username }}</td></tr>{% endfor %}</tbody>
+  </table>{% else %}<p>No baseline yet. Record which regulations the solicitation incorporates so the regulatory checks can be verified against it.</p>{% endif %}
+</main>
+</body>
+</html>

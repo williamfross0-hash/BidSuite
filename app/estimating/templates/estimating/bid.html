@@ -52,6 +52,10 @@
     <table><thead><tr><th>Gate</th><th>Result</th></tr></thead>
       <tbody>{% for g in ev.gates %}<tr><td>{{ g.name }} <small>{{ g.check_id }}</small></td>
         <td>{{ g.outcome }}{% for r in g.reasons %}<br><small>{{ r }}</small>{% endfor %}</td></tr>{% endfor %}</tbody></table>
+    <p id="verification-links">Where G-6 and G-7 are cleared:
+      <a href="{% url 'bid_regulation_baseline' bid.bid_id %}">Regulation baseline</a> ·
+      <a href="{% url 'bid_regulatory_checks' bid.bid_id %}">Regulatory checks</a> <small>G-6</small> ·
+      <a href="{% url 'bid_release_inputs' bid.bid_id %}">Release inputs</a> <small>G-7</small></p>
   </section>
   <section id="release-checks" aria-label="Release checks">
     <h2>Release checks</h2>

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>{{ check.citation }} – Regulatory check – {{ bid.name }} – BidSuite</title></head>
+<body>
+<main>
+  <h1>{{ check.citation }} <small>{{ check.subject_type }} · 4D.4 D regulatory_check</small></h1>
+  <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small> · <a href="{% url 'bid_regulatory_checks' bid.bid_id %}">All regulatory checks</a></p>
+  <p id="status"><strong>{{ words }}</strong>{% if why %} <small>{{ why }}</small>{% endif %}{% if check.checked_by %} <small>· checked by {{ check.checked_by }} on {{ check.checked_date|date:"Y-m-d" }}</small>{% endif %}</p>
+  {% if errors %}<ul id="errors" role="alert">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+
+  <section id="main-action" aria-label="Main action">
+    <form method="post">{% csrf_token %}
+      <fieldset{% if why_not %} disabled{% endif %}>
+        <legend>Record the check</legend>
+        {% if why_not %}<p id="why-not"><strong>Not available yet:</strong> {{ why_not }}. <a href="{% url 'bid_regulation_baseline' bid.bid_id %}">Record the regulation baseline</a></p>
+        {% else %}<p><small>Checked against: {{ baseline.basis }}{% if baseline.deviation %} – {{ baseline.deviation }}{% endif %} <small>source {{ baseline.source_ref }}</small></small></p>{% endif %}
+        <label>Official source <input name="official_source" value="{{ entered.official_source }}"> <small>for example Acquisition.gov, SAM.gov or eCFR</small></label>
+        <label>Section <input name="section" value="{{ entered.section }}"></label>
+        <label>Address (URL) <input name="url" value="{{ entered.url }}"></label>
+        <label>Alternate source reason <input name="alternate_reason" value="{{ entered.alternate_reason }}"> <small>only when the address is not on Acquisition.gov, SAM.gov or eCFR</small></label>
+        <label>Does it apply to this bid? <select name="applies"><option{% if entered.applies == "Yes" %} selected{% endif %}>Yes</option><option{% if entered.applies == "No" %} selected{% endif %}>No</option></select></label>
+        <label>Value found <input name="verified_value" value="{{ entered.verified_value }}"> <small>the threshold, day count, edition, wage decision or CMMC level; not needed for a clause</small></label>
+        <label>Why <textarea name="rationale">{{ entered.rationale }}</textarea></label>
+        <label>Checked on <input name="checked_date" type="date" value="{{ entered.checked_date }}"> <small>blank = today</small></label>
+        <button type="submit">Record the check</button>
+      </fieldset>
+    </form>
+  </section>
+</main>
+</body>
+</html>

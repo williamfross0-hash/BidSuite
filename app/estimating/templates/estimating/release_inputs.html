@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Release inputs – {{ bid.name }} – BidSuite</title></head>
+<body>
+{% partialdef missing %}{% if reasons %}<ul class="missing">{% for r in reasons %}<li>{{ r }}</li>{% endfor %}</ul>{% else %}<p class="missing"><strong>Complete</strong></p>{% endif %}{% endpartialdef %}
+{% partialdef reps %}
+        <fieldset id="reps">
+          <legend>Reps and certs <small>T12 check 8 · SAM.gov</small></legend>
+          {% with reasons=missing.reps %}{% partial missing %}{% endwith %}
+          <label>Are the reps and certs current in SAM.gov? <select name="reps_certs_current">{% for c in yes_no %}<option{% if entered.reps_certs_current == c %} selected{% endif %}>{{ c }}</option>{% endfor %}</select></label>
+          <label>Checked on <input name="reps_certs_checked_date" type="date" value="{{ entered.reps_certs_checked_date }}"> <small>on or after the day before release</small></label>
+        </fieldset>
+{% endpartialdef %}
+{% partialdef cmmc %}
+        <fieldset id="cmmc">
+          <legend>CMMC and flowdowns <small>T12 check 9</small></legend>
+          {% with reasons=missing.cmmc %}{% partial missing %}{% endwith %}
+          <label>CMMC level the solicitation requires <select name="cmmc_required"><option value=""{% if not entered.cmmc_required %} selected{% endif %}>Unknown</option>{% for c in cmmc_choices %}<option{% if entered.cmmc_required == c %} selected{% endif %}>{{ c }}</option>{% endfor %}</select> <small>a level needs a verified CMMCLevel <a href="{% url 'bid_regulatory_checks' bid.bid_id %}">regulatory check</a></small></label>
+          <label>DFARS flowdowns confirmed <input name="flowdowns_confirmed" value="{{ entered.flowdowns_confirmed }}"> <small>who confirmed and where</small></label>
+          <label>Last SPRS assessment date <input name="sprs_assessment_date" type="date" value="{{ entered.sprs_assessment_date }}"> <small>9.4</small></label>
+        </fieldset>
+{% endpartialdef %}
+<main>
+  <h1>Release inputs <small>4D.4 E · G-7</small></h1>
+  <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small></p>
+  {% if errors %}<ul id="errors" role="alert">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+
+  <section id="main-action" aria-label="Main action">
+    <form method="post">{% csrf_token %}
+      <p><small>Numbers: type a number, "Unknown", or "Known zero: reason", with the source it was taken from. Leave a number blank to keep what is stored.</small></p>
+      <fieldset id="security">
+        <legend>Bid security <small>T12 check 6</small></legend>
+        {% with reasons=missing.security %}{% partial missing %}{% endwith %}
+        <label>Does the solicitation require bid security? <select name="security_required">{% for c in yes_no %}<option{% if entered.security_required == c %} selected{% endif %}>{{ c }}</option>{% endfor %}</select></label>
+        <label>Security type <input name="bid_security_type" value="{{ entered.bid_security_type }}"> <small>for example bid bond</small></label>
+        <label>Surety <input name="surety" value="{{ entered.surety }}"></label>
+        <label>Penal sum (amount) <input name="penal_sum" value="{{ entered.penal_sum }}"> source <input name="penal_sum_source" value="{{ entered.penal_sum_source }}"> <small>stored: {{ stored.penal_sum }}</small></label>
+        <label>Penal sum (% of the bid) <input name="penal_pct" value="{{ entered.penal_pct }}"> source <input name="penal_pct_source" value="{{ entered.penal_pct_source }}"> <small>for example 20; stored: {{ stored.penal_pct }}</small></label>
+      </fieldset>
+      <fieldset id="validity">
+        <legend>Bid validity</legend>
+        {% with reasons=missing.validity %}{% partial missing %}{% endwith %}
+        <label>Days the bid stays open <input name="bid_validity_days" value="{{ entered.bid_validity_days }}"> cited from <input name="bid_validity_days_source" value="{{ entered.bid_validity_days_source }}"> <small>stored: {{ stored.bid_validity_days }}</small></label>
+      </fieldset>
+      <fieldset id="delivery">
+        <legend>Delivery <small>T12 check 12</small></legend>
+        {% with reasons=missing.delivery %}{% partial missing %}{% endwith %}
+        <label>How it is delivered <input name="delivery_method" value="{{ entered.delivery_method }}"> <small>for example portal, email or hand delivery</small></label>
+        <label>Address or portal <input name="delivery_address" value="{{ entered.delivery_address }}"></label>
+        <label>Deadline date <input name="deadline_date" type="date" value="{{ entered.deadline_date }}"></label>
+        <label>Deadline time <input name="deadline_time" value="{{ entered.deadline_time }}"> <small>for example 14:00</small></label>
+        <label>Time zone <input name="deadline_tz" value="{{ entered.deadline_tz }}"> <small>for example America/New_York; required with a deadline</small></label>
+      </fieldset>
+      <fieldset id="editions">
+        <legend>Form editions <small>T12 check 10</small></legend>
+        {% with reasons=missing.editions %}{% partial missing %}{% endwith %}
+        <p><small>Recorded on the <a href="{% url 'bid_grid' bid.bid_id 'package' %}">package index (T11)</a> and verified by a FormEdition <a href="{% url 'bid_regulatory_checks' bid.bid_id %}">regulatory check</a>.</small></p>
+      </fieldset>
+      {% if federal %}{% partial reps %}{% endif %}
+      {% if cmmc_applies %}{% partial cmmc %}{% endif %}
+      {% if not_applicable %}<details id="not-applicable">
+        <summary>Not applicable to this bid ({{ not_applicable|length }})</summary>
+        <ul>{% for why in not_applicable %}<li>{{ why }}</li>{% endfor %}</ul>
+        {% if not federal %}{% partial reps %}{% endif %}
+        {% if not cmmc_applies %}{% partial cmmc %}{% endif %}
+      </details>{% endif %}
+      <button type="submit">Save the release inputs</button>
+    </form>
+  </section>
+</main>
+</body>
+</html>

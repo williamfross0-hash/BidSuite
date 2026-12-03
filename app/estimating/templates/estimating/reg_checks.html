@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Regulatory checks – {{ bid.name }} – BidSuite</title></head>
+<body>
+<main>
+  <h1>Regulatory checks <small>4D.4 D regulatory_check · G-6</small></h1>
+  <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small> · <a href="{% url 'bid_regulation_baseline' bid.bid_id %}">Regulation baseline</a>{% if not baseline %} <strong>not recorded</strong>{% endif %}</p>
+  <section id="hold-reasons" aria-label="G-6 reasons">
+    {% if reasons %}<p><strong>On hold · {{ reasons|length }}</strong> <small>G-6 Material regulatory_check not verified</small></p>
+    <ul>{% for r in reasons %}<li>{{ r }}</li>{% endfor %}</ul>
+    {% else %}<p><strong>Nothing holding</strong> <small>G-6 Passed</small></p>{% endif %}
+  </section>
+  {% if errors %}<ul id="errors" role="alert">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+
+  <section id="main-action" aria-label="Main action">
+    <form method="post">{% csrf_token %}
+      <fieldset>
+        <legend>Add a check</legend>
+        <p><small>Each clause, threshold, day count or form edition the solicitation names. A new check is Not verified until it is checked.</small></p>
+        <label>What is checked <select name="subject_type">{% for s in subject_types %}<option{% if entered.subject_type == s %} selected{% endif %}>{{ s }}</option>{% endfor %}</select></label>
+        <label>Citation <input name="citation" value="{{ entered.citation }}"> <small>for example "FAR 52.xxx" or "SF 24 Rev. ..."</small></label>
+        <label>Compliance matrix row (T1 Req ID) <input name="req_id" value="{{ entered.req_id }}"> <small>optional</small></label>
+        <label>Package item (T11) <input name="package_item_id" value="{{ entered.package_item_id }}"> <small>optional</small></label>
+        <label>Does it change price, scope or eligibility? <select name="material">{% for m in materials %}<option{% if entered.material == m %} selected{% endif %}>{{ m }}</option>{% endfor %}</select> <small>material (5.4)</small></label>
+        <button type="submit">Add a check</button>
+      </fieldset>
+    </form>
+  </section>
+
+  <h2>Checks of this version</h2>
+  {% if lines %}<table id="checks">
+    <thead><tr><th>Check</th><th>State</th><th>Applies</th><th>Material</th><th>Linked</th><th></th></tr></thead>
+    <tbody>{% for c, words, why in lines %}<tr><td>{{ c.citation }} <small>{{ c.subject_type }}</small></td>
+      <td><strong>{{ words }}</strong>{% if why %} <small>{{ why }}</small>{% endif %}</td>
+      <td>{{ c.applies }}{% if c.verified_value %} <small>{{ c.verified_value }}</small>{% endif %}</td><td>{{ c.material|default:"Unknown" }}</td>
+      <td>{{ c.req_id }} {{ c.package_item_id }}</td>
+      <td><a href="{% url 'bid_regulatory_check' bid.bid_id c.pk %}">Verify</a></td></tr>{% endfor %}</tbody>
+  </table>{% else %}<p>No checks yet. Add each clause, threshold, day count or form edition the solicitation names, so it can be verified against the official source before release.</p>{% endif %}
+</main>
+</body>
+</html>
