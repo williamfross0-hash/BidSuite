@@ -78,7 +78,8 @@ def test_b23_fixed_price_epa() -> None:
     res = pricing.price_bid(replace(c, epa_formula=formula))[0]
     assert res.price.value == Decimal("1000")  # stored, never applied
     assert res.stored_formula == formula
-    assert _msgs(replace(c, epa_formula=formula), FindingKind.NOT_VERIFIED)
+    # B59a (7.5a): "formula_source missing" holds
+    assert _msgs(replace(c, epa_formula=formula)) == ["EPA formula source missing (7.5a)"]
     verified = replace(formula, source_ref="SAMPLE contract p. 12")
     assert _msgs(replace(c, epa_formula=verified)) == []
 

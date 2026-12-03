@@ -2,6 +2,7 @@
 (design 7.3, 7.3b, D3, D4, 11.6 permission matrix). SAMPLE data only."""
 
 from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import replace
 from datetime import date
 
@@ -14,7 +15,7 @@ from app.core.access import grant_designation
 from app.core.contracts import Designation
 from app.core.models import ChangeLog, CompanyRole, User
 from app.core.roledefaults import save_role_default
-from app.estimating import acceptance, reconcile, steps
+from app.estimating import acceptance, pricingterms, reconcile, steps
 from app.estimating.acceptance import BidContext, Outcome, TestResult
 from app.estimating.bids import confirm_bid_type
 from app.estimating.contracts import BidRole, BidType, ProcurementPhase, TeamAssignment
@@ -33,12 +34,27 @@ from app.rules.approvals import ApprovalRecord
 pytestmark = pytest.mark.django_db
 
 
+@contextmanager
+def no_g4_guard() -> Iterator[None]:
+    """Since B59a gate G-4 holds steps 6 and 7 while the SAMPLE bid's Q4 names no pricing
+    strategy (4D.4 B inputs missing); B59a's tests cover that hold."""
+    for step in (6, 7):
+        acceptance.register_guard(step, pricingterms.GATE_ID, None)
+    try:
+        yield
+    finally:
+        for step in (6, 7):
+            acceptance.register_guard(step, pricingterms.GATE_ID, pricingterms.problems)
+
+
 @pytest.fixture(autouse=True)
 def step6_stand_in() -> Iterator[None]:
     """Since B24a the app registers AT-S6 (bid-form reconciliation); these step-engine
-    tests walk step 6 without T10 lines, so they use the Not built yet stand-in."""
+    tests walk step 6 without T10 lines, so they use the Not built yet stand-in (and,
+    since B59a, no G-4 guard)."""
     acceptance.unregister(reconcile.TEST_ID)
-    yield
+    with no_g4_guard():
+        yield
     reconcile.load()
 
 

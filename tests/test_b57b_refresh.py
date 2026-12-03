@@ -8,7 +8,7 @@ from decimal import Decimal
 
 import pytest
 from test_b17c2b_typed_snapshots import UNIT, _card
-from test_b18a_steps import Team, _active, _bid, _price_approved
+from test_b18a_steps import Team, _active, _bid, _price_approved, no_g4_guard
 from test_b19a_grids import _file
 
 from app.core import ratecards, thresholds
@@ -31,7 +31,8 @@ PA, AO, SR = "Pricing Approver", "Authorized Official", "Second Reviewer"
 def step6_stand_in() -> Iterator[None]:
     """As B18a: walk step 6 without T10 lines (AT-S6 Not built yet stand-in)."""
     acceptance.unregister(reconcile.TEST_ID)
-    yield
+    with no_g4_guard():  # B59a: the SAMPLE bid has no Q4 payment type
+        yield
     reconcile.load()
 
 

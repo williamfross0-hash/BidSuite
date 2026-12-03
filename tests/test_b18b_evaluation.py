@@ -18,7 +18,7 @@ from django.db import connection, transaction
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from test_b17b_wizard import _client
-from test_b18a_steps import Team, _bid, _through
+from test_b18a_steps import Team, _bid, _through, no_g4_guard
 
 from app.core.items import create_item
 from app.core.models import Item, ItemOrigin
@@ -39,7 +39,8 @@ def step6_stand_in() -> Iterator[None]:
     """Since B24a the app registers AT-S6 (bid-form reconciliation); these step-engine
     tests walk step 6 without T10 lines, so they use the Not built yet stand-in."""
     acceptance.unregister(reconcile.TEST_ID)
-    yield
+    with no_g4_guard():  # B59a: the SAMPLE bid has no Q4 payment type
+        yield
     reconcile.load()
 
 

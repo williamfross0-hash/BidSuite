@@ -22,7 +22,7 @@ TODO(design): 4D.7 2/4 (AI missing_inputs, EST-02 merge, the gateway's refusal) 
 the AI blocks; they can merge their entries into this list.
 """
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import date
 
@@ -35,6 +35,19 @@ BLOCKS = "Blocks"
 UNKNOWN = "Unknown"
 NO_DEFAULT_RULES = frozenset({"", "none", "None", UNKNOWN})
 MISSING = (Marker.UNKNOWN, Marker.NOT_VERIFIED)
+
+# Services whose capture fields live in their own tables add their own entries (B59a: the
+# 7.5a pricing inputs): fn(bid) -> (field_key, marker, why) for each missing registry key.
+Source = Callable[[Bid], Iterable[tuple[str, Marker, str]]]
+SOURCES: dict[str, Source] = {}
+
+
+def register_source(name: str, fn: Source | None) -> None:
+    """Add (or with None remove) a source of Missing Inputs entries."""
+    if fn is None:
+        SOURCES.pop(name, None)
+    else:
+        SOURCES[name] = fn
 
 
 @dataclass(frozen=True)
@@ -116,6 +129,11 @@ def _bid_entries(bid: Bid) -> Iterable[MissingEntry]:
             yield _entry(spec, Marker.NOT_VERIFIED, now, names, why)
         elif not found.known and found.marker in MISSING:
             yield _entry(spec, found.marker, now, names)
+    extra = [entry for fn in SOURCES.values() for entry in fn(bid)]
+    specs = CaptureField.objects.in_bulk([key for key, _m, _w in extra])
+    for key, marker, why in extra:
+        if key in specs:
+            yield _entry(specs[key], marker, now, names, why)
 
 
 def _company_entries() -> Iterable[MissingEntry]:
