@@ -928,3 +928,18 @@ Tests: tests/test_b59c_new_version.py (4; Done when = test_at_c11_new_bid_versio
 TODO(design): steps and approvals are per bid (B18a), not per version; 7.3 has no "new version" row, so AT-V1 "its own approvals" is read as the price approval (steps 6 and 7). Earlier steps' approvals are kept.
 TODO(design): 7.4 / 4D.5 name no designation for creating a version (bid team), no order of reasons (7.3a "Start next phase" needs a Shortlisted outcome, not built), and no bid-level status change (bid.status untouched; 7.3a "Bid-level status … is the latest version's status").
 Not built (B59c2): copiers for regulation_baseline / regulatory_check (incl. the size standard and a modification's timing check), release_terms, bidform_line (T10), risk (T9), package_item (T11), scope tables and package_revision, rom_estimate / rom_line, cost_proposal. Not copied (approvals): bid_tier_override, rom_plug_approval, bid_approval, wage_determination. No page creates a version yet (B59d).
+
+## B59c2
+G-11 copy-forward of the remaining version-scoped tables (4D.6 versioning rule, 4D.5 G-11). No model change, no migration; contracts unchanged.
+app/estimating/versioncopy.py (new): `COPIES`, `load()` (apps.py, after `versions.load()`), each through `versions.register_copy()`, parents before children, in new_version()'s transaction:
+- `regulatory_check`: regulation_baseline then regulatory_check with new uuids, created_at kept (newest baseline stays current), `baseline` remapped (a verified check stays verified; the size standard is one); the new version's pricing term `joc.book_edition_check` is rewritten to the copied check's ID.
+- `release_terms`; `bidform_line` (explanation_approval and difference_category cleared, explanation text kept); `package_item` (Checked By / Check Date kept).
+- `scope`: trade_package (make_or_buy_approval_id cleared), scope_assignment, qualification, package_revision.
+- `rom_estimate`: rom_estimate (approval_id cleared; an Accepted Plug ROM is Draft again, 7.4g CHECK), rom_line, rom_plug (the plug record is copied, its rom_plug_approval rows are not, so G-13 holds until the plug is approved again).
+- `cost_proposal`: header (data_check → the copied check), cost_element and cost_indirect_rate with new uuids; the certificate (bid_approval) is not copied.
+Not copied: bid_tier_override, rom_plug_approval, bid_approval, wage_determination (approval records).
+Tests: tests/test_b59c2_copy_forward.py (8: registration order + one per group; G-6, G-4 JOC, G-7, AT-S6, T11 editions, G-12 and revision flags, ROM staleness and G-13, G-16 inputs read the same; approvals need recording again). AT-C11 still passes.
+TODO(design): 7.4c T9 risk and 7.4 exclusion and allowance carry version_id but are keyed (bid_id, <id>) (B21b, B54a): not copied, they stay bid-level rows every version reads; keying them by version is a model change (own block).
+TODO(design): 7.4c T11 Checked By / Check Date read as a check, not an approval record (kept); T10 "explanation_approval_id" cleared with its category (CHECK bidform_line_explained), so an approved difference needs the Pricing Approver again (AT-S6).
+TODO(design): 7.4g rom_estimate.approval_id cleared on every ROM; a non-plug Accepted ROM keeps Accepted (estimator acceptance, not an approval_record).
+Size: versioncopy 140 non-blank lines (docstrings included), apps +2.
