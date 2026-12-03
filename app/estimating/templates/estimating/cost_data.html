@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Cost data and certificate – {{ bid.name }} – BidSuite</title></head>
+<body>
+<main>
+  <h1>Cost data and certificate <small>7.5b · version {{ version.seq }}</small></h1>
+  <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small> · <a href="{% url 'bid_cost_proposal' bid.bid_id %}">Cost elements and indirect rates</a></p>
+  <p id="status">{% if header %}Data required: {{ header.data_requirement }}{% if header.data_check %} <small>regulatory_check: {{ header.data_check.citation }}</small>{% endif %} · Data-currency date: {{ header.data_currency_date|default:"not recorded" }} · Certificate: {% if certificate %}recorded by {{ certificate.official_name }} on {{ certificate.on }} ({{ certificate.evidence.name }}){% elif certified %}not recorded{% else %}not needed{% endif %}{% else %}Not started{% endif %}</p>
+  {% if reasons %}<section id="hold-reasons" aria-label="Hold reasons"><h2>On hold · {{ reasons|length }} <small>HOLD · G-16</small></h2>
+    <ul>{% for r in reasons %}<li>{{ r }}</li>{% endfor %}</ul></section>{% endif %}
+  {% if errors %}<ul id="errors" role="alert">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+  {% if blocked %}<p id="blocked"><strong>Not available:</strong> {{ blocked }}</p>{% endif %}
+
+  <section id="main-action" aria-label="Main action">
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="decide">
+      <fieldset{% if blocked %} disabled{% endif %}>
+        <legend>Record the data decision <small>data_requirement</small></legend>
+        <p><small>Which cost or pricing data the buyer requires, from a regulatory check of this version. Certified needs a check that says it applies.</small></p>
+        <label>Data required <select name="data_requirement"><option value=""></option>{% for d in decisions %}<option{% if entered.data_requirement == d %} selected{% endif %}>{{ d }}</option>{% endfor %}</select></label>
+        <label>Regulatory check <select name="data_check"><option value=""></option>{% for c in checks %}<option value="{{ c.check_id }}"{% if entered.data_check == c.check_id|stringformat:"s" %} selected{% endif %}>{{ c.citation }} (applies: {{ c.applies|default:"Unknown" }})</option>{% endfor %}</select> <small><a href="{% url 'bid_regulatory_checks' bid.bid_id %}">Add a check</a></small></label>
+        <button type="submit">Record the data decision</button>
+      </fieldset>
+    </form>
+  </section>
+
+  <section id="currency" aria-label="Data-currency date">
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="date">
+      <fieldset{% if date_blocked %} disabled{% endif %}>
+        <legend>Record the data-currency date <small>data_currency_date</small></legend>
+        {% if date_blocked and not blocked %}<p id="date-blocked"><strong>Not available:</strong> {{ date_blocked }}</p>{% endif %}
+        <label>Data current as of <input name="data_currency_date" type="date" value="{{ entered.data_currency_date }}"></label>
+        <button type="submit">Record the data-currency date</button>
+      </fieldset>
+    </form>
+  </section>
+
+  <section id="certificate" aria-label="Certificate">
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="certificate">
+      <fieldset{% if official_blocked %} disabled{% endif %}>
+        <legend>Record the certificate of current cost or pricing data <small>Authorized Official</small></legend>
+        {% if official_blocked and not blocked %}<p id="official-blocked"><strong>Not available:</strong> {{ official_blocked }}</p>{% endif %}
+        <label>Evidence file <select name="file_id"><option value=""></option>{% for f in files %}<option value="{{ f.file_id }}"{% if entered.file_id == f.file_id|stringformat:"s" %} selected{% endif %}>{{ f.name }}</option>{% endfor %}</select></label>
+        <button type="submit">Record the certificate</button>
+      </fieldset>
+    </form>
+  </section>
+</main>
+</body>
+</html>

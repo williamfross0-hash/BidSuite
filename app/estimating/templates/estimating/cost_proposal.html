@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Cost proposal – {{ bid.name }} – BidSuite</title></head>
+<body>
+<main>
+  <h1>Cost proposal <small>7.5b · version {{ version.seq }}</small></h1>
+  <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small> · <a href="{% url 'bid_cost_data' bid.bid_id %}">Cost data and certificate</a></p>
+  <p id="status">{% if header %}Started for version {{ version.seq }}{% if header.fccm_claimed %} · claims facilities capital cost of money{% endif %}{% if header.cost_type_work %} · cost-type or incentive work{% endif %}{% else %}Not started{% endif %}</p>
+  {% if reasons %}<section id="hold-reasons" aria-label="Hold reasons"><h2>On hold · {{ reasons|length }} <small>HOLD · G-16</small></h2>
+    <ul>{% for r in reasons %}<li>{{ r }}</li>{% endfor %}</ul>
+    <p><small>Clears when every element, indirect rate and rate source is recorded here and the data decision, date and certificate on <a href="{% url 'bid_cost_data' bid.bid_id %}">Cost data and certificate</a>.</small></p></section>{% endif %}
+  {% if errors %}<ul id="errors" role="alert">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+  {% if blocked %}<p id="blocked"><strong>Not available:</strong> {{ blocked }}</p>{% endif %}
+
+  <section id="start" aria-label="Start the cost proposal">
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="start">
+      <fieldset{% if blocked %} disabled{% endif %}>
+        <legend>{% if header %}Save the proposal flags{% else %}Start the cost proposal{% endif %} <small>cost_proposal</small></legend>
+        <label><input type="checkbox" name="fccm_claimed" value="1"{% if header.fccm_claimed %} checked{% endif %}> The company claims facilities capital cost of money <small>fccm_claimed</small></label>
+        <label><input type="checkbox" name="cost_type_work" value="1"{% if header.cost_type_work %} checked{% endif %}> Cost-type or incentive work (each line is tagged for allowability) <small>cost_type_work</small></label>
+        <button type="submit">{% if header %}Save the proposal flags{% else %}Start the cost proposal{% endif %}</button>
+      </fieldset>
+    </form>
+  </section>
+
+  <section id="main-action" aria-label="Main action">
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="element">
+      <fieldset{% if started_blocked %} disabled{% endif %}>
+        <legend>Add a cost element <small>cost_element</small></legend>
+        {% if started_blocked and not blocked %}<p><strong>Not available:</strong> {{ started_blocked }}</p>{% endif %}
+        <p><small>Type the amount as a number, "Unknown" or "Known zero: &lt;reason&gt;", with where it comes from. A labor line is hours × rate already worked out.</small></p>
+        <label>Element <select name="element"><option value=""></option>{% for e in element_names %}<option{% if entered.element == e %} selected{% endif %}>{{ e }}</option>{% endfor %}</select></label>
+        <label>Description <input name="description" value="{{ entered.description }}"></label>
+        <label>Amount <input name="amount" value="{{ entered.amount }}"></label>
+        <label>Where the amount comes from <input name="amount_source" value="{{ entered.amount_source }}"></label>
+        <label>Allowability <select name="allowability">{% for a in allowability %}<option{% if entered.allowability == a or not entered.allowability and a == "Not verified" %} selected{% endif %}>{{ a }}</option>{% endfor %}</select></label>
+        <label>Basis <input name="basis" value="{{ entered.basis }}"></label>
+        <label><input type="checkbox" name="uses_rate" value="1"{% if entered.uses_rate %} checked{% endif %}> This line uses a rate</label>
+        <label>Where the rate comes from <input name="rate_source" value="{% if action == 'element' %}{{ entered.rate_source }}{% endif %}"> <small>company rate record or forward-pricing basis</small></label>
+        <button type="submit">Add a cost element</button>
+      </fieldset>
+    </form>
+  </section>
+
+  <section id="elements" aria-label="Cost elements">
+    <h2>Cost elements</h2>
+    {% if elements %}<table><thead><tr><th>Element</th><th>Description</th><th>Amount</th><th>Allowability</th><th>Basis</th><th>Rate source</th></tr></thead>
+      <tbody>{% for e, d, a, al, b, r in elements %}<tr><td>{{ e }}</td><td>{{ d }}</td><td>{{ a }}</td><td>{{ al }}</td><td>{{ b }}</td><td>{{ r }}</td></tr>{% endfor %}</tbody></table>
+    {% else %}<p>No cost element recorded.</p>{% endif %}
+  </section>
+
+  <section id="indirect" aria-label="Indirect rates">
+    <h2>Indirect rates <small>cost_indirect_rate</small></h2>
+    {% if rates %}<table><thead><tr><th>Name</th><th>Rate</th><th>Base</th><th>Rate source</th></tr></thead>
+      <tbody>{% for n, r, b, s in rates %}<tr><td>{{ n }}</td><td>{{ r }}</td><td>{{ b }}</td><td>{{ s }}</td></tr>{% endfor %}</tbody></table>
+    {% else %}<p>No indirect rate recorded.</p>{% endif %}
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="rate">
+      <fieldset{% if started_blocked %} disabled{% endif %}>
+        <legend>Add an indirect rate</legend>
+        <label>Name <input name="name" value="{{ entered.name }}"> <small>for example overhead or G&amp;A</small></label>
+        <label>Rate (%) <input name="rate" value="{{ entered.rate }}"> <small>typed as a percent, for example 15</small></label>
+        <label>Where the rate comes from <input name="rate_source" value="{% if action == 'rate' %}{{ entered.rate_source }}{% endif %}"></label>
+        <label>Base (amount) <input name="base" value="{{ entered.base }}"></label>
+        <label>Where the base comes from <input name="base_source" value="{{ entered.base_source }}"></label>
+        <button type="submit">Add an indirect rate</button>
+      </fieldset>
+    </form>
+  </section>
+</main>
+</body>
+</html>

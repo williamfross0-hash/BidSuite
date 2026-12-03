@@ -61,6 +61,9 @@
       <a href="{% url 'bid_new_version' bid.bid_id %}">Create a new bid version</a> <small>G-11</small></p>
     <p id="wage-links">Wage decisions:
       <a href="{% url 'bid_wage_decisions' bid.bid_id %}">Wage decisions and rates</a> <small>G-5</small></p>
+    <p id="cost-links">Cost proposal:
+      <a href="{% url 'bid_cost_proposal' bid.bid_id %}">Cost elements and indirect rates</a> <small>G-16</small> ·
+      <a href="{% url 'bid_cost_data' bid.bid_id %}">Cost data and certificate</a> <small>G-16</small></p>
   </section>
   <section id="release-checks" aria-label="Release checks">
     <h2>Release checks</h2>
