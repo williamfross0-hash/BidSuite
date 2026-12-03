@@ -15,6 +15,7 @@
       <fieldset{% if blocked %} disabled{% endif %}>
         <legend>Save the pricing inputs</legend>
         {% if blocked %}<p id="blocked"><strong>Not available:</strong> {{ blocked }}</p>{% endif %}
+        {% if cost_proposal %}<p id="cost-links"><a href="{% url 'bid_cost_proposal' bid.bid_id %}">Open the cost proposal</a> <small>G-16</small> · <a href="{% url 'bid_cost_data' bid.bid_id %}">Cost data and certificate</a></p>{% endif %}
         <p><small>Type a number, "Unknown", "Known zero: &lt;reason&gt;" or "Not applicable: &lt;reason&gt;", with where it comes from. A blank field keeps what is recorded. Percent inputs are typed as a percent, for example 10.</small></p>
         <table id="inputs">
           <thead><tr><th>Input</th><th>Recorded</th><th>Value</th><th>Text</th><th>Source</th><th>Missing</th></tr></thead>

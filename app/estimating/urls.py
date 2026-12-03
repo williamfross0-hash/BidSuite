@@ -6,6 +6,7 @@ from django.urls import URLPattern, path
 
 from app.estimating import (
     changepages,
+    costpages,
     gridpages,
     latepages,
     pages,
@@ -76,6 +77,10 @@ urlpatterns: list[URLPattern] = [
         wagepages.wage_decision_page,
         name="bid_wage_decision",
     ),
+    path(
+        "bids/<uuid:bid_id>/cost-proposal/", costpages.cost_proposal_page, name="bid_cost_proposal"
+    ),
+    path("bids/<uuid:bid_id>/cost-proposal/data/", costpages.cost_data_page, name="bid_cost_data"),
     path("bids/<uuid:bid_id>/grids/<slug:key>/", gridpages.grid_page, name="bid_grid"),
     path("bids/<uuid:bid_id>/grids/<slug:key>/new/", gridpages.grid_row, name="bid_grid_new"),
     path(

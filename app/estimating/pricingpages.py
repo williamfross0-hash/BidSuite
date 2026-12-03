@@ -198,6 +198,7 @@ def pricing_inputs_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse
     other = [r for r in pricingterms.problems(bid) if not any(f"({k})" in r for k in keyed)]
     context = {
         "bid": bid,
+        "cost_proposal": payment_type == pricingterms.COST_PROPOSAL,
         "version": latest_version(bid),
         "payment_type": payment_type or "Unknown",
         "items": items,
