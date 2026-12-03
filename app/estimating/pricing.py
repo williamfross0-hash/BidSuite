@@ -354,14 +354,14 @@ def _bidform(bid: Bid) -> tuple[tuple[BidformLine, ...], Decimal | None]:
 def context_for(bid: Bid) -> PricingContext:
     """The bid's own inputs that exist so far: Q4 (exact payment type only), the CPPC flag,
     the 7.6 selling price (markups.price_summary) and the T10 bid lines with the buyer's
-    rounding step (B24b) and the 7.5b cost-proposal inputs (B50). Every other input is
-    Unknown."""
+    rounding step (B24b), the 7.5b cost-proposal inputs (B50) and the 4D.4 B pricing
+    inputs of the payment type (B59a, pricing_terms). Every other input is Unknown."""
     routing = getattr(bid, "routing", None)
     q4 = routing.q4_payment.strip() if routing is not None else ""
-    from app.estimating import costproposal  # cost-proposal inputs (B50); imports pricing
+    from app.estimating import costproposal, pricingterms  # both import this module
 
     lines, rounding = _bidform(bid)
-    return costproposal.fill(
+    context = costproposal.fill(
         bid,
         PricingContext(
             payment_type=q4 if q4 in _STRATEGIES else "",
@@ -371,3 +371,4 @@ def context_for(bid: Bid) -> PricingContext:
             rounding=rounding,
         ),
     )
+    return pricingterms.fill(bid, context)  # the 4D.4 B inputs by payment type (B59a)

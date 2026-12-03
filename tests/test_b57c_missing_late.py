@@ -7,7 +7,7 @@ from datetime import timedelta
 import pytest
 from django.urls import reverse
 from django.utils import timezone
-from test_b18a_steps import Team, _accept, _active, _bid, _ok, _price_approved
+from test_b18a_steps import Team, _accept, _active, _bid, _ok, _price_approved, no_g4_guard
 from test_b55c2_plug_dialog import _signed
 
 from app.estimating import acceptance, latechange, reconcile, steps
@@ -27,7 +27,8 @@ ROWS = ("T5 MP-EST-0001", "T1 R-001")
 def step6_stand_in() -> Iterator[None]:
     """As B18a: walk step 6 without T10 lines (AT-S6 Not built yet stand-in)."""
     acceptance.unregister(reconcile.TEST_ID)
-    yield
+    with no_g4_guard():  # B59a: the SAMPLE bid has no Q4 payment type
+        yield
     reconcile.load()
 
 

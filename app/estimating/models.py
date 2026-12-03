@@ -3013,3 +3013,39 @@ class ReleaseTerms(Stamped):
     @property
     def audit_bid_ref(self) -> str:
         return str(self.bid_id)
+
+
+class PricingTerm(Stamped):
+    """4D.6 pricing_terms (block B59a): one 4D.4 B pricing input of a bid version for its
+    payment type (7.5a capture_field key). value is a Tracked amount (5.1 columns);
+    text_value holds a text input (bearer, references, formula text, rules); source_ref is
+    where the input was read. Never deleted: a changed input is the same row updated.
+
+    TODO(design): 4D.6 keys the table (bid, version, payment_type, field_key) but 4D.4 B
+    asks some inputs per entry ("loaded rate schedule (per classification)", coefficients,
+    reimbursable categories): field_key is then "<key>|<entry>" (one row per entry).
+    """
+
+    pk = models.CompositePrimaryKey("bid", "version", "payment_type", "field_key")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="pricing_terms")
+    version = models.ForeignKey(BidVersion, on_delete=models.PROTECT, related_name="+")
+    payment_type = models.TextField()
+    field_key = models.TextField()
+    value = TrackedField()
+    text_value = models.TextField(blank=True, default="")
+    source_ref = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "pricing_terms"
+        constraints = [
+            models.CheckConstraint(
+                condition=~Q(payment_type="") & ~Q(field_key=""), name="pricing_terms_keyed"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} {self.payment_type} {self.field_key}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)

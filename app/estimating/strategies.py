@@ -14,6 +14,9 @@ TODO(design): 7.5 Unit price "the owner-vs-internal variance goes to the risk lo
 finding per line; the T9 row (bidform_line.qty_variance_risk_id) is B24's.
 TODO(design): D2 JOC "Book edition verified before use": an unverified edition makes the
 price Unknown. D2 cost-plus "fee basis": the fee is entered as an amount with its basis text.
+B59a (7.5a): required_inputs are the 4D.4 B capture_field keys (pricingterms.SPECS); a T&M
+price above its ceiling is routed to the Pricing Approver; an EPA formula with no source
+holds; IdiqStrategy added.
 TODO(design): 7.5b names no payment-type label for CostProposal: "Cost proposal". G-16's
 CAS, accounting-system and threshold checks (AT-CP3, B72) are not built: a Not verified
 finding. An Unknown indirect rate is a HOLD (7.5b "A missing rate is Unknown", B50).
@@ -51,7 +54,7 @@ def _missing(value: str) -> bool:
 
 class LumpSumStrategy:
     payment_type: str = "Lump sum / FFP"
-    required_inputs: tuple[str, ...] = ("full required scope", "escalation bearer")
+    required_inputs: tuple[str, ...] = ("escalation.bearer", "escalation.basis")
 
     def price(self, c: PricingContext) -> PricingResult:
         # D2: sum of costs + indirects + markups on documented bases = the 7.6 selling price
@@ -65,7 +68,12 @@ class LumpSumStrategy:
 
 class FixedPriceEpaStrategy:
     payment_type: str = "FP with EPA"
-    required_inputs: tuple[str, ...] = ("base price", "index and formula from the contract")
+    required_inputs: tuple[str, ...] = (
+        "epa.base_price",
+        "epa.index_ref",
+        "epa.formula_text",
+        "epa.formula_source",
+    )
 
     def price(self, c: PricingContext) -> PricingResult:
         # D2: base price; the formula is stored, not applied at bid
@@ -74,18 +82,14 @@ class FixedPriceEpaStrategy:
     def validate(self, c: PricingContext) -> list[Finding]:
         if c.epa_formula is None or not c.epa_formula.text.strip():
             return [Finding.hold("EPA index and formula not stated")]
-        if not c.epa_formula.verified:
-            return [Finding.not_verified("EPA formula Not verified until read from the contract")]
+        if not c.epa_formula.verified:  # 7.5a: "formula_source missing" holds
+            return [Finding.hold("EPA formula source missing (7.5a)")]
         return []
 
 
 class UnitPriceStrategy:
     payment_type: str = "Unit price"
-    required_inputs: tuple[str, ...] = (
-        "owner bid quantities",
-        "allocated selling price per bid line",
-        "buyer rounding rule",
-    )
+    required_inputs: tuple[str, ...] = ("bidform.owner_qty", "bidform.rounding_rule")
 
     def _line(self, c: PricingContext, ln: BidformLine) -> PricedLine:
         step = c.rounding
@@ -120,12 +124,15 @@ class UnitPriceStrategy:
 class GmpStrategy:
     payment_type: str = "GMP"
     required_inputs: tuple[str, ...] = (
-        "cost of work",
-        "general conditions",
-        "fee",
-        "allowances",
-        "contingency and its owner",
-        "design basis",
+        "gmp.cost_of_work",
+        "gmp.general_conditions",
+        "gmp.fee",
+        "gmp.allowances",
+        "gmp.contingency",
+        "gmp.contingency_owner",
+        "design_basis.drawing_set",
+        "design_basis.revision",
+        "design_basis.maturity",
     )
 
     def price(self, c: PricingContext) -> PricingResult:
@@ -158,7 +165,11 @@ class GmpStrategy:
 
 class TimeAndMaterialsStrategy:
     payment_type: str = "T&M / labor-hour"
-    required_inputs: tuple[str, ...] = ("loaded labor rates", "material handling", "ceilings")
+    required_inputs: tuple[str, ...] = (
+        "tm.rate_schedule",
+        "tm.material_handling_pct",
+        "tm.ceiling",
+    )
 
     def price(self, c: PricingContext) -> PricingResult:
         if not c.tm_labor:
@@ -175,15 +186,19 @@ class TimeAndMaterialsStrategy:
             return []  # no ceiling applies (Not applicable, with its reason)
         if within is None:
             return [Finding.hold("Ceiling check Unknown: price or ceiling Unknown")]
-        return [] if within else [Finding.hold("Price exceeds the ceiling")]
+        if within:
+            return []
+        # 7.5a: "estimate above the ceiling (flag to the Pricing Approver)" (AT-E9)
+        return [Finding.route("Price exceeds the ceiling", Designation.PRICING_APPROVER)]
 
 
 class JocStrategy:
     payment_type: str = "JOC"
     required_inputs: tuple[str, ...] = (
-        "unit-price book edition",
-        "coefficients",
-        "non-prepriced rules",
+        "joc.book_edition",
+        "joc.book_edition_check",
+        "joc.coefficients",
+        "joc.non_prepriced_rule",
     )
 
     def price(self, c: PricingContext) -> PricingResult:
@@ -213,7 +228,7 @@ class JocStrategy:
 
 class CostPlusFeeStrategy:
     payment_type: str = "Cost-plus-fee"
-    required_inputs: tuple[str, ...] = ("reimbursable categories", "fee basis")
+    required_inputs: tuple[str, ...] = ("cpf.reimbursable_categories", "cpf.fee_basis")
 
     def price(self, c: PricingContext) -> PricingResult:
         # D2: reimbursable estimate + fee (Unallowable costs left out, 7.5b)
@@ -250,9 +265,10 @@ class CostPlusFeeStrategy:
 class IncentiveStrategy(CostPlusFeeStrategy):
     payment_type: str = "Incentive"
     required_inputs: tuple[str, ...] = (
-        "reimbursable categories",
-        "fee basis",
-        "target and share ratio",
+        "inc.target_cost",
+        "inc.target_fee",
+        "inc.share_ratio",
+        "inc.formula_text",
     )
 
     def price(self, c: PricingContext) -> PricingResult:
@@ -273,6 +289,33 @@ class IncentiveStrategy(CostPlusFeeStrategy):
                 Finding.not_verified("Incentive formula Not verified until read from the contract")
             )
         return f
+
+
+class IdiqStrategy:
+    """7.5a Idiq (order) (B59a). TODO(design): "As for the order's payment type": no
+    field names the order's payment type, so the order total is the 7.6 selling price;
+    "order quantity not supported by the order" has no order-quantity record."""
+
+    payment_type: str = "IDIQ / task order"
+    required_inputs: tuple[str, ...] = (
+        "idiq.master_terms_ref",
+        "idiq.order_terms_ref",
+        "idiq.ceiling",
+        "idiq.min",
+        "idiq.max",
+    )
+
+    def price(self, c: PricingContext) -> PricingResult:
+        return PricingResult(self.payment_type, c.price)
+
+    def validate(self, c: PricingContext) -> list[Finding]:
+        try:
+            within = c.ceiling.ge(c.price)
+        except NotApplicableFactor:
+            return []  # no ceiling applies (Not applicable, with its reason)
+        if within is None:
+            return [Finding.hold("Order ceiling check Unknown: order total or ceiling Unknown")]
+        return [] if within else [Finding.hold("Order total above the IDIQ ceiling (7.5a)")]
 
 
 class CostProposalStrategy:
@@ -342,6 +385,7 @@ STRATEGIES: tuple[PricingStrategy, ...] = (
     TimeAndMaterialsStrategy(),
     JocStrategy(),
     IncentiveStrategy(),
+    IdiqStrategy(),
     CostProposalStrategy(),
 )
 

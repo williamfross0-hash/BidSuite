@@ -17,7 +17,7 @@ from typing import Any
 
 import pytest
 from django.db import IntegrityError, transaction
-from test_b18a_steps import Team, _bid
+from test_b18a_steps import Team, _bid, no_g4_guard
 from test_b20a_estimate import _calc, _item, _na
 from test_b21a_markups import _row, _save
 from test_b21a_markups import team as team  # noqa: PLC0414
@@ -52,7 +52,8 @@ def no_g12_guard() -> Iterator[None]:
     """AT-S6 alone: since B54a, gate G-12 also holds step 6 (its SAMPLE item has no scope
     assignment); B54a's tests cover that hold."""
     acceptance.register_guard(6, scope.GATE_ID, None)
-    yield
+    with no_g4_guard():  # B59a: the SAMPLE bid has no Q4 payment type
+        yield
     acceptance.register_guard(6, scope.GATE_ID, scope.problems)
 
 
