@@ -201,7 +201,7 @@ def setup_tasks(at: datetime | None = None) -> list[str]:
             return []
         return ["Name an Authorized Official (Company settings: Role defaults)."]
     # Pick the version first. An explicitly unassigned unit overrides the all-units default.
-    versions = dict(
+    versions: dict[str | None, int] = dict(
         RoleDefault.objects.filter(role=role, effective_from__lte=_today(day))
         .annotate(
             position=Window(
@@ -222,7 +222,8 @@ def setup_tasks(at: datetime | None = None) -> list[str]:
             user__designation_grants__revoked_at__isnull=True,
         ).values_list("role_default_id", flat=True)
     )
-    missing = [u for u in units if versions.get(u, versions.get(None)) not in qualified]
+    assigned = {unit: version in qualified for unit, version in versions.items()}
+    missing = [u for u in units if not assigned.get(u, assigned.get(None, False))]
     if not missing:
         return []
     return [
