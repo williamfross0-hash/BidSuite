@@ -10,6 +10,7 @@ from app.estimating import (
     latepages,
     pages,
     plugpages,
+    regpages,
     rompages,
     workbookpages,
 )
@@ -36,6 +37,26 @@ urlpatterns: list[URLPattern] = [
         "bids/<uuid:bid_id>/changes/new/",
         changepages.record_change_page,
         name="bid_record_change",
+    ),
+    path(
+        "bids/<uuid:bid_id>/regulation-baseline/",
+        regpages.baseline_page,
+        name="bid_regulation_baseline",
+    ),
+    path(
+        "bids/<uuid:bid_id>/regulatory-checks/",
+        regpages.checks_page,
+        name="bid_regulatory_checks",
+    ),
+    path(
+        "bids/<uuid:bid_id>/regulatory-checks/<uuid:check_id>/",
+        regpages.verify_page,
+        name="bid_regulatory_check",
+    ),
+    path(
+        "bids/<uuid:bid_id>/release-inputs/",
+        regpages.release_inputs_page,
+        name="bid_release_inputs",
     ),
     path("bids/<uuid:bid_id>/grids/<slug:key>/", gridpages.grid_page, name="bid_grid"),
     path("bids/<uuid:bid_id>/grids/<slug:key>/new/", gridpages.grid_row, name="bid_grid_new"),
