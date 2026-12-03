@@ -419,6 +419,17 @@ def record_change(
         return change
 
 
+def record_new_version(bid: Bid, *, by: str, detail: str) -> ChangeEvent:
+    """Called by versions.new_version() inside its transaction (4D.5 G-11, AT-C11).
+
+    TODO(design): 7.3 has no "new bid version" row and approvals are kept per bid (not
+    per version): the row "Any change to the approved price" is used (steps 6 and 7
+    reopened, the Pricing Approver approval cleared), so the version needs a new price
+    approval. Whether earlier steps' approvals belong to the old version is not stated.
+    """
+    return _record(bid, ChangeTrigger.PRICE_CHANGE, by=by, detail=detail)
+
+
 def record_bid_type_change(bid: Bid, *, by: str, detail: str) -> ChangeEvent:
     """Called by confirm_bid_type() inside its transaction (AT-E28: reopens step 3).
 
