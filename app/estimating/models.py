@@ -2087,6 +2087,7 @@ class BidAction(models.TextChoices):
     INDEPENDENT_PRICE = "Independent price (release check 17)"
     WITHDRAW = "Withdraw bid"
     COST_DATA_CERTIFICATE = "Certificate of current cost or pricing data"  # 7.5b (B50)
+    PRICE_CUT_DECISION = "Price-cut request decision"  # 7.4 price_cut_request (B60a)
 
 
 class BidApproval(Stamped):
@@ -3183,3 +3184,142 @@ class WageDetermination(Stamped):
     @property
     def audit_bid_ref(self) -> str:
         return str(self.bid_id)
+
+
+# ---- 7.4e bid records and 7.4 price-cut requests (block B60a) ----
+
+
+class SnapshotFrozen(ValueError):
+    """A submission snapshot is never changed or deleted (7.4e, AT-R1)."""
+
+
+class SubmissionSnapshot(Stamped):
+    """7.4e submission_snapshot: the exact submitted package of one version (one per prime,
+    C-7). Immutable: no UPDATE or DELETE (database triggers, migration 0028); exempt from
+    purge (11.6). manifest_sha256 is the package file's stored sha256 (B13a).
+    """
+
+    snapshot_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    version = models.ForeignKey(BidVersion, on_delete=models.PROTECT, related_name="+")
+    bid_prime = models.ForeignKey(
+        BidPrime, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    package_zip_attachment_id = models.TextField()
+    manifest_sha256 = models.TextField()
+    receipt_attachment_id = models.TextField(blank=True, default="")
+    submitted_at = models.DateTimeField(null=True, blank=True)
+    frozen_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        db_table = "submission_snapshot"
+        constraints = [
+            models.UniqueConstraint(fields=["version"], name="submission_snapshot_one"),
+            models.CheckConstraint(
+                condition=~Q(package_zip_attachment_id="") & ~Q(manifest_sha256=""),
+                name="submission_snapshot_filled",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"snapshot of bid {self.bid_id} version {self.version_id}"
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if not self._state.adding:
+            raise SnapshotFrozen("a submission snapshot is never changed (7.4e)")
+        super().save(*args, **kwargs)
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+REVIEW_RESULTS = ("Accepted", "ReturnToSteps4to6")
+
+
+class ReviewRecord(Stamped):
+    """7.4e review_record (Product 2 step 7). reviewer holds the person ID. A trigger
+    (migration 0028) refuses a reviewer who prepared a T5 line of the bid (AT-R2).
+
+    TODO(design): 7.4e "the preparer of any item the review covers": estimate_line has no
+    version column and no preparer column; the preparer is whoever created or last
+    updated a T5 line of the bid.
+    """
+
+    review_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    version = models.ForeignKey(BidVersion, on_delete=models.PROTECT, related_name="+")
+    reviewer = models.TextField()
+    scope_checked = models.TextField()
+    findings = models.TextField(blank=True, default="")
+    result = models.TextField(choices=[(r, r) for r in REVIEW_RESULTS])
+    review_date = models.DateField()
+
+    class Meta:
+        db_table = "review_record"
+        constraints = [
+            models.CheckConstraint(
+                condition=~Q(reviewer="") & ~Q(scope_checked=""), name="review_record_filled"
+            ),
+            models.CheckConstraint(
+                condition=Q(result__in=REVIEW_RESULTS), name="review_record_result_valid"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"review {self.review_id} of bid {self.bid_id}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+PRICE_CUT_DECISIONS = ("Accepted", "Rejected", "Countered", "Pending")
+
+
+class PriceCutRequest(Stamped):
+    """7.4 price_cut_request (C-7): a prime's post-bid request to cut the price. A decision
+    other than Pending needs the Pricing Approver's record (bid_approval, AT-V1).
+
+    TODO(design): decision_approval_id "REFERENCES approval_record": no core approval_record
+    table yet; it references the bid-level bid_approval row (as B25b).
+    """
+
+    request_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    bid_prime = models.ForeignKey(BidPrime, on_delete=models.PROTECT, related_name="+")
+    version = models.ForeignKey(
+        BidVersion, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    received_at = models.DateTimeField(null=True, blank=True)
+    request = models.TextField()
+    decision = models.TextField(default="Pending")
+    basis = models.TextField(blank=True, default="")
+    decision_approval = models.ForeignKey(
+        BidApproval,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        db_column="decision_approval_id",
+        related_name="+",
+    )
+    scope_change_attachment_id = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "price_cut_request"
+        constraints = [
+            models.CheckConstraint(condition=~Q(request=""), name="price_cut_request_filled"),
+            models.CheckConstraint(
+                condition=Q(decision__in=PRICE_CUT_DECISIONS), name="price_cut_decision_valid"
+            ),
+            models.CheckConstraint(
+                condition=Q(decision="Pending") | Q(decision_approval__isnull=False),
+                name="price_cut_decision_approved",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"price-cut request {self.request_id} ({self.decision})"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_prime.bid_id)
