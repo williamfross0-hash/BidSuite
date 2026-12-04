@@ -358,6 +358,9 @@ class VersionReason(StrEnum):
     WITHDRAWAL = "Withdrawal"
 
 
+PHASE_OUTCOMES = ("Shortlisted", "NotShortlisted", "Unknown")  # 7.3a.6
+
+
 class BidVersion(Stamped):
     """7.4 bid_version (block B17c2a): the Initial row (seq 1, HOLD) is made at bid start.
 
@@ -383,10 +386,27 @@ class BidVersion(Stamped):
     # Extension (B25a): 5.3 "AWARDED/NOT AWARDED only with an attached notice or
     # tabulation"; 7.4 bid_version has no column for it. TODO(design).
     outcome_attachment_id = models.TextField(blank=True, default="")
+    # 7.3a.6 (B61a). A new row inherits the parent version's phase and price_required, the
+    # Initial row the bid's (save()); "Start next phase" (B61b) sets them for Phase 2.
+    procurement_phase = models.TextField(
+        choices=_choices(ProcurementPhase), default=ProcurementPhase.SEALED_BID.value
+    )
+    price_required = models.BooleanField()  # 4D price_required_this_phase
+    price_required_confirmed_req_id = models.TextField(blank=True, default="")  # T1 row
+    phase_outcome = models.TextField(null=True, blank=True)  # noqa: DJ001 (7.3a.6 nullable)
+    phase_outcome_doc_id = models.TextField(blank=True, default="")
 
     class Meta:
         db_table = "bid_version"
         constraints = [
+            models.CheckConstraint(
+                condition=Q(procurement_phase__in=[p.value for p in ProcurementPhase]),
+                name="bid_version_phase_valid",
+            ),
+            models.CheckConstraint(
+                condition=Q(phase_outcome__isnull=True) | Q(phase_outcome__in=PHASE_OUTCOMES),
+                name="bid_version_phase_outcome_valid",
+            ),
             models.UniqueConstraint(fields=["bid", "seq"], name="bid_version_seq_unique"),
             models.CheckConstraint(
                 condition=Q(reason__in=[r.value for r in VersionReason]),
@@ -400,6 +420,18 @@ class BidVersion(Stamped):
 
     def __str__(self) -> str:
         return f"bid {self.bid_id} version {self.seq} ({self.reason})"
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if self._state.adding and self.price_required is None:
+            parent = self.parent_version
+            if parent is not None:
+                self.procurement_phase = parent.procurement_phase
+                self.price_required = parent.price_required
+                self.price_required_confirmed_req_id = parent.price_required_confirmed_req_id
+            else:
+                self.procurement_phase = self.bid.procurement_phase
+                self.price_required = self.bid.price_required_this_phase
+        super().save(*args, **kwargs)
 
     @property
     def audit_bid_ref(self) -> str:
@@ -3440,6 +3472,104 @@ class QuoteConflict(Stamped):
 
     def __str__(self) -> str:
         return f"bid {self.bid_id} quote {self.level_id} conflict"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+# 7.3a.6 qualifications-only bids (B61a) --------------------------------------------------
+CLAIM_TYPES = (
+    "PastPerformance",
+    "Capability",
+    "Experience",
+    "Personnel",
+    "Certification",
+    "TechnicalApproach",
+    "Other",
+)
+
+
+class EvaluationFactor(Stamped):
+    """7.3a.6 evaluation_factor (Estimating §3.8), key (bid, version, factor_id).
+    source_req_id names the T1 row the factor comes from (text, as 7.3a.6)."""
+
+    pk = models.CompositePrimaryKey("bid", "version", "factor_id")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    version = models.ForeignKey(BidVersion, on_delete=models.PROTECT, related_name="+")
+    factor_id = models.TextField()
+    factor = models.TextField()
+    source_req_id = models.TextField(blank=True, default="")
+    weight_or_order = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "evaluation_factor"
+        constraints = [
+            models.CheckConstraint(
+                condition=~Q(factor_id="") & ~Q(factor=""), name="evaluation_factor_filled"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} factor {self.factor_id}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class QualificationClaim(Stamped):
+    """7.3a.6 qualification_claim, key (bid, version, claim_id). factor → evaluation_factor
+    on (bid, version, factor_id) (composite FK, migration 0030). evidence_attachment_id
+    holds a BidFile ID; marker is "Not verified" until evidence is attached and reviewed.
+    project_ref names a real project record, never an invented one (Estimating §4)."""
+
+    pk = models.CompositePrimaryKey("bid", "version", "claim_id")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    version = models.ForeignKey(BidVersion, on_delete=models.PROTECT, related_name="+")
+    claim_id = models.TextField()
+    factor_id = models.TextField()
+    factor = models.ForeignObject(
+        EvaluationFactor,
+        on_delete=models.PROTECT,
+        related_name="claims",
+        from_fields=("bid", "version", "factor_id"),
+        to_fields=("bid", "version", "factor_id"),
+    )
+    claim = models.TextField()
+    claim_type = models.TextField(choices=[(c, c) for c in CLAIM_TYPES])
+    evidence_attachment_id = models.TextField(blank=True, default="")
+    evidence_source = models.TextField(blank=True, default="")
+    project_ref = models.TextField(blank=True, default="")
+    pkg_item_id = models.TextField(blank=True, default="")
+    reviewed_by = models.ForeignKey(
+        "core.User", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    marker = models.TextField(blank=True, default=Marker.NOT_VERIFIED.value)
+
+    class Meta:
+        db_table = "qualification_claim"
+        constraints = [
+            models.CheckConstraint(
+                condition=~Q(claim_id="") & ~Q(claim=""), name="qualification_claim_filled"
+            ),
+            models.CheckConstraint(
+                condition=Q(claim_type__in=CLAIM_TYPES), name="qualification_claim_type"
+            ),
+            models.CheckConstraint(
+                condition=Q(marker__in=["", Marker.NOT_VERIFIED.value]),
+                name="qualification_claim_marker",
+            ),
+            models.CheckConstraint(
+                condition=Q(reviewed_by__isnull=True, reviewed_at__isnull=True)
+                | Q(reviewed_by__isnull=False, reviewed_at__isnull=False),
+                name="qualification_claim_reviewed",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} claim {self.claim_id}"
 
     @property
     def audit_bid_ref(self) -> str:

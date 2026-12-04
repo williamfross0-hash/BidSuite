@@ -101,6 +101,22 @@ FEDERAL_ONLY = frozenset({"07", "08", "09"})  # 7.4c: N/A on other bids, Contrac
 FEDERAL_TYPES = frozenset({BidType.FEDERAL.value, BidType.DEFENSE.value})
 FORM_EDITIONS = "10"  # linked to the T11 form editions (B25b)
 INDEPENDENT_PRICE = "17"  # the Authorized Official record (5.6, B25b)
+# 7.3a.4 (B61a), qualifications-only versions: check 5 seeded N/A (a build rule, passes);
+# check 6 seeded N/A that a bid-team member confirms; checks 15–21 marked by the
+# Contracts Lead (Appendix B PD-17). A confirmed N/A on these skips their automatic parts.
+FINAL_PRICE, BID_GUARANTEE = "05", "06"
+NO_PRICE_REASON = "no price in this phase"
+NO_SECURITY_REASON = (
+    "N/A unless the phase requires bid security (7.3a.4); confirm this reason, or record "
+    "the check when the solicitation requires bid security for this phase"
+)
+CONTRACTS_LEAD_MARKED = frozenset(f"{n}" for n in range(15, 22))
+QUALIFICATIONS_NA = frozenset({FINAL_PRICE, BID_GUARANTEE}) | CONTRACTS_LEAD_MARKED
+
+
+def _qualifications(version: BidVersion | None) -> bool:
+    return version is not None and version.procurement_phase in evaluation.G3_PHASES
+
 
 # Automatic parts of checks, registered by the block that builds them (check 15: B54b
 # scopeterms). fn(bid) → a TestResult; anything but Passed refuses a Pass and fails the check.
@@ -133,15 +149,19 @@ def _seed_reason(bid: Bid, check_id: str) -> str:
 def seed(version: BidVersion, *, by: User) -> None:
     """The 21 T12 rows of a version (inside the caller's transaction)."""
     bid = version.bid
+    qualifications = {FINAL_PRICE: NO_PRICE_REASON, BID_GUARANTEE: NO_SECURITY_REASON}
     for check_id, text in zip(CHECK_IDS, CHECKS, strict=True):
         na = check_id in FEDERAL_ONLY and bid.bid_type not in FEDERAL_TYPES
+        reason = _seed_reason(bid, check_id) if na else ""
+        if _qualifications(version) and check_id in qualifications:
+            na, reason = True, qualifications[check_id]
         ReleaseCheck.objects.create(
             bid=bid,
             version=version,
             check_id=check_id,
             check_text=text,
             result="N/A" if na else "",
-            na_reason=_seed_reason(bid, check_id) if na else "",
+            na_reason=reason,
             created_by=by,
         )
 
@@ -203,6 +223,10 @@ def _refusals(
         return {"": "only the bid team records release checks"}
     if evidence is not None and evidence.bid_ref != str(bid.bid_id):
         return {"evidence": "not a file of this bid"}
+    if _qualifications(latest_version(bid)) and check_id in QUALIFICATIONS_NA:
+        found = _qualifications_refusal(bid, check_id, result, by, na_reason)
+        if found is not None:
+            return found
     if result == "Pass" and evidence is None:
         return {"evidence": "a Pass needs its Evidence Reference file"}
     if result == "Pass" and check_id in AUTOMATIC:
@@ -230,6 +254,24 @@ def _refusals(
                 return {"result": "checks 7 to 9 apply to Federal and Defense bids (7.4c)"}
             if not DbRoleTable().holds(str(by.pk), Designation.CONTRACTS_LEAD):
                 return {"result": "only the Contracts Lead confirms N/A on checks 7 to 9 (Q22)"}
+    return {}
+
+
+def _qualifications_refusal(
+    bid: Bid, check_id: str, result: str, by: User, na_reason: str
+) -> dict[str, str] | None:
+    """7.3a.4 on a qualifications-only version: check 5 stays N/A; an N/A on checks 15–21
+    is the Contracts Lead's mark. None: the usual rules decide."""
+    if check_id == FINAL_PRICE:
+        return {"result": f"check 5 is N/A on a qualifications-only version: {NO_PRICE_REASON}"}
+    if result != "N/A":
+        return None
+    if not na_reason:
+        return {"na_reason": "N/A needs a reason (7.4c)"}
+    if check_id in CONTRACTS_LEAD_MARKED and not DbRoleTable().holds(
+        str(by.pk), Designation.CONTRACTS_LEAD
+    ):
+        return {"result": "only the Contracts Lead marks checks 15 to 21 N/A (7.3a.4)"}
     return {}
 
 
@@ -336,6 +378,8 @@ def _check(check_id: str) -> evaluation.Check:
         result = _row_result(bid, check_id)
         if result.outcome is not Outcome.PASSED:
             return result
+        if check_id in QUALIFICATIONS_NA and _qualifications_na(bid, check_id):
+            return result
         if check_id == FORM_EDITIONS:
             problems = edition_problems(bid)
             if problems:
@@ -351,13 +395,23 @@ def _check(check_id: str) -> evaluation.Check:
     return run
 
 
+def _qualifications_na(bid: Bid, check_id: str) -> bool:
+    version = latest_version(bid)
+    return (
+        _qualifications(version)
+        and ReleaseCheck.objects.filter(
+            bid=bid, version=version, check_id=check_id, result="N/A"
+        ).exists()
+    )
+
+
 def _row_result(bid: Bid, check_id: str) -> TestResult:
     version = latest_version(bid)
     row = (
         None
         if version is None
         else ReleaseCheck.objects.filter(bid=bid, version=version, check_id=check_id)
-        .values("result", "checked_by_id")
+        .values("result", "checked_by_id", "na_reason")
         .first()
     )
     if row is None:
@@ -372,6 +426,8 @@ def _row_result(bid: Bid, check_id: str) -> TestResult:
             return TestResult(
                 Outcome.FAILED, ("N/A is not allowed on a Federal or Defense bid (7.4c)",)
             )
+        if checked_by is None and check_id == FINAL_PRICE and _qualifications(version):
+            return TestResult.passed()  # 7.3a.4: seeded N/A, "no price in this phase"
         if checked_by is None:
             return TestResult(
                 Outcome.NOT_VERIFIED,

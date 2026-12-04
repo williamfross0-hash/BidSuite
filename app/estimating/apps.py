@@ -23,6 +23,7 @@ class EstimatingConfig(AppConfig):
             markups,
             packagegrid,
             pricingterms,
+            qualifications,
             quotegrid,
             quotes,
             reconcile,
@@ -78,3 +79,4 @@ class EstimatingConfig(AppConfig):
         schedule.load()  # 7.4e activity schedule: T6 Per Duration source, copier (B60b)
         versioncopy.load()  # G-11 copy-forward of the other version-scoped tables (B59c2)
         ethics.load()  # 5.6 competitor-name QA check (B60b)
+        qualifications.load()  # gate G-3, its step 2 guard, release check 14 (B61a)

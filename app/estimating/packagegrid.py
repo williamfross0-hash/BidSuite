@@ -105,6 +105,8 @@ def save(bid: Bid, user: User, pkg_item_id: str, values: dict[str, Any], row: An
         None if not values["signature_required"] else values["signature_required"] == "Y"
     )
     row.is_price_item = values["is_price_item"] == "Y"
+    if row.is_price_item and not version.price_required:  # 7.3a.6 trigger, G-3 (B61a)
+        raise GridInputError({"is_price_item": "this bid version does not require a price"})
     row.signer, row.prepared_by, row.file = values["signer"], values["prepared_by"], values["file"]
     row.checked_by = values["checked_by"]
     if row.checked_by_id != earlier:
