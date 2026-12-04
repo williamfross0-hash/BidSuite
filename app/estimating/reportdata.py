@@ -148,6 +148,7 @@ def bid_log(user: User, filters: Mapping[str, str], now: datetime) -> ReportTabl
         tuple(rows),
         (("Total price as submitted", total_text(total(prices))),),
         hidden,
+        bids=tuple(shown),
     )
 
 
@@ -198,6 +199,7 @@ def workload(user: User, filters: Mapping[str, str], now: datetime) -> ReportTab
         per_person,
         hidden,
         ("Step 10 deadlines: none recorded yet (no step 10 deadline records exist).",),
+        tuple(b for b in shown if b.bid_no in {r[2] for r in rows}),
     )
 
 

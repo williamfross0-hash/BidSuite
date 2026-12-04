@@ -25,6 +25,12 @@ urlpatterns: list[URLPattern] = [
     path("approvals/", homepages.approvals, name="approvals"),  # B62a: Approvals inbox
     path("notifications/", homepages.notifications, name="notifications"),  # B62b (11.6)
     path("reports/", reportpages.reports_page, name="reports"),  # B62c (7.9b)
+    path("reports/schedules/", reportpages.schedules_page, name="report_schedules"),  # B62d
+    path(
+        "reports/schedules/<uuid:schedule_id>/",
+        reportpages.schedule_page,
+        name="report_schedule",
+    ),
     path("bids/<uuid:bid_id>/reports/", reportpages.bid_reports_page, name="bid_reports"),
     path("bids/new/", pages.bid_new, name="bid_new"),
     path("bids/new/<slug:screen>/", pages.bid_start_screen, name="bid_start_screen"),

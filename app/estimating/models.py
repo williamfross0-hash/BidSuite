@@ -3631,6 +3631,51 @@ class DeadlineNotice(models.Model):
 
 
 REPORT_FORMATS = ("xlsx", "pdf")
+SCHEDULE_FORMATS = ("xlsx", "pdf", "both")
+SCHEDULE_FREQUENCIES = ("daily", "weekly", "monthly")
+
+
+class ReportSchedule(models.Model):
+    """7.9b report_schedule (block B62d): owner, report, filters, format, frequency, time,
+    time zone, recipients, active, last run. created_at anchors the weekly weekday and the
+    monthly day (TODO(design): 7.9b names no day for weekly or monthly). Never deleted: a
+    schedule is turned off instead.
+    """
+
+    schedule_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    owner = models.ForeignKey("core.User", on_delete=models.PROTECT, related_name="+")
+    report = models.TextField()
+    filters = models.JSONField(default=dict)
+    format = models.TextField()
+    frequency = models.TextField()
+    time = models.TimeField()
+    time_zone = models.TextField()
+    recipients = models.ManyToManyField(
+        "core.User", related_name="+", db_table="report_schedule_recipient"
+    )
+    active = models.BooleanField(default=False)
+    last_run = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        db_table = "report_schedule"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(format__in=SCHEDULE_FORMATS), name="report_schedule_format"
+            ),
+            models.CheckConstraint(
+                condition=Q(frequency__in=SCHEDULE_FREQUENCIES), name="report_schedule_frequency"
+            ),
+            models.CheckConstraint(
+                condition=~Q(report="") & ~Q(time_zone=""), name="report_schedule_filled"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"report {self.report} schedule {self.schedule_id}"
+
+    def delete(self, *args: object, **kwargs: object) -> NoReturn:
+        raise BidDeleteRefused("report schedules are never deleted; turn them off")
 
 
 class ReportRun(models.Model):
@@ -3649,6 +3694,11 @@ class ReportRun(models.Model):
     )
     at = models.DateTimeField(default=timezone.now)
     file_sha256 = models.TextField()
+    # B62d: the schedule that made this copy (user = the recipient), and the email result.
+    schedule = models.ForeignKey(
+        "ReportSchedule", on_delete=models.PROTECT, null=True, blank=True, related_name="runs"
+    )
+    email = models.TextField(blank=True, default="")
 
     class Meta:
         db_table = "report_run"
