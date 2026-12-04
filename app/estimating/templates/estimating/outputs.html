@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Outputs – {{ bid.name }} – BidSuite</title></head>
+<body>
+<main>
+  <h1>Outputs <small>7.9</small></h1>
+  <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small> · <a href="{% url 'bid_documents' bid.bid_id %}">Documents</a></p>
+  {% if errors %}<ul id="errors" role="alert">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+  {% if made %}<p id="made" role="status">Generated: {{ made.file.name }} for version {{ made.version.seq }}.</p>{% endif %}
+
+  <section id="main-action" aria-label="Main action">
+    <h2>Generate for version {{ version.seq|default:"Unknown" }}</h2>
+    {% for key, label in kinds %}
+    <form method="post">{% csrf_token %}<input type="hidden" name="kind" value="{{ key }}">
+      <button type="submit" id="generate-{{ key }}">Generate the {{ label|lower }}</button></form>
+    {% endfor %}
+  </section>
+
+  <section id="generated" aria-label="Generated outputs">
+    <h2>Generated outputs</h2>
+    {% if rows %}
+    <table>
+      <thead><tr><th>Output</th><th>Bid version</th><th>Generated</th><th>By</th><th>File</th></tr></thead>
+      <tbody>{% for r in rows %}
+        <tr id="output-{{ r.output_id }}"><td>{% for k, w in words.items %}{% if k == r.kind %}{{ w }}{% endif %}{% endfor %} <small>{{ r.kind }}</small></td>
+          <td>Version {{ r.version.seq }}</td><td>{{ r.created_at }}</td><td>{{ r.created_by.username }}</td>
+          <td><a href="{% url 'bid_file_download' bid.bid_id r.file.file_id %}">{{ r.file.name }}</a> <small>rev {{ r.file.revision }}</small></td></tr>
+      {% endfor %}</tbody>
+    </table>
+    {% else %}<p>None yet.</p>{% endif %}
+  </section>
+
+  <section id="help" aria-label="Help for this page">
+    <h2>Help for this page</h2>
+    <p>Each output is made for the bid's latest version and saved on the Documents page with its version and date. Making an output again for the same version adds a new revision; earlier files are kept. Values keep their markers: Unknown is never shown as 0.</p>
+  </section>
+</main>
+</body>
+</html>

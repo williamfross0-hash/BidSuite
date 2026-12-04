@@ -11,6 +11,7 @@ from app.estimating import (
     gridpages,
     homepages,
     latepages,
+    outputpages,
     pages,
     plugpages,
     pricingpages,
@@ -39,6 +40,7 @@ urlpatterns: list[URLPattern] = [
     path("bids/<uuid:bid_id>/bid-type/", pages.bid_type_page, name="bid_type"),
     path("bids/<uuid:bid_id>/status/", pages.bid_status_page, name="bid_status"),
     path("bids/<uuid:bid_id>/closeout/", closeoutpages.closeout_page, name="bid_closeout"),  # B63a
+    path("bids/<uuid:bid_id>/outputs/", outputpages.outputs_page, name="bid_outputs"),  # B63b1
     path(
         "bids/<uuid:bid_id>/late-change/<uuid:change_id>/",
         latepages.late_change_page,

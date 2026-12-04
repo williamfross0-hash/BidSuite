@@ -3839,3 +3839,37 @@ class ValidityExtension(Stamped):
     @property
     def audit_bid_ref(self) -> str:
         return str(self.bid_id)
+
+
+# ---- B63b1: 7.9 outputs, one record per generated file and bid version ---------------
+OUTPUT_KINDS = ("estimate-boe", "compliance-xref", "release-record")  # B63b2 adds its own
+
+
+class BidOutput(Stamped):
+    """One 7.9 output generated for one bid version (AT-E22), stored as a bid file (4C).
+    created_by / created_at are the person and time that generated it. Never deleted; a
+    second output of the same kind and version is a new file revision and a new row.
+    TODO(design): 7.4e has no output table; this is an extension (B63b1).
+    """
+
+    output_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    version = models.ForeignKey(BidVersion, on_delete=models.PROTECT, related_name="+")
+    kind = models.TextField()
+    file = models.ForeignKey(
+        "core.BidFile", on_delete=models.PROTECT, db_column="file_id", related_name="+"
+    )
+    sha256 = models.CharField(max_length=64)
+
+    class Meta:
+        db_table = "bid_output"
+        constraints = [
+            models.CheckConstraint(condition=Q(kind__in=OUTPUT_KINDS), name="bid_output_kind"),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} {self.kind} output"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
