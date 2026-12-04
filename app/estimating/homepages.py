@@ -1,0 +1,62 @@
+"""Home pages (block B62a; design 7.9, 11.2 Home, 11.2a): My Bids at "/" and the
+Approvals inbox. Users only (Administrators get 403, 4A); one main action per page.
+
+TODO(design): 11.2a "Help on every page": the Help module (10.6a) is not built; each page
+carries a "Help for this page" link to its own help section, written from 7.9 and 11.2a.
+"""
+
+from django.http import HttpRequest, HttpResponse
+from django.shortcuts import redirect, render
+from django.views.decorators.http import require_http_methods
+
+from app.estimating import home
+from app.estimating.models import LATE_CHANGE_CHOICES
+from app.estimating.pages import _paths, _signed_in_user
+
+
+@require_http_methods(["GET"])
+def my_bids(request: HttpRequest) -> HttpResponse:
+    """My Bids (AT-E18, AT-UI1): each open bid on one row, items waiting on me first."""
+    user = _signed_in_user(request)
+    if isinstance(user, HttpResponse):
+        return user
+    rows = home.my_bids(user)
+    context = {
+        "rows": rows,
+        "paths": _paths(),
+        "waiting": sum(1 for r in rows if r.waiting_on_me),
+        "inbox_count": len(home.inbox(user)),
+    }
+    return render(request, "estimating/my_bids.html", context)
+
+
+@require_http_methods(["GET", "POST"])
+def approvals(request: HttpRequest) -> HttpResponse:
+    """Approvals inbox (AT-E19): items waiting for my designations; approving records my
+    name, the designation, today's date and an evidence file of the bid."""
+    user = _signed_in_user(request)
+    if isinstance(user, HttpResponse):
+        return user
+    errors: dict[str, str] = {}
+    if request.method == "POST":
+        key = request.POST.get("item", "")
+        try:
+            home.approve(
+                user,
+                key,
+                evidence=request.POST.get("evidence", ""),
+                decision=request.POST.get("decision", ""),
+                note=request.POST.get("note", "").strip(),
+            )
+        except home.InboxRefused as refused:
+            errors[key] = str(refused)
+        else:
+            return redirect("approvals")
+    items = home.inbox(user)
+    context = {
+        "items": [(i, home.current_files(i.bid), errors.get(i.key, "")) for i in items],
+        "errors": errors,
+        "other_errors": [e for k, e in errors.items() if k not in {i.key for i in items}],
+        "late_choices": LATE_CHANGE_CHOICES,
+    }
+    return render(request, "estimating/approvals.html", context, status=400 if errors else 200)

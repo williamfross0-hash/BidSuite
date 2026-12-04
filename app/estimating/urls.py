@@ -8,6 +8,7 @@ from app.estimating import (
     changepages,
     costpages,
     gridpages,
+    homepages,
     latepages,
     pages,
     plugpages,
@@ -19,6 +20,8 @@ from app.estimating import (
 )
 
 urlpatterns: list[URLPattern] = [
+    path("", homepages.my_bids, name="home"),  # B62a: My Bids (Home)
+    path("approvals/", homepages.approvals, name="approvals"),  # B62a: Approvals inbox
     path("bids/new/", pages.bid_new, name="bid_new"),
     path("bids/new/<slug:screen>/", pages.bid_start_screen, name="bid_start_screen"),
     path("bids/<uuid:bid_id>/", pages.bid_page, name="bid_page"),
