@@ -9,7 +9,7 @@ from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods
 
-from app.estimating import deadlines, home
+from app.estimating import deadlines, home, reports
 from app.estimating.models import LATE_CHANGE_CHOICES
 from app.estimating.pages import _paths, _signed_in_user
 
@@ -27,6 +27,7 @@ def my_bids(request: HttpRequest) -> HttpResponse:
         "waiting": sum(1 for r in rows if r.waiting_on_me),
         "inbox_count": len(home.inbox(user)),
         "unread": deadlines.unread_count(user),
+        "reports": reports.is_bid_manager(user),  # B62c: Reports under Home (7.9b)
     }
     return render(request, "estimating/my_bids.html", context)
 

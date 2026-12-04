@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Reports – {{ bid.bid_no }} – BidSuite</title></head>
+<body>
+<main>
+  <nav><a href="{% url 'home' %}">My Bids</a> · <a href="{% url 'bid_page' bid.bid_id %}">Back to the bid</a> · <a href="#help">Help for this page</a></nav>
+  <h1>Reports for {{ bid.name }} <small>{{ bid.bid_no }} · 7.9b</small></h1>
+  <ul id="bid-reports">{% for code, name in reports %}
+    <li>{{ name }} <small>{{ code }}</small> – not built yet</li>{% endfor %}
+  </ul>
+  <section id="help" aria-label="Help for this page">
+    <h2>Help for this page</h2>
+    <p>The bid team's reports (summary, version comparison, quote coverage, addenda, labor hours, long-lead items, award handoff and record pack) will be listed here for anyone who can open the bid, each as Excel and PDF. They are not built yet. <small>Design 7.9b</small></p>
+  </section>
+</main>
+</body>
+</html>

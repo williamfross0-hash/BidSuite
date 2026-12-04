@@ -1,0 +1,187 @@
+"""Report framework (block B62c; design 7.9b, 4.1 WeasyPrint, 5.1).
+
+A report builds one ReportTable of text cells: every figure keeps its marker (Unknown is
+never shown as zero, Not verified stays Not verified) and a total that includes an Unknown
+shows the known subtotal and the Unknown count (5.1). The same table is written as Excel
+(the shared app.exports.xlsx writer) and as PDF (WeasyPrint, from one HTML template), so both
+files hold the same figures (AT-RP5). Reports only read data; run() writes one report_run
+row and one download-log row and changes nothing else.
+
+Management reports (A1, A3 here; A2, A4–A7 later) are for Users holding the Bid Manager
+designation (4A). A bid whose information category is CUI or Export-controlled appears only
+when the person running the report is on its team (creator or team member, 4A); otherwise it
+adds one to "Restricted bids" and shows nothing else (AT-RP2).
+
+TODO(design): 12.2 puts shared PDF writers in app/exports; this block may not edit app/exports,
+so the PDF writer lives here. TODO(design): 11.2a practice bids are "left out of reports":
+bid.mode is always LIVE (no practice bids exist yet), so there is nothing to leave out.
+"""
+
+import hashlib
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
+from datetime import datetime
+from decimal import ROUND_HALF_UP, Decimal
+
+from django.template.loader import render_to_string
+from django.utils import timezone
+
+from app.core.access import DbRoleTable
+from app.core.audit import record_download
+from app.core.contracts import Designation
+from app.core.models import User
+from app.estimating.grids import tracked_text
+from app.estimating.models import Bid, BidCategory, BidTeamMember, ReportRun
+from app.exports.contracts import Sheet, WorkbookMeta
+from app.exports.xlsx import write_workbook
+from app.rules.categories import RESTRICTED
+from app.rules.contracts import Marker
+from app.rules.tracked import Total, Tracked
+
+CENT = Decimal("0.01")
+FORMATS = {"xlsx": "Excel", "pdf": "PDF"}
+CONTENT_TYPES = {
+    "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "pdf": "application/pdf",
+}
+
+
+class ReportRefused(Exception):
+    """The report cannot run: not permitted, unknown report or format, or a bad filter."""
+
+
+@dataclass(frozen=True)
+class ReportTable:
+    """One report as text: rows in header order, total lines and the restricted count."""
+
+    key: str
+    title: str
+    filters_text: str
+    headers: tuple[str, ...]
+    rows: tuple[tuple[str, ...], ...]
+    totals: tuple[tuple[str, str], ...] = ()
+    restricted: int = 0
+    notes: tuple[str, ...] = field(default_factory=tuple)
+
+
+@dataclass(frozen=True)
+class Report:
+    key: str
+    name: str
+    build: Callable[[User, Mapping[str, str], datetime], ReportTable]
+    filters: tuple[str, ...]  # filter names the page asks for
+
+
+REPORTS: dict[str, Report] = {}
+
+
+def register(report: Report) -> None:
+    REPORTS[report.key] = report
+
+
+def is_bid_manager(user: User) -> bool:
+    return DbRoleTable().holds(str(user.pk), Designation.BID_MANAGER.value)
+
+
+def on_team(user: User, bid: Bid) -> bool:
+    """4A: the person created the bid or is on its team."""
+    return bid.created_by_id == user.pk or BidTeamMember.objects.filter(bid=bid, user=user).exists()
+
+
+def restricted(bid: Bid) -> bool:
+    cats = BidCategory.objects.filter(bid=bid).values_list("category", flat=True)
+    return any(c in {r.value for r in RESTRICTED} for c in cats)
+
+
+def split_visible(user: User, bids: list[Bid]) -> tuple[list[Bid], int]:
+    """7.9b: the bids the person may see in a management report, and how many are
+    restricted (CUI or Export-controlled, person not on the team)."""
+    shown, hidden = [], 0
+    for bid in bids:
+        if restricted(bid) and not on_team(user, bid):
+            hidden += 1
+        else:
+            shown.append(bid)
+    return shown, hidden
+
+
+def money_text(t: Tracked) -> str:
+    """A money cell rounded half-up to the cent (5.1), marker kept; never 0 for Unknown."""
+    if t.value is None:
+        return tracked_text(t)
+    text = f"{t.to_cents().value:.2f}"
+    if t.marker in (Marker.NOT_VERIFIED, Marker.KNOWN_ZERO):
+        return f"{text} ({t.marker.value})"
+    return text
+
+
+def total_text(t: Total) -> str:
+    """5.1 / AT-RP3: the known subtotal and the Unknown count; Not verified kept."""
+    if t.component_count == 0:
+        return "Unknown – nothing to total"
+    if t.complete:
+        return money_text(t.as_tracked())
+    known = t.known_subtotal.quantize(CENT, ROUND_HALF_UP)
+    text = f"Unknown – {known} known + {t.unknown_count} Unknown"
+    if t.not_verified_count:
+        text += f" ({t.not_verified_count} Not verified)"
+    return text
+
+
+def _sheets(table: ReportTable) -> tuple[Sheet, ...]:
+    summary = [*table.totals, ("Restricted bids", str(table.restricted))]
+    summary += [("Filters", table.filters_text), *(("Note", n) for n in table.notes)]
+    return (
+        Sheet(table.key, table.title[:31], table.headers, table.rows),
+        Sheet(f"{table.key}-totals", "Totals", ("Line", "Value"), tuple(summary)),
+    )
+
+
+def to_xlsx(table: ReportTable, user: User, at: datetime) -> bytes:
+    meta = WorkbookMeta(f"report-{table.key}", "", "", None, at, user.get_username())
+    return write_workbook(meta, _sheets(table))
+
+
+def html(table: ReportTable, at: datetime) -> str:
+    """The HTML the PDF is made from (print layout, 11.2a)."""
+    context = {"t": table, "at": timezone.localtime(at).strftime("%d %b %Y %H:%M %Z")}
+    return render_to_string("estimating/report_pdf.html", context)
+
+
+def to_pdf(table: ReportTable, at: datetime) -> bytes:
+    from weasyprint import HTML  # type: ignore[import-untyped]  # loaded for PDFs (needs Pango)
+
+    pdf: bytes = HTML(string=html(table, at)).write_pdf()
+    return pdf
+
+
+def build(user: User, key: str, filters: Mapping[str, str], now: datetime) -> ReportTable:
+    report = REPORTS.get(key)
+    if report is None:
+        raise ReportRefused("Choose a report from the list.")
+    if not is_bid_manager(user):
+        raise ReportRefused("Management reports are for Users holding the Bid Manager designation.")
+    return report.build(user, filters, now)
+
+
+def run(
+    user: User, key: str, fmt: str, filters: Mapping[str, str], now: datetime | None = None
+) -> tuple[ReportRun, bytes, str]:
+    """Run one report: the file bytes, its name, and the logged report_run row (7.9b)."""
+    if fmt not in FORMATS:
+        raise ReportRefused("Choose Excel or PDF.")
+    now = now or timezone.now()
+    table = build(user, key, filters, now)
+    data = to_xlsx(table, user, now) if fmt == "xlsx" else to_pdf(table, now)
+    digest = hashlib.sha256(data).hexdigest()
+    used = {k: filters.get(k, "") for k in REPORTS[key].filters}
+    row = ReportRun.objects.create(
+        report=key, format=fmt, filters=used, user=user, at=now, file_sha256=digest
+    )
+    record_download(
+        user.pk,
+        f"report:{key}:{row.run_id}",
+        allowed=True,
+        detail={"format": fmt, "filters": used, "sha256": digest},
+    )
+    return row, data, f"{key}_{now:%Y%m%d_%H%M}.{fmt}"
