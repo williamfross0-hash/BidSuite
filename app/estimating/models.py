@@ -3574,3 +3574,57 @@ class QualificationClaim(Stamped):
     @property
     def audit_bid_ref(self) -> str:
         return str(self.bid_id)
+
+
+NOTICE_POINTS = ("lead_days", "24 hours", "1 hour", "not verified")  # 11.6 (B62b)
+
+
+class DeadlineNotice(models.Model):
+    """11.6 "Deadline notifications" (block B62b): one in-app notice to one person for one
+    point before one T3 deadline. The key includes the due time, so a moved deadline
+    notifies again and a rerun of the command never sends twice. Never deleted.
+
+    point: lead_days / 24 hours / 1 hour before the due time, or "not verified" (the
+    Contracts Lead's notice for a lead time that is Not verified). Made by the worker's
+    command, not a person, so it has no created_by (change_log person "", source system).
+    """
+
+    notice_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    event_id = models.TextField()
+    point = models.TextField()
+    recipient = models.ForeignKey("core.User", on_delete=models.PROTECT, related_name="+")
+    due_at = models.DateTimeField()
+    due_tz = models.TextField()
+    not_verified = models.BooleanField()
+    text = models.TextField()
+    created_at = models.DateTimeField(default=timezone.now)
+    email = models.TextField(default="")  # "sent", "No email", "no address", "failed: ..."
+    read_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "deadline_notice"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(point__in=NOTICE_POINTS), name="deadline_notice_point"
+            ),
+            models.CheckConstraint(
+                condition=~Q(event_id="") & ~Q(due_tz="") & ~Q(text=""),
+                name="deadline_notice_filled",
+            ),
+            models.UniqueConstraint(
+                fields=["bid", "event_id", "point", "recipient", "due_at"],
+                name="deadline_notice_once",
+            ),
+        ]
+        indexes = [models.Index(fields=["recipient", "read_at"], name="deadline_notice_user_idx")]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} event {self.event_id} notice {self.point}"
+
+    def delete(self, *args: object, **kwargs: object) -> NoReturn:
+        raise BidDeleteRefused("bid records are never deleted")
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)

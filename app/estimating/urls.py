@@ -22,6 +22,7 @@ from app.estimating import (
 urlpatterns: list[URLPattern] = [
     path("", homepages.my_bids, name="home"),  # B62a: My Bids (Home)
     path("approvals/", homepages.approvals, name="approvals"),  # B62a: Approvals inbox
+    path("notifications/", homepages.notifications, name="notifications"),  # B62b (11.6)
     path("bids/new/", pages.bid_new, name="bid_new"),
     path("bids/new/<slug:screen>/", pages.bid_start_screen, name="bid_start_screen"),
     path("bids/<uuid:bid_id>/", pages.bid_page, name="bid_page"),

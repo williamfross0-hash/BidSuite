@@ -129,8 +129,8 @@ LOGGING = audit_logging(None)
 
 # Files (B13a, design 4C, 4.4). Files live outside the containers; the scan container's
 # clamd checks every upload. BIDSUITE_BID_FILES names the BidFilesHook class (bid access,
-# data state, data approval); the default refuses every bid until the Bid block's hook.
+# data state, data approval): the Bid block's hook (B62a; bid creator or team may open).
 BIDSUITE_FILES_ROOT = os.environ.get("BIDSUITE_FILES_ROOT", "/srv/bidsuite/files")
 BIDSUITE_SCAN_ADDRESS = os.environ.get("BIDSUITE_SCAN_ADDRESS", "scan:3310")
 BIDSUITE_SCAN_TIMEOUT_SECONDS = 120.0
-BIDSUITE_BID_FILES = "app.core.files.NoBids"
+BIDSUITE_BID_FILES = "app.estimating.bidfiles.EstimatingBidFiles"
