@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Release decision record – {{ ctx.bid.bid_no }} – version {{ ctx.version.seq }}</title>
+<style>
+@page { size: A4; margin: 14mm; @top-center { content: "{{ ctx.marking }}"; font-size: 8pt; } @bottom-center { content: "{{ ctx.marking }}"; font-size: 8pt; } @bottom-right { content: "Page " counter(page) " of " counter(pages); font-size: 8pt; } }
+body { font-family: "DejaVu Sans", sans-serif; font-size: 8pt; }
+h1 { font-size: 13pt; margin: 0 0 2mm; } h2 { font-size: 10pt; margin: 4mm 0 1mm; }
+table { border-collapse: collapse; width: 100%; }
+th, td { border: 0.5pt solid #999; padding: 1mm; text-align: left; vertical-align: top; }
+th { background: #eee; } thead { display: table-header-group; }
+</style></head>
+<body>
+<h1>Release decision record <small>7.9, T12</small></h1>
+<table id="header"><tbody>
+<tr><th>Bid</th><td>{{ ctx.bid.bid_no }} – {{ ctx.bid.name }}</td></tr>
+<tr><th>Bid type</th><td>{{ bid_type }}</td></tr>
+<tr><th>Bid version</th><td id="version">{{ ctx.version_words }}</td></tr>
+<tr><th>Prime</th><td>{{ prime }}</td></tr>
+<tr><th>Procurement phase</th><td>{{ ctx.version.procurement_phase }}</td></tr>
+<tr><th>Status</th><td>{{ words }} <small>{{ official }}</small></td></tr>
+<tr><th>Marking</th><td>{{ ctx.marking|default:"No CUI, FCI or export-controlled category" }}</td></tr>
+<tr><th>Generated</th><td>{{ at }} by {{ ctx.by.get_username }}</td></tr>
+</tbody></table>
+
+<h2>Release checks (T12) for version {{ ctx.version.seq }}</h2>
+<table id="checks"><thead><tr><th>ID</th><th>Check</th><th>Result</th><th>Evidence</th><th>Checked by</th><th>Date</th></tr></thead>
+<tbody>{% for c, result, evidence in checks %}<tr><td>{{ c.check_id }}</td><td>{{ c.check_text }}</td><td>{{ result }}</td><td>{{ evidence }}</td><td>{{ c.checked_by.username|default:"Unknown" }}</td><td>{{ c.check_date|default:"Unknown" }}</td></tr>
+{% empty %}<tr><td colspan="6">No release checks recorded for this version.</td></tr>{% endfor %}</tbody></table>
+
+<h2>Not applicable to this bid ({{ not_applicable|length }})</h2>
+<table id="not-applicable"><tbody>{% for c in not_applicable %}<tr><th>{{ c.check_id }}</th><td>{{ c.check_text }}</td><td>N/A – {{ c.na_reason }}</td></tr>
+{% empty %}<tr><td>None.</td></tr>{% endfor %}</tbody></table>
+
+<h2>Approval records for version {{ ctx.version.seq }}</h2>
+<table id="approvals"><thead><tr><th>Action</th><th>Name</th><th>Designation</th><th>Date</th><th>Evidence</th></tr></thead>
+<tbody>{% for a in approvals %}<tr><td>{{ a.action }}</td><td>{{ a.official_name }}</td><td>{{ a.designation }}</td><td>{{ a.on }}</td><td>{{ a.evidence.name }}</td></tr>
+{% empty %}<tr><td colspan="5">None recorded.</td></tr>{% endfor %}</tbody></table>
+
+<h2>Step 7 review and price approval <small>kept per bid</small></h2>
+<table id="step7"><thead><tr><th>Action</th><th>Name</th><th>Designation</th><th>Date</th></tr></thead>
+<tbody>{% for a in step7 %}<tr><td>{{ a.action }}</td><td>{{ a.official_name }}</td><td>{{ a.designation }}</td><td>{{ a.on }}</td></tr>
+{% empty %}<tr><td colspan="4">None recorded.</td></tr>{% endfor %}</tbody></table>
+
+<h2>Submission</h2>
+<table id="submission"><tbody>
+<tr><th>Receipt file</th><td>{{ receipt }}</td></tr>
+{% for s, package in snapshots %}<tr><th>Submission snapshot</th><td>{{ package }} · sha256 {{ s.manifest_sha256 }} · frozen {{ s.frozen_at }}</td></tr>
+{% empty %}<tr><th>Submission snapshot</th><td>None recorded.</td></tr>{% endfor %}
+</tbody></table>
+
+{% if holds %}<h2>Hold reasons</h2>
+<ul id="holds">{% for h in holds %}<li>{{ h }}</li>{% endfor %}</ul>{% endif %}
+</body>
+</html>
