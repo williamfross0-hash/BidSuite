@@ -28,6 +28,7 @@ from app.estimating.bids import DbBidTeam, confirm_bid_type
 from app.estimating.contracts import BidStartRefused, BidType, BidTypeRefused
 from app.estimating.evaluation import _total_text, evaluation_for
 from app.estimating.grids import GridInputError
+from app.estimating.home import not_applicable as home_not_applicable
 from app.estimating.latechange import decisions, review_scope
 from app.estimating.missing import missing_inputs
 from app.estimating.models import Bid
@@ -201,6 +202,7 @@ def _bid_context(bid: Bid) -> dict[str, Any]:
         # 4D.3 "Changed rates are listed for the second review" (B57d; TODO(design): no
         # second-review or price-approval page yet, so they are listed next to the steps)
         "changed_rates": {r.key for r in changed_rates(bid)},
+        "not_applicable": dict(home_not_applicable(bid)),  # 11.2a group (B62a, AT-UI2)
     }
 
 

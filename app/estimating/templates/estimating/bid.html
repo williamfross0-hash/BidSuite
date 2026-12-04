@@ -4,6 +4,7 @@
 <body>
 <main>
   <h1>{{ bid.name }} <small>{{ bid.bid_no }}</small></h1>
+  <nav id="bid-nav" aria-label="Bid"><a href="{% url 'home' %}">My Bids</a> · <a href="{% url 'bid_documents' bid.bid_id %}">Documents</a> <small>4C</small> · <a href="#help">Help for this page</a></nav>
   {% with ev=evaluation %}
   <p id="status">Status: <strong>{{ ev.status_words }}</strong> <small>{{ ev.status }}</small>
     <small>· worked out at revision {{ ev.revision }}</small></p>
@@ -68,8 +69,10 @@
   <section id="release-checks" aria-label="Release checks">
     <h2>Release checks</h2>
     {% if ev.release_checks %}<table><thead><tr><th>Check</th><th>Result</th></tr></thead>
-      <tbody>{% for c in ev.release_checks %}<tr><td>{{ c.name }} <small>{{ c.check_id }}</small></td>
-        <td>{{ c.outcome }}{% for r in c.reasons %}<br><small>{{ r }}</small>{% endfor %}</td></tr>{% endfor %}</tbody></table>
+      <tbody>{% for c in ev.release_checks %}{% if c.check_id not in not_applicable %}<tr><td>{{ c.name }} <small>{{ c.check_id }}</small></td>
+        <td>{{ c.outcome }}{% for r in c.reasons %}<br><small>{{ r }}</small>{% endfor %}</td></tr>{% endif %}{% endfor %}</tbody></table>
+    {% if not_applicable %}<details id="not-applicable"><summary>Not applicable to this bid ({{ not_applicable|length }})</summary>
+      <ul>{% for c in ev.release_checks %}{% if c.check_id in not_applicable %}<li data-check="{{ c.check_id }}">{{ c.name }} <small>release check {{ c.check_id }}</small>: {% for k, why in not_applicable.items %}{% if k == c.check_id %}{{ why|default:"Unknown reason" }}{% endif %}{% endfor %}</li>{% endif %}{% endfor %}</ul></details>{% endif %}
     {% else %}<p>Not verified <small>the release checklist (T12) is not built yet</small></p>{% endif %}
     <p><a href="{% url 'bid_grid' bid.bid_id 'release' %}">Release checklist</a> <small>T12</small>
       – <a href="{% url 'bid_status' bid.bid_id %}">Submit the bid or record the award result</a></p>
@@ -178,6 +181,10 @@
       <td>{{ size_as_of|date:"Y-m-d"|default:"Unknown" }}</td>
       <td>{{ size_standard.checked_date|date:"Y-m-d"|default:"Not verified" }}</td></tr></tbody>
   </table>{% else %}<p><strong>Unknown</strong> <small>no size standard recorded for the bid's NAICS code at bid start</small></p>{% endif %}
+  <section id="help" aria-label="Help for this page">
+    <h2>Help for this page</h2>
+    <p>The bid page shows the bid's status in words with the official status name beside it, then what is holding the bid (each reason with its owner, what clears it and a link), then the steps, gates, release checks, QA and totals. Checks the bid type makes not applicable are collected in "Not applicable to this bid", each with its reason. Every file and output of the bid is on its Documents page. <small>Design 7.9, 11.2a</small></p>
+  </section>
 </main>
 </body>
 </html>

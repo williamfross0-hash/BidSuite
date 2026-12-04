@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>My Bids – BidSuite</title></head>
+<body>
+<main>
+  <h1>My Bids <small>Home</small></h1>
+  <p id="summary">{{ rows|length }} open bid{{ rows|length|pluralize }} · {{ waiting }} with something waiting on you
+    · <a href="{% url 'approvals' %}">Approvals inbox ({{ inbox_count }})</a> · <a href="#help">Help for this page</a></p>
+  <form method="get" action="{% url 'bid_new' %}" id="main-action">
+    <button type="submit"{% if not paths.construction %} disabled title="Construction bids are switched off in company settings"{% endif %}>Start a new bid</button>
+    <a href="{% url 'bid_new' %}"{% if not paths.service %} aria-disabled="true"{% endif %}>Start a new service quote</a>{% if not paths.service %} <small>Service quotes are switched off in company settings</small>{% endif %}
+  </form>
+  {% if rows %}
+  <table id="my-bids">
+    <thead><tr><th scope="col">Bid</th><th scope="col">Type of bid</th><th scope="col">Due</th><th scope="col">Where it is</th><th scope="col">Status</th><th scope="col">Your next step</th></tr></thead>
+    <tbody>{% for r in rows %}
+      <tr id="bid-{{ r.bid.bid_no }}" data-waiting="{{ r.waiting_on_me|yesno:'yes,no' }}">
+        <td><a href="{% url 'bid_page' r.bid.bid_id %}">{{ r.bid.name }}</a> <small>{{ r.bid.bid_no }}</small></td>
+        <td>{{ r.bid_type }}</td>
+        <td>{{ r.due_local }}<br><strong class="countdown">{{ r.countdown }}</strong></td>
+        <td>{{ r.step }}</td>
+        <td><strong>{{ r.status_words }}</strong> <small>{{ r.status }}</small>{% if r.phase %}<br><span class="phase">{{ r.phase }}</span> <small>7.3a.5</small>{% endif %}
+          {% if r.holds %}<details class="holds"><summary>Why it is on hold ({{ r.holds|length }})</summary><ul>{% for h in r.holds %}
+            <li>{{ h.text }} <small>owner: {{ h.owner }}</small>{% if h.clears %} <small>{{ h.clears }}</small>{% endif %} – <a href="{% url 'bid_page' r.bid.bid_id %}{{ h.link }}">Go to it</a></li>{% endfor %}</ul></details>{% endif %}
+          {% if r.material %}<details class="material"><summary>Open material items ({{ r.material|length }})</summary><ul>{% for m in r.material %}
+            <li>{{ m.label }} <small>{{ m.marker }}</small> · owner: {{ m.owner }} · deadline: {{ m.due|default:"Unknown" }} · {{ m.effect }}</li>{% endfor %}</ul></details>{% endif %}
+        </td>
+        <td class="next">{% if r.waiting_on_me %}<a href="{% url 'approvals' %}">{{ r.next_action }}</a>{% else %}{{ r.next_action }}{% endif %}</td>
+      </tr>{% endfor %}</tbody>
+  </table>
+  {% else %}
+  <p id="empty">No open bids for you yet. Each bid or service quote you start, or whose team you are on, is listed here with its due date, status and what it needs from you next. Start one with the button above.</p>
+  {% endif %}
+  <section id="help" aria-label="Help for this page">
+    <h2>Help for this page</h2>
+    <p>My Bids lists every open bid you started or whose team you are on, one row each: its name, the type of bid, the due date and the time left in the bid's own time zone, the step it is at, its status in words with the official status name beside it, and the one next thing needed from you. Bids with something waiting on you come first. Open "Why it is on hold" to see each hold reason with its owner and a link to where it is cleared, and "Open material items" for missing inputs with their owner, deadline and effect. <small>Design 7.9, 11.2a</small></p>
+  </section>
+</main>
+</body>
+</html>

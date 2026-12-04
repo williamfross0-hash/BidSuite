@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Approvals inbox – BidSuite</title></head>
+<body>
+<main>
+  <h1>Approvals inbox <small>Home</small></h1>
+  <p id="summary">{{ items|length }} item{{ items|length|pluralize }} waiting for you · <a href="{% url 'home' %}">My Bids</a> · <a href="#help">Help for this page</a></p>
+  {% for e in other_errors %}<p class="error" role="alert" id="error">{{ e }}</p>{% endfor %}
+  {% if items %}
+  <ul id="inbox">{% for item, files, error in items %}
+    <li id="item-{{ forloop.counter }}" data-key="{{ item.key }}">
+      <form method="post">{% csrf_token %}
+        <input type="hidden" name="item" value="{{ item.key }}">
+        <p><strong>{{ item.title }}</strong> <small>{{ item.code }}</small><br>
+          On <a href="{% url 'bid_page' item.bid.bid_id %}">{{ item.bid.name }}</a> <small>{{ item.bid.bid_no }}</small></p>
+        {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+        {% if item.kind == "late" %}
+        <label>What should the bid team do? <select name="decision" required>{% for c in late_choices %}<option value="{{ c }}">{{ c }}</option>{% endfor %}</select></label>
+        <label>Note <input name="note"></label>
+        {% elif item.needs_decision %}
+        <label>Your decision <select name="decision" required><option value="Bid">Bid</option><option value="No bid">No bid</option></select> <small>bid/no-bid, step 1</small></label>
+        {% endif %}
+        {% if files %}
+        <label>Evidence file <select name="evidence" required>{% for f in files %}<option value="{{ f.file_id }}">{{ f.name }} (version {{ f.revision }})</option>{% endfor %}</select></label>
+        <button type="submit">Approve as {{ item.designation }}</button>
+        <small>Records your name, the designation, today's date and the evidence file.</small>
+        {% else %}
+        <button type="submit" disabled>Approve as {{ item.designation }}</button>
+        <small>Upload the evidence file to the bid's <a href="{% url 'bid_documents' item.bid.bid_id %}">Documents</a> first.</small>
+        {% endif %}
+      </form>
+    </li>{% endfor %}</ul>
+  {% else %}
+  <p id="empty">Nothing is waiting for you. Approvals that need one of your designations on a bid (accepting a step, the second review, the price approval, a late-addendum decision) appear here, each with its evidence file. You can also open each bid from <a href="{% url 'home' %}">My Bids</a>.</p>
+  {% endif %}
+  <section id="help" aria-label="Help for this page">
+    <h2>Help for this page</h2>
+    <p>The Approvals inbox lists the items on your bids that wait for a designation you hold on that bid. Approving records your name, the designation, the date and an evidence file chosen from the bid's current files; the bid's own rules still apply and a refusal says what to fix. <small>Design 7.9, 11.2, 11.6 permission matrix</small></p>
+  </section>
+</main>
+</body>
+</html>
