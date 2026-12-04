@@ -9,7 +9,7 @@ from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods
 
-from app.estimating import home
+from app.estimating import deadlines, home
 from app.estimating.models import LATE_CHANGE_CHOICES
 from app.estimating.pages import _paths, _signed_in_user
 
@@ -26,6 +26,7 @@ def my_bids(request: HttpRequest) -> HttpResponse:
         "paths": _paths(),
         "waiting": sum(1 for r in rows if r.waiting_on_me),
         "inbox_count": len(home.inbox(user)),
+        "unread": deadlines.unread_count(user),
     }
     return render(request, "estimating/my_bids.html", context)
 
@@ -60,3 +61,19 @@ def approvals(request: HttpRequest) -> HttpResponse:
         "late_choices": LATE_CHANGE_CHOICES,
     }
     return render(request, "estimating/approvals.html", context, status=400 if errors else 200)
+
+
+@require_http_methods(["GET", "POST"])
+def notifications(request: HttpRequest) -> HttpResponse:
+    """Notifications (block B62b, design 11.6, 11.2a): my deadline notices, unread first;
+    the main action marks one as read. Only the person's own notices are shown."""
+    user = _signed_in_user(request)
+    if isinstance(user, HttpResponse):
+        return user
+    if request.method == "POST":
+        if not deadlines.mark_read(user, request.POST.get("notice", "")):
+            return HttpResponse("That notice is not one of yours.", status=404)
+        return redirect("notifications")
+    rows = [(n, deadlines.local_due(n)) for n in deadlines.notices(user)]
+    context = {"rows": rows, "unread": deadlines.unread_count(user)}
+    return render(request, "estimating/notifications.html", context)
