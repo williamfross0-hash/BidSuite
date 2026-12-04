@@ -24,6 +24,13 @@ TODO(design): 7.4 / 4D.5 name no designation for creating a version (the bid tea
 rule for which reasons may follow which (any 7.4 reason but Initial; 7.3a "Start next
 phase" needs a Shortlisted outcome, not built), and no bid-level status change (bid.status
 is left as it is; 7.3a "Bid-level status … is the latest version's status").
+
+B60a (7.4 "subcontract bids: one version chain per prime", AT-V1): start_prime_chain()
+opens a prime's chain with its own Initial version; new_version(..., prime=) continues
+that chain (parent = the prime's latest version). seq stays unique per bid (max + 1).
+TODO(design): 7.4 does not say how a prime's chain starts, whether it copies the bid's
+Initial values (not copied), or which version the bid-level readers use with several
+chains (they read the bid's highest seq).
 """
 
 from __future__ import annotations
@@ -42,6 +49,7 @@ from app.estimating.grids import team_people
 from app.estimating.models import (
     Bid,
     BidCaptureValue,
+    BidPrime,
     BidRate,
     BidThresholdTier,
     BidVersion,
@@ -175,14 +183,44 @@ def _release(old: BidVersion, new: BidVersion, by: User) -> int:
     return len(release.CHECK_IDS)
 
 
-def _versions(bid: Bid) -> BidVersion:
-    latest = bid.versions.select_for_update().order_by("-seq").first()
+def _versions(bid: Bid, prime: BidPrime | None = None) -> BidVersion:
+    found = bid.versions.select_for_update()
+    if prime is not None:
+        found = found.filter(bid_prime=prime)
+    latest = found.order_by("-seq").first()
     if latest is None:
-        raise VersionRefused("the bid has no version")
+        raise VersionRefused(
+            "the bid has no version" if prime is None else "this prime has no version chain yet"
+        )
     return latest
 
 
-def new_version(bid: Bid, reason: str, *, by: User, detail: str) -> NewVersion:
+def _next_seq(bid: Bid) -> int:
+    top = bid.versions.order_by("-seq").values_list("seq", flat=True).first()
+    return (top or 0) + 1
+
+
+def start_prime_chain(bid: Bid, prime: BidPrime, *, by: User) -> BidVersion:
+    """7.4: open one prime's version chain with its own Initial version (HOLD)."""
+    if by.pk not in {u.pk for u in team_people(bid)}:
+        raise VersionRefused("only the bid team starts a prime's version chain")
+    if prime.bid_id != bid.bid_id:
+        raise VersionRefused("that prime is not on this bid")
+    with transaction.atomic(), audit_context(person=str(by.pk), source="user"):
+        if bid.versions.select_for_update().filter(bid_prime=prime).exists():
+            raise VersionRefused("this prime already has its version chain")
+        return BidVersion.objects.create(
+            bid=bid,
+            seq=_next_seq(bid),
+            reason=VersionReason.INITIAL,
+            bid_prime=prime,
+            created_by=by,
+        )
+
+
+def new_version(
+    bid: Bid, reason: str, *, by: User, detail: str, prime: BidPrime | None = None
+) -> NewVersion:
     """G-11: create the next bid_version and copy the latest version's values forward."""
     if by.pk not in {u.pk for u in team_people(bid)}:
         raise VersionRefused("only the bid team creates a new bid version")
@@ -192,10 +230,10 @@ def new_version(bid: Bid, reason: str, *, by: User, detail: str) -> NewVersion:
         raise VersionRefused("describe why the new version is needed")
     text = detail.strip()
     with transaction.atomic(), audit_context(person=str(by.pk), source="user", reason=text):
-        old = _versions(bid)
+        old = _versions(bid, prime)
         new = BidVersion.objects.create(
             bid=bid,
-            seq=old.seq + 1,
+            seq=_next_seq(bid),
             parent_version=old,
             reason=reason,
             bid_prime_id=old.bid_prime_id,
