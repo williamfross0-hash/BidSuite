@@ -77,11 +77,28 @@ def amount(basis: str, rate: Tracked, base: Tracked, duration: Tracked) -> Track
     return Tracked(result.value, result.marker, SOURCE, reason=result.reason).rounded()
 
 
+type DurationSource = Callable[[Markup], Tracked | None]
+_duration_sources: list[DurationSource] = []
+
+
+def register_duration_source(fn: DurationSource | None) -> None:
+    """B60b's activity schedule: fn(row) → the duration a Per Duration line references
+    (7.4e activity_id or the schedule total), or None to keep the typed duration."""
+    _duration_sources.clear()
+    if fn is not None:
+        _duration_sources.append(fn)
+
+
 def prepare(row: Markup) -> None:
-    """The T6 grid's prepare hook: Y/N to the boolean column, then the formula column."""
+    """The T6 grid's prepare hook: Y/N to the boolean column, the referenced schedule
+    duration (7.4e), then the formula column."""
     enrolled: object = row.ocip_enrolled
     if isinstance(enrolled, str):
         row.ocip_enrolled = {"Y": True, "N": False}.get(enrolled)
+    for source in _duration_sources:
+        found = source(row)
+        if found is not None:
+            setattr(row, "duration", found)  # noqa: B010 (TrackedField property)
     value = amount(
         row.basis,
         getattr(row, "rate"),  # noqa: B009
