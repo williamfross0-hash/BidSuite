@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Report schedules – BidSuite</title></head>
+<body>
+<main>
+  <nav><a href="{% url 'home' %}">My Bids</a> · <a href="{% url 'reports' %}">Reports</a> · <a href="#help">Help for this page</a></nav>
+  <h1>Report schedules <small>Home · Reports · 7.9b</small></h1>
+  {% if error %}<p id="error" role="alert">{{ error }}</p>{% endif %}
+  {% if no_email %}<p id="no-email">Email is not set up (install SMTP server), so a schedule can be saved but not turned on. An Administrator sets it under Administration · Email.</p>{% endif %}
+  <section id="schedules" aria-label="Your schedules">
+    <h2>Your schedules</h2>
+    {% if schedules %}
+    <table>
+      <thead><tr><th>Report</th><th>Sends</th><th>To</th><th>On?</th><th>Last run</th></tr></thead>
+      <tbody>
+      {% for x in schedules %}<tr><td><a href="{% url 'report_schedule' x.s.schedule_id %}">{{ x.report }}</a> <small>{{ x.s.report }}</small></td><td>{{ x.frequency }} at {{ x.s.time|time:"H:i" }} {{ x.s.time_zone }} · {{ x.format }}</td><td>{{ x.recipients }}</td><td>{% if x.s.active %}On{% else %}Off{% endif %}</td><td>{{ x.s.last_run|default:"Not run yet" }}</td></tr>{% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p>No schedules yet. A schedule emails a management report to chosen Bid Managers every day, week or month, so the team gets the bid log or workload calendar without asking. Fill in the form below to start one.</p>
+    {% endif %}
+  </section>
+  <form method="post" id="new-schedule">{% csrf_token %}
+    <h2>Add a schedule</h2>
+    <fieldset><legend>Which report?</legend>
+    {% for r in reports %}<label><input type="radio" name="report" value="{{ r.key }}"> {{ r.name }} <small>{{ r.key }}</small></label><br>{% endfor %}
+    </fieldset>
+    <fieldset><legend>Bid log: bids due in which period? <small>A1</small></legend>
+      <label>From <input type="date" name="from"></label> <label>To <input type="date" name="to"></label>
+    </fieldset>
+    <fieldset><legend>Workload calendar: how far ahead? <small>A3</small></legend>
+    {% for w in windows %}<label><input type="radio" name="window" value="{{ w }}"> Next {{ w }} days</label> {% endfor %}
+    </fieldset>
+    <fieldset><legend>File type</legend>
+    {% for code, label in formats.items %}<label><input type="radio" name="format" value="{{ code }}"> {{ label }}</label> {% endfor %}
+    </fieldset>
+    <fieldset><legend>How often?</legend>
+    {% for code, label in frequencies.items %}<label><input type="radio" name="frequency" value="{{ code }}"> {{ label }}</label> {% endfor %}
+    <p><small>A weekly schedule sends on the weekday you save it; a monthly one on the same day of the month (the last day in shorter months).</small></p>
+    </fieldset>
+    <label>At what time? <input type="time" name="time" required></label>
+    <label>In which time zone? <input name="time_zone" placeholder="America/Denver" required></label>
+    <label>Send to whom? <small>user names of Bid Managers, one per line or separated by commas</small><br><textarea name="recipients" rows="3"></textarea></label>
+    <label><input type="checkbox" name="active"{% if no_email %} disabled{% endif %}> Turn it on now</label>
+    <button type="submit">Save schedule</button>
+  </form>
+  <section id="help" aria-label="Help for this page">
+    <h2>Help for this page</h2>
+    <p>A schedule sends a management report by email at the time you choose. Recipients must be Users of this install who hold the Bid Manager designation; outside addresses are refused. Each person's copy holds only the bids they may see. The file is attached only when no bid in that copy is marked FCI, CUI or Export-controlled; otherwise the email gives the report name, the run time and a link that needs sign-in. Without the install SMTP server a schedule cannot be turned on. Every run and email is logged, and a schedule is paused if its owner loses the Bid Manager designation. <small>Design 7.9b</small></p>
+  </section>
+</main>
+</body>
+</html>

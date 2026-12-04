@@ -31,7 +31,7 @@ from app.core.audit import record_download
 from app.core.contracts import Designation
 from app.core.models import User
 from app.estimating.grids import tracked_text
-from app.estimating.models import Bid, BidCategory, BidTeamMember, ReportRun
+from app.estimating.models import Bid, BidCategory, BidTeamMember, ReportRun, ReportSchedule
 from app.exports.contracts import Sheet, WorkbookMeta
 from app.exports.xlsx import write_workbook
 from app.rules.categories import RESTRICTED
@@ -62,6 +62,7 @@ class ReportTable:
     totals: tuple[tuple[str, str], ...] = ()
     restricted: int = 0
     notes: tuple[str, ...] = field(default_factory=tuple)
+    bids: tuple[Bid, ...] = ()  # B62d: the bids this copy holds (7.9b email attachment rule)
 
 
 @dataclass(frozen=True)
@@ -168,6 +169,19 @@ def run(
     user: User, key: str, fmt: str, filters: Mapping[str, str], now: datetime | None = None
 ) -> tuple[ReportRun, bytes, str]:
     """Run one report: the file bytes, its name, and the logged report_run row (7.9b)."""
+    row, data, name, _ = run_table(user, key, fmt, filters, now)
+    return row, data, name
+
+
+def run_table(
+    user: User,
+    key: str,
+    fmt: str,
+    filters: Mapping[str, str],
+    now: datetime | None = None,
+    schedule: ReportSchedule | None = None,
+) -> tuple[ReportRun, bytes, str, ReportTable]:
+    """run(), also returning the table; a scheduled copy (B62d) is logged with its schedule."""
     if fmt not in FORMATS:
         raise ReportRefused("Choose Excel or PDF.")
     now = now or timezone.now()
@@ -176,7 +190,13 @@ def run(
     digest = hashlib.sha256(data).hexdigest()
     used = {k: filters.get(k, "") for k in REPORTS[key].filters}
     row = ReportRun.objects.create(
-        report=key, format=fmt, filters=used, user=user, at=now, file_sha256=digest
+        report=key,
+        format=fmt,
+        filters=used,
+        user=user,
+        at=now,
+        file_sha256=digest,
+        schedule=schedule,
     )
     record_download(
         user.pk,
@@ -184,4 +204,4 @@ def run(
         allowed=True,
         detail={"format": fmt, "filters": used, "sha256": digest},
     )
-    return row, data, f"{key}_{now:%Y%m%d_%H%M}.{fmt}"
+    return row, data, f"{key}_{now:%Y%m%d_%H%M}.{fmt}", table
