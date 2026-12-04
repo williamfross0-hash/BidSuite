@@ -3716,3 +3716,126 @@ class ReportRun(models.Model):
 
     def delete(self, *args: object, **kwargs: object) -> NoReturn:
         raise BidDeleteRefused("report runs are never deleted")
+
+
+# ---- Step 10 closeout (block B63a; design 4D.4 F, 7.4e, 4D.6, 4D.5 G-8) ----
+
+CLOSEOUT_RESULTS = ("AWARDED", "NOT AWARDED", "WITHDRAWN")  # 7.4e closeout_record.result
+DEADLINE_KINDS = ("Protest", "MistakeClaim", "Withdrawal", "Validity")  # 4D.6
+
+
+class CloseoutRecord(Stamped):
+    """7.4e closeout_record: the bid's step 10 result and debrief (one per bid)."""
+
+    bid = models.OneToOneField(Bid, on_delete=models.PROTECT, primary_key=True, related_name="+")
+    result = models.TextField()
+    result_doc_id = models.TextField(blank=True, default="")
+    debrief_offered = models.BooleanField(null=True, blank=True)
+    debrief_requested = models.BooleanField(null=True, blank=True)
+    debrief_held_date = models.DateField(null=True, blank=True)
+    debrief_notes = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "closeout_record"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(result__in=CLOSEOUT_RESULTS), name="closeout_record_result"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} closeout {self.result}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class Lesson(Stamped):
+    """7.4e lesson: a lesson learned with its owner (4D.4 F "owner required per lesson")."""
+
+    pk = models.CompositePrimaryKey("bid", "lesson_id")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    lesson_id = models.TextField()
+    lesson = models.TextField()
+    owner = models.ForeignKey("core.User", on_delete=models.PROTECT, related_name="+")
+    action = models.TextField(blank=True, default="")
+    status = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "lesson"
+        constraints = [
+            models.CheckConstraint(
+                condition=~Q(lesson_id="") & ~Q(lesson=""), name="lesson_filled"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} lesson {self.lesson_id}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class CloseoutDeadline(Stamped):
+    """4D.6 closeout_deadline: a protest, mistake-claim, withdrawal or validity deadline.
+    due is Unknown (due_m) when not given; the day count is Not verified unless a verified
+    DayCount regulatory_check is linked (4D.4 F, G-8)."""
+
+    deadline_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    kind = models.TextField()
+    due = models.DateTimeField(null=True, blank=True)
+    due_m = models.TextField(blank=True, default="")
+    regulatory_check = models.ForeignKey(
+        RegulatoryCheck, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    owner = models.ForeignKey(
+        "core.User", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+
+    class Meta:
+        db_table = "closeout_deadline"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(kind__in=DEADLINE_KINDS), name="closeout_deadline_kind"
+            ),
+            models.CheckConstraint(
+                condition=(Q(due__isnull=False) & Q(due_m=""))
+                | (Q(due__isnull=True) & Q(due_m=Marker.UNKNOWN.value)),
+                name="closeout_deadline_due_marker",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} {self.kind} deadline"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class ValidityExtension(Stamped):
+    """4D.4 F validity_extension request: requested date, new expiry, approver and whether
+    bid security and quote validity are aligned (Y/N).
+    TODO(design): 4D.4 F "Approver = authorized designation" names no designation: the
+    bid's Authorized Official (as for WITHDRAWN, 5.3)."""
+
+    extension_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    requested_date = models.DateField()
+    new_expiry = models.DateField()
+    approver = models.ForeignKey("core.User", on_delete=models.PROTECT, related_name="+")
+    approved_at = models.DateTimeField(default=timezone.now)
+    aligned = models.BooleanField()
+
+    class Meta:
+        db_table = "validity_extension"
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} validity extension to {self.new_expiry}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
