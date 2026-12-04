@@ -3628,3 +3628,41 @@ class DeadlineNotice(models.Model):
     @property
     def audit_bid_ref(self) -> str:
         return str(self.bid_id)
+
+
+REPORT_FORMATS = ("xlsx", "pdf")
+
+
+class ReportRun(models.Model):
+    """7.9b report_run (block B62c): one row per report run (report, user or schedule,
+    filters, time, file hash). Reports only read data; a run never changes a record.
+    TODO(design): the schedule link (7.9b "user or schedule") is added with report_schedule
+    in B62d; format is kept so each file's hash can be matched to the file. Never deleted.
+    """
+
+    run_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    report = models.TextField()  # "A1", "A3", ...
+    format = models.TextField()
+    filters = models.JSONField(default=dict)
+    user = models.ForeignKey(
+        "core.User", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    at = models.DateTimeField(default=timezone.now)
+    file_sha256 = models.TextField()
+
+    class Meta:
+        db_table = "report_run"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(format__in=REPORT_FORMATS), name="report_run_format"
+            ),
+            models.CheckConstraint(
+                condition=~Q(report="") & ~Q(file_sha256=""), name="report_run_filled"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"report {self.report} run {self.run_id}"
+
+    def delete(self, *args: object, **kwargs: object) -> NoReturn:
+        raise BidDeleteRefused("report runs are never deleted")

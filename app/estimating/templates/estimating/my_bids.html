@@ -6,7 +6,7 @@
   <h1>My Bids <small>Home</small></h1>
   <p id="summary">{{ rows|length }} open bid{{ rows|length|pluralize }} · {{ waiting }} with something waiting on you
     · <a href="{% url 'approvals' %}">Approvals inbox ({{ inbox_count }})</a>
-    · <a href="{% url 'notifications' %}" id="notification-count">Notifications ({{ unread }} unread)</a> · <a href="#help">Help for this page</a></p>
+    · <a href="{% url 'notifications' %}" id="notification-count">Notifications ({{ unread }} unread)</a>{% if reports %} · <a href="{% url 'reports' %}" id="reports-link">Reports</a>{% endif %} · <a href="#help">Help for this page</a></p>
   <form method="get" action="{% url 'bid_new' %}" id="main-action">
     <button type="submit"{% if not paths.construction %} disabled title="Construction bids are switched off in company settings"{% endif %}>Start a new bid</button>
     <a href="{% url 'bid_new' %}"{% if not paths.service %} aria-disabled="true"{% endif %}>Start a new service quote</a>{% if not paths.service %} <small>Service quotes are switched off in company settings</small>{% endif %}

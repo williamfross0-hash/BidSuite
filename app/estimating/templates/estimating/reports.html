@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Reports – BidSuite</title></head>
+<body>
+<main>
+  <nav><a href="{% url 'home' %}">My Bids</a> · <a href="{% url 'approvals' %}">Approvals inbox</a> · <a href="#help">Help for this page</a></nav>
+  <h1>Reports <small>Home · management reports · 7.9b</small></h1>
+  {% if error %}<p id="error" role="alert">{{ error }}</p>{% endif %}
+  <form method="get" id="run-report">
+    <fieldset><legend>Which report?</legend>
+    {% for r in reports %}<label><input type="radio" name="report" value="{{ r.key }}"{% if r.key == chosen %} checked{% endif %}> {{ r.name }} <small>{{ r.key }}</small></label><br>{% endfor %}
+    </fieldset>
+    <fieldset><legend>Bid log: bids due in which period? <small>A1</small></legend>
+      <label>From <input type="date" name="from"></label> <label>To <input type="date" name="to"></label>
+    </fieldset>
+    <fieldset><legend>Workload calendar: how far ahead? <small>A3</small></legend>
+    {% for w in windows %}<label><input type="radio" name="window" value="{{ w }}"> Next {{ w }} days</label> {% endfor %}
+    </fieldset>
+    <fieldset><legend>File type</legend>
+    {% for code, label in formats.items %}<label><input type="radio" name="format" value="{{ code }}"> {{ label }}</label> {% endfor %}
+    </fieldset>
+    <button type="submit">Download the report</button>
+  </form>
+  <section id="help" aria-label="Help for this page">
+    <h2>Help for this page</h2>
+    <p>Management reports read every bid, read-only, and are for people holding the Bid Manager designation. A CUI or export-controlled bid is shown only if you are on its team; otherwise it is counted as one restricted bid and nothing else is shown. Figures keep their markers: Unknown is never shown as zero, Not verified stays Not verified, and a total with an Unknown shows the known part and how many are Unknown. Excel and PDF hold the same figures, and every download is logged. <small>Design 7.9b</small></p>
+  </section>
+</main>
+</body>
+</html>

@@ -17,6 +17,14 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /srv/app
 
+# WeasyPrint (design 4.1, PDF reports and letters; block B62c): the Debian packages its
+# documentation lists for a pip install with wheels, plus one font so text can be drawn
+# (the slim image has none; TODO(design): 4.1 names no report typeface, 11.2a "one typeface").
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+       libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 fonts-dejavu-core \
+    && rm -rf /var/lib/apt/lists/*
+
 # Dependencies come only from the hashed uv.lock. The optional build secret
 # "extra_ca" is for networks that re-sign TLS; it is never written into the image.
 COPY pyproject.toml uv.lock ./
