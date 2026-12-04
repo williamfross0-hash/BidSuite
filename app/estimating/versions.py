@@ -219,9 +219,18 @@ def start_prime_chain(bid: Bid, prime: BidPrime, *, by: User) -> BidVersion:
 
 
 def new_version(
-    bid: Bid, reason: str, *, by: User, detail: str, prime: BidPrime | None = None
+    bid: Bid,
+    reason: str,
+    *,
+    by: User,
+    detail: str,
+    prime: BidPrime | None = None,
+    phase: str | None = None,
+    price_required: bool | None = None,
 ) -> NewVersion:
-    """G-11: create the next bid_version and copy the latest version's values forward."""
+    """G-11: create the next bid_version and copy the latest version's values forward.
+    phase and price_required (B61b, 7.3a.5 "Start next phase") set the new row's 7.3a.6
+    values before the copiers run; without them the row inherits the parent's."""
     if by.pk not in {u.pk for u in team_people(bid)}:
         raise VersionRefused("only the bid team creates a new bid version")
     if reason not in {r.value for r in VersionReason} or reason == VersionReason.INITIAL:
@@ -238,6 +247,8 @@ def new_version(
             reason=reason,
             bid_prime_id=old.bid_prime_id,
             created_by=by,
+            **({} if phase is None else {"procurement_phase": phase}),
+            **({} if price_required is None else {"price_required": price_required}),
         )
         copied = {name: fn(old, new, by) for name, fn in COPIERS.items()}
         change = steps.record_new_version(
