@@ -4,7 +4,7 @@
 <body>
 <main>
   <h1>{{ bid.name }} <small>{{ bid.bid_no }}</small></h1>
-  <nav id="bid-nav" aria-label="Bid"><a href="{% url 'home' %}">My Bids</a> · <a href="{% url 'bid_documents' bid.bid_id %}">Documents</a> <small>4C</small> · <a href="{% url 'bid_reports' bid.bid_id %}">Reports</a> · <a href="#help">Help for this page</a></nav>
+  <nav id="bid-nav" aria-label="Bid"><a href="{% url 'home' %}">My Bids</a> · <a href="{% url 'bid_documents' bid.bid_id %}">Documents</a> <small>4C</small> · <a href="{% url 'bid_reports' bid.bid_id %}">Reports</a> · <a href="{% url 'bid_closeout' bid.bid_id %}">Closeout</a> <small>step 10</small> · <a href="#help">Help for this page</a></nav>
   {% with ev=evaluation %}
   <p id="status">Status: <strong>{{ ev.status_words }}</strong> <small>{{ ev.status }}</small>
     <small>· worked out at revision {{ ev.revision }}</small></p>

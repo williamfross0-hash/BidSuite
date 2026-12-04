@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Closeout – {{ bid.name }} – BidSuite</title></head>
+<body>
+<main>
+  <h1>Closeout <small>step 10</small></h1>
+  <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small></p>
+  <p id="result">{% if record %}Result: <strong>{{ record.result }}</strong> <small>closeout_record</small>{% else %}<strong>No result recorded yet</strong>{% endif %}</p>
+
+  {% if errors %}<ul id="errors" role="alert">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+
+  <section id="deadlines" aria-label="Closeout deadlines">
+    <h2>Closeout deadlines <small>4D.4 F, gate G-8</small></h2>
+    {% if deadlines %}
+    <table>
+      <thead><tr><th>Deadline</th><th>Due ({{ bid.due_tz }})</th><th>Owner</th><th>Day count</th></tr></thead>
+      <tbody>{% for d in deadlines %}
+        <tr id="deadline-{{ d.code }}"><td>{{ d.kind }} <small>{{ d.code }}</small></td><td>{{ d.due }}</td><td>{{ d.owner }}</td>
+          <td>{% if d.day_count.0 %}<strong>{{ d.day_count.0 }}</strong> <small>{{ d.day_count.1 }}</small>{% else %}{{ d.day_count.1 }}{% endif %}</td></tr>
+      {% endfor %}</tbody>
+    </table>
+    <p><small>An unverified day count blocks nothing; the owner and the Contracts Lead are notified (G-8).</small></p>
+    {% else %}<p>None yet: they are recorded with the result.</p>{% endif %}
+  </section>
+
+  {% if not record %}
+  <section id="main-action" aria-label="Main action">
+    <form method="post">{% csrf_token %}<input type="hidden" name="form" value="result">
+      <fieldset><legend>Record the result</legend>
+        <label>Result <select name="result"><option>AWARDED</option><option>NOT AWARDED</option><option>WITHDRAWN</option></select></label>
+        <label>Award notice or tabulation (file ID) <input name="notice"></label>
+        {% for code, words in kinds %}
+        <fieldset><legend>{{ words }}</legend>
+          <label>Due (blank = Unknown) <input type="datetime-local" name="{{ code }}_due"></label>
+          <label>Owner (user name) <input name="{{ code }}_owner"></label>
+          <label>Day count check <select name="{{ code }}_check"><option value="">None – Not verified</option>{% for c in checks %}<option value="{{ c.check_id }}">{{ c.citation }}</option>{% endfor %}</select></label>
+        </fieldset>
+        {% endfor %}
+        <button type="submit">Record the result</button>
+      </fieldset>
+    </form>
+  </section>
+  {% else %}
+  <section id="lessons" aria-label="Lessons">
+    <h2>Lessons</h2>
+    <ul>{% for l in lessons %}<li>{{ l.lesson_id }}: {{ l.lesson }} – owner {{ l.owner.username }}{% if l.action %}; action: {{ l.action }}{% endif %}</li>{% empty %}<li>None yet</li>{% endfor %}</ul>
+    <form method="post">{% csrf_token %}<input type="hidden" name="form" value="lesson">
+      <fieldset><legend>Add a lesson</legend>
+        <label>ID <input name="lesson_id"></label><label>Lesson <input name="lesson"></label>
+        <label>Owner (required, user name) <input name="owner"></label><label>Action <input name="action"></label>
+        <button type="submit">Add a lesson</button>
+      </fieldset>
+    </form>
+  </section>
+
+  <section id="debrief" aria-label="Debrief">
+    <h2>Debrief</h2>
+    <p>Offered: {{ record.debrief_offered|yesno:"Yes,No,Unknown" }}; requested: {{ record.debrief_requested|yesno:"Yes,No,Unknown" }}; held: {{ record.debrief_held_date|default:"Unknown" }}</p>
+    {% if record.debrief_notes %}<p>{{ record.debrief_notes }}</p>{% endif %}
+    <form method="post">{% csrf_token %}<input type="hidden" name="form" value="debrief">
+      <fieldset><legend>Record the debrief</legend>
+        <label>Offered <select name="offered"><option value="">Unknown</option><option>yes</option><option>no</option></select></label>
+        <label>Requested <select name="requested"><option value="">Unknown</option><option>yes</option><option>no</option></select></label>
+        <label>Held on <input type="date" name="held"></label><label>Notes <input name="notes"></label>
+        <button type="submit">Save debrief</button>
+      </fieldset>
+    </form>
+  </section>
+  {% endif %}
+
+  <section id="extensions" aria-label="Validity extensions">
+    <h2>Validity extensions</h2>
+    <ul>{% for e in extensions %}<li>Requested {{ e.requested_date }}, new expiry {{ e.new_expiry }}, approved by {{ e.approver.username }}; bid security and quote validity aligned: {{ e.aligned|yesno:"Yes,No" }}</li>{% empty %}<li>None</li>{% endfor %}</ul>
+    <form method="post">{% csrf_token %}<input type="hidden" name="form" value="extension">
+      <fieldset><legend>Approve a validity extension (Authorized Official)</legend>
+        <label>Requested <input type="date" name="requested"></label><label>New expiry <input type="date" name="new_expiry"></label>
+        <label>Bid security and quote validity aligned <select name="aligned"><option>no</option><option>yes</option></select></label>
+        <button type="submit">Approve extension</button>
+      </fieldset>
+    </form>
+  </section>
+
+  <section id="help" aria-label="Help for this page">
+    <h2>Help for this page</h2>
+    <p>Record the result with its protest, mistake-claim and withdrawal deadlines. A day count stays Not verified until a DayCount regulatory check is verified; nothing is blocked, but the owner and the Contracts Lead are notified.</p>
+  </section>
+</main>
+</body>
+</html>
