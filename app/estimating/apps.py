@@ -17,6 +17,7 @@ class EstimatingConfig(AppConfig):
             costproposal,
             estimate,
             estimategrid,
+            ethics,
             latechange,
             markupgrid,
             markups,
@@ -35,6 +36,7 @@ class EstimatingConfig(AppConfig):
             riskgrid,
             romestimate,
             romplug,
+            schedule,
             scope,
             scopegrids,
             scopeterms,
@@ -73,5 +75,6 @@ class EstimatingConfig(AppConfig):
         pricingterms.load()  # gate G-4, its step 6/7 guards and Missing Inputs (B59a)
         wagedecisions.load()  # gate G-5, its step 3/6/7 guards and T5 wage rates (B59b)
         versions.load()  # gate G-11 and the copy-forward copiers (B59c1)
+        schedule.load()  # 7.4e activity schedule: T6 Per Duration source, copier (B60b)
         versioncopy.load()  # G-11 copy-forward of the other version-scoped tables (B59c2)
-        versioncopy.load()  # G-11 copy-forward of the other version-scoped tables (B59c2)
+        ethics.load()  # 5.6 competitor-name QA check (B60b)

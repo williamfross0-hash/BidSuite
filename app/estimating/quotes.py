@@ -20,10 +20,11 @@ from collections.abc import Callable
 from typing import Any
 
 from django.db import IntegrityError, transaction
+from django.db.models import QuerySet
 
 from app.estimating import markups
 from app.estimating.grids import GridInputError
-from app.estimating.models import Bid, LevelAdjustment, QuoteLevel
+from app.estimating.models import Bid, LevelAdjustment, QuoteConflict, QuoteLevel
 from app.rules.contracts import Marker
 from app.rules.tracked import Tracked, total
 
@@ -74,6 +75,11 @@ def leveled(row: QuoteLevel) -> Tracked:
     return Tracked(result.value, result.marker, SOURCE).rounded()
 
 
+def _tagged(bid_id: Any) -> QuerySet[QuoteConflict]:
+    """5.6 (B60b): the bid's quotes tagged possible conflict and not yet cleared."""
+    return QuoteConflict.objects.filter(bid_id=bid_id, cleared_by__isnull=True)
+
+
 def prepare(row: QuoteLevel) -> None:
     """The T7 grid's prepare hook: Y/N to the boolean columns, then T7 Y."""
     for name in ("internal_pfc_quote", "selected"):
@@ -81,6 +87,11 @@ def prepare(row: QuoteLevel) -> None:
         if isinstance(value, str):
             setattr(row, name, YN.get(value))
     setattr(row, "leveled_amount", leveled(row))  # noqa: B010 (TrackedField property)
+    if row.selected is True and _tagged(row.bid_id).filter(level_id=row.level_id).exists():
+        raise GridInputError(  # 5.6, B60b: app.estimating.ethics
+            {"selected": "Tagged possible conflict / improperly received: the Ethics "
+             "Reviewer must clear it before it is used in pricing (5.6)"}
+        )  # fmt: skip
     if row.selected is True and not row.selection_reason.strip():
         for guard in _guards:
             message = guard(row)
@@ -121,7 +132,9 @@ def save_adjustment(
 def priced_in(bid: Bid) -> set[str]:
     """7.6 quote place: the T6 categories the bid's selected quotes price (one query)."""
     found: set[str] = set()
-    for row in QuoteLevel.objects.filter(bid=bid, selected=True):
+    selected = QuoteLevel.objects.filter(bid=bid, selected=True)
+    tagged = _tagged(bid.bid_id).values("level_id")
+    for row in selected.exclude(level_id__in=tagged):  # 5.6: a tagged quote is not in pricing
         for column, category in PRICED.items():
             if _t(row, column).marker not in (Marker.NOT_APPLICABLE, Marker.KNOWN_ZERO):
                 found.add(category)

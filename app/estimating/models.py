@@ -1559,6 +1559,9 @@ class Markup(Stamped):
     approver = models.ForeignKey(
         "core.User", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
     )
+    # 7.4e: a Per Duration line references an activity_id or the schedule total ("TOTAL");
+    # blank = the typed duration (B21a). Not a T6 column (extension, B60b).
+    activity_ref = models.TextField(blank=True, default="")
 
     class Meta:
         db_table = "markup"
@@ -3323,3 +3326,121 @@ class PriceCutRequest(Stamped):
     @property
     def audit_bid_ref(self) -> str:
         return str(self.bid_prime.bid_id)
+
+
+class Activity(Stamped):
+    """7.4e activity (Estimating §3.6 activity schedule), key (bid, version, activity_id).
+
+    duration (7.4e duration_days) = quantity ÷ (prod_rate × crew_size × hours_per_day),
+    worked out by app.estimating.schedule, never typed; an Unknown input gives Unknown.
+    driving_item → core.Item on (bid, driving_item_id) (6.2).
+    TODO(design): 7.4e gives crew_size, hours_per_day and start_offset_days no marker
+    column; they are Tracked like every quantity and duration (5.1), blank = Unknown.
+    """
+
+    pk = models.CompositePrimaryKey("bid", "version", "activity_id")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    version = models.ForeignKey(BidVersion, on_delete=models.PROTECT, related_name="+")
+    activity_id = models.TextField()
+    description = models.TextField(blank=True, default="")
+    work_package = models.TextField(blank=True, default="")
+    driving_item_id = models.TextField(null=True, blank=True)  # noqa: DJ001 (7.4e FK item)
+    driving_item = models.ForeignObject(
+        "core.Item",
+        on_delete=models.PROTECT,
+        null=True,
+        related_name="+",
+        from_fields=("bid", "driving_item_id"),
+        to_fields=("bid", "item_id"),
+    )
+    quantity = TrackedField()
+    crew_size = TrackedField()
+    prod_rate = TrackedField()  # units per labor-hour (C-8)
+    hours_per_day = TrackedField()
+    duration = TrackedField()  # days
+    predecessors = models.TextField(blank=True, default="")
+    access_window = models.TextField(blank=True, default="")
+    start_offset = TrackedField()  # days
+
+    class Meta:
+        db_table = "activity"
+        constraints = [
+            models.CheckConstraint(condition=~Q(activity_id=""), name="activity_id_filled"),
+            models.CheckConstraint(condition=~Q(activity_id="TOTAL"), name="activity_id_not_total"),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} activity {self.activity_id}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class BidCompetitor(Stamped):
+    """A competitor name for the 5.6 leveling-note flag (extension).
+
+    TODO(design): 5.6 names no source for "competitor names"; the bid team lists them per
+    bid here.
+    """
+
+    pk = models.CompositePrimaryKey("bid", "name")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    name = models.TextField()
+
+    class Meta:
+        db_table = "bid_competitor"
+        constraints = [
+            models.CheckConstraint(condition=~Q(name=""), name="bid_competitor_filled"),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} competitor {self.name}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class QuoteConflict(Stamped):
+    """5.6: a T7 quote tagged "possible conflict / improperly received" (extension, B60b).
+
+    While a row has no clearance the quote is out of pricing (app.estimating.ethics); the
+    Ethics Reviewer clears it with a reason. Rows are kept: a later tag is a new row.
+    level → quote_level on (bid, level_id) (composite FK, migration 0029).
+    """
+
+    conflict_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    level_id = models.TextField()
+    level = models.ForeignObject(
+        QuoteLevel,
+        on_delete=models.PROTECT,
+        related_name="conflicts",
+        from_fields=("bid", "level_id"),
+        to_fields=("bid", "level_id"),
+    )
+    reason = models.TextField()
+    cleared_by = models.ForeignKey(
+        "core.User", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    cleared_at = models.DateTimeField(null=True, blank=True)
+    clear_reason = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "quote_conflict"
+        constraints = [
+            models.CheckConstraint(condition=~Q(reason=""), name="quote_conflict_reason"),
+            models.CheckConstraint(
+                condition=Q(cleared_by__isnull=True, cleared_at__isnull=True, clear_reason="")
+                | (Q(cleared_by__isnull=False, cleared_at__isnull=False) & ~Q(clear_reason="")),
+                name="quote_conflict_cleared",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} quote {self.level_id} conflict"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
