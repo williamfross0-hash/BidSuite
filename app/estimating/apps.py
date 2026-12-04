@@ -22,6 +22,7 @@ class EstimatingConfig(AppConfig):
             markupgrid,
             markups,
             packagegrid,
+            phases,
             pricingterms,
             qualifications,
             quotegrid,
@@ -77,6 +78,7 @@ class EstimatingConfig(AppConfig):
         wagedecisions.load()  # gate G-5, its step 3/6/7 guards and T5 wage rates (B59b)
         versions.load()  # gate G-11 and the copy-forward copiers (B59c1)
         schedule.load()  # 7.4e activity schedule: T6 Per Duration source, copier (B60b)
+        phases.load()  # G-11 copier for factors and claims (B61b; before B59c2's)
         versioncopy.load()  # G-11 copy-forward of the other version-scoped tables (B59c2)
         ethics.load()  # 5.6 competitor-name QA check (B60b)
         qualifications.load()  # gate G-3, its step 2 guard, release check 14 (B61a)
