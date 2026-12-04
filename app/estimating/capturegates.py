@@ -23,7 +23,7 @@ from app.core.roledefaults import role_default
 from app.estimating import evaluation
 from app.estimating.acceptance import TestResult
 from app.estimating.contracts import BID_TEAM_DESIGNATIONS
-from app.estimating.evaluation import G3_PHASES, NOT_REQUIRED_G3
+from app.estimating.evaluation import NOT_REQUIRED_G3, qualifications_only
 from app.estimating.models import Bid, BidStep, BidTeamMember, StepDefinition, StepState
 from app.estimating.typedsnapshots import bid_tiers
 from app.rules.contracts import Marker
@@ -72,7 +72,7 @@ def material(bid: Bid, amount: Tracked) -> Materiality:
 
 def g1(bid: Bid) -> TestResult:
     """G-1: held while the bid prices this phase and has no threshold tiers."""
-    if bid.procurement_phase in G3_PHASES or bid_tiers(bid):
+    if qualifications_only(bid) or bid_tiers(bid):
         return TestResult.passed()
     return TestResult.failed([f"{NO_TIERS}; the Administrator or Bid Manager supplies them"])
 
@@ -106,7 +106,9 @@ def _assigned(bid: Bid) -> set[str]:
 def unassigned_steps(bid: Bid) -> list[tuple[int, str, str]]:
     """(number, name, designation) of every step READY needs, not yet accepted, whose
     designation nobody on the bid may act for."""
-    skip = NOT_REQUIRED_G3 if bid.procurement_phase in G3_PHASES else frozenset()
+    # TODO(design) (B61a): on a qualifications-only version step 7 is the qualifications
+    # review (Second Reviewer); G-2 still skips 4D.5 G-3's steps 5–7 there.
+    skip = NOT_REQUIRED_G3 | {4} if qualifications_only(bid) else frozenset()
     accepted = set(
         BidStep.objects.filter(bid=bid, state=StepState.ACCEPTED).values_list("step_id", flat=True)
     )

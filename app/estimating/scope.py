@@ -17,8 +17,8 @@ link; a Subcontract / Supplier / Service quote assignment in the quote's package
 either package blank) is still the quote's. Condition 4 "split into separate lines with an
 explanation": scope_assignment.split_explanation (extension); a labor, material or
 equipment cost that is not Not applicable or Known zero counts as self-performed (Unknown
-included). Whether G-12 applies in the 7.3b qualifications-only phase is not stated (it
-does here). Who may record scope rows is not stated (the bid team).
+included). Whether G-12 applies in the 7.3b qualifications-only phase is not stated (since
+B61a it does not hold READY there, 7.3a.4). Who may record scope rows is not stated (the bid team).
 """
 
 from __future__ import annotations
@@ -337,7 +337,11 @@ def problems(bid: Bid) -> list[str]:
 
 
 def gate(bid: Bid) -> TestResult:
-    """Gate G-12 "Scope coverage" (4D.5, 7.4f)."""
+    """Gate G-12 "Scope coverage" (4D.5, 7.4f). 7.3a.3/7.3a.4 (B61a): on a qualifications-
+    only version step 4 is optional and draft pricing does not block READY, so G-12 does
+    not hold it (TODO(design): 7.4f does not say so itself)."""
+    if evaluation.qualifications_only(bid):
+        return TestResult.passed()
     reasons = problems(bid)
     return TestResult.failed(reasons) if reasons else TestResult.passed()
 

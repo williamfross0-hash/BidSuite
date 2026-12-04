@@ -403,7 +403,10 @@ def problems(bid: Bid) -> list[str]:
 
 
 def gate(bid: Bid) -> TestResult:
-    """4D.5 G-4: Failed while any reason stands."""
+    """4D.5 G-4: Failed while any reason stands. 7.3a.4 (B61a): on a qualifications-only
+    version draft pricing does not block READY, so G-4 does not hold it."""
+    if evaluation.qualifications_only(bid):
+        return TestResult.passed()
     reasons = problems(bid)
     return TestResult(Outcome.FAILED, tuple(reasons)) if reasons else TestResult.passed()
 

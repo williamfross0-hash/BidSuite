@@ -25,7 +25,7 @@ from app.core.models import Item
 from app.estimating import revision
 from app.estimating.acceptance import Outcome, TestResult
 from app.estimating.contracts import ProcurementPhase
-from app.estimating.models import Bid, BidStep, StepDefinition, StepState
+from app.estimating.models import Bid, BidStep, BidVersion, StepDefinition, StepState
 from app.rules.status import BidStatus
 from app.rules.tracked import Total
 
@@ -50,9 +50,36 @@ GATES: tuple[tuple[str, str], ...] = (
     ("G-17", "Set-aside and size eligibility"),
     ("G-18", "Limitations on subcontracting"),
 )
-# 4D.5 G-3: "steps 5–7 are not required for READY".
+# 4D.5 G-3: "steps 5–7 are not required for READY". 7.3a.4 (B61a): on a qualifications-
+# only version READY needs steps 0, 1, 2, 3, 8 and the step 7 qualifications review
+# (accepted by qualifications.qualifications_review); 4–6 are optional and carried
+# forward, and step 9 is not in the list. TODO(design): on a priced version step 9 is
+# still required for READY (B18b choice: every step before submission).
 NOT_REQUIRED_G3 = frozenset({5, 6, 7})
-G3_PHASES = frozenset({ProcurementPhase.QUALIFICATIONS_ONLY.value, ProcurementPhase.PHASE1.value})
+NOT_REQUIRED_QUALIFICATIONS = frozenset({4, 5, 6, 9})
+# 7.3a.2 (B61a): these phases make a version qualifications-only. TODO(design): 4D.5 G-3
+# names QualificationsOnly and Phase1 only; 7.3a.2 and AT-Q1 add Prequalification.
+G3_PHASES = frozenset(
+    {
+        ProcurementPhase.PREQUALIFICATION.value,
+        ProcurementPhase.QUALIFICATIONS_ONLY.value,
+        ProcurementPhase.PHASE1.value,
+    }
+)
+
+
+def qualifications_only(bid: Bid) -> bool:
+    """7.3a.2: the bid's latest version is a qualifications-only version (its phase is
+    Prequalification, QualificationsOnly or Phase1). The phase belongs to the version."""
+    phase = (
+        BidVersion.objects.filter(bid=bid)
+        .order_by("-seq")
+        .values_list("procurement_phase", flat=True)
+        .first()
+    )
+    return (phase or bid.procurement_phase) in G3_PHASES
+
+
 NOT_BUILT = "Not verified: check not built yet"
 STATE_WORDS = {
     StepState.NOT_STARTED: "Not started",
@@ -199,13 +226,13 @@ def _step_holds(bid: Bid, step_lines: tuple[StepLine, ...]) -> list[HoldReason]:
     """5.3: READY only when "every required approval record exists". Steps before
     submission (start_after not "status:SUBMITTED") must be accepted.
     TODO(design): 5.3 does not list which approvals are "required"; every step before
-    submission is (G-3: steps 5–7 are not, for QualificationsOnly or Phase1)."""
+    submission is (G-3, 7.3a.3: steps 4–6 are not on a qualifications-only version)."""
     after_submission = {
         number
         for number, start_after in StepDefinition.objects.values_list("number", "start_after")
         if "status:SUBMITTED" in start_after
     }
-    skip = NOT_REQUIRED_G3 if bid.procurement_phase in G3_PHASES else frozenset()
+    skip = NOT_REQUIRED_QUALIFICATIONS if qualifications_only(bid) else frozenset()
     holds = []
     for line in step_lines:
         if line.number in after_submission or line.number in skip:

@@ -29,9 +29,9 @@ from app.core.audit import audit_context
 from app.core.contracts import Designation, Role
 from app.core.models import CompanyRole
 from app.core.roledefaults import role_default
-from app.estimating import acceptance
+from app.estimating import acceptance, evaluation
 from app.estimating.acceptance import Outcome, TestResult
-from app.estimating.contracts import BID_TEAM_DESIGNATIONS, ProcurementPhase
+from app.estimating.contracts import BID_TEAM_DESIGNATIONS
 from app.estimating.models import (
     ApprovalAction,
     Bid,
@@ -65,6 +65,7 @@ BUILD_RULES = {
 CLEARS_PRICE = frozenset(DEFAULT_KEYS) | {ChangeTrigger.PRICE_CHANGE, ChangeTrigger.STEP7_FAILURE}
 EARLY_START = {6: ("decision:bid",)}  # 7.3b: step 6 may be drafted early, accepted later
 QUALIFICATIONS_FREE = frozenset({5, 6, 7})  # 7.3b G-3: start_after not enforced
+PRICE_APPROVED, QUALIFICATIONS_REVIEWED = "decision:price_approved", "step:7"
 LIVE = (StepState.ACCEPTED, StepState.AWAITING_APPROVAL, StepState.FAILED)
 
 
@@ -143,10 +144,11 @@ def _met(bid: Bid, entry: str) -> bool:
 
 
 def _unmet(bid: Bid, entries: list[str] | tuple[str, ...], number: int) -> list[str]:
-    if number in QUALIFICATIONS_FREE and bid.procurement_phase == (
-        ProcurementPhase.QUALIFICATIONS_ONLY.value
-    ):
+    if number in QUALIFICATIONS_FREE and evaluation.qualifications_only(bid):
         return []
+    if number == 8 and evaluation.qualifications_only(bid):
+        # 7.3a.3 (B61a): step 7 is the qualifications review; no price approval exists.
+        entries = [QUALIFICATIONS_REVIEWED if e == PRICE_APPROVED else e for e in entries]
     return [e for e in entries if not _met(bid, e)]
 
 
