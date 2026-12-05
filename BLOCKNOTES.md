@@ -1132,3 +1132,16 @@ TODO(design): 7.9b B4 "with its acknowledgment": no per-addendum acknowledgment 
 TODO(design): 7.9b B5 "by trade": T5 has no trade column; trade = T5 Work Package (blank = Unknown).
 TODO(design): 7.9b B5 crew loading by week and B6 need-by date: 7.4e activity holds day offsets, no calendar dates (and does not say calendar or working days): crew loading, need-by dates and gaps are Unknown.
 TODO(design): 7.9b B6 "marked long lead": no bid-time long-lead mark exists (9.2a's is a purchasing field after award): "Long lead: Unknown" on every row. T7 lead time is free text, shown as quoted, never parsed.
+
+## B84a
+Built (B84 split at the plan under the standing approval 2026-12-05: B84a copy record, access, markings, bid basics and team (AT-E14, AT-E16); B84b scope structure, estimate structure, wording and risk prompts as Not verified / CopiedFromBid (AT-E15); B84c pages on My Bids and the wizard): design 7.3c, 4D.2, 4D.5. Contracts unchanged.
+Model (migration estimating 0039, generated): BidCopy (bid_copy: copy_id, source_bid, source_version, new_bid one-to-one, groups JSON; created_by/at = who copied and when; CHECK not its own source; never deleted). models.COPY_GROUPS = basics, team, scope, estimate, wording, risk.
+app/estimating/copyfrom.py: DEFAULT_GROUPS (all but risk), GROUP_LABELS, MARKED, CopyRefused, CopyAnswers, may_copy(user, bid) (4A can_open_bid), category_floor(bid, groups), copy_answers(user, version, groups) (reads only: owner/agency, unit, location, role, primes or JV detail and partners, RoutingAnswers, categories; team members with designations still held, left_empty reasons), start_copy(user, version, groups, start, primes=, jv=) (refuses no access or categories below the floor; parties.start_parties + BidCopy in one transaction), copied_from(bid), copied_to(bid).
+Tests: tests/test_b84a_copy.py (4; Done when = test_at_e14_copy_resets_progress (SUBMITTED and AWARDED sources), test_at_e16_copy_keeps_markings; plus basics/team answers and the copy record).
+Size: copyfrom 263 non-blank lines (docstrings included), models +33.
+TODO(design): 7.3c "logged on both bids": one bid_copy row read from both; its change log carries the new bid, so the past bid gets no write and no revision bump.
+TODO(design): 7.3c category floor "while any copied record carries a FCI, CUI or export-control marking": every record carries its bid's categories, so the floor applies whenever any group is copied.
+TODO(design): 7.3c "contract type": no column named; read as the routing answers (Q3, Q4). Phase, due date, bid no, project and name are not in bid basics: asked anew.
+TODO(design): 7.3c team "otherwise the slot is left empty": also when the person is the one copying and the slot is Second Reviewer (4D.4 A), or the account is no longer an active User.
+TODO(design): 7.3c "any bid version": basics and team are per bid; the version is recorded for B84b's version-scoped groups.
+Not built: B84b (scope, estimate, wording, risk; invitations need invited_on; new Item ID prefixes; 7.3a claims' evidence), B84c (pages; "copied from / to" on bid pages).

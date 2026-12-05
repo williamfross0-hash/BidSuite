@@ -3914,3 +3914,38 @@ class BidResultCompetitor(Stamped):
     @property
     def audit_bid_ref(self) -> str:
         return str(self.bid_id)
+
+
+# 7.3c copy groups, in the order 7.3c lists them (block B84a).
+COPY_GROUPS = ("basics", "team", "scope", "estimate", "wording", "risk")
+
+
+class BidCopy(Stamped):
+    """7.3c "The copy is logged on both bids ("copied to" / "copied from"), with who
+    copied it and which groups": one row per new bid started from a past bid version.
+    created_by / created_at are who copied it and the copy date. Never deleted.
+    TODO(design): 7.3c names no table; this is an extension (B84a). One row serves both
+    bids (source_bid "copied to", new_bid "copied from"); its change-log entry carries the
+    new bid, so the past bid is not changed in any way (no write, no revision bump).
+    """
+
+    copy_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    source_bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="copied_to")
+    source_version = models.ForeignKey(BidVersion, on_delete=models.PROTECT, related_name="+")
+    new_bid = models.OneToOneField(Bid, on_delete=models.PROTECT, related_name="copied_from")
+    groups = models.JSONField()  # the COPY_GROUPS ticked, in COPY_GROUPS order
+
+    class Meta:
+        db_table = "bid_copy"
+        constraints = [
+            models.CheckConstraint(
+                condition=~Q(source_bid=F("new_bid")), name="bid_copy_not_itself"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.new_bid_id} copied from bid {self.source_bid_id}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.new_bid_id)
