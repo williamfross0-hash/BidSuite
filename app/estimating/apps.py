@@ -22,6 +22,7 @@ class EstimatingConfig(AppConfig):
             markupgrid,
             markups,
             packagegrid,
+            partyoutputs,
             phases,
             pricingterms,
             qualifications,
@@ -82,3 +83,4 @@ class EstimatingConfig(AppConfig):
         versioncopy.load()  # G-11 copy-forward of the other version-scoped tables (B59c2)
         ethics.load()  # 5.6 competitor-name QA check (B60b)
         qualifications.load()  # gate G-3, its step 2 guard, release check 14 (B61a)
+        partyoutputs.load()  # the per-prime, JV and GMP 7.9 outputs (B63b2)

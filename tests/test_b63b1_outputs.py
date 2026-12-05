@@ -13,6 +13,7 @@ from test_b18a_steps import Team
 from test_b18a_steps import team as team
 from test_b61a_qualifications import REQ
 from test_b61b_phases import _submitted
+from test_b63b2_outputs import at_e22_b63b2
 
 from app.core.models import BidFile
 from app.estimating import outputs, phases, workbook
@@ -66,9 +67,11 @@ def _check(bid: Bid, row: BidOutput, seq: int, kind: str) -> None:
 
 def test_at_e22_outputs_per_bid_version(team: Team, settings: SettingsWrapper,
                                         tmp_path: Path) -> None:  # fmt: skip
-    """AT-E22: each output listed under Outputs in 7.9 (here the internal estimate and
-    basis of estimate, the compliance and evaluation cross-reference and the release
-    decision record) is generated for one bid version and records that version."""
+    """AT-E22: each output listed under Outputs in 7.9 that is built so far is generated
+    for one bid version and records that version: here the internal estimate and basis of
+    estimate, the compliance and evaluation cross-reference and the release decision
+    record (B63b1); then at_e22_b63b2() for the subcontract scope letter, flowdown review
+    and price-cut request record per prime, the JV split record and the GMP breakdown."""
     settings.BIDSUITE_FILES_ROOT = str(tmp_path)
     bid = _two_versions(team, "SAMPLE-B63B1-E22")
     first = {k: outputs.generate(bid, k, by=team.estimator) for k in KINDS}
@@ -114,6 +117,8 @@ def test_at_e22_outputs_per_bid_version(team: Team, settings: SettingsWrapper,
     assert BidFile.objects.get(file_id=second["release-record"].file_id).superseded
     assert BidOutput.objects.filter(bid=bid).count() == 7
     assert [o.version.seq for o in outputs.outputs_for(bid)][:4] == [2, 2, 2, 2]
+
+    at_e22_b63b2(team)  # B63b2's five outputs (service-quote letter B33, forms B31/B32)
 
 
 def test_b63b1_outputs_page(team: Team, settings: SettingsWrapper, tmp_path: Path) -> None:

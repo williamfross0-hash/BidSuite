@@ -3842,7 +3842,17 @@ class ValidityExtension(Stamped):
 
 
 # ---- B63b1: 7.9 outputs, one record per generated file and bid version ---------------
-OUTPUT_KINDS = ("estimate-boe", "compliance-xref", "release-record")  # B63b2 adds its own
+OUTPUT_KINDS = (
+    "estimate-boe",
+    "compliance-xref",
+    "release-record",
+    # B63b2: per prime, then the JV and GMP records
+    "scope-letter",
+    "flowdown-review",
+    "price-cut-record",
+    "jv-split",
+    "gmp-breakdown",
+)
 
 
 class BidOutput(Stamped):

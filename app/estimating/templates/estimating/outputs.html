@@ -12,8 +12,12 @@
     <h2>Generate for version {{ version.seq|default:"Unknown" }}</h2>
     {% for key, label in kinds %}
     <form method="post">{% csrf_token %}<input type="hidden" name="kind" value="{{ key }}">
+      {% for k, column in per_prime.items %}{% if k == key %}<label for="prime-{{ key }}">Prime</label>
+      <select name="prime" id="prime-{{ key }}" required>{% for p in primes %}<option value="{{ p.bid_prime_id }}">{{ p.prime_name }}</option>{% endfor %}</select> <small>latest version of the prime's chain</small>{% endif %}{% endfor %}
       <button type="submit" id="generate-{{ key }}">Generate the {{ label|lower }}</button></form>
     {% endfor %}
+    {% if not_applicable %}<details id="not-applicable"><summary>Not applicable to this bid ({{ not_applicable|length }})</summary>
+      <ul>{% for label, why in not_applicable %}<li>{{ label }} – {{ why }}</li>{% endfor %}</ul></details>{% endif %}
   </section>
 
   <section id="generated" aria-label="Generated outputs">
@@ -32,7 +36,7 @@
 
   <section id="help" aria-label="Help for this page">
     <h2>Help for this page</h2>
-    <p>Each output is made for the bid's latest version and saved on the Documents page with its version and date. Making an output again for the same version adds a new revision; earlier files are kept. Values keep their markers: Unknown is never shown as 0.</p>
+    <p>Each output is made for the bid's latest version (a scope letter, flowdown review or price-cut record for the latest version of the chosen prime's chain) and saved on the Documents page with its version and date. Making an output again for the same version adds a new revision; earlier files are kept. Values keep their markers: Unknown is never shown as 0.</p>
   </section>
 </main>
 </body>
