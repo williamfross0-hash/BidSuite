@@ -14,12 +14,16 @@ is not the preparer; Authorized Official = first of "Authorized Officials"; the 
 Lead role default joins the team (no designation) so they can confirm the bid type.
 B17c1: a "parties" screen after Bid basics, only for Subcontractor bids (each prime and
 the scope offered to it) and JV bids (JV detail and each partner); 4B bid basics row.
+B84c: "Copy from a past bid" (7.3c) keeps only the past bid version and the ticked groups
+in the session (COPY); each screen not yet answered starts from copy_initial(), and an
+answer counts only once the person presses Next on its screen (each must be confirmed).
 """
 
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
-from typing import Any, cast
+from enum import Enum
+from typing import TYPE_CHECKING, Any, cast
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from django import forms
@@ -43,6 +47,9 @@ from app.estimating.contracts import (
 )
 from app.estimating.parties import JvEntry, PartnerEntry, PrimeEntry
 from app.rules.categories import InformationCategory
+
+if TYPE_CHECKING:
+    from app.estimating.copyfrom import CopyAnswers
 
 SESSION_KEY = "b17b_bid_start"
 
@@ -310,10 +317,16 @@ PartnerRows = forms.formset_factory(PartnerRowForm, extra=2)
 class PartiesScreen:
     """The parties screen: prime rows (Subcontractor) or JV detail and partner rows (JV)."""
 
-    def __init__(self, role: str, data: MultiValueDict[str, str] | None = None) -> None:
+    def __init__(
+        self,
+        role: str,
+        data: MultiValueDict[str, str] | None = None,
+        initial: tuple[dict[str, Any] | None, list[dict[str, Any]]] = (None, []),
+    ) -> None:
         self.jv = role == BidRole.JV.value
-        self.main = JvForm(data) if self.jv else None
-        self.rows = (PartnerRows if self.jv else PrimeRows)(data, prefix="row")
+        self.main = JvForm(data, initial=initial[0]) if self.jv else None
+        rows = PartnerRows if self.jv else PrimeRows
+        self.rows = rows(data, prefix="row", initial=initial[1] or None)
         self.key = "partner" if self.jv else "prime_name"
         self.errors: list[str] = []
 
@@ -497,3 +510,76 @@ def build_parties(state: dict[str, Any]) -> tuple[list[PrimeEntry], JvEntry | No
         return [], None
     entries: tuple[list[PrimeEntry], JvEntry | None] = screen.entries()
     return entries
+
+
+COPY = "copy"  # B84c: {"version": <version_id>, "groups": [...]} (7.3c)
+
+
+def _plain(value: Any) -> Any:
+    return value.value if isinstance(value, Enum) else value
+
+
+def _team_initial(answers: CopyAnswers) -> dict[str, Any]:
+    initial: dict[str, Any] = dict.fromkeys(_TEAM_FIELDS, "")
+    members: list[str] = []
+    for a in answers.team:
+        slot = next((n for n, d in _TEAM_FIELDS.items() if d == a.designation), None)
+        if slot is not None and not initial[slot]:
+            initial[slot] = a.person
+        elif a.person not in members:
+            # TODO(design): 7.3c "bid designations": the wizard asks only for the three
+            # slots above; a person with another designation joins as a team member.
+            members.append(a.person)
+    initial["members"] = members
+    return initial
+
+
+def copy_initial(answers: CopyAnswers, screen: str) -> dict[str, Any] | None:
+    """A screen's starting values from the past bid (7.3c), or None when the group that
+    holds them was not ticked. Phase, due date, bid number, project and name are asked
+    anew (B84a). The person confirms the screen with Next or Start bid."""
+    if "basics" in answers.groups and screen == "basics":
+        role = answers.role.value if answers.role else ""
+        return {
+            "owner_agency": answers.owner_agency,
+            "business_unit": answers.business_unit,
+            "location": answers.location,
+            "role": role,
+        }
+    if screen == "routing" and answers.routing is not None:
+        return {f: _plain(getattr(answers.routing, f)) for f in RoutingForm.base_fields}
+    if "basics" in answers.groups and screen == "categories":
+        chosen = sorted(c.value for c in answers.categories)
+        return {"categories": chosen, "none_apply": not chosen}
+    if "team" in answers.groups and screen == "team":
+        return _team_initial(answers)
+    return None
+
+
+def copy_parties(
+    answers: CopyAnswers,
+) -> tuple[dict[str, Any] | None, list[dict[str, Any]]]:
+    """The parties screen's starting rows: the past bid's primes, or its JV detail and
+    partners (7.3c "the primes or partners")."""
+    if answers.jv is None:
+        return None, [
+            {"prime_name": p.prime_name, "scope_offered": p.scope_offered} for p in answers.primes
+        ]
+    j = answers.jv
+    main = {
+        "jv_legal_name": j.jv_legal_name,
+        "jv_registration": j.jv_registration,
+        "managing_partner": j.managing_partner,
+        "signing_partner": j.signing_partner,
+    }
+    rows = [
+        {
+            "partner": p.partner,
+            "share": p.share_pct,
+            "work_split": p.work_split,
+            "risk_split": p.risk_split,
+            "registration_verified": p.registration_verified,
+        }
+        for p in j.partners
+    ]
+    return main, rows

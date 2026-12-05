@@ -7,6 +7,7 @@ from django.urls import URLPattern, path
 from app.estimating import (
     changepages,
     closeoutpages,
+    copypages,
     costpages,
     gridpages,
     homepages,
@@ -35,8 +36,10 @@ urlpatterns: list[URLPattern] = [
     ),
     path("bids/<uuid:bid_id>/reports/", reportpages.bid_reports_page, name="bid_reports"),
     path("bids/new/", pages.bid_new, name="bid_new"),
+    path("bids/new/copy/", copypages.copy_start, name="bid_copy"),  # B84c (7.3c)
     path("bids/new/<slug:screen>/", pages.bid_start_screen, name="bid_start_screen"),
     path("bids/<uuid:bid_id>/", pages.bid_page, name="bid_page"),
+    path("bids/<uuid:bid_id>/copied/", copypages.copied_page, name="bid_copied"),  # B84c
     path("bids/<uuid:bid_id>/bid-type/", pages.bid_type_page, name="bid_type"),
     path("bids/<uuid:bid_id>/status/", pages.bid_status_page, name="bid_status"),
     path("bids/<uuid:bid_id>/closeout/", closeoutpages.closeout_page, name="bid_closeout"),  # B63a

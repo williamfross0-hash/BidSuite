@@ -56,6 +56,7 @@ from app.core import items as item_service
 from app.core.audit import audit_context
 from app.core.models import Item, ItemOrigin, User
 from app.estimating import estimate, markups
+from app.estimating.grids import team_people
 from app.estimating.models import (
     Bid,
     BidVersion,
@@ -290,3 +291,30 @@ def copied_rows(bid: Bid, table: str | None = None) -> list[CopiedRow]:
 def unconfirmed(bid: Bid) -> list[CopiedRow]:
     """Copied rows still Not verified: no person has confirmed them yet (4D.2)."""
     return [r for r in copied_rows(bid) if r.confirmed_at is None and r.table != "item"]
+
+
+class ConfirmRefused(Exception):
+    """A copied row cannot be confirmed: not on the bid team, not a copied row of this
+    bid, or already confirmed."""
+
+
+def confirm(user: User, bid: Bid, row_id: str) -> CopiedRow:
+    """A person confirms one copied value (4D.2 "Not verified until a person confirms
+    it"; 7.3c). Sets confirmed_by / confirmed_at; the change log records the save.
+
+    TODO(design): 7.3c "on the step that uses them": no step is named per group, so
+    the bid's "Copied values to confirm" page holds the action. The T5 row marker and the
+    production rate's Not verified marker stay until the line is edited in the estimate
+    grid; an edit there is not yet counted as a confirmation.
+    """
+    if user.pk not in {u.pk for u in team_people(bid)}:
+        raise ConfirmRefused("only the bid team may confirm copied values")
+    row = next((r for r in unconfirmed(bid) if str(r.row_id) == row_id), None)
+    if row is None:
+        raise ConfirmRefused("not a copied value of this bid still to confirm")
+    row.confirmed_by = user
+    row.confirmed_at = timezone.now()
+    row.updated_by = user
+    with audit_context(person=str(user.pk), source="user"):
+        row.save()
+    return row

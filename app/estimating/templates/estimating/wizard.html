@@ -7,6 +7,9 @@
   <nav aria-label="Wizard steps"><ol>
     {% for key, name in screens %}<li>{% if key == screen %}<strong aria-current="step">{{ name }}</strong>{% else %}<a href="{% url 'bid_start_screen' key %}">{{ name }}</a>{% endif %}</li>{% endfor %}
   </ol></nav>
+  {% if copying %}<p id="copying">Copied from {{ copying.source.bid.bid_no }} version {{ copying.source.seq }}: these answers are starting values. Check each one and confirm it with {% if screen == "team" %}Start bid{% else %}Next{% endif %}. <small>7.3c</small></p>
+  {% if screen == "team" %}{% for e in copying.left_empty %}<p>Left empty: {{ e }}</p>{% endfor %}{% endif %}
+  {% if screen == "categories" and copying.category_floor %}<p>The past bid's files are marked {% for c in copying.category_floor %}{{ c.value }}{% if not forloop.last %}, {% endif %}{% endfor %}: the new bid must keep these categories.</p>{% endif %}{% endif %}
   <h2>{{ title }}</h2>
   {% if error %}<p role="alert">Not started: {{ error }}</p>{% endif %}
   {% if screen == "categories" %}<p>AI stays blocked on this bid until its data-approval record exists.</p>{% endif %}

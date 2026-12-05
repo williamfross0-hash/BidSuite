@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Copied values – {{ bid.name }} – BidSuite</title></head>
+<body>
+<main>
+  <h1>Copied values <small>{{ bid.bid_no }} · 7.3c</small></h1>
+  <p><a href="{% url 'bid_page' bid.bid_id %}">Back to the bid</a> · <a href="#help">Help for this page</a></p>
+  {% include "estimating/copy_links.html" %}
+  {% if error %}<p role="alert">Not confirmed: {{ error }}</p>{% endif %}
+  <h2>Copied values to confirm ({{ to_confirm }})</h2>
+  {% for label, rows in groups %}
+  <section><h3>{{ label }}</h3><ul>
+    {% for r in rows %}<li>{{ r.table }} {{ r.row_key }} <strong>Not verified</strong> <small>CopiedFromBid {{ r.source_bid.bid_no }} v{{ r.source_version.seq }}{% if r.source_key %} · from {{ r.source_key }}{% endif %} · {{ r.created_at|date:"Y-m-d" }}</small>
+      <form method="post" style="display:inline">{% csrf_token %}<button name="row" value="{{ r.row_id }}">Confirm</button></form></li>{% endfor %}
+  </ul></section>
+  {% empty %}<p>No copied value is waiting to be confirmed on this bid.</p>{% endfor %}
+  <section id="help"><h2>Help for this page</h2>
+    <p>Values copied from a past bid stay Not verified until a person on the bid team confirms them. Check each one against the new solicitation before confirming.</p>
+  </section>
+</main>
+</body>
+</html>
