@@ -7,7 +7,7 @@ and each must still be confirmed. This module gives the wizard those answers
 start_parties: step 0 not started, HOLD, fresh company snapshots and the current rate
 card, every gate evaluated afresh) plus the bid_copy record. Nothing is written to the
 past bid. Scope structure, estimate structure, wording and risk prompts are copied by
-B84b; the pages are B84c.
+B84b (copygroups.copy_groups, called from start_copy); the pages are B84c.
 
 Build choices (B84 plan, standing approval 2026-12-05), each TODO(design):
 - 7.3c "The copy is logged on both bids": one bid_copy row, read from both bids; its
@@ -41,6 +41,7 @@ from django.db import transaction
 from app.core.access import DbRoleTable, can_open_bid, is_user, person_id
 from app.core.contracts import Designation
 from app.core.models import User
+from app.estimating import copygroups
 from app.estimating.bids import DbBidTeam
 from app.estimating.contracts import (
     BidRole,
@@ -269,6 +270,8 @@ def start_copy(
             groups=list(chosen),
             created_by=user,
         )
+        # B84b: the scope, estimate, wording and risk groups, in the same transaction.
+        copygroups.copy_groups(user, version, Bid.objects.get(pk=new_id), chosen)
     return new_id
 
 
