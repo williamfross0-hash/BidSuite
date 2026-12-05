@@ -1,0 +1,216 @@
+"""Bid-team report B8 Bid record pack (block B63d1; design 7.9b B8, 4C Downloads, 11.6
+Retention and purge, AT-RP14).
+
+run_pack(user, bid) builds one zip, in a temporary file, holding:
+- MANIFEST.csv: each file with its kind, version, SHA-256, size, categories, marking and
+  retention end date;
+- MARKING.txt when the bid carries a marking banner (CUI / FCI / Export-controlled);
+- files/r<revision>_<name>: every revision of every file of the bid (uploads and generated
+  outputs, 4C document register), copied byte for byte; a stored file that is missing or no
+  longer matches its register SHA-256 refuses the pack (as B13b's zip);
+- records/<Bid Raw Data>.xlsx: the bid's records (7.9a export).
+The pack follows the 4C download rules: B13b's access check (signed out, Administrator,
+not on the bid team), a refusal is logged, and a run is one report_run row (format zip, the
+zip's hash) plus one download-log row "report:B8:<run_id>" listing every file.
+
+TODO(design): 11.6 "retention end date": the clock starts at the final-payment date recorded
+at prime closeout (7.12a), or at archive for a bid with no contract, and stops under a legal
+hold. None of these records exists yet, so every end date is Unknown with that reason; the
+company period (Q33) is shown as read from the Defaults page.
+TODO(design): 7.9b B8 "every record of the bid": the Bid Raw Data workbook (7.9a); sent
+messages (7.9c bid_message) are not built, so none are held.
+TODO(design): 7.9b B8 "CUI files keep their marking banner": files stay unchanged (4C); the
+banner is in MARKING.txt, on the manifest's first line and in each file's Marking column.
+"""
+
+import csv
+import hashlib
+import io
+import re
+import tempfile
+import zipfile
+from collections.abc import Mapping
+from typing import IO
+
+from django.utils import timezone
+
+from app.core import defaults, downloads
+from app.core.audit import record_download
+from app.core.files import files_root
+from app.core.models import BidFile, User
+from app.estimating import rawdata
+from app.estimating.models import Bid, BidOutput, ReportRun
+from app.estimating.reports import BidReport, ReportRefused, ReportTable, register_bid
+
+KEY = "B8"
+RETENTION_KEY = "Q33"
+RETENTION_UNKNOWN = (
+    "Unknown – the retention clock has not started: no final-payment date (7.12a) or archive "
+    "date is recorded for this bid (11.6)"
+)
+MANIFEST_HEADERS = (
+    "File",
+    "Kind",
+    "Version",
+    "SHA-256",
+    "Size (bytes)",
+    "Categories",
+    "Marking",
+    "Retention end date",
+)
+CHUNK = 1024 * 1024
+
+
+def _safe(name: str) -> str:
+    """A zip member name from an uploaded file name: no folders, no leading dots."""
+    return re.sub(r"[^A-Za-z0-9._ -]", "_", name).lstrip(". ") or "file"
+
+
+def _marking(categories: list[str]) -> str:
+    return " / ".join(c for c in rawdata.BANNER_CATEGORIES if c in categories)
+
+
+def _copy(archive: zipfile.ZipFile, row: BidFile, member: str) -> bool:
+    """Copy the stored file into the zip unchanged; False if missing or its hash differs."""
+    root = files_root().resolve()
+    path = (root / row.path).resolve()
+    if root not in path.parents or not path.is_file():
+        return False
+    digest = hashlib.sha256()
+    add_to_hash = digest.update  # hash while copying (as B13b)
+    info = zipfile.ZipInfo(member, date_time=timezone.localtime(row.uploaded_at).timetuple()[:6])
+    info.compress_type = zipfile.ZIP_STORED
+    with path.open("rb") as source, archive.open(info, "w", force_zip64=True) as out:
+        while chunk := source.read(CHUNK):
+            add_to_hash(chunk)
+            out.write(chunk)
+    return digest.hexdigest() == row.sha256
+
+
+def _version(row: BidFile, outputs: dict[int, str]) -> str:
+    state = "Superseded" if row.superseded else "Current"
+    made = f", generated for bid version {outputs[row.file_id]}" if row.file_id in outputs else ""
+    return f"revision {row.revision} ({state}){made}"
+
+
+def manifest_rows(bid: Bid, rows: list[BidFile]) -> list[tuple[str, ...]]:
+    """One manifest row per stored file revision of the bid (member name first)."""
+    outputs = {
+        o.file_id: f"v{o.version.seq}"
+        for o in BidOutput.objects.filter(bid=bid).select_related("version")
+    }
+    return [
+        (
+            f"files/r{row.revision}_{_safe(row.name)}",
+            "Generated output" if row.file_id in outputs else "Uploaded file",
+            _version(row, outputs),
+            row.sha256,
+            str(row.size),
+            ", ".join(row.categories) or "None",
+            _marking(row.categories),
+            RETENTION_UNKNOWN,
+        )
+        for row in rows
+    ]
+
+
+def _manifest_csv(lines: list[tuple[str, ...]], head: list[str]) -> bytes:
+    out = io.StringIO()
+    writer = csv.writer(out, lineterminator="\r\n")
+    for line in head:
+        writer.writerow((line,))
+    writer.writerow(MANIFEST_HEADERS)
+    writer.writerows(lines)
+    return out.getvalue().encode("utf-8")
+
+
+def run_pack(user: User, bid: Bid) -> tuple[ReportRun, IO[bytes], str]:
+    """B8: the bid record pack as an open temporary file (the caller sends and closes it)."""
+    ref = str(bid.bid_id)
+    try:
+        downloads._check(user, ref, f"report:{KEY}:{ref}")  # 4C rules; refusal is logged
+    except downloads.DownloadRefused as refused:
+        raise ReportRefused(f"The bid record pack was refused: {refused.reason}.") from refused
+    now = timezone.now()
+    marking = rawdata.banner(bid)
+    rows = list(BidFile.objects.filter(bid_ref=ref).order_by("name", "revision"))
+    lines = manifest_rows(bid, rows)
+    records = rawdata.export_raw_data(bid, user.get_username())
+    records_name = f"records/{rawdata.file_name(bid)}"
+    lines.append(
+        (
+            records_name,
+            "Bid records (Bid Raw Data, 7.9a)",
+            f"made {timezone.localtime(now).isoformat(timespec='seconds')}",
+            hashlib.sha256(records).hexdigest(),
+            str(len(records)),
+            ", ".join(sorted(c.category for c in bid.categories.all())) or "None",
+            marking,
+            RETENTION_UNKNOWN,
+        )
+    )
+    head = [f"Bid record pack – {bid.bid_no} – {bid.name}"]
+    if marking:
+        head.insert(0, f"Marking: {marking}")
+    period = defaults.value(RETENTION_KEY, now).strip() or "Unknown"
+    head += [
+        f"Made {timezone.localtime(now).isoformat(timespec='seconds')} by {user.get_username()}",
+        f"Company retention period (Q33): {period}; the longer of it and the contract's "
+        "regulatory period applies from the clock start (11.6)",
+        "Sent messages (7.9c): none held (sending is not built)",
+    ]
+    spool = tempfile.TemporaryFile()
+    with zipfile.ZipFile(spool, "w") as archive:
+        archive.writestr("MANIFEST.csv", _manifest_csv(lines, head))
+        if marking:
+            archive.writestr("MARKING.txt", f"{marking}\r\nEvery file of this bid: {marking}\r\n")
+        bad = [
+            r.file_id
+            for r, line in zip(rows, lines, strict=False)
+            if not _copy(archive, r, line[0])
+        ]
+        archive.writestr(records_name, records)
+    files = [{"file_id": r.file_id, "name": r.name, "sha256": r.sha256} for r in rows]
+    if bad:
+        spool.close()
+        record_download(
+            user.pk,
+            f"report:{KEY}:{ref}",
+            allowed=False,
+            bid_id=ref,
+            detail={"reason": "stored file missing or does not match its hash", "failed": bad},
+        )
+        raise ReportRefused("A stored file of this bid is missing or does not match its hash.")
+    spool.seek(0)
+    digest = hashlib.sha256()
+    add_to_zip_hash = digest.update
+    while chunk := spool.read(CHUNK):
+        add_to_zip_hash(chunk)
+    spool.seek(0)
+    run = ReportRun.objects.create(
+        report=KEY,
+        format="zip",
+        filters={"bid": ref},
+        user=user,
+        at=now,
+        file_sha256=digest.hexdigest(),
+    )
+    record_download(
+        user.pk,
+        f"report:{KEY}:{run.run_id}",
+        allowed=True,
+        bid_id=ref,
+        detail={"format": "zip", "sha256": digest.hexdigest(), "files": files},
+    )
+    return run, spool, f"{KEY}_{bid.bid_no}_{timezone.localtime(now):%Y%m%d_%H%M}.zip"
+
+
+def manifest(user: User, bid: Bid, filters: Mapping[str, str]) -> ReportTable:
+    """B8 as listed in the registry: the manifest of stored files (the pack is the zip)."""
+    rows = list(BidFile.objects.filter(bid_ref=str(bid.bid_id)).order_by("name", "revision"))
+    return ReportTable(
+        KEY, "Bid record pack", bid.bid_no, MANIFEST_HEADERS, tuple(manifest_rows(bid, rows))
+    )
+
+
+register_bid(BidReport(KEY, "Bid record pack", manifest, (), formats=("zip",)))
