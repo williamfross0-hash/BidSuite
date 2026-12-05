@@ -5,12 +5,30 @@
 <main>
   <nav><a href="{% url 'home' %}">My Bids</a> · <a href="{% url 'bid_page' bid.bid_id %}">Back to the bid</a> · <a href="#help">Help for this page</a></nav>
   <h1>Reports for {{ bid.name }} <small>{{ bid.bid_no }} · 7.9b</small></h1>
-  <ul id="bid-reports">{% for code, name in reports %}
+  {% if error %}<p id="error" role="alert">{{ error }}</p>{% endif %}
+  <form method="get" id="run-bid-report">
+    <fieldset><legend>Which report?</legend>
+    {% for r in built %}<label><input type="radio" name="report" value="{{ r.key }}"{% if r.key == chosen %} checked{% endif %}> {{ r.name }} <small>{{ r.key }}</small></label><br>{% endfor %}
+    </fieldset>
+    <fieldset><legend>Bid summary: which version? <small>B1</small></legend>
+      <select name="version"><option value="">Latest version</option>{% for v in versions %}<option value="{{ v.seq }}">Version {{ v.seq }}</option>{% endfor %}</select>
+    </fieldset>
+    <fieldset><legend>Version comparison: from which version to which? <small>B2</small></legend>
+      <label>From <select name="from"><option value="">Choose</option>{% for v in versions %}<option value="{{ v.seq }}">Version {{ v.seq }}</option>{% endfor %}</select></label>
+      <label>To <select name="to"><option value="">Latest version</option>{% for v in versions %}<option value="{{ v.seq }}">Version {{ v.seq }}</option>{% endfor %}</select></label>
+    </fieldset>
+    <fieldset><legend>File type</legend>
+    {% for code, label in formats.items %}<label><input type="radio" name="format" value="{{ code }}"> {{ label }}</label> {% endfor %}
+    </fieldset>
+    <button type="submit">Download the report</button>
+  </form>
+  <h2>Not built yet</h2>
+  <ul id="bid-reports-later">{% for code, name in later %}
     <li>{{ name }} <small>{{ code }}</small> – not built yet</li>{% endfor %}
   </ul>
   <section id="help" aria-label="Help for this page">
     <h2>Help for this page</h2>
-    <p>The bid team's reports (summary, version comparison, quote coverage, addenda, labor hours, long-lead items, award handoff and record pack) will be listed here for anyone who can open the bid, each as Excel and PDF. They are not built yet. <small>Design 7.9b</small></p>
+    <p>Anyone who can open this bid can run its reports. The bid summary shows one version's price, margin, contingency, risks, exclusions, qualifications, open items and release checks. The version comparison lists every bid-form line, scope assignment and qualification added, removed or changed between two versions, with old and new values and the change in total. Figures keep their markers: Unknown is never shown as zero. Excel and PDF hold the same figures, CUI and FCI bids carry their marking, and every download is logged. <small>Design 7.9b</small></p>
   </section>
 </main>
 </body>

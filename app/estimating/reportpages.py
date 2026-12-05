@@ -4,7 +4,7 @@
 Manager designation (403 for anyone else, AT-RP1). The one main action downloads the chosen
 report as Excel or PDF; each download is a logged report_run.
 /bids/<id>/reports/ is the bid's Reports page for anyone who can open the bid.
-TODO(design): bid-team reports B1–B8 are later blocks; the page lists them as not built yet.
+TODO(design): bid-team reports B3–B8 are later blocks; the page lists them as not built yet.
 /reports/schedules/ and /reports/schedules/<id>/ (block B62d) are the schedule part of the
 Reports page: a Bid Manager lists, adds, opens and turns on or off their own schedules (403
 for anyone else, AT-RP1).
@@ -18,9 +18,11 @@ from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods
 
 from app.core.models import User
-from app.estimating import reportdata, reports, reportschedules
-from app.estimating.models import ReportSchedule
+from app.estimating import bidreports, reportdata, reports, reportschedules, winloss
+from app.estimating.models import BidVersion, ReportSchedule
 from app.estimating.pages import _open_bid, _signed_in_user
+
+REGISTERS = (bidreports, winloss)  # B63c: B1, B2 and A2 register on import
 
 BID_REPORTS = (
     ("B1", "Bid summary"),
@@ -66,12 +68,35 @@ def reports_page(request: HttpRequest) -> HttpResponse:
 
 @require_http_methods(["GET"])
 def bid_reports_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
-    """The bid's Reports page (11.2 Bid): bid-team reports B1–B8 (later blocks)."""
+    """The bid's Reports page (11.2 Bid, 7.9b): B1 and B2 (B63c) as Excel or PDF for anyone
+    who can open the bid; B3–B8 are listed as not built yet (B63d1, B63d2, B7's block)."""
     opened = _open_bid(request, bid_id)
     if isinstance(opened, HttpResponse):
         return opened
-    _, bid = opened
-    return render(request, "estimating/bid_reports.html", {"bid": bid, "reports": BID_REPORTS})
+    user, bid = opened
+    error, key = "", request.GET.get("report", "")
+    if key:
+        try:
+            _, data, name = reports.run_bid(
+                user, bid, key, request.GET.get("format", ""), request.GET
+            )
+        except reports.ReportRefused as refused:
+            error = str(refused)
+        else:
+            fmt = name.rsplit(".", 1)[1]
+            response = HttpResponse(data, content_type=reports.CONTENT_TYPES[fmt])
+            response["Content-Disposition"] = f'attachment; filename="{name}"'
+            return response
+    context = {
+        "bid": bid,
+        "built": list(reports.BID_REPORTS.values()),
+        "later": [(c, n) for c, n in BID_REPORTS if c not in reports.BID_REPORTS],
+        "versions": BidVersion.objects.filter(bid=bid).order_by("-seq"),
+        "formats": reports.FORMATS,
+        "error": error,
+        "chosen": key,
+    }
+    return render(request, "estimating/bid_reports.html", context, status=400 if error else 200)
 
 
 def _manager(request: HttpRequest) -> User | HttpResponse:
