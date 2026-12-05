@@ -66,6 +66,19 @@
       </fieldset>
     </form>
   </section>
+
+  <section id="competitors" aria-label="Competitor results">
+    <h2>Competitor results <small>7.9b A2</small></h2>
+    <ul>{% for c, price in competitors %}<li>{{ c.name }}: {{ price }}, rank {{ c.rank|default:"Unknown" }} – from {{ c.document.name }}</li>{% empty %}<li>None recorded</li>{% endfor %}</ul>
+    <form method="post">{% csrf_token %}<input type="hidden" name="form" value="competitor">
+      <fieldset><legend>Add a competitor result from a public award document</legend>
+        <label>Public award document <select name="document"><option value="">Choose a file of this bid</option>{% for f in files %}<option value="{{ f.file_id }}">{{ f.name }}</option>{% endfor %}</select></label>
+        <label>Competitor name <input name="name"></label><label>Price as published <input name="price" inputmode="decimal"></label><label>Rank <input name="rank" inputmode="numeric"></label>
+        <button type="submit">Add competitor result</button>
+      </fieldset>
+    </form>
+    <p><small>Only from a public bid tabulation or award notice attached to the bid. Leave price or rank blank when the document does not give it (Unknown).</small></p>
+  </section>
   {% endif %}
 
   <section id="extensions" aria-label="Validity extensions">

@@ -3883,3 +3883,34 @@ class BidOutput(Stamped):
     @property
     def audit_bid_ref(self) -> str:
         return str(self.bid_id)
+
+
+class BidResultCompetitor(Stamped):
+    """7.9b bid_result_competitor: a competitor result taken from a public award document
+    (a public bid tabulation or award notice) attached to the bid's result record (A2,
+    AT-RP7). Never deleted. rank None = Unknown; price is Tracked (Unknown kept)."""
+
+    competitor_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    document = models.ForeignKey(
+        "core.BidFile", on_delete=models.PROTECT, db_column="document_id", related_name="+"
+    )
+    name = models.TextField()
+    price = TrackedField()
+    rank = models.PositiveIntegerField(null=True, blank=True)
+
+    class Meta:
+        db_table = "bid_result_competitor"
+        constraints = [
+            models.CheckConstraint(condition=~Q(name=""), name="bid_result_competitor_name"),
+            models.CheckConstraint(
+                condition=Q(rank__isnull=True) | Q(rank__gte=1), name="bid_result_competitor_rank"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} competitor result {self.name}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)

@@ -15,11 +15,18 @@ adds one to "Restricted bids" and shows nothing else (AT-RP2).
 TODO(design): 12.2 puts shared PDF writers in app/exports; this block may not edit app/exports,
 so the PDF writer lives here. TODO(design): 11.2a practice bids are "left out of reports":
 bid.mode is always LIVE (no practice bids exist yet), so there is nothing to leave out.
+
+Bid-team reports (B63c: B1, B2 in BID_REPORTS) run through run_bid() for anyone who can open
+the bid (7.9b "for anyone who can see the bid"), carry the bid's marking banner (4C) and are
+logged the same way, with the bid in the filters.
+TODO(design): 7.9b "any report can be sent on a schedule" but only Bid Managers schedule:
+bid-team reports are not offered on the Schedules page (B62d question, kept open).
 """
 
 import hashlib
+import re
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from decimal import ROUND_HALF_UP, Decimal
 
@@ -63,6 +70,7 @@ class ReportTable:
     restricted: int = 0
     notes: tuple[str, ...] = field(default_factory=tuple)
     bids: tuple[Bid, ...] = ()  # B62d: the bids this copy holds (7.9b email attachment rule)
+    marking: str = ""  # B63c: a bid report's marking banner (CUI / FCI / Export-controlled)
 
 
 @dataclass(frozen=True)
@@ -78,6 +86,57 @@ REPORTS: dict[str, Report] = {}
 
 def register(report: Report) -> None:
     REPORTS[report.key] = report
+
+
+@dataclass(frozen=True)
+class BidReport:
+    """A bid-team report (7.9b B1–B8): built for one bid by anyone who can open it."""
+
+    key: str
+    name: str
+    build: Callable[[User, Bid, Mapping[str, str]], ReportTable]
+    filters: tuple[str, ...]
+
+
+BID_REPORTS: dict[str, BidReport] = {}
+
+
+def register_bid(report: BidReport) -> None:
+    BID_REPORTS[report.key] = report
+
+
+def run_bid(
+    user: User, bid: Bid, key: str, fmt: str, filters: Mapping[str, str]
+) -> tuple[ReportRun, bytes, str]:
+    """Run a bid-team report: access as the bid page (creator or team, 4A), then the file
+    with the bid's marking banner; logged as report_run and download-log rows (7.9b)."""
+    from app.core.access import can_open_bid
+    from app.estimating.bids import DbBidTeam
+    from app.estimating.rawdata import banner
+
+    report = BID_REPORTS.get(key)
+    if report is None:
+        raise ReportRefused("Choose a report from the list.")
+    if fmt not in FORMATS:
+        raise ReportRefused("Choose Excel or PDF.")
+    if not can_open_bid(user, str(bid.created_by_id), str(bid.bid_id), DbBidTeam()):
+        raise ReportRefused("Bid reports are for people who can open the bid.")
+    now = timezone.now()
+    built = report.build(user, bid, filters)
+    table = replace(built, marking=banner(bid), bids=(bid,))
+    data = to_xlsx(table, user, now) if fmt == "xlsx" else to_pdf(table, now)
+    digest = hashlib.sha256(data).hexdigest()
+    used = {"bid": str(bid.bid_id), **{k: filters.get(k, "") for k in report.filters}}
+    row = ReportRun.objects.create(
+        report=key, format=fmt, filters=used, user=user, at=now, file_sha256=digest
+    )
+    record_download(
+        user.pk,
+        f"report:{key}:{row.run_id}",
+        allowed=True,
+        detail={"format": fmt, "filters": used, "sha256": digest},
+    )
+    return row, data, f"{key}_{bid.bid_no}_{now:%Y%m%d_%H%M}.{fmt}"
 
 
 def is_bid_manager(user: User) -> bool:
@@ -130,10 +189,11 @@ def total_text(t: Total) -> str:
 
 
 def _sheets(table: ReportTable) -> tuple[Sheet, ...]:
-    summary = [*table.totals, ("Restricted bids", str(table.restricted))]
+    summary = [("Marking", table.marking)] if table.marking else []
+    summary += [*table.totals, ("Restricted bids", str(table.restricted))]
     summary += [("Filters", table.filters_text), *(("Note", n) for n in table.notes)]
     return (
-        Sheet(table.key, table.title[:31], table.headers, table.rows),
+        Sheet(table.key, re.sub(r"[\\/*?:\[\]]", "-", table.title)[:31], table.headers, table.rows),
         Sheet(f"{table.key}-totals", "Totals", ("Line", "Value"), tuple(summary)),
     )
 
