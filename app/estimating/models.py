@@ -3949,3 +3949,61 @@ class BidCopy(Stamped):
     @property
     def audit_bid_ref(self) -> str:
         return str(self.new_bid_id)
+
+
+COPIED_PROVENANCE = "CopiedFromBid"  # 4D.2 item 4 provenance
+
+
+class CopiedRow(Stamped):
+    """7.3c / 4D.2: one row copied from a past bid into a new bid (B84b). It holds the
+    provenance CopiedFromBid with the source bid, version and copy date (created_at), and
+    7.3c "the copied line keeps a reference to the source line for history" (source_key).
+    The copied row is Not verified until a person confirms it (confirmed_by / confirmed_at
+    empty; the confirm action is B84c's). Never deleted.
+
+    TODO(design): 7.3c names no table and only bid_capture_value has a provenance column;
+    this side table is an extension. table "item" maps a source Item ID to the new one;
+    table "distribution" (row_key = the package) keeps the 7.3c distribution list in
+    detail (vendor, contact, method, outreach category): no sub_invitation row is made,
+    since nobody has invited anyone on the new bid (sub_invitation.invited_on).
+    """
+
+    row_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="copied_rows")
+    group = models.TextField()
+    table = models.TextField()
+    row_key = models.TextField()
+    source_bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    source_version = models.ForeignKey(BidVersion, on_delete=models.PROTECT, related_name="+")
+    source_key = models.TextField(blank=True, default="")
+    provenance = models.TextField(default=COPIED_PROVENANCE)
+    detail = models.JSONField(default=dict, blank=True)
+    confirmed_by = models.ForeignKey(
+        "core.User", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    confirmed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "copied_row"
+        constraints = [
+            models.CheckConstraint(condition=Q(group__in=COPY_GROUPS), name="copied_row_group"),
+            models.CheckConstraint(
+                condition=Q(provenance=COPIED_PROVENANCE), name="copied_row_provenance"
+            ),
+            models.CheckConstraint(
+                condition=~Q(source_bid=F("bid")), name="copied_row_not_its_own_source"
+            ),
+            models.CheckConstraint(
+                condition=Q(confirmed_by__isnull=True, confirmed_at__isnull=True)
+                | Q(confirmed_by__isnull=False, confirmed_at__isnull=False),
+                name="copied_row_confirmed",
+            ),
+        ]
+        indexes = [models.Index(fields=["bid", "table", "row_key"], name="copied_row_key_idx")]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} {self.table} {self.row_key} copied from {self.source_key}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)

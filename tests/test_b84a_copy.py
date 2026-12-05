@@ -106,7 +106,10 @@ def test_at_e14_copy_resets_progress(team: Team) -> None:
         assert not StepApproval.objects.filter(bid=new).exists()
         # Nothing of the past bid's progress or solicitation came across.
         assert not ComplianceReq.objects.filter(bid=new).exists()
-        assert not EstimateLine.objects.filter(bid=new).exists()
+        # Since B84b the estimate structure copies (DEFAULT_GROUPS), never a quantity.
+        for line in EstimateLine.objects.filter(bid=new):
+            assert getattr(line, "qty").marker.value == "Unknown"  # noqa: B009
+            assert line.marker == "Not verified"
         assert not new.capture_values.exclude(provenance="CompanyDefault").exists()
 
         fresh = evaluation.evaluate(new)  # every gate evaluated on the new bid itself
