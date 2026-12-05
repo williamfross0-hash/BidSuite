@@ -16,14 +16,15 @@ BidSuite records as described on its builder. The cross-reference format is not 
 TODO(design): 7.9 "generated for a specific bid version": outputs are generated for the
 bid's latest version only, because T1 and T5/T6 rows are kept per bid, not per version
 (B59c2), so an earlier version's data cannot be rebuilt; outputs already generated for an
-earlier version are kept. Per-prime outputs are B63b2's.
+earlier version are kept. Per-prime outputs (B63b2) use the latest version of the prime's
+chain (7.4 bid_version.bid_prime_id).
 TODO(design): 4C malware scanning is for uploads; generated files are not scanned.
 """
 
 import hashlib
 import os
 import re
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -34,13 +35,14 @@ from django.utils import timezone
 from app.core.access import person_id
 from app.core.files import files_root
 from app.core.models import BidFile, User
-from app.estimating import evaluation
+from app.estimating import bidrecords, evaluation
 from app.estimating.contracts import BidType
 from app.estimating.models import (
     Bid,
     BidApproval,
     BidCategory,
     BidOutput,
+    BidPrime,
     BidVersion,
     ComplianceReq,
     ComplianceReqItem,
@@ -135,6 +137,7 @@ class Context:
     by: User
     at: datetime
     marking: str
+    prime: BidPrime | None = None
 
     @property
     def version_words(self) -> str:
@@ -319,18 +322,22 @@ def release_record(ctx: Context) -> bytes:
     return pdf
 
 
-BUILDERS = {
+BUILDERS: dict[str, Callable[[Context], bytes]] = {
     "estimate-boe": internal_estimate,
     "compliance-xref": cross_reference,
     "release-record": release_record,
 }
+# B63b2: outputs made per prime (7.9 "per prime (bid_prime)"), and the 7.4 bid_prime
+# column each one's file ID is written to (blank = the output has no column).
+PER_PRIME: dict[str, str] = {}
 
 
-def file_name(bid: Bid, version: BidVersion, kind: str) -> str:
-    """<Output>_<bid_no>_v<seq>.<ext>: one name per output and version, so a second
-    output of the same version is the next revision on the Documents page (4C)."""
+def file_name(bid: Bid, version: BidVersion, kind: str, prime: BidPrime | None = None) -> str:
+    """<Output>_<bid_no>[_<prime>]_v<seq>.<ext>: one name per output, prime and version,
+    so a second output of the same version is the next revision on the Documents page."""
     stem, ext = FILE_STEM[kind]
-    return re.sub(r"[^A-Za-z0-9._-]", "_", f"{stem}_{bid.bid_no}_v{version.seq}.{ext}")
+    who = f"_{prime.prime_name}" if prime is not None else ""
+    return re.sub(r"[^A-Za-z0-9._-]", "_", f"{stem}_{bid.bid_no}{who}_v{version.seq}.{ext}")
 
 
 def _store(bid: Bid, name: str, data: bytes, by: User) -> BidFile:
@@ -366,19 +373,42 @@ def _store(bid: Bid, name: str, data: bytes, by: User) -> BidFile:
     )
 
 
-def generate(bid: Bid, kind: str, *, by: User) -> BidOutput:
-    """Generate one output for the bid's latest version; store it and record it."""
+def _version(bid: Bid, kind: str, prime: BidPrime | None) -> BidVersion:
+    """The bid's latest version, or for a per-prime output the latest of the prime's chain."""
+    if kind not in PER_PRIME:
+        if prime is not None:
+            raise OutputRefused(f"The {WORDS[kind].lower()} is made for the bid, not a prime.")
+        version = latest_version(bid)
+        if version is None:
+            raise OutputRefused("The bid has no version yet.")
+        return version
+    if prime is None or prime.bid_id != bid.bid_id:
+        raise OutputRefused(f"Choose one of this bid's primes for the {WORDS[kind].lower()}.")
+    try:
+        return bidrecords.latest(bid, prime)
+    except bidrecords.RecordRefused as exc:
+        # TODO(design): 7.4 "one version chain per prime" names no start for a chain in
+        # the pages yet (B60a start_prime_chain is a service): refused until it exists.
+        raise OutputRefused(f"Prime {prime.prime_name} has no version chain yet.") from exc
+
+
+def generate(bid: Bid, kind: str, *, by: User, prime: BidPrime | None = None) -> BidOutput:
+    """Generate one output for the bid's latest version (or the prime's); store it and
+    record it. A per-prime output's file ID is also written to its 7.4 bid_prime column."""
     if kind not in BUILDERS:
         raise OutputRefused(f"Unknown output {kind!r}.")
     if not on_team(by, bid):
         raise OutputRefused("Only the bid's creator and team can generate its outputs.")
-    version = latest_version(bid)
-    if version is None:
-        raise OutputRefused("The bid has no version yet.")
-    ctx = Context(bid, version, by, timezone.now(), banner(bid))
+    version = _version(bid, kind, prime)
+    ctx = Context(bid, version, by, timezone.now(), banner(bid), prime)
     data = BUILDERS[kind](ctx)
     with transaction.atomic():
-        stored = _store(bid, file_name(bid, version, kind), data, by)
+        stored = _store(bid, file_name(bid, version, kind, prime), data, by)
+        column = PER_PRIME.get(kind, "")
+        if prime is not None and column:
+            setattr(prime, column, str(stored.file_id))
+            prime.updated_by = by
+            prime.save()
         return BidOutput.objects.create(
             bid=bid, version=version, kind=kind, file=stored, sha256=stored.sha256, created_by=by
         )
