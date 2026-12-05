@@ -50,7 +50,9 @@ FORMATS = {"xlsx": "Excel", "pdf": "PDF"}
 CONTENT_TYPES = {
     "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     "pdf": "application/pdf",
+    "zip": "application/zip",
 }
+FILE_TYPES = {**FORMATS, "zip": "Zip"}  # B63d1: B8 downloads as a zip (bid reports only)
 
 
 class ReportRefused(Exception):
@@ -96,6 +98,7 @@ class BidReport:
     name: str
     build: Callable[[User, Bid, Mapping[str, str]], ReportTable]
     filters: tuple[str, ...]
+    formats: tuple[str, ...] = ("xlsx", "pdf")  # B63d1: B8 is ("zip",), run by recordpack
 
 
 BID_REPORTS: dict[str, BidReport] = {}
@@ -117,8 +120,9 @@ def run_bid(
     report = BID_REPORTS.get(key)
     if report is None:
         raise ReportRefused("Choose a report from the list.")
-    if fmt not in FORMATS:
-        raise ReportRefused("Choose Excel or PDF.")
+    if fmt not in FORMATS or fmt not in report.formats:
+        offered = " or ".join(FILE_TYPES[f] for f in report.formats)
+        raise ReportRefused(f"{report.name} downloads as {offered}.")
     if not can_open_bid(user, str(bid.created_by_id), str(bid.bid_id), DbBidTeam()):
         raise ReportRefused("Bid reports are for people who can open the bid.")
     now = timezone.now()

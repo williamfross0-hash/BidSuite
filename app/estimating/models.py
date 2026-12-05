@@ -3630,7 +3630,7 @@ class DeadlineNotice(models.Model):
         return str(self.bid_id)
 
 
-REPORT_FORMATS = ("xlsx", "pdf")
+REPORT_FORMATS = ("xlsx", "pdf", "zip")  # zip: B63d1 B8 bid record pack
 SCHEDULE_FORMATS = ("xlsx", "pdf", "both")
 SCHEDULE_FREQUENCIES = ("daily", "weekly", "monthly")
 
