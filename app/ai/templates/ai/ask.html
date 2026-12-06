@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Ask AI – BidSuite</title></head>
+<body>
+<main>
+  <h1>Ask AI <small>10.6 · CHAT-01</small></h1>
+  <p>Ask any question about takeoff, estimating, purchasing or the program. Every answer is <strong>Not verified</strong> and changes no data. Only you can see your conversations.</p>
+  {% if error %}<p id="error" role="alert"><strong>{{ error }}</strong></p>{% endif %}
+  <form method="post" id="start">{% csrf_token %}
+    <h2>Start a conversation</h2>
+    <p><label>AI connector
+      <select name="connector"><option value="">The default connector</option>
+        {% for c in connectors %}<option value="{{ c.pk }}">{{ c.name }}{% if c.cui_itar_mark %} (CUI/ITAR mark){% endif %}</option>{% endfor %}
+      </select></label></p>
+    <p><label>Link to a bid (optional)
+      <select name="bid"><option value="">No bid</option>
+        {% for b in bids %}<option value="{{ b.bid_id }}">{{ b.name }} ({{ b.bid_no }})</option>{% endfor %}
+      </select></label></p>
+    <p><button type="submit" class="primary">Start</button></p>
+  </form>
+  <section id="mine" aria-label="My conversations">
+    <h2>My conversations</h2>
+    {% for c in conversations %}
+      <p><a href="{% url 'ask_ai_conversation' c.pk %}">Conversation started {{ c.started_at|date:"Y-m-d H:i" }}</a>{% if c.bid %} <small>linked to {{ c.bid.name }}</small>{% endif %}</p>
+    {% empty %}<p>No conversations yet.</p>{% endfor %}
+  </section>
+</main>
+</body>
+</html>
