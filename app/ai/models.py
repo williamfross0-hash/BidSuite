@@ -1,0 +1,161 @@
+"""AI connector and call-log records (design 10.0, 10.1 key storage, 10.5 ai_call_log)."""
+
+from typing import Any
+
+from django.conf import settings
+from django.db import models
+from django.db.models import Q
+from django.utils import timezone
+
+from app.ai.contracts import (
+    BASE_URL_REQUIRED,
+    Connector,
+    DataLocation,
+    OutputMode,
+    Service,
+)
+
+
+def _choices(enum: type[Service] | type[OutputMode] | type[DataLocation]) -> list[tuple[str, str]]:
+    return [(m.value, m.value) for m in enum]
+
+
+class AiConnector(models.Model):
+    """One connector (10.0 field table). key_ciphertext is the 10.1 encrypted key (Fernet,
+    app.ai.keys); the clear key is never stored. key_last4 is what Administrators see.
+
+    TODO(design): 10.1 "stored in the settings table": kept on the connector row (B27 Q4).
+    """
+
+    name = models.TextField(unique=True)
+    service = models.TextField(choices=_choices(Service))
+    model = models.TextField()
+    base_url = models.TextField(blank=True, default="")
+    key_header = models.TextField(blank=True, default="")
+    key_ciphertext = models.TextField(blank=True, default="")
+    key_last4 = models.CharField(max_length=4, blank=True, default="")
+    output_mode = models.TextField(choices=_choices(OutputMode))
+    image_input = models.BooleanField()
+    data_location = models.TextField(choices=_choices(DataLocation))
+    data_location_text = models.TextField(blank=True, default="")
+    cui_itar_mark = models.BooleanField(default=False)
+    cui_basis = models.TextField(blank=True, default="")
+    cui_confirmed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    cui_confirmed_at = models.DateTimeField(null=True, blank=True)
+    monthly_token_budget = models.PositiveBigIntegerField(null=True, blank=True)
+    enabled = models.BooleanField(default=False)
+    is_default = models.BooleanField(default=False)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        db_table = "ai_connector"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(service__in=[s.value for s in Service]), name="ai_connector_service"
+            ),
+            models.CheckConstraint(
+                condition=Q(output_mode__in=[m.value for m in OutputMode]),
+                name="ai_connector_output_mode",
+            ),
+            models.CheckConstraint(
+                condition=Q(data_location__in=[d.value for d in DataLocation]),
+                name="ai_connector_data_location",
+            ),
+            models.CheckConstraint(
+                condition=~Q(service__in=sorted(s.value for s in BASE_URL_REQUIRED))
+                | ~Q(base_url=""),
+                name="ai_connector_base_url_required",
+            ),
+            models.CheckConstraint(
+                condition=Q(cui_itar_mark=False)
+                | (~Q(cui_basis="") & Q(cui_confirmed_by__isnull=False)),
+                name="ai_connector_mark_needs_basis",
+            ),
+            models.CheckConstraint(
+                condition=Q(is_default=False) | Q(enabled=True), name="ai_connector_default_enabled"
+            ),
+            models.UniqueConstraint(
+                fields=["is_default"], condition=Q(is_default=True), name="ai_connector_one_default"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return self.name
+
+    def as_connector(self) -> Connector:
+        return Connector(
+            connector_id=str(self.pk),
+            name=self.name,
+            service=Service(self.service),
+            model=self.model,
+            base_url=self.base_url,
+            key_header=self.key_header,
+            output_mode=OutputMode(self.output_mode),
+            image_input=self.image_input,
+            data_location=DataLocation(self.data_location),
+            data_location_text=self.data_location_text,
+            cui_itar_mark=self.cui_itar_mark,
+            monthly_token_budget=self.monthly_token_budget,
+            enabled=self.enabled,
+            default=self.is_default,
+        )
+
+
+class CallOutcome(models.TextChoices):
+    OK = "ok"
+    SCHEMA_FAILED = "schema failed"
+    PROVIDER_ERROR = "provider error"
+
+
+class AiCallLogRefused(Exception):
+    """ai_call_log rows are never edited or deleted."""
+
+
+class AiCallLog(models.Model):
+    """ai_call_log (10.5, 10.2a Recording): one row per service call, failed ones too.
+
+    Raw documents are not copied in: input_hashes holds a SHA-256 per filled slot.
+    TODO(design): outcome is a build addition so failed calls can be listed (10.4 1, 11.6).
+    """
+
+    task_id = models.TextField()
+    bid = models.ForeignKey(
+        "estimating.Bid", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    connector = models.ForeignKey(AiConnector, on_delete=models.PROTECT, related_name="+")
+    service = models.TextField()
+    model = models.TextField()
+    template_id = models.TextField()
+    template_version = models.TextField()
+    prompt_version = models.TextField()
+    input_tokens = models.PositiveBigIntegerField(null=True, blank=True)
+    output_tokens = models.PositiveBigIntegerField(null=True, blank=True)
+    estimated = models.BooleanField(default=False)
+    input_hashes = models.JSONField(default=dict)
+    request_hash = models.CharField(max_length=64)
+    response_id = models.TextField(blank=True, default="")
+    output = models.TextField(blank=True, default="")
+    outcome = models.TextField(choices=CallOutcome.choices)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        db_table = "ai_call_log"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(outcome__in=CallOutcome.values), name="ai_call_log_outcome"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.task_id} at {self.at:%Y-%m-%d %H:%M}"
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if not self._state.adding:
+            raise AiCallLogRefused("an ai_call_log row is never edited")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args: Any, **kwargs: Any) -> tuple[int, dict[str, int]]:
+        raise AiCallLogRefused("an ai_call_log row is never deleted")
