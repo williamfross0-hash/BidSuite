@@ -17,7 +17,6 @@ from pydantic import BaseModel, ValidationError
 
 from app.ai.contracts import (
     CATEGORY_ORDER,
-    UNKNOWN_SLOT,
     AiInput,
     AiProposal,
     AiTask,
@@ -36,6 +35,8 @@ from app.ai.contracts import (
     Usage,
 )
 from app.ai.models import AiCallLog, AiConnector, CallOutcome
+from app.ai.prompting import fill
+from app.ai.schemas import citations_of
 from app.core.models import User
 from app.estimating.models import Bid
 from app.rules.approvals import AuthorityLookup
@@ -180,15 +181,12 @@ class Gateway:
     # ---- the template (10.2a) ----
     def _fill(self, task: AiTask, ai_input: AiInput) -> tuple[PromptTemplate, dict[str, str]]:
         template = self.templates[task.template_id]
-        filled: dict[str, str] = {}
-        unknown_gates: list[str] = []
-        for slot in template.slots:
-            value = ai_input.slots.get(slot.name)
-            if value is None:
-                value = UNKNOWN_SLOT
-                if slot.name in template.gate_slots:
-                    unknown_gates.append(slot.name)
-            filled[slot.name] = json.dumps(value, sort_keys=True, default=str)
+        filled = fill(template, ai_input.slots)  # Unknown slot = UNKNOWN_SLOT (B28a)
+        unknown_gates = [
+            s.name
+            for s in template.slots
+            if s.name in template.gate_slots and ai_input.slots.get(s.name) is None
+        ]
         if unknown_gates:
             raise MissingGateInputs(tuple(unknown_gates))
         return template, filled
@@ -261,7 +259,7 @@ class Gateway:
             missing = getattr(payload, "missing_inputs", [])
             return AiProposal(
                 payload=payload,
-                citations=[],  # TODO(design): per-task citations are read by B28's schemas
+                citations=citations_of(payload),  # B28a
                 connector_id=connector.connector_id,
                 model=result.model,
                 template_version=template.version,
