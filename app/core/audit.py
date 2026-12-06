@@ -56,6 +56,7 @@ REDACTED = {
     "core.User": frozenset({"password"}),
     "mfa.Authenticator": frozenset({"data"}),
     "socialaccount.SocialAccount": frozenset({"extra_data"}),
+    "ai.AiMessage": frozenset({"text"}),  # B66 Ask AI text (10.6 1, 6); moved here by B29a
 }
 # Changes the sign-in events already record (B12 plan Q4).
 EXCLUDED = {"core.User": frozenset({"last_login", "failed_sign_ins"})}
