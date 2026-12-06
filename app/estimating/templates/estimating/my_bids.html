@@ -10,6 +10,7 @@
   <form method="get" action="{% url 'bid_new' %}" id="main-action">
     <button type="submit"{% if not paths.construction %} disabled title="Construction bids are switched off in company settings"{% endif %}>Start a new bid</button>
     <a href="{% url 'bid_new' %}"{% if not paths.service %} aria-disabled="true"{% endif %}>Start a new service quote</a>{% if not paths.service %} <small>Service quotes are switched off in company settings</small>{% endif %}
+    {% if paths.construction %}· <a href="{% url 'bid_copy' %}" id="copy-from-past">Copy from a past bid</a>{% endif %}
   </form>
   {% if rows %}
   <table id="my-bids">

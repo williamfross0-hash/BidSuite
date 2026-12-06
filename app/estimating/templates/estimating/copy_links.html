@@ -1,0 +1,7 @@
+<section id="copy-links" aria-label="Copied from and to">
+  {% if copied_from %}<p id="copied-from">Copied from {% if copied_from_open %}<a href="{% url 'bid_page' copied_from.source_bid_id %}">{{ copied_from.source_bid.bid_no }}</a>{% else %}a bid you cannot open{% endif %} version {{ copied_from.source_version.seq }}
+    by {{ copied_from.created_by.username }} on {{ copied_from.created_at|date:"Y-m-d" }} <small>groups: {% for g in copied_from.groups %}{% for k, v in group_labels.items %}{% if k == g %}{{ v }}{% endif %}{% endfor %}{% if not forloop.last %}, {% endif %}{% endfor %}</small>
+    – <a href="{% url 'bid_copied' copied_from.new_bid_id %}">Copied values to confirm ({{ to_confirm }})</a></p>{% endif %}
+  {% for c, open in copied_to %}<p class="copied-to">Copied to {% if open %}<a href="{% url 'bid_page' c.new_bid_id %}">{{ c.new_bid.bid_no }}</a>{% else %}a bid you cannot open{% endif %} from version {{ c.source_version.seq }}
+    by {{ c.created_by.username }} on {{ c.created_at|date:"Y-m-d" }} <small>groups: {% for g in c.groups %}{% for k, v in group_labels.items %}{% if k == g %}{{ v }}{% endif %}{% endfor %}{% if not forloop.last %}, {% endif %}{% endfor %}</small></p>{% endfor %}
+</section>

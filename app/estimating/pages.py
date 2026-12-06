@@ -26,12 +26,13 @@ from app.core.models import BidFile, User, WorkType
 from app.estimating.bidrates import changed_rates
 from app.estimating.bids import DbBidTeam, confirm_bid_type
 from app.estimating.contracts import BidStartRefused, BidType, BidTypeRefused
+from app.estimating.copyfrom import CopyAnswers, CopyRefused, copy_answers, start_copy
 from app.estimating.evaluation import _total_text, evaluation_for
 from app.estimating.grids import GridInputError
 from app.estimating.home import not_applicable as home_not_applicable
 from app.estimating.latechange import decisions, review_scope
 from app.estimating.missing import missing_inputs
-from app.estimating.models import Bid
+from app.estimating.models import Bid, BidVersion
 from app.estimating.parties import start_parties
 from app.estimating.release import record_independent_price
 from app.estimating.romplug import plug_summary
@@ -40,6 +41,7 @@ from app.estimating.transitions import record_outcome, submit, withdraw
 from app.estimating.typedsnapshots import bid_size_standard, rate_lines, tier_lines
 from app.estimating.wizard import (
     ADD_ROW,
+    COPY,
     PARTIES,
     ROUTING_HELP,
     SCREENS,
@@ -50,6 +52,8 @@ from app.estimating.wizard import (
     bound,
     build_parties,
     build_start,
+    copy_initial,
+    copy_parties,
     derived_type,
     first_missing,
     keep,
@@ -112,6 +116,7 @@ def bid_start_screen(request: HttpRequest, screen: str) -> HttpResponse:
         return redirect("bid_start_screen", screen=missing or "basics")
     if missing is not None and order.index(screen) > order.index(missing):
         return redirect("bid_start_screen", screen=missing)
+    copying = _copying(state, user)
     error = ""
     if request.method == "POST":
         keep(state, screen, request.POST)
@@ -119,23 +124,30 @@ def bid_start_screen(request: HttpRequest, screen: str) -> HttpResponse:
         if screen == PARTIES and ADD_ROW in request.POST:
             add_row(state)
             return redirect("bid_start_screen", screen=PARTIES)
-        form = bound(state, screen, me) or _fresh(screen, state, me)
+        form = bound(state, screen, me) or _fresh(screen, state, me, copying)
         if form.is_valid() and screen != "team":
             return redirect(
                 "bid_start_screen", screen=screens_for(state)[order.index(screen) + 1][0]
             )
         if form.is_valid():
             primes, jv = build_parties(state)
+            start = build_start(state, me)
             try:
-                bid_id = start_parties(build_start(state, me), by=me, primes=primes, jv=jv)
-            except BidStartRefused as exc:
+                if copying is None:
+                    bid_id = start_parties(start, by=me, primes=primes, jv=jv)
+                else:  # B84c: 7.3c start from a past bid
+                    bid_id = start_copy(
+                        user, copying.source, copying.groups, start, primes=primes, jv=jv
+                    )
+            except (BidStartRefused, CopyRefused) as exc:
                 error = str(exc)
             else:
                 request.session.pop(SESSION_KEY, None)
                 return redirect("bid_page", bid_id=bid_id)
     else:
-        form = bound(state, screen, me) or _fresh(screen, state, me)
+        form = bound(state, screen, me) or _fresh(screen, state, me, copying)
     context = {
+        "copying": copying,
         "screen": screen,
         "screens": screens,
         "title": dict(screens)[screen],
@@ -152,12 +164,29 @@ def _unit(state: dict[str, Any]) -> str:
     return str((state.get("basics", {}).get("business_unit") or [""])[0])
 
 
-def _fresh(screen: str, state: dict[str, Any], me: str) -> Any:
+def _copying(state: dict[str, Any], user: User) -> CopyAnswers | None:
+    """B84c: the 7.3c copied answers, read again on every screen (access re-checked)."""
+    chosen = state.get(COPY)
+    if not chosen:
+        return None
+    version = BidVersion.objects.filter(pk=chosen["version"]).first()
+    if version is None:
+        raise Http404
+    try:
+        return copy_answers(user, version, chosen["groups"])
+    except CopyRefused as exc:
+        raise PermissionDenied(str(exc)) from None
+
+
+def _fresh(screen: str, state: dict[str, Any], me: str, copying: CopyAnswers | None) -> Any:
+    copied = None if copying is None else copy_initial(copying, screen)
     if screen == PARTIES:
+        if copying is not None and "basics" in copying.groups:
+            return PartiesScreen(role_of(state), initial=copy_parties(copying))
         return PartiesScreen(role_of(state))
     if screen == "team":
-        return TeamForm(initial=prefill(_unit(state), me).initial, preparer=me)
-    return SCREENS[screen][1]()
+        return TeamForm(initial=copied or prefill(_unit(state), me).initial, preparer=me)
+    return SCREENS[screen][1](initial=copied)
 
 
 def _lead_name(state: dict[str, Any], me: str) -> str:
@@ -222,7 +251,10 @@ def bid_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
     opened = _open_bid(request, bid_id)
     if isinstance(opened, HttpResponse):
         return opened
-    return render(request, "estimating/bid.html", _bid_context(opened[1]))
+    from app.estimating.copypages import copy_links  # copypages imports this module
+
+    user, bid = opened
+    return render(request, "estimating/bid.html", _bid_context(bid) | copy_links(user, bid))
 
 
 @require_http_methods(["GET", "POST"])

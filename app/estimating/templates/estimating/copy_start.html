@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Copy from a past bid – BidSuite</title></head>
+<body>
+<main>
+  <h1>Copy from a past bid <small>7.3c</small></h1>
+  <p><a href="{% url 'home' %}">My Bids</a> · <a href="{% url 'bid_new' %}">Start a blank bid instead</a> · <a href="#help">Help for this page</a></p>
+  {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+  {% if versions %}
+  <form method="post" id="main-action">
+    {% csrf_token %}
+    <fieldset><legend>Which bid version do you copy from?</legend>
+      {% for v, status in versions %}<p><label><input type="radio" name="version" value="{{ v.version_id }}">
+        {{ v.bid.name }} <small>{{ v.bid.bid_no }}</small> – version {{ v.seq }} <small>{{ status }}</small></label></p>{% endfor %}
+    </fieldset>
+    <fieldset><legend>What do you copy?</legend>
+      {% for key, label, ticked in groups %}<p><label><input type="checkbox" name="groups" value="{{ key }}"{% if ticked %} checked{% endif %}> {{ label }}</label>
+        {% if key == "risk" %}<small>not ticked by default: the past risk-log rows arrive as open rows, with no probability, cost or decision</small>{% endif %}</p>{% endfor %}
+    </fieldset>
+    <p><button type="submit">Next: check the copied answers</button></p>
+  </form>
+  {% else %}
+  <p>There is no past bid you can open. A copy starts only from a bid you can see; <a href="{% url 'bid_new' %}">start a blank bid</a> instead.</p>
+  {% endif %}
+  <section id="help"><h2>Help for this page</h2>
+    <p>The new bid starts at the beginning, exactly like a blank bid. Only reusable starting values are copied; each is Not verified until you confirm it. Documents, the compliance matrix, the calendar, quantities, quotes, prices, wage decisions and approvals are never copied, and the past bid is not changed.</p>
+  </section>
+</main>
+</body>
+</html>

@@ -16,6 +16,7 @@
       {% if paths.construction %}<p><button name="path" value="construction">A construction bid</button></p>{% endif %}
       {% if paths.service %}<p><button name="path" value="service">A service quote</button></p>{% endif %}
     </form>
+    {% if paths.construction %}<p><a href="{% url 'bid_copy' %}" id="copy-from-past">Copy from a past bid</a> <small>a construction bid started from a past bid's reusable data, 7.3c</small></p>{% endif %}
   {% endif %}
 </main>
 </body>
