@@ -1,0 +1,128 @@
+"""The AI page of a bid: offers, task buttons and the Review panel (block B28b; design 7.8,
+10.4 4, 11.2a).
+
+/bids/<uuid>/ai/ (bid_ai): the one main action is the oldest offer's Run button. Task buttons
+the person may not press are shown disabled with the reason (11.2a). Every proposed row is
+shown Not verified beside its citations (document, revision, page; a numeric document ID
+links to the bid file), with Accept, Edit and Reject; decided rows show who and when.
+Only the bid team opens the page (app.estimating.pages._open_bid, private).
+
+TODO(design): 10.4 "side by side with the cited page": the page lists each row's citations
+and links the file; showing the page itself in a viewer beside the row is not built.
+"""
+
+from __future__ import annotations
+
+import json
+import uuid
+from typing import Any
+
+from django.http import HttpRequest, HttpResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_http_methods
+
+from app.ai import tasks
+from app.ai.contracts import DataGateError, MissingGateInputs, TaskFailed
+from app.ai.models import AiOffer, AiReviewRow, Decision
+from app.estimating.pages import _open_bid
+
+DECISIONS = {"accept": Decision.ACCEPTED, "edit": Decision.EDITED, "reject": Decision.REJECTED}
+
+
+def _cites(value: object) -> list[dict[str, Any]]:
+    """Every citation inside a proposed row (10.2a CitationOut dicts)."""
+    found: list[dict[str, Any]] = []
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if key == "citations" and isinstance(item, list):
+                found += [c for c in item if isinstance(c, dict)]
+            else:
+                found += _cites(item)
+    elif isinstance(value, list):
+        for item in value:
+            found += _cites(item)
+    return found
+
+
+def _fields(row: AiReviewRow) -> list[tuple[str, str]]:
+    """Each top-level field as edit text: strings as typed, anything else as JSON."""
+    return [(k, v if isinstance(v, str) else json.dumps(v)) for k, v in dict(row.proposed).items()]
+
+
+def _values(request: HttpRequest, row: AiReviewRow) -> dict[str, object]:
+    values: dict[str, object] = {}
+    for key, original in dict(row.proposed).items():
+        text = request.POST.get(f"v_{key}", "")
+        if isinstance(original, str):
+            values[key] = text
+        else:
+            try:
+                values[key] = json.loads(text)
+            except ValueError:
+                raise tasks.DecisionRefused(f"{key}: enter the value as JSON") from None
+    return values
+
+
+def _post(request: HttpRequest, bid: Any, user: Any) -> str | None:
+    action = request.POST.get("action", "")
+    if action == "offer":
+        row = get_object_or_404(AiOffer, pk=request.POST.get("offer"), bid=bid)
+        tasks.accept_offer(row, user)
+    elif action == "run":
+        tasks.start_task(request.POST.get("task", ""), bid, user)
+    elif action in DECISIONS:
+        row_ = get_object_or_404(AiReviewRow, pk=request.POST.get("row"), bid=bid)
+        values = _values(request, row_) if action == "edit" else None
+        tasks.decide(row_, user, DECISIONS[action], values)
+    else:
+        return "Choose an action"
+    return None
+
+
+@require_http_methods(["GET", "POST"])
+def bid_ai(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
+    opened = _open_bid(request, bid_id)
+    if isinstance(opened, HttpResponse):
+        return opened
+    user, bid = opened
+    error = None
+    if request.method == "POST":
+        try:
+            error = _post(request, bid, user)
+        except (
+            tasks.StartRefused,
+            tasks.DecisionRefused,
+            DataGateError,
+            MissingGateInputs,
+            TaskFailed,
+        ) as refused:
+            error = str(refused)
+        if error is None:
+            return redirect("bid_ai", bid_id=bid.bid_id)
+    buttons = [
+        (spec, tasks.may_work(bid, user, spec))
+        for spec in sorted(tasks.TASKS.values(), key=lambda s: s.task.task_id)
+    ]
+    rows = AiReviewRow.objects.filter(bid=bid).select_related("decided_by", "start__user")
+    shown = [
+        (
+            {
+                "row": r,
+                "cites": _cites(r.proposed),
+                "fields": _fields(r),
+                "may_decide": r.task_id in tasks.TASKS
+                and tasks.may_decide(bid, user, tasks.TASKS[r.task_id]),
+            },
+            r,
+        )
+        for r in rows.order_by("-start__at", "row_no")
+    ]
+    context = {
+        "bid": bid,
+        "offers": tasks.open_offers(bid),
+        "buttons": buttons,
+        "pending": [s for s, r in shown if r.decision == Decision.PENDING],
+        "decided": [s for s, r in shown if r.decision != Decision.PENDING],
+        "error": error,
+    }
+    return render(request, "ai/review.html", context, status=400 if error else 200)

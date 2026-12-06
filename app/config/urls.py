@@ -47,5 +47,6 @@ urlpatterns: list[URLPattern | URLResolver] = [
     # allauth pages BidSuite does not use.
     path("accounts/", include("allauth.urls")),
     path("", include("app.estimating.urls")),  # B17b: bid-start wizard and bid pages
+    path("", include("app.ai.urls")),  # B28b: AI offers, task buttons and the Review panel
     path("", include("app.core.urls")),  # B14: Master Library (B14 plan Q2)
 ]

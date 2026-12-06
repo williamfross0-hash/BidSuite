@@ -187,6 +187,7 @@ def test_b28a_template_through_gateway(team: Team) -> None:
         timeout_s=30,
         gate=Gate(frozenset(), str(team.compliance.pk), conn, True),
         post_processors={TASK.task_id: uncited_not_verified},
+        require_start=False,  # B28b: tests of the gateway itself
     )
     with pytest.raises(MissingGateInputs) as stop:
         gateway.run(TASK, bid, AiInput(slots={"bid": FIXTURES["bid"]}), team.estimator)
