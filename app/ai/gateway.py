@@ -51,6 +51,9 @@ from app.rules.datagate import (
 
 # 10.4 1: "on failure, one retry, then the task is marked failed".
 SCHEMA_ATTEMPTS = 2
+# 10.6 6: Ask AI is logged "with hashes of the prompt and history, not the text" (B66): the
+# answer text is not kept in ai_call_log either.
+HASH_ONLY_TASKS = frozenset({"CHAT-01"})
 
 
 def extract_json(text: str) -> object:
@@ -234,7 +237,7 @@ class Gateway:
                 input_hashes=hashes,
                 request_hash=request_hash,
                 response_id="" if result is None else (result.response_id or ""),
-                output="" if result is None else result.text,
+                output="" if result is None or task.task_id in HASH_ONLY_TASKS else result.text,
                 outcome=outcome,
                 user=user,
                 start_id=start,

@@ -367,3 +367,53 @@ class AiReviewRow(models.Model):
 
     def delete(self, *args: Any, **kwargs: Any) -> tuple[int, dict[str, int]]:
         raise AiCallLogRefused("an ai_review_row is never deleted")
+
+
+class AiConversation(models.Model):
+    """ai_conversation (10.6 Ask AI): belongs to the user who started it; only that user
+    sees or deletes it (Administrators included, 10.6 1). connector: picked at the start,
+    else the linked bid's connector, else the default (10.6 2). bid: an optional link to a
+    bid the user can open (10.6 4)."""
+
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    bid = models.ForeignKey(
+        "estimating.Bid", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    connector = models.ForeignKey(AiConnector, on_delete=models.PROTECT, related_name="+")
+    started_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        db_table = "ai_conversation"
+
+    def __str__(self) -> str:
+        return f"Ask AI conversation {self.pk}"
+
+
+class ChatRole(models.TextChoices):
+    QUESTION = "question", "You"
+    ANSWER = "answer", "AI answer (Not verified)"
+
+
+class AiMessage(models.Model):
+    """ai_message (10.6): one question or answer. Deleted with its conversation; the call log
+    keeps only hashes (10.6 1, 6). The change log keeps no text (apps.py)."""
+
+    conversation = models.ForeignKey(
+        AiConversation, on_delete=models.CASCADE, related_name="messages"
+    )
+    role = models.TextField(choices=ChatRole.choices)
+    text = models.TextField()
+    sent_summary = models.BooleanField(default=False)
+    call_log = models.ForeignKey(
+        AiCallLog, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        db_table = "ai_message"
+        constraints = [
+            models.CheckConstraint(condition=Q(role__in=ChatRole.values), name="ai_message_role"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.role} in conversation {self.conversation_id}"

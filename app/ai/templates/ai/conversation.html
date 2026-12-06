@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Ask AI conversation – BidSuite</title></head>
+<body>
+<main>
+  <h1>Ask AI <small>10.6 · CHAT-01</small></h1>
+  <p><a href="{% url 'ask_ai' %}">My conversations</a> · Connector: {{ conversation.connector.name }}{% if conversation.bid %} · Linked to {{ conversation.bid.name }} <small>{{ conversation.bid.bid_no }}</small>{% endif %}</p>
+  <p>Answers are <strong>{{ not_verified }}</strong> and change no data. Nothing in an answer can be accepted into a bid.</p>
+  <section id="messages" aria-label="Messages">
+    {% for m in chat_messages %}
+      <article class="{{ m.role }}">
+        <h2>{% if m.role == "answer" %}AI answer <strong>{{ not_verified }}</strong>{% else %}You{% if m.sent_summary %} <small>bid summary sent</small>{% endif %}{% endif %} <small>{{ m.at|date:"Y-m-d H:i" }}</small></h2>
+        <p>{{ m.text|linebreaksbr }}</p>
+      </article>
+    {% empty %}<p>No messages yet.</p>{% endfor %}
+  </section>
+  {% if error %}<p id="error" role="alert"><strong>{{ error }}</strong></p>{% endif %}
+  <form method="post" id="send">{% csrf_token %}
+    <input type="hidden" name="action" value="send">
+    <p><label>Your question<br><textarea name="text" rows="4" cols="70">{{ text }}</textarea></label></p>
+    <p><label><input type="checkbox" name="tick"> {{ tick }}</label></p>
+    {% if conversation.bid %}<p><label><input type="checkbox" name="summary"> Send this bid's summary with this message (only when the data-handling gate allows AI for this bid)</label></p>{% endif %}
+    <p><button type="submit" class="primary">Send</button></p>
+  </form>
+  <form method="post" id="delete">{% csrf_token %}
+    <input type="hidden" name="action" value="delete">
+    <p><button type="submit">Delete this conversation</button></p>
+  </form>
+</main>
+</body>
+</html>

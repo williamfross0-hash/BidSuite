@@ -95,6 +95,13 @@ def set_gateway_factory(factory: Callable[[], AiGateway] | None) -> None:
         _factory.append(factory)
 
 
+def gateway() -> AiGateway:
+    """The gateway the set factory builds (B66 Ask AI); StartRefused when none is set."""
+    if not _factory:
+        raise StartRefused(NOT_AVAILABLE)
+    return _factory[0]()
+
+
 def _designations(spec: TaskSpec) -> set[str]:
     steps = StepDefinition.objects.filter(number__in=spec.steps)
     return set(spec.acceptors) | {s.accountable_designation for s in steps}
