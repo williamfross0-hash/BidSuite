@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>AI proposals – {{ bid.name }} – BidSuite</title></head>
+<body>
+<main>
+  <h1>AI proposals to review <small>10.4 Review panel</small></h1>
+  <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small></p>
+  <p>AI never runs by itself: a task runs only when you press its button or accept an offer. Every proposal is <strong>Not verified</strong> and changes nothing until a person accepts it.</p>
+  {% if error %}<p id="error" role="alert"><strong>{{ error }}</strong></p>{% endif %}
+
+  <section id="offers" aria-label="Offers">
+    <h2>Offered tasks</h2>
+    {% for offer in offers %}
+      <form method="post">{% csrf_token %}
+        <input type="hidden" name="action" value="offer"><input type="hidden" name="offer" value="{{ offer.pk }}">
+        <p>{{ offer.reason }} <small>{{ offer.task_id }} · offered {{ offer.offered_at|date:"Y-m-d H:i" }}</small>
+        <button type="submit"{% if forloop.first %} class="primary"{% endif %}>Run {{ offer.task_id }}</button></p>
+      </form>
+    {% empty %}
+      <p>No offers. When something new arrives, such as an addendum, BidSuite offers the task that helps with it here instead of running it.</p>
+    {% endfor %}
+  </section>
+
+  <section id="tasks" aria-label="AI tasks">
+    <h2>Run a task</h2>
+    {% for spec, allowed in buttons %}
+      <form method="post">{% csrf_token %}
+        <input type="hidden" name="action" value="run"><input type="hidden" name="task" value="{{ spec.task.task_id }}">
+        <button type="submit"{% if not allowed %} disabled{% endif %}>{{ spec.label }}</button> <small>{{ spec.task.task_id }}</small>
+        {% if not allowed %}<small>Only a person who works on this step can run it.</small>{% endif %}
+      </form>
+    {% empty %}
+      <p>No AI tasks are available yet.</p>
+    {% endfor %}
+  </section>
+
+  <section id="review" aria-label="Rows to review">
+    <h2>Rows to review ({{ pending|length }})</h2>
+    {% for item in pending %}{% with row=item.row %}
+      <article id="row-{{ row.pk }}">
+        <h3>{{ row.task_id }} row {{ row.row_no }} <small>Not verified · started by {{ row.start.user.get_full_name|default:row.start.user.username }}</small></h3>
+        <p>Cited: {% for c in item.cites %}{% if c.document_id.isdigit %}<a href="{% url 'bid_file_download' bid_ref=bid.bid_id file_id=c.document_id %}">document {{ c.document_id }}</a>{% else %}document {{ c.document_id }}{% endif %}{% if c.revision %} rev {{ c.revision }}{% endif %}{% if c.page %} page {{ c.page }}{% endif %}{% if c.record %} record {{ c.record }}{% endif %}{% if not forloop.last %}; {% endif %}{% empty %}no citation <small>numbers are Not verified</small>{% endfor %}</p>
+        {% if item.may_decide %}
+        <form method="post">{% csrf_token %}<input type="hidden" name="row" value="{{ row.pk }}">
+          {% for key, text in item.fields %}<p><label>{{ key }} <input name="v_{{ key }}" value="{{ text }}"></label></p>{% endfor %}
+          <button type="submit" name="action" value="accept">Accept</button>
+          <button type="submit" name="action" value="edit">Save my edits and accept</button>
+          <button type="submit" name="action" value="reject">Reject</button>
+        </form>
+        {% else %}
+          {% for key, text in item.fields %}<p>{{ key }}: {{ text }}</p>{% endfor %}
+          <p><small>Only the task's acceptor on this bid can decide this row.</small></p>
+        {% endif %}
+      </article>
+    {% endwith %}{% empty %}
+      <p>Nothing to review. Rows proposed by an AI task appear here, one by one, for you to accept, edit or reject.</p>
+    {% endfor %}
+  </section>
+
+  <section id="decided" aria-label="Decided rows">
+    <h2>Decided rows</h2>
+    {% for item in decided %}{% with row=item.row %}
+      <p id="row-{{ row.pk }}">{{ row.task_id }} row {{ row.row_no }}: <strong>{{ row.get_decision_display }}</strong>
+        <small>by {{ row.decided_by.get_full_name|default:row.decided_by.username }} on {{ row.decided_at|date:"Y-m-d H:i" }}</small></p>
+    {% endwith %}{% empty %}<p>No row decided yet.</p>{% endfor %}
+  </section>
+</main>
+</body>
+</html>

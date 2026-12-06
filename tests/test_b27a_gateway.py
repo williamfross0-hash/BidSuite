@@ -168,6 +168,7 @@ def _gateway(
         timeout_s=30,
         gate=Gate(categories, str(team.compliance.pk), connector, approved),
         redaction=Redaction(redaction),
+        require_start=False,  # B28b: tests of the gateway itself
     )
 
 

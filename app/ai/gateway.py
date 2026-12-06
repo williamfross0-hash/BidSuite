@@ -34,7 +34,7 @@ from app.ai.contracts import (
     TaskFailed,
     Usage,
 )
-from app.ai.models import AiCallLog, AiConnector, CallOutcome
+from app.ai.models import CURRENT_START, AiCallLog, AiConnector, CallOutcome
 from app.ai.prompting import fill
 from app.ai.schemas import citations_of
 from app.core.models import User
@@ -108,6 +108,8 @@ class Gateway:
     task's 10.4 2-3 step. gate: the 5.5 inputs; with none, every bid call is refused.
     redaction: the G-9 lookup; with none, every call carrying a redacted file is refused.
     budget: the 10.5 guard (B27b); with none, no budget is set.
+    require_start (B28b, 7.8): a call runs only inside a recorded user action
+    (app.ai.tasks.start_task); False only in tests of the gateway itself.
     TODO(design): timeout_s is not stated in the reading list; the caller supplies it.
     TODO(design): 10.0 "the choice is recorded on the bid version" is not built: a bid call
     uses the connector passed in, else the default connector.
@@ -124,6 +126,7 @@ class Gateway:
         redaction: RedactionLookup | None = None,
         budget: BudgetGuard | None = None,
         post_processors: Mapping[str, PostProcessor] | None = None,
+        require_start: bool = True,
     ) -> None:
         self.clients = clients
         self.templates = templates
@@ -133,6 +136,7 @@ class Gateway:
         self.redaction = redaction
         self.budget = budget
         self.post_processors = post_processors or {}
+        self.require_start = require_start
 
     # ---- the gate (5.5, 10.1, 4D.5 G-9) ----
     def _check(
@@ -199,6 +203,9 @@ class Gateway:
         user: User,
         connector: Connector | None = None,
     ) -> AiProposal[BaseModel]:
+        start = CURRENT_START.get()
+        if self.require_start and start is None:
+            raise DataGateError("7.8: an AI task runs only when a person starts it")
         connector = self._check(task, bid, ai_input, connector or default_connector())
         template, filled = self._fill(task, ai_input)
         prompt = template.render(filled)
@@ -230,6 +237,7 @@ class Gateway:
                 output="" if result is None else result.text,
                 outcome=outcome,
                 user=user,
+                start_id=start,
             )
             return row, usage
 

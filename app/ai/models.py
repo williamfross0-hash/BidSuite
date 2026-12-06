@@ -1,5 +1,6 @@
 """AI connector and call-log records (design 10.0, 10.1 key storage, 10.5 ai_call_log)."""
 
+from contextvars import ContextVar
 from typing import Any
 
 from django.conf import settings
@@ -14,6 +15,9 @@ from app.ai.contracts import (
     OutputMode,
     Service,
 )
+
+# B28b (7.8): the AiTaskStart pk the current call runs under; set by tasks.start_task.
+CURRENT_START: ContextVar[int | None] = ContextVar("ai_current_start", default=None)
 
 
 def _choices(enum: type[Service] | type[OutputMode] | type[DataLocation]) -> list[tuple[str, str]]:
@@ -150,6 +154,10 @@ class AiCallLog(models.Model):
     outcome = models.TextField(choices=CallOutcome.choices)
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
     at = models.DateTimeField(default=timezone.now)
+    # B28b (7.8): the recorded user action that started the call.
+    start = models.ForeignKey(
+        "ai.AiTaskStart", null=True, blank=True, on_delete=models.PROTECT, related_name="calls"
+    )
 
     class Meta:
         db_table = "ai_call_log"
@@ -223,3 +231,139 @@ class AiBudgetNotice(models.Model):
 
     def __str__(self) -> str:
         return f"{self.budget} at {self.percent}%"
+
+
+# ---- B28b: the 7.8 start rule, offers and the 10.4 Review panel ----
+class AiOffer(models.Model):
+    """ai_offer (7.8 "How AI tasks start"): an event made a task useful, so BidSuite shows an
+    offer instead of running it. A person who may work on the step accepts it.
+
+    source names the event (for example "change_event:<uuid>"); one offer per task and source.
+    TODO(design): 7.8 gives no way to dismiss an offer: an offer stays until accepted.
+    """
+
+    bid = models.ForeignKey("estimating.Bid", on_delete=models.PROTECT, related_name="+")
+    task_id = models.TextField()
+    reason = models.TextField()
+    source = models.TextField()
+    offered_at = models.DateTimeField(default=timezone.now)
+    accepted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    accepted_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "ai_offer"
+        constraints = [
+            models.UniqueConstraint(fields=["task_id", "source"], name="ai_offer_one_per_source"),
+            models.CheckConstraint(
+                condition=Q(accepted_by__isnull=True, accepted_at__isnull=True)
+                | Q(accepted_by__isnull=False, accepted_at__isnull=False),
+                name="ai_offer_accepted_who_and_when",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"offer {self.task_id} ({self.source})"
+
+
+class StartedBy(models.TextChoices):
+    BUTTON = "button", "Pressed the task's button"
+    OFFER = "offer", "Accepted an offer"
+
+
+class AiTaskStart(models.Model):
+    """ai_task_start (7.8): the user action that started a task. Every ai_call_log row the
+    gateway writes links to one (Gateway(require_start=True)). Never edited or deleted."""
+
+    task_id = models.TextField()
+    bid = models.ForeignKey(
+        "estimating.Bid", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    how = models.TextField(choices=StartedBy.choices)
+    offer = models.ForeignKey(
+        AiOffer, null=True, blank=True, on_delete=models.PROTECT, related_name="starts"
+    )
+    at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        db_table = "ai_task_start"
+        constraints = [
+            models.CheckConstraint(condition=Q(how__in=StartedBy.values), name="ai_task_start_how"),
+            models.CheckConstraint(
+                condition=Q(how=StartedBy.BUTTON, offer__isnull=True)
+                | Q(how=StartedBy.OFFER, offer__isnull=False),
+                name="ai_task_start_offer_iff_offer",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.task_id} started {self.how}"
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if not self._state.adding:
+            raise AiCallLogRefused("an ai_task_start row is never edited")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args: Any, **kwargs: Any) -> tuple[int, dict[str, int]]:
+        raise AiCallLogRefused("an ai_task_start row is never deleted")
+
+
+class Decision(models.TextChoices):
+    PENDING = "Pending", "Waiting for review"
+    ACCEPTED = "Accepted", "Accepted"
+    EDITED = "Edited", "Accepted with edits"
+    REJECTED = "Rejected", "Rejected"
+
+
+class AiReviewRow(models.Model):
+    """ai_review_row (10.4 4): one proposed row; the person accepts, edits or rejects it, and
+    the decision records who and when. proposed is the row as the AI returned it (Not
+    verified); edited holds the person's values. Never deleted.
+    TODO(design): 10.4 does not say whether a decision can be changed: a row is decided once.
+    """
+
+    call_log = models.ForeignKey(AiCallLog, on_delete=models.PROTECT, related_name="+")
+    start = models.ForeignKey(AiTaskStart, on_delete=models.PROTECT, related_name="rows")
+    bid = models.ForeignKey(
+        "estimating.Bid", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    task_id = models.TextField()
+    row_no = models.PositiveIntegerField()
+    proposed = models.JSONField()
+    edited = models.JSONField(null=True, blank=True)
+    decision = models.TextField(choices=Decision.choices, default=Decision.PENDING)
+    decided_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    decided_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "ai_review_row"
+        constraints = [
+            models.UniqueConstraint(fields=["call_log", "row_no"], name="ai_review_row_unique"),
+            models.CheckConstraint(
+                condition=Q(decision__in=Decision.values), name="ai_review_row_decision"
+            ),
+            models.CheckConstraint(
+                condition=Q(
+                    decision=Decision.PENDING, decided_by__isnull=True, decided_at__isnull=True
+                )
+                | (
+                    ~Q(decision=Decision.PENDING)
+                    & Q(decided_by__isnull=False, decided_at__isnull=False)
+                ),
+                name="ai_review_row_decided_who_and_when",
+            ),
+            models.CheckConstraint(
+                condition=Q(edited__isnull=True) | Q(decision=Decision.EDITED),
+                name="ai_review_row_edited_values",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.task_id} row {self.row_no}: {self.decision}"
+
+    def delete(self, *args: Any, **kwargs: Any) -> tuple[int, dict[str, int]]:
+        raise AiCallLogRefused("an ai_review_row is never deleted")

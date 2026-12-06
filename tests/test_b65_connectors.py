@@ -81,6 +81,7 @@ def _gateway(net: FakeNet, gate: object) -> Gateway:
         authority=DbRoleTable(),
         timeout_s=30,
         gate=gate,  # type: ignore[arg-type]
+        require_start=False,  # B28b: tests of the gateway itself
     )
 
 

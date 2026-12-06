@@ -1,0 +1,18 @@
+"""app.ai configuration. B28b: ready() connects the 7.8 offer made when an addendum is
+recorded (a new ChangeEvent with trigger Addendum offers EST-13; no AI call)."""
+
+from django.apps import AppConfig
+from django.db.models.signals import post_save
+
+
+class AiConfig(AppConfig):
+    name = "app.ai"
+    label = "ai"
+    default_auto_field = "django.db.models.BigAutoField"
+
+    def ready(self) -> None:
+        from app.ai import tasks
+
+        post_save.connect(
+            tasks.offer_on_change, sender="estimating.ChangeEvent", dispatch_uid="ai_offer_est13"
+        )
