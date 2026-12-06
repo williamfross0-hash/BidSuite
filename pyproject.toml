@@ -9,9 +9,11 @@ dependencies = [
     "django>=6.1,<6.2",
     "django-allauth[mfa,socialaccount]==65.23.0",
     "gunicorn>=27,<28",
+    "openai>=3.65,<4",
     "openpyxl==3.1.5",
     "psycopg[binary]>=3.3,<4",
     "pydantic>=2.12,<3",
+    "requests>=2.34,<3",
     "weasyprint>=70,<71",
 ]
 
@@ -25,6 +27,7 @@ dev = [
     "pytest-django>=4.14,<5",
     "ruff>=0.17,<0.18",
     "types-openpyxl>=3.1.5.20261122",
+    "types-requests>=2.33,<3",
 ]
 
 [tool.uv]
