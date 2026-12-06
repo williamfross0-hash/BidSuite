@@ -48,6 +48,12 @@ class AiConnector(models.Model):
     enabled = models.BooleanField(default=False)
     is_default = models.BooleanField(default=False)
     created_at = models.DateTimeField(default=timezone.now)
+    # B27b registry: Test connection result (10.0 "Not verified ... until a Test connection
+    # succeeds") and removal. A removed connector is kept (ai_call_log points to it), never
+    # deleted; it is disabled and not the default.
+    last_test_at = models.DateTimeField(null=True, blank=True)
+    last_test_ok = models.BooleanField(null=True, blank=True)
+    removed_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         db_table = "ai_connector"
@@ -78,6 +84,10 @@ class AiConnector(models.Model):
             ),
             models.UniqueConstraint(
                 fields=["is_default"], condition=Q(is_default=True), name="ai_connector_one_default"
+            ),
+            models.CheckConstraint(
+                condition=Q(removed_at__isnull=True) | Q(enabled=False),
+                name="ai_connector_removed_disabled",
             ),
         ]
 
@@ -159,3 +169,57 @@ class AiCallLog(models.Model):
 
     def delete(self, *args: Any, **kwargs: Any) -> tuple[int, dict[str, int]]:
         raise AiCallLogRefused("an ai_call_log row is never deleted")
+
+
+class BudgetKind(models.TextChoices):
+    MONTHLY = "Monthly"  # the install's monthly token budget (4B, 10.5)
+    PROJECT = "Project"  # a project's token budget (10.5)
+
+
+class AiBudget(models.Model):
+    """A 10.5 token budget. The per-connector budget is AiConnector.monthly_token_budget.
+    Changed only by an Administrator, with a reason (app.ai.budgets.set_budget); every change
+    is in change_log with that reason and in the audit log."""
+
+    kind = models.TextField(choices=BudgetKind.choices)
+    project_id = models.TextField(blank=True, default="")
+    tokens = models.PositiveBigIntegerField()
+
+    class Meta:
+        db_table = "ai_budget"
+        constraints = [
+            models.CheckConstraint(condition=Q(kind__in=BudgetKind.values), name="ai_budget_kind"),
+            models.CheckConstraint(
+                condition=(Q(kind=BudgetKind.MONTHLY) & Q(project_id=""))
+                | (Q(kind=BudgetKind.PROJECT) & ~Q(project_id="")),
+                name="ai_budget_project_id",
+            ),
+            models.UniqueConstraint(fields=["kind", "project_id"], name="ai_budget_one_per_scope"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.kind} {self.project_id}".strip()
+
+
+class AiBudgetNotice(models.Model):
+    """The notice to the Administrators when a budget reaches the PD-16 warning level (10.5):
+    one per budget per period. TODO(design): 10.5 "notifies the Administrators": no channel
+    is named; the notice is stored and listed, and written to the audit log (B27b Q5)."""
+
+    budget = models.TextField()  # e.g. "Monthly budget", "Project SAMPLE-P budget"
+    period_start = models.DateTimeField()
+    used = models.PositiveBigIntegerField()
+    limit = models.PositiveBigIntegerField()
+    percent = models.PositiveSmallIntegerField()
+    at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        db_table = "ai_budget_notice"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["budget", "period_start"], name="ai_budget_notice_once"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.budget} at {self.percent}%"
