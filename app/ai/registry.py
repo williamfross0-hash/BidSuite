@@ -15,6 +15,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from app.ai import keys
+from app.ai.clients import BaseUrlRefused, check_base_url
 from app.ai.contracts import DataLocation, OutputMode, ProviderClient, Service
 from app.ai.models import AiConnector
 from app.config.signin import SecurityProfile
@@ -99,6 +100,10 @@ def add(
         raise RegistryRefused("A connector needs a name and a model (10.0).")
     if not key and service not in KEY_OPTIONAL:
         raise RegistryRefused(f"{service.value} needs a key (10.0).")
+    try:
+        check_base_url(service, base_url.strip())  # B65: localhost refused (10.0, AT-AI4)
+    except BaseUrlRefused as refused:
+        raise RegistryRefused(str(refused)) from None
     row = AiConnector(
         name=name.strip(),
         service=service.value,
