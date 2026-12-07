@@ -311,6 +311,36 @@ def _check_team(bid: Bid, by: User) -> None:
         raise _refuse("only the bid team may build or accept a ROM")
 
 
+def _line(bid: Bid, version: Any, rom_id: str, n: int, spec: LineSpec, by: User) -> RomLine:
+    """One priced line: quantity from its source, T5 formulas, the rate's own range."""
+    qty, unit = _quantity(bid, spec)
+    costs = (spec.rate.low, spec.rate.likely, spec.rate.high)
+    hours, amounts = _figures(qty, spec.prod_rate, spec.cost_kind, costs)
+    row = RomLine(
+        bid=bid,
+        version=version,
+        rom_id=rom_id,
+        line_no=n,
+        item_id=spec.item_id,
+        unit=unit,
+        quantity_source=spec.quantity_source,
+        cost_kind=spec.cost_kind,
+        rate_source_kind=spec.rate.kind,
+        rate_reference=spec.rate.reference,
+        rate_as_of=spec.rate.as_of,
+        history_count=spec.rate.records,
+        confidence=_confidence(spec.rate),
+        created_by=by,
+    )
+    setattr(row, "qty", qty)  # noqa: B010 (TrackedField property)
+    prod = spec.prod_rate if spec.cost_kind == "Labor" else Tracked.not_applicable(NOT_LABOR)
+    setattr(row, "prod_rate", prod)  # noqa: B010
+    for name, cost in zip(AMOUNTS, costs, strict=True):
+        setattr(row, f"unit_cost_{name}", cost)
+    _set_figures(row, hours, amounts)
+    return row
+
+
 def _build(
     bid: Bid,
     package_id: str,
@@ -342,34 +372,7 @@ def _build(
         ohp_trade=ohp_trade,
         created_by=by,
     )
-    lines = []
-    for n, spec in enumerate(specs, start=1):
-        qty, unit = _quantity(bid, spec)
-        costs = (spec.rate.low, spec.rate.likely, spec.rate.high)
-        hours, amounts = _figures(qty, spec.prod_rate, spec.cost_kind, costs)
-        row = RomLine(
-            bid=bid,
-            version=version,
-            rom_id=rom.rom_id,
-            line_no=n,
-            item_id=spec.item_id,
-            unit=unit,
-            quantity_source=spec.quantity_source,
-            cost_kind=spec.cost_kind,
-            rate_source_kind=spec.rate.kind,
-            rate_reference=spec.rate.reference,
-            rate_as_of=spec.rate.as_of,
-            history_count=spec.rate.records,
-            confidence=_confidence(spec.rate),
-            created_by=by,
-        )
-        setattr(row, "qty", qty)  # noqa: B010 (TrackedField property)
-        prod = spec.prod_rate if spec.cost_kind == "Labor" else Tracked.not_applicable(NOT_LABOR)
-        setattr(row, "prod_rate", prod)  # noqa: B010
-        for name, cost in zip(AMOUNTS, costs, strict=True):
-            setattr(row, f"unit_cost_{name}", cost)
-        _set_figures(row, hours, amounts)
-        lines.append(row)
+    lines = [_line(bid, version, rom.rom_id, n, spec, by) for n, spec in enumerate(specs, 1)]
     _finish(rom, lines, by)
     return rom
 
@@ -456,11 +459,31 @@ def build_r3(
 
 
 def lines(rom: RomEstimate) -> list[RomLine]:
-    return list(
-        RomLine.objects.filter(
-            bid_id=rom.bid_id, version_id=rom.version_id, rom_id=rom.rom_id
-        ).order_by("line_no")
-    )
+    """The ROM's lines by number, the Sub OH&P line last (add_line numbers after it)."""
+    found = RomLine.objects.filter(
+        bid_id=rom.bid_id, version_id=rom.version_id, rom_id=rom.rom_id
+    ).order_by("line_no")
+    return sorted(found, key=lambda r: r.cost_kind == OHP)
+
+
+def add_line(rom: RomEstimate, spec: LineSpec, *, by: User) -> RomLine:
+    """Adds one priced line to a current Draft R1 ROM that is not a plug and works the
+    Sub OH&P line, totals and evidence class out again (B56: an accepted EST-15 line).
+    TODO(design): 7.4g gives no rule for adding lines to a ROM; only a Draft R1 one, and
+    an item and cost kind already on the ROM is refused."""
+    _check_team(rom.bid, by)
+    if rom.rom_class != "R1 Quantity-based" or spec.item_id is None:
+        raise _refuse("lines are added only to an R1 ROM, by Item ID", "lines")
+    if rom.purpose == "Plug" or status(rom) != "Draft":
+        raise _refuse(f"{rom.rom_id} is not a current Draft ROM ({status(rom)})")
+    found = lines(rom)
+    if any(r.item_id == spec.item_id and r.cost_kind == spec.cost_kind for r in found):
+        raise _refuse(f"{spec.item_id} {spec.cost_kind} is already on {rom.rom_id}", "item_id")
+    n = max(r.line_no for r in found) + 1
+    row = _line(rom.bid, rom.version, rom.rom_id, n, spec, by)
+    rom.updated_by = by
+    _finish(rom, [*found, row], by)
+    return row
 
 
 def _takeoff_now(rom: RomEstimate, row: RomLine) -> Tracked:

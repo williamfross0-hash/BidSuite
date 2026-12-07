@@ -5,7 +5,8 @@ B29a: ready() registers EST-01 and EST-05 and their record writers (esttasks.loa
 EST-02 to EST-04 (steponetasks.load); B30a EST-06 to EST-08 (midtasks.load) and the EST-08
 offer when a T2 document of type Quote is added; B30b EST-09 to EST-11 (latetasks.load) and the
 EST-09 offer when a T7 quote row is added. B30c: EST-12 to EST-14 (packagetasks.load); EST-13 is
-offered by tasks.offer_on_change."""
+offered by tasks.offer_on_change. B56: EST-15 (romtask.load) and its offer when an item is assigned
+to a Subcontract, Supplier or Service quote package."""
 
 from django.apps import AppConfig
 from django.db.models.signals import post_save
@@ -17,13 +18,22 @@ class AiConfig(AppConfig):
     default_auto_field = "django.db.models.BigAutoField"
 
     def ready(self) -> None:
-        from app.ai import esttasks, latetasks, midtasks, packagetasks, steponetasks, tasks
+        from app.ai import (
+            esttasks,
+            latetasks,
+            midtasks,
+            packagetasks,
+            romtask,
+            steponetasks,
+            tasks,
+        )
 
         esttasks.load()
         steponetasks.load()
         midtasks.load()
         latetasks.load()
         packagetasks.load()
+        romtask.load()
         post_save.connect(
             tasks.offer_on_change, sender="estimating.ChangeEvent", dispatch_uid="ai_offer_est13"
         )
@@ -32,4 +42,9 @@ class AiConfig(AppConfig):
         )
         post_save.connect(
             latetasks.offer_on_level, sender="estimating.QuoteLevel", dispatch_uid="ai_offer_est09"
+        )
+        post_save.connect(
+            romtask.offer_on_assignment,
+            sender="estimating.ScopeAssignment",
+            dispatch_uid="ai_offer_est15",
         )

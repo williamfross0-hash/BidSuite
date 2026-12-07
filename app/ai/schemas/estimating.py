@@ -18,7 +18,7 @@ reviewer and review date, which a person enters).
 
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.ai.schemas import CitationOut, TaskOutput, TrackedOut
 from app.rules.contracts import Marker
@@ -318,3 +318,24 @@ class CheckpointRow(BaseModel):
 
 class CheckpointOut(TaskOutput):
     summary: list[CheckpointRow]
+
+
+class RomLineRow(BaseModel):
+    """One proposed ROM line (EST-15; 7.4g rom_line): the package, the Item ID, the cost
+    kind and the rate source it cites (rate-card wage class or history reference; "" =
+    none). There is no rate, cost, amount or total field: the program reads the quantity
+    and the rate from the cited source and works every figure out (7.4g §9, 10.4 3). Any
+    other field fails the schema, so the model cannot fill a rate (AT-ROM1)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    package_id: str
+    item_id: str
+    cost_kind: Literal["Labor", "Material", "Equipment", "Sub-tier", "Other"]
+    rate_source_kind: Literal["RateCard", "History", ""] = ""
+    rate_reference: str = ""
+    citations: list[CitationOut] = Field(default_factory=list)
+
+
+class RomDraftOut(TaskOutput):
+    lines: list[RomLineRow]
