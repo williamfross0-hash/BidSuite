@@ -106,7 +106,9 @@ def gateway() -> AiGateway:
 
 
 def _designations(spec: TaskSpec) -> set[str]:
-    steps = StepDefinition.objects.filter(number__in=spec.steps)
+    # B30c: steps () = "Any" (EST-14): every step's accountable designation.
+    found = StepDefinition.objects.all()
+    steps = found.filter(number__in=spec.steps) if spec.steps else found
     return set(spec.acceptors) | {s.accountable_designation for s in steps}
 
 

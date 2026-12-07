@@ -263,3 +263,58 @@ class ChallengeRow(BaseModel):
 
 class ChallengeOut(TaskOutput):
     findings: list[ChallengeRow]
+
+
+# ---- B30c: EST-12 Package draft, EST-13 Addendum impact, EST-14 Checkpoint -----------------
+class PackageRow(BaseModel):
+    """One package-draft row (EST-12). kind Evidence: one factor-to-evidence map entry, a
+    7.3a.6 qualification_claim (factor_id, claim_id, claim, claim_type, evidence file, source,
+    project_ref, pkg_item_id); kind Scope letter: a draft letter to one prime of a sub bid
+    (prime, letter_text; never a price or a quote). No price, approval or status field."""
+
+    kind: Literal["Evidence", "Scope letter"]
+    factor_id: str = ""
+    claim_id: str = ""  # Evidence: a new Claim ID (editable)
+    claim: str = ""
+    claim_type: str = ""  # one of the 7.3a.6 claim types
+    evidence_file_id: str = ""  # a current file of the bid; "" = Unknown
+    evidence_source: str = ""
+    project_ref: str = ""  # a real project record only (Estimating §4)
+    pkg_item_id: str = ""
+    prime: str = ""  # Scope letter: the bid_prime name
+    letter_text: str = ""
+    citations: list[CitationOut] = Field(default_factory=list)
+
+
+class PackageOut(TaskOutput):
+    rows: list[PackageRow]
+
+
+class ImpactRow(BaseModel):
+    """One record a new addendum affects (EST-13): a T1 requirement (Req ID), a T5 item
+    (Item ID), a T11 form row (Pkg Item ID) or a step to reopen (its number). Proposed only:
+    a person reopens steps (7.3)."""
+
+    kind: Literal["Requirement", "Item", "Form", "Step"]
+    ref: str
+    reason: str = ""
+    citations: list[CitationOut] = Field(default_factory=list)
+
+
+class ImpactOut(TaskOutput):
+    impacts: list[ImpactRow]
+
+
+class CheckpointRow(BaseModel):
+    """One line of the checkpoint summary (EST-14; Estimating §5: document register and
+    revisions, open items and owners, current price and basis, approvals, and status).
+    Report only: nothing is written."""
+
+    section: Literal["Document register", "Open items", "Price and basis", "Approvals", "Status"]
+    item: str
+    owner: str = ""
+    citations: list[CitationOut] = Field(default_factory=list)
+
+
+class CheckpointOut(TaskOutput):
+    summary: list[CheckpointRow]

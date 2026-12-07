@@ -1,7 +1,8 @@
 """Prompt templates of EST-01 Register and EST-05 Compliance extract (design 7.8, 10.2a;
 blocks B29a, and B29b for EST-02 Missing inputs, EST-03 Bid/no-bid draft and EST-04 Route).
 B30a adds EST-06 Legal screen, EST-07 Scope map and EST-08 Quote extract; B30b EST-09
-Leveling compare, EST-10 Basis draft and EST-11 Challenge.
+Leveling compare, EST-10 Basis draft and EST-11 Challenge; B30c EST-12 Package draft, EST-13
+Addendum impact and EST-14 Checkpoint.
 One template per task ID, versioned and reviewed like code; the rules come
 from the 10.2 estimating asset (§3 sequence, §4 evidence and data handling) and the shared
 rules, plus each task's own rules below.
@@ -13,9 +14,12 @@ from app.ai.schemas.estimating import (
     BasisOut,
     BidNoBidOut,
     ChallengeOut,
+    CheckpointOut,
     ComplianceOut,
+    ImpactOut,
     LevelOut,
     MissingOut,
+    PackageOut,
     QuoteOut,
     RegisterOut,
     RouteOut,
@@ -376,5 +380,115 @@ EST_11 = TaskTemplate(
         'SAMPLE: {"kind": "Sensitivity", "item_ids": ["SAMPLE-M-0001-EST"], "change": '
         '{"value": "0.10", "citations": [{"document_id": "", "record": "T5 SAMPLE-M-0001-EST"'
         '}]}, "case": "SAMPLE: labor productivity 10 percent lower"}',
+    ),
+)
+
+NO_STATUS = (
+    "Never set or claim an approval, a status, a selection or a price: people decide those "
+    "(7.8); report only what the records show, citing them."
+)
+CHECKPOINT_ASSET = "estimating@10.1:§4,§5"  # evidence rules; §5 names the checkpoint summary
+
+EST_12 = TaskTemplate(
+    template_id="TPL-EST-12",
+    version="1.0",
+    role="Bid coordinator assembling the bid package",
+    task=(
+        "Draft the factor-to-evidence map: for each evaluation factor, the claims that answer "
+        "it and the bid file that proves each claim; for a subcontract bid, also draft a scope "
+        "letter to each prime. The Bid Coordinator accepts each row."
+    ),
+    system_prompt_id=ASSET,
+    schema=PackageOut,
+    slots=(
+        SlotSpec("bid", "Bid record", "bid record (7.4 bid): bid number, name, role, due date"),
+        SlotSpec("price", "Approved price", "7.6 price, sent only after the step 7 approval"),
+        SlotSpec("factors", "Evaluation factors", "evaluation_factor rows (7.3a.6)"),
+        SlotSpec("claims", "Claims already recorded", "qualification_claim rows (7.3a.6)"),
+        SlotSpec("files", "Bid files", "bid files (4C): file ID, file name, revision"),
+        SlotSpec("primes", "Primes (subcontract bid)", "bid_prime rows: prime, scope offered"),
+        SlotSpec("scope", "Scope assignments", "scope_assignment rows of the latest version"),
+    ),
+    task_rules=(
+        "An Evidence row names a listed factor ID, a new Claim ID, the claim, its claim type "
+        "(PastPerformance, Capability, Experience, Personnel, Certification, "
+        "TechnicalApproach or Other) and a listed bid file as evidence; with no file that "
+        "proves it, leave the file blank and raise a missing input.",
+        "Name only real projects found in the records (Estimating §4); never invent one.",
+        "A Scope letter row is only for a Subcontractor bid and one listed prime; it states "
+        "the scope offered, the qualifications and exclusions, never a price or a quote.",
+        NO_STATUS,
+        NO_TOTALS,
+    ),
+    examples=(
+        'SAMPLE: {"kind": "Evidence", "factor_id": "F-1", "claim_id": "C-001", "claim": '
+        '"SAMPLE: three similar plant rooms", "claim_type": "PastPerformance", '
+        '"evidence_file_id": "7", "citations": [{"document_id": "7", "page": 2}]}',
+    ),
+)
+
+EST_13 = TaskTemplate(
+    template_id="TPL-EST-13",
+    version="1.0",
+    role="Estimator assessing the impact of a new addendum",
+    task=(
+        "List what this new addendum or SF 30 affects: compliance requirements (T1), estimate "
+        "items (T5), package forms (T11) and the steps to reopen. The Estimator or Bid "
+        "Coordinator accepts each row; a person reopens steps."
+    ),
+    system_prompt_id=ASSET,
+    schema=ImpactOut,
+    slots=(
+        SlotSpec("bid", "Bid record", "bid record (7.4 bid): bid number, name, due date"),
+        SlotSpec("addendum", "New addendum", "change_event + T2 Addendum rows: detail, text"),
+        SlotSpec("register", "Document register", "T2 rows: Doc ID, title, revision, rank"),
+        SlotSpec("requirements", "Compliance requirements", "T1 rows: Req ID, source, text"),
+        SlotSpec("items", "Estimate items", "T5 lines: Item ID, bid item, description"),
+        SlotSpec("forms", "Package forms", "T11 rows of the latest version: Pkg Item ID, form"),
+        SlotSpec("steps", "Steps", "bid steps (7.3): number, name, state"),
+    ),
+    gate_slots=frozenset({"addendum"}),
+    task_rules=(
+        "Name only a listed Req ID, Item ID, Pkg Item ID or step number as ref, with the "
+        "reason and the addendum page or record it comes from.",
+        "A change the records cannot place is a missing input, not a guessed reference.",
+        NO_STATUS,
+        NO_TOTALS,
+    ),
+    examples=(
+        'SAMPLE: {"kind": "Requirement", "ref": "R-001", "reason": "SAMPLE: due date moved", '
+        '"citations": [{"document_id": "D-010", "page": 1}]}',
+    ),
+)
+
+EST_14 = TaskTemplate(
+    template_id="TPL-EST-14",
+    version="1.0",
+    role="Bid team member writing a checkpoint summary to continue the bid later",
+    task=(
+        "Summarise the bid as the records show it now: the document register and revisions, "
+        "open items and owners, the current price and its basis, approvals, and status. "
+        "Report only: nothing is accepted or written."
+    ),
+    system_prompt_id=CHECKPOINT_ASSET,
+    schema=CheckpointOut,
+    slots=(
+        SlotSpec("bid", "Bid record", "bid record (7.4 bid): bid number, name, status"),
+        SlotSpec("register", "Document register", "T2 rows: Doc ID, title, revision, rank"),
+        SlotSpec("open_items", "Open items", "Missing Inputs panel (4D.7) and open RFIs (T8)"),
+        SlotSpec("price", "Current price", "7.6 cost, price and whether step 7 approved it"),
+        SlotSpec("approvals", "Approvals", "uncleared step approvals (7.3)"),
+        SlotSpec("steps", "Steps", "bid steps (7.3): number, name, state"),
+    ),
+    task_rules=(
+        "Copy the price, approvals and status exactly from their slots; an Unknown value "
+        "stays Unknown.",
+        "Each line cites the record it summarises.",
+        NO_STATUS,
+        NO_TOTALS,
+    ),
+    examples=(
+        'SAMPLE: {"section": "Open items", "item": "SAMPLE: RFI-001 pipe size", "owner": '
+        '"Estimator", "citations": [{"document_id": "", "record": "T8 RFI-001"}]}',
     ),
 )
