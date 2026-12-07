@@ -2,7 +2,7 @@
 blocks B29a, and B29b for EST-02 Missing inputs, EST-03 Bid/no-bid draft and EST-04 Route).
 B30a adds EST-06 Legal screen, EST-07 Scope map and EST-08 Quote extract; B30b EST-09
 Leveling compare, EST-10 Basis draft and EST-11 Challenge; B30c EST-12 Package draft, EST-13
-Addendum impact and EST-14 Checkpoint.
+Addendum impact and EST-14 Checkpoint; B56 EST-15 ROM draft (7.4g §9).
 One template per task ID, versioned and reviewed like code; the rules come
 from the 10.2 estimating asset (§3 sequence, §4 evidence and data handling) and the shared
 rules, plus each task's own rules below.
@@ -22,6 +22,7 @@ from app.ai.schemas.estimating import (
     PackageOut,
     QuoteOut,
     RegisterOut,
+    RomDraftOut,
     RouteOut,
     ScopeMapOut,
     ScreenOut,
@@ -490,5 +491,49 @@ EST_14 = TaskTemplate(
     examples=(
         'SAMPLE: {"section": "Open items", "item": "SAMPLE: RFI-001 pipe size", "owner": '
         '"Estimator", "citations": [{"document_id": "", "record": "T8 RFI-001"}]}',
+    ),
+)
+
+NO_OWN_RATES = (
+    "Never supply a rate, unit cost, production rate or amount from your own knowledge "
+    "(7.4g §9): name a rate source from the rate cards or history given, or leave the rate "
+    "source blank and list the missing rate in missing_inputs."
+)
+
+EST_15 = TaskTemplate(
+    template_id="TPL-EST-15",
+    version="1.0",
+    role="Estimator drafting an independent rough-order-of-magnitude (ROM) estimate for one "
+    "subcontracted, supplier or service-quoted package",
+    task=(
+        "Propose ROM lines for this package: one line per item and cost kind, each naming the "
+        "rate source of its rate (a rate-card wage class or a history reference) with its "
+        "citation. The program reads the quantities and rates and works out every figure. "
+        "The Estimator accepts each line."
+    ),
+    system_prompt_id=ASSET,
+    schema=RomDraftOut,
+    slots=(
+        SlotSpec("bid", "Bid record", "bid record (7.4 bid): bid number, name, due date"),
+        SlotSpec("package", "Package", "7.4f trade_package: ID, title, scope, performer"),
+        SlotSpec("items", "Package items", "7.4f scope assignments with T5 quantity and unit"),
+        SlotSpec("rate_cards", "Rate-card lines", "bid rate table (4D.3) with its sources"),
+        SlotSpec("history", "History records", "cost history records (7.4e historical_cost)"),
+    ),
+    gate_slots=frozenset({"package"}),
+    task_rules=(
+        "Use only Item IDs listed in the package items. A RateCard source is a wage class "
+        "from the rate-card lines, for Labor lines only; a History source is a history "
+        "record's reference. Cite the record the source comes from.",
+        "A line whose rate is not in the rate cards or history has a blank rate source; "
+        "the missing rate goes in missing_inputs, never a figure.",
+        NO_OWN_RATES,
+        NO_TOTALS,
+        NO_STATUS,
+    ),
+    examples=(
+        'SAMPLE: {"package_id": "SAMPLE-PKG", "item_id": "SAMPLE-M-0001-EST", "cost_kind": '
+        '"Labor", "rate_source_kind": "RateCard", "rate_reference": "SAMPLE Pipefitter", '
+        '"citations": [{"document_id": "", "record": "Bid rate SAMPLE Pipefitter"}]}',
     ),
 )
