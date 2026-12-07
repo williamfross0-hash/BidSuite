@@ -7,11 +7,16 @@ parses, with the row's citations. No field the target record does not have. Fiel
 person fills (reviewer, review date, owner, Item IDs, money) and system fields are left out:
 the grid's own defaults or blanks (Unknown) apply when the row is accepted.
 
+B29b adds EST-02 Missing inputs (rows = Missing Inputs panel lines, 4D.7 4), EST-03 Bid/no-bid
+draft (reasons to bid, hold or decline) and EST-04 Route (one row per routing fact, 4D.4 A).
+
 TODO(design): 7.8 does not say which T1/T2 columns the model proposes; the columns it can
 read from the documents are used. EST-05 Applicability is not in the schema: every
 accepted row is written "Not verified" (7.4c T1 rule: Applicable or Inapplicable needs a
 reviewer and review date, which a person enters).
 """
+
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -79,3 +84,61 @@ class ComplianceRow(BaseModel):
 
 class ComplianceOut(TaskOutput):
     requirements: list[ComplianceRow]
+
+
+class MissingRow(BaseModel):
+    """One proposed Missing Inputs panel line (EST-02; B57c MissingEntry). The order of the
+    rows is the priority (4D.7 4 "one prioritized list")."""
+
+    field_key: str
+    label: str
+    owner: str = ""  # designation, "" = Unknown
+    step: int | None = None  # the step that needs it; None = Unknown
+    why_needed: str
+    document_hint: str = ""
+    citations: list[CitationOut] = Field(default_factory=list)
+
+
+class MissingOut(TaskOutput):
+    inputs: list[MissingRow]
+
+
+class ReasonRow(BaseModel):
+    """One reason to bid, hold or decline (EST-03); the Bid Manager decides (7.8).
+    TODO(design): 7.8 names no record for these reasons; they stay as accepted Review rows."""
+
+    stance: Literal["Bid", "Hold", "Decline"]
+    reason: str
+    citations: list[CitationOut] = Field(default_factory=list)
+
+
+class BidNoBidOut(TaskOutput):
+    reasons: list[ReasonRow]
+
+
+REVIEW_ONLY = ("bid_type", "size_standard")  # proposed for review; never written (4D.4 A)
+RouteField = Literal[
+    "q1_buyer",
+    "q2_selection",
+    "q3_delivery",
+    "q3_ordering",
+    "q4_payment",
+    "evaluated_price_rule",
+    "naics_code",
+    "set_aside_type",
+    "subcontracting_plan_required",
+    "bid_type",
+    "size_standard",
+]
+
+
+class RouteRow(BaseModel):
+    """One proposed routing fact with its page citations (EST-04; 7.4 bid_routing, 4D.4 A)."""
+
+    field: RouteField
+    value: str
+    citations: list[CitationOut] = Field(default_factory=list)
+
+
+class RouteOut(TaskOutput):
+    answers: list[RouteRow]

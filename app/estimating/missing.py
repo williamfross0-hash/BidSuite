@@ -20,6 +20,9 @@ TODO(design): "Required if the location is outside the US": the location is free
 whether the condition holds is Unknown; the entry is listed with the condition as its why.
 TODO(design): 4D.7 2/4 (AI missing_inputs, EST-02 merge, the gateway's refusal) belong to
 the AI blocks; they can merge their entries into this list.
+B29b: register_entries() lets a source add whole lines (EST-02's accepted lines). They come
+after the bid's registry entries in the source's own order (4D.7 4 "prioritized"); a line
+whose key is a registry field is left out, since the registry entry is the live one.
 """
 
 from collections.abc import Callable, Iterable
@@ -167,6 +170,29 @@ def _order(e: MissingEntry) -> tuple[bool, bool, date, bool, int, str]:
     )
 
 
+EntrySource = Callable[[Bid], Iterable[MissingEntry]]
+ENTRY_SOURCES: dict[str, EntrySource] = {}
+
+
+def register_entries(name: str, fn: EntrySource | None) -> None:
+    """Add (or with None remove) a source of whole Missing Inputs lines (B29b, EST-02)."""
+    if fn is None:
+        ENTRY_SOURCES.pop(name, None)
+    else:
+        ENTRY_SOURCES[name] = fn
+
+
+def _added_entries(bid: Bid) -> Iterable[MissingEntry]:
+    found = [entry for fn in ENTRY_SOURCES.values() for entry in fn(bid)]
+    keys = {e.field_key for e in found}
+    registry = set(
+        CaptureField.objects.filter(field_key__in=keys).values_list("field_key", flat=True)
+    )
+    return [e for e in found if e.field_key not in registry]
+
+
 def missing_inputs(bid: Bid) -> list[MissingEntry]:
-    """The bid's Missing Inputs, in 4D.2 5 order, then the company settings still blank."""
-    return sorted(_bid_entries(bid), key=_order) + list(_company_entries())
+    """The bid's Missing Inputs, in 4D.2 5 order, then the lines added by sources (EST-02),
+    then the company settings still blank."""
+    bid_entries = sorted(_bid_entries(bid), key=_order)
+    return bid_entries + list(_added_entries(bid)) + list(_company_entries())
