@@ -7,6 +7,8 @@ AmendmentAck: 7.10 "each SF 30 creates an addendum record ... and an acknowledgm
 the bid form": one row per 7.3 Addendum change event, never edited or deleted.
 OfferData (B31b): the bid team's SF 1442 offer entries that no bid field holds (item 17
 acceptance period, item 20a signer's title, item 20c offer date); edits are change-logged.
+FormFill (B31c): one stored fill (a bid file) with the blank fields the filler listed (7.10
+form fill review), never edited or deleted.
 """
 
 from typing import Any, NoReturn
@@ -145,6 +147,33 @@ class OfferData(models.Model):
 
     def __str__(self) -> str:
         return f"offer data of bid {self.bid_id}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class FormFill(_Kept):
+    """One filled form stored as a bid file, with its 7.10 blank-field list.
+
+    blanks: [{"pdf_field", "label", "bid_field", "reason"}, ...] as the filler returned them.
+    ack: the acknowledgment whose SF 30 was filled (SF 30 15A only).
+    """
+
+    fill_id = models.BigAutoField(primary_key=True)
+    bid = models.ForeignKey("estimating.Bid", on_delete=models.PROTECT, related_name="form_fills")
+    form_id = models.TextField()
+    ack = models.ForeignKey(AmendmentAck, on_delete=models.PROTECT, null=True, related_name="+")
+    file = models.ForeignKey("core.BidFile", on_delete=models.PROTECT, related_name="+")
+    blanks = models.JSONField(default=list)
+    created_by = models.ForeignKey("core.User", on_delete=models.PROTECT, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "form_fill"
+
+    def __str__(self) -> str:
+        return f"{self.form_id} fill {self.fill_id} of bid {self.bid_id}"
 
     @property
     def audit_bid_ref(self) -> str:
