@@ -1,6 +1,7 @@
 """Prompt templates of EST-01 Register and EST-05 Compliance extract (design 7.8, 10.2a;
 blocks B29a, and B29b for EST-02 Missing inputs, EST-03 Bid/no-bid draft and EST-04 Route).
-B30a adds EST-06 Legal screen, EST-07 Scope map and EST-08 Quote extract.
+B30a adds EST-06 Legal screen, EST-07 Scope map and EST-08 Quote extract; B30b EST-09
+Leveling compare, EST-10 Basis draft and EST-11 Challenge.
 One template per task ID, versioned and reviewed like code; the rules come
 from the 10.2 estimating asset (§3 sequence, §4 evidence and data handling) and the shared
 rules, plus each task's own rules below.
@@ -9,8 +10,11 @@ rules, plus each task's own rules below.
 from app.ai.contracts import SlotSpec
 from app.ai.prompting import TaskTemplate
 from app.ai.schemas.estimating import (
+    BasisOut,
     BidNoBidOut,
+    ChallengeOut,
     ComplianceOut,
+    LevelOut,
     MissingOut,
     QuoteOut,
     RegisterOut,
@@ -275,5 +279,102 @@ EST_08 = TaskTemplate(
         'SAMPLE: {"level_id": "L-001", "bidder": "SAMPLE Supplier A", "as_of": "2026-01-05", '
         '"original_amount": {"value": "1000.00", "citations": [{"document_id": "D-009", '
         '"page": 1}]}, "scope_out": "SAMPLE: no insulation"}',
+    ),
+)
+
+NO_OTHER_SUPPLIER = (
+    "This request carries one supplier's quote only: never name, guess or compare another "
+    "supplier, its price or its quote (5.5, 5.6)."
+)
+
+EST_09 = TaskTemplate(
+    template_id="TPL-EST-09",
+    version="1.0",
+    role="Estimator leveling one supplier or subcontractor quote against its package scope",
+    task=(
+        "Compare this one extracted quote (T7) with its work package's scope and list its "
+        "gaps, its overlaps and suggested leveling adjustments, each with its basis. The "
+        "Estimator accepts each row and alone selects the quote."
+    ),
+    system_prompt_id=ASSET,
+    schema=LevelOut,
+    slots=(
+        SlotSpec("bid", "Bid record", "bid record (7.4 bid): bid number, name, due date"),
+        SlotSpec("quote", "Extracted quote", "the T7 quote_level row: Level ID, scope, amounts"),
+        SlotSpec("package", "Package scope", "T5 lines of the quote's work package"),
+        SlotSpec("adjustments", "Adjustments already recorded", "level_adjustment rows"),
+    ),
+    gate_slots=frozenset({"quote"}),
+    task_rules=(
+        "A Gap is package scope the quote leaves out or excludes; an Overlap is quote scope "
+        "outside the package or counted twice; cite the T7 or T5 record or the quote page.",
+        "An Adjustment needs an Adjustment ID not already recorded, a description and its "
+        "basis; its amount is Unknown unless a cited source states it, never 0.",
+        "Never select a quote, give a selection reason, change the original quote amount "
+        "or name a gap owner: the Estimator decides those.",
+        NO_OTHER_SUPPLIER,
+        NO_TOTALS,
+    ),
+    examples=(
+        'SAMPLE: {"level_id": "L-001", "kind": "Adjustment", "adj_id": "A-001", '
+        '"description": "SAMPLE: add insulation", "basis": "SAMPLE: excluded in quote, in '
+        'package scope", "citations": [{"document_id": "", "record": "T7 L-001"}]}',
+    ),
+)
+
+EST_10 = TaskTemplate(
+    template_id="TPL-EST-10",
+    version="1.0",
+    role="Estimator writing the basis of estimate",
+    task=(
+        "Draft a basis-of-estimate narrative for each estimate (T5) line from its values "
+        "and their recorded sources. The Estimator accepts each row."
+    ),
+    system_prompt_id=ASSET,
+    schema=BasisOut,
+    slots=(
+        SlotSpec("bid", "Bid record", "bid record (7.4 bid): bid number, name, due date"),
+        SlotSpec("lines", "Estimate lines and sources", "T5 lines: values, sources, notes"),
+    ),
+    task_rules=(
+        "Use each Item ID exactly as given; one row per line; keep every fact already in "
+        "the line's Basis Notes.",
+        "State only what the line's values and sources show, citing the T5 line or the "
+        "named source; say Unknown or Not verified where the line does, never a guess.",
+        NO_TOTALS,
+    ),
+    examples=(
+        'SAMPLE: {"item_id": "SAMPLE-M-0001-EST", "basis_notes": "SAMPLE: quantity from '
+        'takeoff rev A; material per quote L-001", "citations": [{"document_id": "", '
+        '"record": "T5 SAMPLE-M-0001-EST"}]}',
+    ),
+)
+
+EST_11 = TaskTemplate(
+    template_id="TPL-EST-11",
+    version="1.0",
+    role="Second reviewer challenging a construction or service estimate",
+    task=(
+        "Challenge the estimate: list variances of estimate lines against the cost history "
+        "and sensitivity cases worth checking. The Second Reviewer accepts each row."
+    ),
+    system_prompt_id=ASSET,
+    schema=ChallengeOut,
+    slots=(
+        SlotSpec("bid", "Bid record", "bid record (7.4 bid): bid number, name, due date"),
+        SlotSpec("lines", "Estimate", "T5 lines: Item ID, quantities, rates, costs, markers"),
+        SlotSpec("history", "Cost history", "cost history records (7.4e historical_cost)"),
+    ),
+    task_rules=(
+        "A Variance names one Item ID, the T5 column compared and the history benchmark "
+        "with its citation; without a cited history value, raise a missing input instead.",
+        "A Sensitivity names the Item IDs and the change as a decimal fraction (0.10 = 10 "
+        "percent) with its reason; the program works out the effect.",
+        NO_TOTALS,
+    ),
+    examples=(
+        'SAMPLE: {"kind": "Sensitivity", "item_ids": ["SAMPLE-M-0001-EST"], "change": '
+        '{"value": "0.10", "citations": [{"document_id": "", "record": "T5 SAMPLE-M-0001-EST"'
+        '}]}, "case": "SAMPLE: labor productivity 10 percent lower"}',
     ),
 )

@@ -213,3 +213,53 @@ class QuoteRow(BaseModel):
 
 class QuoteOut(TaskOutput):
     quotes: list[QuoteRow]
+
+
+# ---- B30b: EST-09 Leveling compare, EST-10 Basis draft, EST-11 Challenge -----------------
+class LevelRow(BaseModel):
+    """One leveling finding on one T7 quote (EST-09). kind Gap or Overlap: a note for the T7
+    Gap/Overlap Note; kind Adjustment: a 7.4 level_adjustment row (adj_id, description,
+    amount, basis; basis is required). Never a selection, a selection reason or a total."""
+
+    level_id: str
+    kind: Literal["Gap", "Overlap", "Adjustment"]
+    adj_id: str = ""  # Adjustment only: a new Adjustment ID (editable)
+    description: str = ""
+    amount: TrackedOut = Field(default_factory=_unknown)  # Adjustment only; Unknown, never 0
+    basis: str = ""
+    citations: list[CitationOut] = Field(default_factory=list)
+
+
+class LevelOut(TaskOutput):
+    findings: list[LevelRow]
+
+
+class BasisRow(BaseModel):
+    """A basis-of-estimate narrative for one T5 line (EST-10; T5 Basis Notes)."""
+
+    item_id: str
+    basis_notes: str
+    citations: list[CitationOut] = Field(default_factory=list)
+
+
+class BasisOut(TaskOutput):
+    notes: list[BasisRow]
+
+
+class ChallengeRow(BaseModel):
+    """One challenge of the estimate (EST-11). kind Variance: one T5 line's column against a
+    cited history benchmark; kind Sensitivity: a fractional change (for example "0.10") to
+    the direct cost of the listed lines. The program works out every effect (10.4 3)."""
+
+    kind: Literal["Variance", "Sensitivity"]
+    item_ids: list[str] = Field(default_factory=list)
+    column: str = ""  # Variance: the T5 column compared, for example "mat_unit_cost"
+    benchmark: TrackedOut = Field(default_factory=_unknown)  # Variance: cited history value
+    change: TrackedOut = Field(default_factory=_unknown)  # Sensitivity: fraction of cost
+    case: str = ""
+    reason: str = ""
+    citations: list[CitationOut] = Field(default_factory=list)
+
+
+class ChallengeOut(TaskOutput):
+    findings: list[ChallengeRow]
