@@ -84,11 +84,19 @@ def _gateway(team: Team, net: FakeNet, conn: Connector) -> Gateway:
 def ai(team: Team) -> Iterator[tuple[FakeNet, Connector]]:
     """EST-13 registered as a SAMPLE task, the gateway on a fake transport."""
     conn, net = _connector().as_connector(), FakeNet(content=json.dumps(ANSWER))
+    # B30c: the app registers the real EST-13 and its writer; lift both for this SAMPLE run
+    # and put them back afterwards.
+    real_spec = tasks.TASKS.get(TASK.task_id)
+    real_writer = tasks.WRITERS.pop(TASK.task_id, None)
     tasks.register(SPEC)
     tasks.set_gateway_factory(lambda: _gateway(team, net, conn))
     yield net, conn
     tasks.set_gateway_factory(None)
     tasks.TASKS.pop(TASK.task_id, None)
+    if real_spec is not None:
+        tasks.register(real_spec)
+    if real_writer is not None:
+        tasks.WRITERS[TASK.task_id] = real_writer
 
 
 def _addendum(team: Team, bid: Bid) -> AiOffer:
