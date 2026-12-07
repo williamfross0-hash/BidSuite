@@ -5,6 +5,8 @@ Downloaded or Original template row points to its Master Library entry (4C) and 
 the register's SHA-256; Link only and Licence required rows have neither.
 AmendmentAck: 7.10 "each SF 30 creates an addendum record ... and an acknowledgment row on
 the bid form": one row per 7.3 Addendum change event, never edited or deleted.
+OfferData (B31b): the bid team's SF 1442 offer entries that no bid field holds (item 17
+acceptance period, item 20a signer's title, item 20c offer date); edits are change-logged.
 """
 
 from typing import Any, NoReturn
@@ -13,7 +15,7 @@ from django.db import models
 from django.db.models import Q
 
 from app.forms.contracts import EDITION_MARKER, FILE_STATUSES, FormStatus
-from app.rules.fields import TrackedDateField
+from app.rules.fields import TrackedDateField, TrackedField
 
 FILE_VALUES = sorted(s.value for s in FILE_STATUSES)
 
@@ -109,6 +111,40 @@ class AmendmentAck(_Kept):
 
     def __str__(self) -> str:
         return f"bid {self.bid_id} amendment {self.amendment_no}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class OfferData(models.Model):
+    """The bid's SF 1442 offer entries (7.10 offeror section; B31a TODO(design), B31b plan).
+
+    acceptance_days: item 17, calendar days, a whole number (Unknown until entered).
+    offer_date: item 20c (Unknown until entered). signer_title: item 20a with the name of the
+    bid's Authorized Official ("" = Unknown).
+    """
+
+    bid = models.OneToOneField(
+        "estimating.Bid", on_delete=models.PROTECT, primary_key=True, related_name="offer_data"
+    )
+    acceptance_days = TrackedField()
+    offer_date = TrackedDateField()
+    signer_title = models.TextField(blank=True, default="")
+    updated_by = models.ForeignKey("core.User", on_delete=models.PROTECT, related_name="+")
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "form_offer_data"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(acceptance_days_value__isnull=True) | Q(acceptance_days_value__gte=0),
+                name="form_offer_days_not_negative",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"offer data of bid {self.bid_id}"
 
     @property
     def audit_bid_ref(self) -> str:
