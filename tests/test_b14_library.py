@@ -202,8 +202,11 @@ def test_seed_command(bid: User, tmp_path: Path) -> None:
     assert row is not None and (row.source, row.reason) == ("system", "seed Master Library")
 
 
-def test_shipped_manifest_loads() -> None:
-    assert seed_library(example_pack=True) == 0  # Q3: entries come from the owning blocks
+def test_shipped_manifest_loads(settings: Any, tmp_path: Path) -> None:
+    """Q3: entries come from the owning blocks; B31a added the 76 form library files."""
+    settings.BIDSUITE_FILES_ROOT = str(tmp_path)
+    assert seed_library(example_pack=True) == 76
+    assert seed_library(example_pack=True) == 0
 
 
 # --- publish and newer versions --------------------------------------------------
