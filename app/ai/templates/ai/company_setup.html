@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Generate with AI – Company settings – BidSuite</title></head>
+<body>
+<main>
+  <h1>Company setup draft <small>Generate with AI · CFG-01 · 7.2</small></h1>
+  <p><a href="{% url 'defaults' %}">Defaults page</a></p>
+  <p>AI proposes company default values from the current settings and your notes. It never sees a bid, an uploaded document, FCI or CUI. Every proposal is <strong>Not verified</strong> and changes nothing until you accept it. A protected setting you accept still waits for a second person's approval on the Defaults page.</p>
+  {% if error %}<p id="error" role="alert"><strong>{{ error }}</strong></p>{% endif %}
+
+  <section id="generate" aria-label="Generate with AI">
+    <form method="post">{% csrf_token %}
+      <input type="hidden" name="action" value="generate">
+      <p><label>Your notes for the AI <small>about how the company works; do not enter bid data, customer documents, FCI or CUI</small><br>
+        <textarea name="notes" rows="5" cols="80"></textarea></label></p>
+      <button type="submit" class="primary">Generate with AI</button>
+    </form>
+  </section>
+
+  <section id="assumptions" aria-label="Assumptions">
+    <h2>Assumptions: values with no default</h2>
+    <p>These stay <strong>Unknown</strong> until you enter them on their own Company settings page. AI does not fill them.</p>
+    <ul>{% for name in assumptions %}<li>{{ name }}: Unknown</li>{% endfor %}</ul>
+  </section>
+
+  <section id="review" aria-label="Proposals to review">
+    <h2>Proposals to review ({{ pending|length }})</h2>
+    {% for item in pending %}{% with row=item.row p=item.row.proposed %}
+      <article id="row-{{ row.pk }}">
+        <h3>{{ p.field_key }}{% if item.field %}: {{ item.field.question }}{% endif %} <small>Not verified · {% if item.field %}{{ item.field.kind }}{% else %}not a Defaults page field{% endif %}</small></h3>
+        {% if item.field %}<p>Current value: {{ item.field.current_value }}</p>{% endif %}
+        <p>Proposed value: {{ p.value }}</p>
+        <p>Basis: {{ p.basis|default:"none given" }} <small>cited: {% for c in p.citations %}{% if c.record %}record {{ c.record }}{% else %}document {{ c.document_id }}{% endif %}{% if not forloop.last %}; {% endif %}{% empty %}nothing{% endfor %}</small></p>
+        <form method="post">{% csrf_token %}<input type="hidden" name="row" value="{{ row.pk }}">
+          <p><label>Field <input name="v_field_key" value="{{ p.field_key }}"></label>
+             <label>Value <input name="v_value" value="{{ p.value }}" size="60"></label>
+             <label>Basis <input name="v_basis" value="{{ p.basis }}" size="40"></label></p>
+          <button type="submit" name="action" value="accept">Accept</button>
+          <button type="submit" name="action" value="edit">Save my edits and accept</button>
+          <button type="submit" name="action" value="reject">Reject</button>
+        </form>
+      </article>
+    {% endwith %}{% empty %}
+      <p>Nothing to review. Press Generate with AI to get proposals.</p>
+    {% endfor %}
+  </section>
+
+  <section id="decided" aria-label="Decided proposals">
+    <h2>Decided proposals</h2>
+    {% for item in decided %}{% with row=item.row %}
+      <p id="row-{{ row.pk }}">{{ row.proposed.field_key }}: <strong>{{ row.get_decision_display }}</strong>
+        <small>by {{ row.decided_by.get_full_name|default:row.decided_by.username }} on {{ row.decided_at|date:"Y-m-d H:i" }}</small></p>
+    {% endwith %}{% empty %}<p>No proposal decided yet.</p>{% endfor %}
+  </section>
+</main>
+</body>
+</html>
