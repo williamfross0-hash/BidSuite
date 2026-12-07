@@ -20,7 +20,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from app.ai.schemas import CitationOut, TaskOutput
+from app.ai.schemas import CitationOut, TaskOutput, TrackedOut
+from app.rules.contracts import Marker
 
 
 class RegisterRow(BaseModel):
@@ -142,3 +143,73 @@ class RouteRow(BaseModel):
 
 class RouteOut(TaskOutput):
     answers: list[RouteRow]
+
+
+# ---- B30a: EST-06 Legal screen, EST-07 Scope map, EST-08 Quote extract -------------------
+SubjectType = Literal["Clause", "Threshold", "DayCount", "FormEdition", "WageDecision", "CMMCLevel"]
+
+
+class ScreenRow(BaseModel):
+    """One proposed legal screen (EST-06): a 4D.4 D regulatory_check row, Not verified until
+    the Contracts Lead verifies it on official sources. citation = the official section to
+    check; req_id = the T1 row it screens ("" = none); material = Y, N or Unknown (5.4)."""
+
+    subject_type: SubjectType
+    citation: str
+    req_id: str = ""
+    material: Literal["Y", "N", "Unknown"] = "Unknown"
+    reason: str = ""  # why the screen is triggered; shown in Review only (no record column)
+    citations: list[CitationOut] = Field(default_factory=list)
+
+
+class ScreenOut(TaskOutput):
+    screens: list[ScreenRow]
+
+
+class ScopeMapRow(BaseModel):
+    """One takeoff item mapped to a bid item/CLIN (EST-07; T5 Bid Item/CLIN). bid_item ""
+    = the item is unmapped (7.8 "unmapped items"); reason says why."""
+
+    item_id: str
+    bid_item: str = ""
+    reason: str = ""
+    citations: list[CitationOut] = Field(default_factory=list)
+
+
+class ScopeMapOut(TaskOutput):
+    mappings: list[ScopeMapRow]
+
+
+def _unknown() -> TrackedOut:
+    """A money field the quote does not give: Unknown, never 0 (5.1)."""
+    return TrackedOut(marker=Marker.UNKNOWN)
+
+
+class QuoteRow(BaseModel):
+    """One quote's T7 fields (EST-08; 7.4b quote_level) as text the T7 grid parses. Never
+    the selection, its reason or leveling adjustments: the Estimator decides those (EST-09)."""
+
+    level_id: str
+    item_id: str = ""
+    work_package: str = ""
+    bidder: str = ""
+    quote_ref: str = ""
+    quote_date: str = ""  # ISO date, "" = Unknown
+    as_of: str  # ISO date the price is stated as of
+    expires: str = ""
+    addenda_ack: str = ""
+    original_amount: TrackedOut = Field(default_factory=_unknown)
+    scope_in: str = ""  # inclusions
+    scope_out: str = ""  # exclusions
+    freight: TrackedOut = Field(default_factory=_unknown)
+    tax: TrackedOut = Field(default_factory=_unknown)
+    bond: TrackedOut = Field(default_factory=_unknown)
+    alternates: str = ""
+    lead_time: str = ""
+    flowdown_exceptions: str = ""
+    domestic_content_evidence: str = ""
+    citations: list[CitationOut] = Field(default_factory=list)
+
+
+class QuoteOut(TaskOutput):
+    quotes: list[QuoteRow]

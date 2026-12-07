@@ -1,5 +1,6 @@
 """Prompt templates of EST-01 Register and EST-05 Compliance extract (design 7.8, 10.2a;
 blocks B29a, and B29b for EST-02 Missing inputs, EST-03 Bid/no-bid draft and EST-04 Route).
+B30a adds EST-06 Legal screen, EST-07 Scope map and EST-08 Quote extract.
 One template per task ID, versioned and reviewed like code; the rules come
 from the 10.2 estimating asset (§3 sequence, §4 evidence and data handling) and the shared
 rules, plus each task's own rules below.
@@ -11,8 +12,11 @@ from app.ai.schemas.estimating import (
     BidNoBidOut,
     ComplianceOut,
     MissingOut,
+    QuoteOut,
     RegisterOut,
     RouteOut,
+    ScopeMapOut,
+    ScreenOut,
 )
 
 ASSET = "estimating@10.1:§3,§4"
@@ -179,5 +183,97 @@ EST_04 = TaskTemplate(
         'SAMPLE: {"field": "evaluated_price_rule", "value": "SAMPLE: lowest total of base '
         'bid and all options (D-001 p.12)", "citations": [{"document_id": "D-001", '
         '"page": 12}]}',
+    ),
+)
+
+NO_TOTALS = "Never total, extend or price anything: the program computes every total (10.4 3)."
+
+EST_06 = TaskTemplate(
+    template_id="TPL-EST-06",
+    version="1.0",
+    role="Contracts analyst screening legal obligations for a construction or service bid",
+    task=(
+        "From the compliance rows and the bid's triggers, propose the legal screens to "
+        "check, each naming the official section to check. Every screen stays Not verified "
+        "until the Contracts Lead verifies it on official sources."
+    ),
+    system_prompt_id=ASSET,
+    schema=ScreenOut,
+    slots=(
+        SlotSpec("bid", "Bid record and routing", "bid record (7.4 bid) and bid_routing"),
+        SlotSpec("triggers", "Triggers", "bid type, funding, defense buyer, DFARS, categories"),
+        SlotSpec("requirements", "Compliance rows", "T1 rows: Req ID, Doc ID, location, text"),
+        SlotSpec("existing", "Screens already recorded", "regulatory_check rows on the bid"),
+    ),
+    task_rules=(
+        "Propose a screen only when a compliance row or a trigger calls for it; cite the "
+        "T1 row (record) or the document page, and give the T1 Req ID when there is one.",
+        "citation names the official section to check (for example a FAR or DFARS clause "
+        "number); never state that it applies, its threshold or its edition as settled.",
+        "subject_type is one of Clause, Threshold, DayCount, FormEdition, WageDecision, "
+        "CMMCLevel; material is Y, N or Unknown; never repeat a screen already recorded.",
+    ),
+    examples=(
+        'SAMPLE: {"subject_type": "Clause", "citation": "SAMPLE clause 52.000-0", '
+        '"req_id": "R-001", "material": "Unknown", "reason": "SAMPLE: T1 R-001 cites it", '
+        '"citations": [{"document_id": "", "record": "T1 R-001"}]}',
+    ),
+)
+
+EST_07 = TaskTemplate(
+    template_id="TPL-EST-07",
+    version="1.0",
+    role="Estimator mapping takeoff items to the owner's bid form",
+    task=(
+        "Map each takeoff item to one bid item or contract line item number (CLIN) of the "
+        "bid form, and list the items that map to none. The Estimator accepts each row."
+    ),
+    system_prompt_id=ASSET,
+    schema=ScopeMapOut,
+    slots=(
+        SlotSpec("bid", "Bid record", "bid record (7.4 bid): bid number, name, due date"),
+        SlotSpec("items", "Takeoff items", "T5 lines: Item ID, description, unit, Bid Item"),
+        SlotSpec("bid_form", "Bid form", "T10 lines of the latest version: line, item, text"),
+    ),
+    task_rules=(
+        "Use each Item ID exactly as given; never renumber, merge or invent an item.",
+        "bid_item is a bid line or bid item from the Bid form slot; leave it blank and say "
+        "why in reason when no line fits (an unmapped item).",
+        NO_TOTALS,
+    ),
+    examples=(
+        'SAMPLE: {"item_id": "SAMPLE-M-0001-EST", "bid_item": "0001", "reason": "SAMPLE: '
+        'piping", "citations": [{"document_id": "", "record": "T10 0001"}]}',
+    ),
+)
+
+EST_08 = TaskTemplate(
+    template_id="TPL-EST-08",
+    version="1.0",
+    role="Estimator reading one supplier or subcontractor quote",
+    task=(
+        "Extract the quote's fields for quote leveling (T7), with its inclusions and "
+        "exclusions, from this one quote only. The Estimator accepts each row."
+    ),
+    system_prompt_id=ASSET,
+    schema=QuoteOut,
+    slots=(
+        SlotSpec("bid", "Bid record", "bid record (7.4 bid): bid number, name, due date"),
+        SlotSpec("document", "Quote document", "the quote's T2 row: Doc ID, sender, received"),
+        SlotSpec("quote", "Quote text", "the quote file: text by page"),
+        SlotSpec("packages", "Work packages", "T7 work packages and Level IDs already used"),
+    ),
+    gate_slots=frozenset({"quote"}),
+    task_rules=(
+        "Copy amounts, dates, inclusions and exclusions only from the quote text, citing "
+        "its Doc ID and page; an amount the quote does not state is Unknown, never 0.",
+        "Propose a Level ID not already used; never select a quote, give a selection "
+        "reason or propose a leveling adjustment: the Estimator does that.",
+        NO_TOTALS,
+    ),
+    examples=(
+        'SAMPLE: {"level_id": "L-001", "bidder": "SAMPLE Supplier A", "as_of": "2026-01-05", '
+        '"original_amount": {"value": "1000.00", "citations": [{"document_id": "D-009", '
+        '"page": 1}]}, "scope_out": "SAMPLE: no insulation"}',
     ),
 )
