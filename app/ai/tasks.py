@@ -82,6 +82,9 @@ class TaskSpec:
 
 
 TASKS: dict[str, TaskSpec] = {}
+# B29a: task ID -> writer(bid, person, accepted row) that writes the task's own record when a
+# row is accepted or edited, inside the decision; it raises DecisionRefused to undo it.
+WRITERS: dict[str, Callable[[Bid, User, Mapping[str, Any]], None]] = {}
 _factory: list[Callable[[], AiGateway]] = []
 
 
@@ -237,6 +240,9 @@ def decide(
         row.decision, row.edited = decision, edited
         row.decided_by, row.decided_at = user, timezone.now()
         row.save()
+        writer = WRITERS.get(row.task_id)
+        if writer is not None and row.bid is not None and decision != Decision.REJECTED:
+            writer(row.bid, user, edited if edited is not None else row.proposed)
     return row
 
 
