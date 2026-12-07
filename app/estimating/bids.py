@@ -10,6 +10,7 @@ start_bid() accepts a team with any of them missing.
 TODO(design): AT-E28 "a change reopens step 3 and re-evaluates the release checks" (7.3)
 needs the step engine (B18) and the release checks (T12); confirm_bid_type() records the
 change only. AT-E28 "a T1 requirement applies whatever the bid type": T1 block.
+B29b adds set_routing_fact(): the Contracts Lead's accepted EST-04 Route rows (7.8).
 """
 
 import uuid
@@ -24,6 +25,7 @@ from app.core.audit import audit_context
 from app.core.companysettings import SettingRefused, require_business_unit, work_type_enabled
 from app.core.contracts import Designation, Role
 from app.core.models import User, WorkType
+from app.core.sizestatus import normalise_naics
 from app.estimating.contracts import (
     BID_TEAM_DESIGNATIONS,
     BidStart,
@@ -33,6 +35,8 @@ from app.estimating.contracts import (
     FundingSource,
     ProcurementPhase,
     RoutingAnswers,
+    SetAside,
+    SubcontractingPlan,
 )
 from app.estimating.models import Bid, BidCategory, BidRouting, BidTeamMember
 from app.estimating.steps import record_bid_type_change
@@ -199,3 +203,62 @@ class DbBidTeam:
         except ValueError:
             return False
         return BidTeamMember.objects.filter(bid_id=bid_id, user_id=int(person)).exists()
+
+
+class RoutingRefused(Exception):
+    """set_routing_fact() refused: not the Contracts Lead, a field it may not set, or a
+    value its column does not allow."""
+
+
+# The routing facts a person may set after bid start (7.8 EST-04, 4D.4 A). funding_source,
+# defense_buyer and dfars_clauses are left out: they derive the bid type, which only the
+# Contracts Lead confirms (confirm_bid_type).
+ROUTING_FACTS = frozenset(
+    {
+        "q1_buyer",
+        "q2_selection",
+        "q3_delivery",
+        "q3_ordering",
+        "q4_payment",
+        "evaluated_price_rule",
+        "naics_code",
+        "set_aside_type",
+        "subcontracting_plan_required",
+    }
+)
+
+
+def _routing_value(name: str, value: str) -> str:
+    text = value.strip()
+    if not text:
+        raise RoutingRefused(f"{name}: a blank value is Unknown; nothing to set")
+    try:
+        if name == "naics_code":
+            return normalise_naics(text)
+        if name == "set_aside_type":
+            return SetAside(text).value
+        if name == "subcontracting_plan_required":
+            return SubcontractingPlan(text).value
+    except (SettingRefused, ValueError) as error:
+        raise RoutingRefused(f"{name}: {error}") from None
+    return text
+
+
+def set_routing_fact(bid: Bid, name: str, value: str, *, by: str, source_ref: str = "") -> None:
+    """The Contracts Lead sets one routing fact (Q1-Q4, evaluated-price rule, NAICS code,
+    set-aside type, subcontracting-plan requirement; 4D.4 A). The change log records the old
+    and new values; source_ref is kept as the change's reason.
+
+    TODO(design): bid_routing has no provenance or marker column, so the 4D.7 3 provenance
+    DocumentExtracted of an accepted EST-04 row is kept only in its Review row.
+    """
+    if name not in ROUTING_FACTS:
+        raise RoutingRefused(f"{name} is not a routing fact set here")
+    if not DbRoleTable().holds(by, Designation.CONTRACTS_LEAD):
+        raise RoutingRefused("only the Contracts Lead sets routing facts")
+    text = _routing_value(name, value)
+    with transaction.atomic(), audit_context(person=by, source="user", reason=source_ref):
+        routing = BidRouting.objects.select_for_update().get(bid=bid)
+        setattr(routing, name, text)
+        routing.updated_by_id = int(by)
+        routing.save()
