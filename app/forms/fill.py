@@ -1,4 +1,5 @@
-"""The pypdf form filler and the field maps of SF 1442, SF 24 and SF 30 (design 7.10; B31b).
+"""The pypdf form filler and the field maps of SF 1442, SF 24, SF 30, SF 18 and SF 1449
+(design 7.10; B31b, B32a).
 
 7.10: "The program fills fields only: signatures, bond execution and certifications stay with
 the Authorized Official and the surety." fill_form() writes only FILL fields, never a field
@@ -118,13 +119,108 @@ SF30 = Spec(
     rest_prefix={},
 )
 
+SCHEDULE = "Service quote lines (7.11, block B33)"  # TODO(design): 7.10 "from the service quote"
+
+
+def _schedule(label: str) -> tuple[str, FieldKind, str]:
+    return (label, FieldKind.NOT_MAPPED, SCHEDULE)
+
+
+Q1 = "topmostSubform[0].Page1[0]."
+SF18 = Spec(
+    form_id="FL-001",
+    named={
+        Q1 + "NameOfQuoter[0]": (
+            "13a Name of quoter",
+            FieldKind.FILL,
+            "Legal name: JV record or the unit's registration",
+        ),
+        Q1 + "DateOfQuotation[0]": (
+            "15 Date of quotation",
+            FieldKind.FILL,
+            "Offer data: offer date",
+        ),
+        Q1 + "NameOfSigner[0]": ("16a Name of signer", FieldKind.FILL, "Authorized Official"),
+        Q1 + "Title[0]": ("16c Title of signer", FieldKind.FILL, "Offer data: signer title"),
+        Q1 + "StreetAddress3[0]": _not_held("13b Quoter street address"),
+        Q1 + "Country[0]": _not_held("13c Quoter country"),
+        Q1 + "City3[0]": _not_held("13d Quoter city"),
+        Q1 + "State3[0]": _not_held("13e Quoter state"),
+        Q1 + "ZipCode3[0]": _not_held("13f Quoter ZIP code"),
+        Q1 + "AreaCode2[0]": _not_held("16b Signer telephone area code"),
+        Q1 + "Number2[0]": _not_held("16b Signer telephone number"),
+        Q1 + "CalendarDays10[0]": _not_held("12a Discount, 10 calendar days (%)"),
+        Q1 + "CalendarDays20[0]": _not_held("12b Discount, 20 calendar days (%)"),
+        Q1 + "CalendarDays30[0]": _not_held("12c Discount, 30 calendar days (%)"),
+        Q1 + "NumberDays[0]": _not_held("12d Discount, calendar days (number)"),
+        Q1 + "Percentage[0]": _not_held("12d Discount, calendar days (%)"),
+    }
+    | {Q1 + f"ItemNumber[{n}]": _schedule(f"11 Line {n + 1} item number") for n in range(18)}
+    | {
+        Q1 + f"SuppliesServices[{n}]": _schedule(f"11 Line {n + 1} supplies/services")
+        for n in range(18)
+    }
+    | {Q1 + f"Unit[{n}]": _schedule(f"11 Line {n + 1} unit") for n in range(18)}
+    | {
+        Q1 + f"{col}{n}[0]": _schedule(f"11 Line {n} {label}")
+        for n in range(1, 19)
+        for col, label in (
+            ("Quantity", "quantity"),
+            ("UnitPrice", "unit price"),
+            ("Amount", "amount"),
+        )
+    },  # fmt: skip
+    rest=FieldKind.GOVERNMENT,  # items 1-10 and the page numbers: issued by the buyer
+    rest_prefix={},
+)
+
+
+def _page(n: int) -> str:
+    return "topmostSubform[0].Page1[0]." if n <= 8 else "topmostSubform[0].Page2[0]."
+
+
+R1 = "topmostSubform[0].Page1[0]."
+SF1449 = Spec(
+    form_id="FL-012",
+    named={
+        R1 + "contractoraddress[0]": (
+            "17a Contractor/offeror (name and address)",
+            FieldKind.FILL,
+            "Legal name: JV record or the unit's registration",
+        ),
+        R1 + "signername[0]": ("30b Name of signer", FieldKind.FILL, "Authorized Official"),
+        R1 + "signertitle[0]": ("30b Title of signer", FieldKind.FILL, "Offer data: signer title"),
+        R1 + "contractorcode[0]": _not_held("17a Contractor/offeror code"),
+        R1 + "TextField1[0]": _not_held("17a Facility code"),
+        R1 + "TextField1[1]": _not_held("17a Telephone number"),
+        R1 + "bremittanceisdifferent[0]": _not_held("17b Remittance address is different"),
+        R1 + "Date[1]": _not_held("30c Date signed"),
+    }
+    | {
+        _page(n) + f"{col}{n}[0]": _schedule(f"{item} Line {n} {label}")
+        for n in range(1, 37)
+        for col, item, label in (
+            ("ITEMNUM", "19", "item number"),
+            ("schedule", "20", "schedule of supplies/services"),
+            ("quantity", "21", "quantity"),
+            ("unit", "22", "unit"),
+            ("unitprice", "23", "unit price"),
+            ("amount", "24", "amount"),
+        )
+    },  # fmt: skip
+    rest=FieldKind.GOVERNMENT,  # items 1-16, 18, 25-29 and 31-42: completed by the Government
+    rest_prefix={},
+)
+
 # SHA-256 of each shipped edition's sorted terminal field names (library/forms/Federal).
 _SHA = {
     "FL-010": "fdca6f128fef11e40e0387dc274d93591abaa85c7a11c3eafd5ce26c7936c7af",  # noqa: E501 # pragma: allowlist secret
     "FL-002": "65cedd906a16a6cc2a7c3a82ac4e3dd0f4a7bb0204e2334984bf3a745bef4b52",  # noqa: E501 # pragma: allowlist secret
     "FL-008": "6edabf4d67709d55a75ea4e6812545d981b7e28507563a08f20811f1a103675d",  # noqa: E501 # pragma: allowlist secret
+    "FL-001": "4c833e32854fbe15994ccfd28aca3b88c6b49f2baafbd5482344ce12d09744ec",  # noqa: E501 # pragma: allowlist secret
+    "FL-012": "46989b9e75091e4127e2b6e6daee2b12c2c3c66f61d63dc831f12c7be79392d4",  # noqa: E501 # pragma: allowlist secret
 }
-SPECS = {spec.form_id: spec for spec in (SF1442, SF24, SF30)}
+SPECS = {spec.form_id: spec for spec in (SF1442, SF24, SF30, SF18, SF1449)}
 
 
 def _read(pdf: bytes) -> dict[str, str | None]:

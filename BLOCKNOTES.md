@@ -1366,3 +1366,14 @@ Storage choice (B31b open question): the B63b1 output store, not B13a store_uplo
 TODO(design): 4C "malware scanning" covers uploads; filled forms are generated files and are not scanned (as B63b1 outputs).
 TODO(design): 7.10 "Each blank field is a warning on the Package page until it is filled or marked Not applicable with a reason" (AT-F3): the list is shown only; the Not applicable marking and Package warnings are a later block (FormFill.blanks is their source).
 TODO(design): 7.10 SF 30 refill naming: one file per amendment is a build choice; the prompt named "<form no> <bid no> filled.pdf".
+
+## B32
+Built B32a (split of B32 at the plan under the standing approval 2026-12-08; B32b = the Administrator form mapper, 4C, with the "Done when" test "Uploaded fillable PDF maps and fills"): design 7.10, 4C.
+app/forms/fill.py: field maps SF18 (FL-001, STANDARD FORM 18 (REV. 6/1995)) and SF1449 (FL-012, STANDARD FORM 1449 (REV. 11/2021)) with their field-name SHA-256 in _SHA; Q1/R1 prefixes; SCHEDULE = the bid field named for every schedule line field. Rest of each form = Government; /Sig = Signature.
+app/forms/quotefill.py: fill_sf18(bid, by=) (13a quoter = JV legal name or unit registration legal name, 15 = offer data offer date, 16a = Authorized Official, 16c = offer data signer title) and fill_sf1449(bid, by=) (17a offeror name, 30b signer name and title); Federal/Defense bids, bid team only; return FilledForm. fills.FILLERS += FL-001, FL-012 (stored by B31c store_fill as "SF 18 <bid no> filled.pdf" / "SF 1449 <bid no> filled.pdf" with FormFill blanks).
+Forms page (/bids/<uuid>/forms/): two buttons "Fill the quotation" (fill-FL-001) and "Fill the commercial offer" (fill-FL-012) under "Service buys"; labels in pages.FORMS.
+Tests: tests/test_b32a_quote_fill.py (5). The SF 18 check boxes read "/Off" in the blank file; tests treat that as empty. No model change, no migration.
+Size: fill.py +100 (mostly field tables), quotefill.py 98 lines (with docstrings), fills/pages/forms.html +15.
+TODO(design): 7.10 SF 1449 "Native fill of schedule of supplies/services (block 20 continuation) from the service quote": service quotes are B33; SF 1449 items 19-24 (36 lines) and SF 18 item 11 (18 lines) are left blank and listed as "Service quote lines (7.11, block B33)". B33 should fill them and require the quote's price approval.
+TODO(design): 7.10 SF 18 "Native fill" names no items; the quoter items 13a, 15, 16a, 16c are filled from B31b's sources. Address (13b-f, 17a address), telephone (16b, 17a), codes, discounts (SF 18 item 12) and SF 1449 30c date signed are not held; left blank and listed.
+TODO(design): 7.10 gives SF 18 / SF 1449 "Used by: small federal service buys / services bought by federal agencies"; until 7.11 exists they are offered on Federal and Defense bids, with no price-approval check because no price is filled.

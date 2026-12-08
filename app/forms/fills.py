@@ -24,13 +24,16 @@ from app.core.models import User
 from app.estimating.models import Bid
 from app.estimating.outputs import _store
 from app.forms.contracts import FilledForm, FormRefused
-from app.forms.fill import SF24, SF30, SF1442
+from app.forms.fill import SF18, SF24, SF30, SF1442, SF1449
 from app.forms.models import AmendmentAck, FormFill
 from app.forms.offer import fill_sf24, fill_sf30, fill_sf1442
+from app.forms.quotefill import fill_sf18, fill_sf1449
 
 FILLERS: dict[str, Callable[[Bid, User], FilledForm]] = {
     SF1442.form_id: lambda bid, by: fill_sf1442(bid, by=by),
     SF24.form_id: lambda bid, by: fill_sf24(bid, by=by),
+    SF18.form_id: lambda bid, by: fill_sf18(bid, by=by),  # B32a
+    SF1449.form_id: lambda bid, by: fill_sf1449(bid, by=by),  # B32a
 }
 
 
