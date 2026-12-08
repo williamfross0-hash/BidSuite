@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Release – {{ bid.name }} – BidSuite</title></head>
+<body>
+<main>
+  <h1>Release and quote letter <small>7.11 T12-S</small></h1>
+  <p><a href="{% url 'service_quote' bid.bid_id %}">Service quote</a> · {{ bid.name }} <small>{{ bid.bid_no }}</small> · Price: {% if price.value is not None %}{{ price.value }}{% else %}Unknown{% endif %} · <a href="{% url 'bid_documents' bid.bid_id %}">Documents</a></p>
+  {% if errors %}<ul id="errors" role="alert">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+  {% if done %}<p id="done" role="status">{{ done }}</p>{% endif %}
+
+  <section id="main-action" aria-label="Main action">
+    <h2>Quote letter</h2>
+    {% if blockers %}<p>Not ready yet. Still needed:</p><ul id="blockers">{% for b in blockers %}<li>{{ b }}</li>{% endfor %}</ul>
+    {% else %}<p id="ready">Every applicable check passes and both approvals are current.</p>{% endif %}
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="letter"><button type="submit" id="generate-letter">Generate the quote letter</button></form>
+  </section>
+
+  <section id="checklist" aria-label="Release checklist">
+    <h2>Release checklist <small>T12-S</small></h2>
+    <table><thead><tr><th>Check</th><th>Result</th><th>Detail</th></tr></thead><tbody>
+    {% for c in checks %}<tr><td>{{ c.check }}</td><td>{% if c.passed %}Passed{% elif c.passed is None %}Unknown{% else %}Not passed{% endif %}</td><td>{{ c.detail }}</td></tr>{% endfor %}
+    </tbody></table>
+    {% if not_applicable %}<details id="not-applicable"><summary>Not applicable to this bid ({{ not_applicable|length }})</summary>
+      <ul>{% for c in not_applicable %}<li>{{ c.check }} – {{ c.detail }}</li>{% endfor %}</ul></details>{% endif %}
+    <p><small>Second review: {% if second_review.0 %}needed{% else %}not needed{% endif %} – {{ second_review.1 }}. CMMC inputs are recorded on the bid's <a href="{% url 'bid_release_inputs' bid.bid_id %}">release inputs</a>.</small></p>
+  </section>
+
+  <section id="record" aria-label="Records and approvals">
+    <h2>Record a check or an approval <small>5.4</small></h2>
+    <form method="post">{% csrf_token %}
+      <p><label for="action">What</label> <select id="action" name="action">{% for key, label in kinds.items %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select></p>
+      <p><label for="official_name">Your name as it appears on the record</label> <input id="official_name" name="official_name" required></p>
+      <p><label for="evidence_file">Evidence file (approvals)</label> <select id="evidence_file" name="evidence_file"><option value="">None</option>{% for f in files %}<option value="{{ f.file_id }}">{{ f.name }}</option>{% endfor %}</select></p>
+      <p><label for="answer">Export-controlled drawings or data present?</label> <select id="answer" name="answer"><option value=""></option><option>No</option><option>Yes</option></select></p>
+      <p><label for="req_id">T1 row (exception)</label> <input id="req_id" name="req_id"> <label for="reason">Reason</label> <input id="reason" name="reason"></p>
+      <button type="submit" id="record-button">Record</button>
+    </form>
+  </section>
+
+  <section id="records" aria-label="Records">
+    <h2>Records</h2>
+    <table><thead><tr><th>What</th><th>By</th><th>Designation</th><th>Date</th><th>Detail</th></tr></thead><tbody>
+    {% for r in records %}<tr><td>{{ r.kind }}</td><td>{{ r.official_name }}</td><td>{{ r.designation }}</td><td>{{ r.on }}</td><td>{{ r.req_id }} {{ r.answer }} {{ r.reason }}{% if r.price is not None %} at {{ r.price }}{% endif %}</td></tr>
+    {% empty %}<tr><td colspan="5">None recorded.</td></tr>{% endfor %}</tbody></table>
+  </section>
+</main>
+</body>
+</html>

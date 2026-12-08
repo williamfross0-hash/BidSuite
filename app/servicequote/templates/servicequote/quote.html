@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Service quote – {{ bid.name }} – BidSuite</title></head>
+<body>
+<main>
+  <h1>Service quote <small>7.11</small></h1>
+  <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small> · <a href="{% url 'service_quote_release' bid.bid_id %}">Release and quote letter</a> · <a href="{% url 'bid_documents' bid.bid_id %}">Documents</a></p>
+  {% if errors %}<ul id="errors" role="alert">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+
+  <section id="price" aria-label="Price">
+    <h2>Price</h2>
+    <p>Quote price: <strong id="quote-price">{% if price.price.value is not None %}{{ price.price.value }}{% else %}Unknown{% endif %}</strong>
+      <small>{{ price.strategy|default:"pricing strategy not chosen" }}</small></p>
+    {% if price.findings %}<ul id="findings">{% for f in price.findings %}<li>{{ f }}</li>{% endfor %}</ul>{% endif %}
+    <table id="lines"><thead><tr><th>Item ID</th><th>Part</th><th>Process</th><th>Test</th><th>Line total</th></tr></thead><tbody>
+    {% for line in lines %}<tr><td>{{ line.item_id }}</td><td>{{ line.part }}</td><td>{{ line.process }}</td><td>{{ line.test_type }}</td><td>{% if line.line_total is not None %}{{ line.line_total }}{% endif %} {{ line.line_total_m }}</td></tr>
+    {% empty %}<tr><td colspan="5">No service lines yet.</td></tr>{% endfor %}</tbody></table>
+  </section>
+
+  <section id="header" aria-label="Quote header">
+    <h2>Header <small>7.11 step 1</small></h2>
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="header">
+      <p><label for="customer">Customer</label> <input id="customer" name="customer" value="{{ quote.customer }}" required></p>
+      <p><label for="rfq_po_ref">Customer RFQ or PO reference</label> <input id="rfq_po_ref" name="rfq_po_ref" value="{{ quote.rfq_po_ref }}"></p>
+      <p><label for="po_terms">PO terms</label> <input id="po_terms" name="po_terms" value="{{ quote.po_terms }}"></p>
+      <p><label for="strategy">Pricing strategy</label> <select id="strategy" name="strategy">{% for v, label in strategies %}<option value="{{ v }}"{% if v == quote.strategy %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></p>
+      <button type="submit" id="save-header">Save the header</button>
+    </form>
+  </section>
+
+  <section id="terms" aria-label="Pricing terms">
+    <h2>Pricing terms <small>7.11 step 4, 7.5</small></h2>
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="terms">
+      <p><label for="rounding">Buyer's rounding step (Unit price)</label> <input id="rounding" name="rounding" value="{{ terms.rounding|default_if_none:'' }}"> <small>blank = Unknown</small></p>
+      <p><label for="material_handling">Material handling as a fraction (T&amp;M, 0.10 = 10%)</label> <input id="material_handling" name="material_handling" value="{{ terms.material_handling.value|default_if_none:'' }}"></p>
+      <p><label for="ceiling">Ceiling (T&amp;M)</label> <input id="ceiling" name="ceiling" value="{{ terms.ceiling.value|default_if_none:'' }}"></p>
+      <p><label for="escalation_bearer">Who bears escalation (Lump sum)</label> <input id="escalation_bearer" name="escalation_bearer" value="{{ terms.escalation_bearer }}"></p>
+      <button type="submit" id="save-terms">Save the pricing terms</button>
+    </form>
+  </section>
+</main>
+</body>
+</html>
