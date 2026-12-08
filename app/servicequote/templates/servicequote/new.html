@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Start a service quote – BidSuite</title></head>
+<body>
+<main>
+  <h1>Start a service quote <small>7.11</small></h1>
+  {% if off %}<p id="off" role="alert">Service quotes are switched off for this company (1A). An Administrator can switch them on.</p>
+  {% else %}
+  {% if errors %}<ul id="errors" role="alert">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+  <form method="post" id="main-action">{% csrf_token %}
+    {{ form.as_p }}
+    <p><small>The bid type is worked out from who pays and the defense answers; the Contracts Lead confirms it (4D.4 A).</small></p>
+    <button type="submit" id="start">Start the service quote</button>
+  </form>
+  {% endif %}
+</main>
+</body>
+</html>

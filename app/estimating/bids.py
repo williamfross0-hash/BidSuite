@@ -11,6 +11,7 @@ TODO(design): AT-E28 "a change reopens step 3 and re-evaluates the release check
 needs the step engine (B18) and the release checks (T12); confirm_bid_type() records the
 change only. AT-E28 "a T1 requirement applies whatever the bid type": T1 block.
 B29b adds set_routing_fact(): the Contracts Lead's accepted EST-04 Route rows (7.8).
+B33c1 adds start_service_quote(): the service-quote start, checked against its own work type.
 """
 
 import uuid
@@ -105,9 +106,21 @@ def start_bid(start: BidStart, *, by: str) -> uuid.UUID:
     The bid type is derived from the routing and stays unconfirmed until the Contracts
     Lead confirms it (confirm_bid_type). The starter is put on the team.
     """
-    creator = _active_user(by, "the person starting a bid")
     if not work_type_enabled(WorkType.CONSTRUCTION):
         raise BidStartRefused("construction bids are switched off (1A, 4B)")
+    return _create(start, by)
+
+
+def start_service_quote(start: BidStart, *, by: str) -> uuid.UUID:
+    """start_bid() for a service quote (7.11, B33c1): needs the service-quote work type on,
+    whatever the construction work type is (1A). The caller adds the ServiceQuote header."""
+    if not work_type_enabled(WorkType.SERVICE):
+        raise BidStartRefused("service quotes are switched off (1A, 4B)")
+    return _create(start, by)
+
+
+def _create(start: BidStart, by: str) -> uuid.UUID:
+    creator = _active_user(by, "the person starting a bid")
     try:
         unit = require_business_unit(start.business_unit)
     except SettingRefused as exc:

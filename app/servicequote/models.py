@@ -183,3 +183,90 @@ class CleaningTrial(Stamped):
     @property
     def audit_bid_ref(self) -> str:
         return str(self.quote_id)
+
+
+class QuoteTerms(Stamped):
+    """The quote's stored PricingTerms (B33c1), so its price can be worked out again: the
+    buyer's rounding step (Unit Price), material handling as a fraction and the ceiling
+    (T&M), the escalation bearer (Lump Sum). Changed in place; changes are change-logged."""
+
+    quote = models.OneToOneField(
+        ServiceQuote, on_delete=models.PROTECT, primary_key=True, related_name="terms"
+    )
+    rounding = models.DecimalField(max_digits=18, decimal_places=4, null=True, blank=True)
+    material_handling = TrackedField()
+    ceiling = TrackedField()
+    escalation_bearer = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "service_quote_terms"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(rounding__isnull=True) | Q(rounding__gt=0),
+                name="service_quote_terms_rounding",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"pricing terms of service quote {self.quote_id}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.quote_id)
+
+
+class RecordKind(models.TextChoices):
+    """The T12-S and 7.11 step 6 records a person makes on a service quote (B33c1)."""
+
+    EXPORT_SCREEN = "Export-control screen", "Export-control screen"
+    FLOWDOWNS = "Customer flowdowns reviewed", "Customer flowdowns reviewed"
+    EXCEPTION = "T1 exception", "T1 exception"
+    ESTIMATOR = "Estimator approval", "Estimator approval"
+    SECOND_REVIEW = "Second review", "Second review"
+    PRICE = "Price approval", "Price approval"
+
+
+class QuoteRecord(Stamped):
+    """One record (5.4 ApprovalRecord fields: action = kind, person, official's name,
+    designation, date, evidence file). price is the quote price it was made at: an approval
+    counts only while the price is unchanged. The latest record of a kind (per T1 row for an
+    exception) is the one in force; none is edited or deleted."""
+
+    record_id = models.BigAutoField(primary_key=True)
+    quote = models.ForeignKey(ServiceQuote, on_delete=models.PROTECT, related_name="records")
+    kind = models.TextField(choices=RecordKind.choices)
+    req_id = models.TextField(blank=True, default="")  # T1 row of an exception
+    answer = models.TextField(blank=True, default="")  # export screen: "Yes" / "No"
+    reason = models.TextField(blank=True, default="")
+    person = models.ForeignKey("core.User", on_delete=models.PROTECT, related_name="+")
+    official_name = models.TextField()
+    designation = models.TextField(blank=True, default="")
+    on = models.DateField()
+    evidence_file = models.TextField(blank=True, default="")
+    price = TrackedField()
+
+    class Meta:
+        db_table = "service_quote_record"
+        constraints = [
+            models.CheckConstraint(
+                condition=_in("kind", list(RecordKind.values)), name="service_quote_record_kind"
+            ),
+            models.CheckConstraint(
+                condition=~Q(kind=RecordKind.EXCEPTION) | (~Q(req_id="") & ~Q(reason="")),
+                name="service_quote_record_exception",
+            ),
+            models.CheckConstraint(
+                condition=~Q(kind=RecordKind.EXPORT_SCREEN) | Q(answer__in=["No", "Yes"]),
+                name="service_quote_record_export_answer",
+            ),
+            models.CheckConstraint(
+                condition=~Q(official_name=""), name="service_quote_record_official_name"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.kind} on service quote {self.quote_id}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.quote_id)

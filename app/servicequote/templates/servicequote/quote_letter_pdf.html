@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Quote letter – {{ bid.bid_no }}</title>
+<style>
+@page { size: A4; margin: 16mm; @top-center { content: "{{ marking }}"; font-size: 8pt; } @bottom-center { content: "{{ marking }}"; font-size: 8pt; } @bottom-right { content: "Page " counter(page) " of " counter(pages); font-size: 8pt; } }
+body { font-family: "DejaVu Sans", sans-serif; font-size: 9pt; }
+h1 { font-size: 13pt; } table { border-collapse: collapse; width: 100%; }
+th, td { border: 0.5pt solid #999; padding: 1mm; text-align: left; vertical-align: top; } th { background: #eee; }
+</style></head>
+<body>
+<h1>Quotation {{ bid.bid_no }}</h1>
+<table id="header"><tbody>
+<tr><th>Customer</th><td>{{ quote.customer }}</td></tr>
+<tr><th>Customer RFQ / PO</th><td>{{ quote.rfq_po_ref|default:"Unknown" }}</td></tr>
+<tr><th>Quote</th><td>{{ bid.name }}</td></tr>
+<tr><th>Pricing</th><td>{{ strategy }}</td></tr>
+<tr><th>Terms</th><td>{{ quote.po_terms|default:"Unknown" }}</td></tr>
+<tr><th>Total price</th><td id="price">{{ price }}</td></tr>
+<tr><th>Prepared</th><td>{{ made }}</td></tr>
+</tbody></table>
+<h2>Lines</h2>
+<table id="lines"><thead><tr><th>Item ID</th><th>Part</th><th>Part number</th><th>Process</th><th>Test</th><th>Quantity</th><th>Per-part rate</th><th>Extended</th><th>Lead time</th></tr></thead>
+<tbody>{% for row in rows %}<tr>{% for cell in row %}<td>{{ cell }}</td>{% endfor %}</tr>{% endfor %}</tbody></table>
+</body>
+</html>
