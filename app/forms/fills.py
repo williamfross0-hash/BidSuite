@@ -25,6 +25,7 @@ from app.estimating.models import Bid
 from app.estimating.outputs import _store
 from app.forms.contracts import FilledForm, FormRefused
 from app.forms.fill import SF18, SF24, SF30, SF1442, SF1449
+from app.forms.mapper import PREFIX, fill_mapped
 from app.forms.models import AmendmentAck, FormFill
 from app.forms.offer import fill_sf24, fill_sf30, fill_sf1442
 from app.forms.quotefill import fill_sf18, fill_sf1449
@@ -51,6 +52,8 @@ def store_fill(bid: Bid, form_id: str, *, by: User, ack: AmendmentAck | None = N
         form = fill_sf30(ack, by=by)
     elif form_id in FILLERS:
         ack, form = None, FILLERS[form_id](bid, by)
+    elif form_id.startswith(PREFIX):  # B32b: a published customer form (form mapper)
+        ack, form = None, fill_mapped(bid, form_id, by=by)
     else:
         raise FormRefused("unknown form")
     with transaction.atomic():

@@ -26,6 +26,7 @@ from app.estimating.pages import _open_bid
 from app.forms.contracts import FormRefused
 from app.forms.fill import SF18, SF24, SF30, SF1442, SF1449
 from app.forms.fills import latest_fills, store_fill
+from app.forms.mapper import published
 from app.forms.models import AmendmentAck, FormFill, OfferData
 from app.forms.offer import set_offer_data
 from app.forms.sf30 import SF30_BID_TYPES, acknowledge, import_sf30, unacknowledged
@@ -105,6 +106,8 @@ def forms_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
             errors, status = (str(exc),), 400
     applies = bid.bid_type in SF30_BID_TYPES
     acks = list(AmendmentAck.objects.filter(bid=bid).order_by("created_at", "amendment_no"))
+    customer = published()  # B32b: published customer forms (4C form mapper), any bid type
+    labels = FORMS | {m.form_id: f"{m.title} ({m.form_no})" for m in customer}
     context = {
         "bid": bid,
         "applies": applies,
@@ -115,7 +118,8 @@ def forms_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
         "sf30_acks": [a for a in acks if a.sf30_file_id],
         "unacknowledged": unacknowledged(bid),
         "files": BidFile.objects.filter(bid_ref=str(bid.bid_id), superseded=False).order_by("name"),
-        "fills": [(f, FORMS.get(f.form_id, f.form_id)) for f in latest_fills(bid)],
+        "customer": customer,
+        "fills": [(f, labels.get(f.form_id, f.form_id)) for f in latest_fills(bid)],
         "done": done,
         "made": made,
         "errors": errors,
