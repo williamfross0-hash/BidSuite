@@ -9,6 +9,8 @@ OfferData (B31b): the bid team's SF 1442 offer entries that no bid field holds (
 acceptance period, item 20a signer's title, item 20c offer date); edits are change-logged.
 FormFill (B31c): one stored fill (a bid file) with the blank fields the filler listed (7.10
 form fill review), never edited or deleted.
+MappedForm (B32b): a customer's fillable PDF an Administrator uploaded and mapped (4C form
+mapper); editable while a draft, never edited or deleted once published.
 """
 
 from typing import Any, NoReturn
@@ -178,3 +180,58 @@ class FormFill(_Kept):
     @property
     def audit_bid_ref(self) -> str:
         return str(self.bid_id)
+
+
+class MappedForm(models.Model):
+    """A customer's fillable PDF mapped field by field to bid data (4C form mapper; B32b).
+
+    form_id "MF-0001"...; the file is one Master Library version (Form templates) with its
+    SHA-256. fields: [{"pdf_field", "label", "kind", "bid_field", "type"}, ...] in field-name
+    order (type is the PDF /FT). The edition is kept as typed and stays Not verified (7.10).
+    TODO(design): 4C "publish it to the form library": a published mapped form is its own
+    row, not a FormRecord register row (the frozen FormStatus has no customer-form status).
+    """
+
+    form_id = models.CharField(max_length=20, primary_key=True)
+    form_no = models.TextField()
+    title = models.TextField()
+    edition = models.TextField(blank=True)
+    edition_m = models.CharField(max_length=14, default=EDITION_MARKER.value)
+    library_version = models.ForeignKey(
+        "core.LibraryVersion", on_delete=models.PROTECT, related_name="mapped_forms"
+    )
+    sha256 = models.CharField(max_length=64)
+    fields = models.JSONField(default=list)
+    created_by = models.ForeignKey("core.User", on_delete=models.PROTECT, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+    published_by = models.ForeignKey(
+        "core.User", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    published_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "form_mapped"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(edition_m=EDITION_MARKER.value), name="form_mapped_not_verified"
+            ),
+            models.CheckConstraint(
+                condition=Q(published_by__isnull=True, published_at__isnull=True)
+                | Q(published_by__isnull=False, published_at__isnull=False),
+                name="form_mapped_published_pair",
+            ),
+            models.CheckConstraint(condition=~Q(sha256=""), name="form_mapped_has_hash"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.form_id} {self.form_no}"
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if not self._state.adding:
+            stored = MappedForm.objects.filter(pk=self.pk, published_at__isnull=False)
+            if stored.exists():
+                raise FormChangeRefused("a published mapped form is never edited")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args: object, **kwargs: object) -> NoReturn:
+        raise FormChangeRefused("mapped forms are never deleted")

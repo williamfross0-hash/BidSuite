@@ -23,6 +23,18 @@
     <form method="post">{% csrf_token %}<input type="hidden" name="action" value="fill"><input type="hidden" name="form" value="FL-012">
       <button type="submit" id="fill-FL-012">Fill the commercial offer</button> <small>SF 1449: items 17a and 30b; signature (30a) left blank</small></form>
   </section>
+  {% else %}
+  <section id="main-action" aria-label="Main action"><p>No standard form on this page is filled for a {{ bid_type }} bid.</p></section>
+  {% endif %}
+
+  <section id="customer" aria-label="Customer forms">
+    <h2>Customer forms <small>form mapper, 4C</small></h2>
+    {% for m in customer %}
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="fill"><input type="hidden" name="form" value="{{ m.form_id }}">
+      <button type="submit" id="fill-{{ m.form_id }}">Fill {{ m.title }}</button> <small>{{ m.form_no }} · edition {{ m.edition|default:"Unknown" }} ({{ m.edition_m }})</small></form>
+    {% empty %}<p>No customer form is published yet. An Administrator adds one with the Form mapper.</p>
+    {% endfor %}
+  </section>
 
   <section id="filled" aria-label="Filled forms">
     <h2>Filled forms</h2>
@@ -42,6 +54,8 @@
     {% empty %}<p>No form filled yet. Fill the offer form above once the price is approved.</p>
     {% endfor %}
   </section>
+
+  {% if applies %}
 
   <section id="offer" aria-label="Offer data">
     <h2>Offer data <small>SF 1442 items 17, 20a, 20c</small></h2>
@@ -84,7 +98,6 @@
     {% endif %}
   </section>
   {% else %}
-  <section id="main-action" aria-label="Main action"><p>No form on this page is filled for a {{ bid_type }} bid.</p></section>
   <details id="not-applicable"><summary>Not applicable to this bid ({{ forms|length }})</summary>
     <ul>{% for key, label in forms.items %}<li>{{ label }} <small>{{ key }}</small> – used on Federal and Defense bids only (7.10)</li>{% endfor %}</ul></details>
   {% endif %}
