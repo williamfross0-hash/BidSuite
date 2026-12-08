@@ -6,7 +6,8 @@ EST-02 to EST-04 (steponetasks.load); B30a EST-06 to EST-08 (midtasks.load) and 
 offer when a T2 document of type Quote is added; B30b EST-09 to EST-11 (latetasks.load) and the
 EST-09 offer when a T7 quote row is added. B30c: EST-12 to EST-14 (packagetasks.load); EST-13 is
 offered by tasks.offer_on_change. B56: EST-15 (romtask.load) and its offer when an item is assigned
-to a Subcontract, Supplier or Service quote package."""
+to a Subcontract, Supplier or Service quote package. B33b: SVC-01 (svctask.load), started from its
+button only."""
 
 from django.apps import AppConfig
 from django.db.models.signals import post_save
@@ -25,6 +26,7 @@ class AiConfig(AppConfig):
             packagetasks,
             romtask,
             steponetasks,
+            svctask,
             tasks,
         )
 
@@ -34,6 +36,7 @@ class AiConfig(AppConfig):
         latetasks.load()
         packagetasks.load()
         romtask.load()
+        svctask.load()
         post_save.connect(
             tasks.offer_on_change, sender="estimating.ChangeEvent", dispatch_uid="ai_offer_est13"
         )
