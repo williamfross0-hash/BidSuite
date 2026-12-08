@@ -3,9 +3,8 @@
 Every page needs a full sign-in (B11a middleware); Administrators get 403 (B10, 4A: their
 read-only bid view is a later block). A bid page opens only for its creator and team.
 
-TODO(design): 1A "A work type that is off hides its bid-start choice": with service quotes
-on, the wizard offers the service-quote path, whose start page is module servicequote
-(7.11, a later block); until then that page explains this and has no Start button.
+1A "A work type that is off hides its bid-start choice": with service quotes on, the wizard
+offers "A service quote", which leads to the service-quote start page (7.11, B33c2).
 TODO(design): 4B "confirmation that data approval covers them": no per-bid data-approval
 record exists yet (5.5); the categories screen says AI stays blocked on the bid.
 """
@@ -93,7 +92,7 @@ def bid_new(request: HttpRequest) -> HttpResponse:
         if chosen == "construction":
             request.session[SESSION_KEY] = {}
             return redirect("bid_start_screen", screen="basics")
-        return render(request, "estimating/bid_new.html", {"paths": paths, "service": True})
+        return redirect("service_quote_new")
     return render(request, "estimating/bid_new.html", {"paths": paths})
 
 

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Service lines – {{ bid.name }} – BidSuite</title></head>
+<body>
+<main>
+  <h1>Service lines <small>T5-S, 7.11 steps 3 and 4</small></h1>
+  <p>{{ bid.name }} <small>{{ bid.bid_no }}</small></p>
+  <nav aria-label="Service quote"><a href="{% url 'service_quote' bid.bid_id %}">Quote and price</a> · <a href="{% url 'service_quote_lines' bid.bid_id %}">Lines (T5-S)</a> · <a href="{% url 'service_quote_catalog' bid.bid_id %}">Catalog steps</a> · <a href="{% url 'service_quote_trials' bid.bid_id %}">Cleaning trials</a> · <a href="{% url 'service_quote_deliverables' bid.bid_id %}">Deliverables</a> · <a href="{% url 'service_quote_release' bid.bid_id %}">Release and quote letter</a></nav>
+  {% if errors %}<ul id="errors" role="alert">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+  <table id="lines"><thead><tr><th>Item ID</th><th>Part</th><th>Process</th><th>Test</th><th>Quantity (F)</th><th>Labor Cost (Q)</th><th>Line Total (AB)</th><th>Intake still Unknown <small>4D.4 G</small></th></tr></thead><tbody>
+  {% for r in rows %}<tr id="{{ r.line.item_id }}"><td><a href="{% url 'service_quote_line' bid.bid_id r.line.item_id %}">{{ r.line.item_id }}</a></td><td>{{ r.line.part }}</td><td>{{ r.line.process }}</td><td>{{ r.line.test_type }}</td><td>{% if r.line.quantity is not None %}{{ r.line.quantity }}{% endif %} {{ r.line.quantity_m }}</td><td>{{ r.q }}</td><td>{{ r.ab }}</td><td class="intake">{{ r.intake|join:", "|default:"none" }}</td></tr>
+  {% empty %}<tr><td colspan="8">No service lines yet.</td></tr>{% endfor %}</tbody></table>
+
+  <section id="line-form" aria-label="{% if line %}Change {{ line.item_id }}{% else %}New line{% endif %}">
+    <h2>{% if line %}Change {{ line.item_id }}{% else %}New line{% endif %}</h2>
+    <p><small>Leave a value blank for Unknown. Not verified needs a value; Not applicable and Known zero need a reason (5.1). Labor Cost and Line Total are calculated.</small></p>
+    <form method="post">{% csrf_token %}
+      {% for f in texts %}<p><label for="{{ f.name }}">{{ f.label }}</label>
+        {% if f.choices is not None %}<select id="{{ f.name }}" name="{{ f.name }}"><option value="">(blank)</option>{% for c in f.choices %}<option value="{{ c }}"{% if c == f.value %} selected{% endif %}>{{ c }}</option>{% endfor %}</select>
+        {% else %}<input id="{{ f.name }}" name="{{ f.name }}" value="{{ f.value }}">{% endif %}</p>
+      {% endfor %}
+      {% for f in values %}<p><label for="{{ f.name }}">{{ f.label }}</label> <input id="{{ f.name }}" name="{{ f.name }}" value="{{ f.value }}">
+        <select name="{{ f.name }}_m" aria-label="{{ f.label }} marker">{% for m in markers %}<option value="{{ m }}"{% if m == f.marker %} selected{% endif %}>{{ m|default:"(value as typed)" }}</option>{% endfor %}</select>
+        <input name="{{ f.name }}_reason" value="{{ f.reason }}" aria-label="{{ f.label }} reason" placeholder="reason or source">
+        {% if f.source %}<small>source: {{ f.source }}</small>{% endif %}</p>
+      {% endfor %}
+      <button type="submit" id="save-line">{% if line %}Save {{ line.item_id }}{% else %}Add the line{% endif %}</button>
+    </form>
+  </section>
+</main>
+</body>
+</html>

@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Deliverables – {{ bid.name }} – BidSuite</title></head>
+<body>
+<main>
+  <h1>Deliverables <small>T5-S W and X, 9.6</small></h1>
+  <p>{{ bid.name }} <small>{{ bid.bid_no }}</small></p>
+  <nav aria-label="Service quote"><a href="{% url 'service_quote' bid.bid_id %}">Quote and price</a> · <a href="{% url 'service_quote_lines' bid.bid_id %}">Lines (T5-S)</a> · <a href="{% url 'service_quote_catalog' bid.bid_id %}">Catalog steps</a> · <a href="{% url 'service_quote_trials' bid.bid_id %}">Cleaning trials</a> · <a href="{% url 'service_quote_deliverables' bid.bid_id %}">Deliverables</a> · <a href="{% url 'service_quote_release' bid.bid_id %}">Release and quote letter</a></nav>
+  <table id="deliverables"><thead><tr><th>Item ID</th><th>Part</th><th>Deliverables (W)</th><th>Documentation Cost (X)</th><th>Linked T1 rows</th></tr></thead><tbody>
+  {% for r in rows %}<tr><td>{{ r.row.item_id }}</td><td>{{ r.row.part }}</td><td>{{ r.row.deliverables|join:"; " }}</td><td>{{ r.cost }}</td><td>{{ r.row.req_ids|join:", "|default:"none" }}</td></tr>
+  {% empty %}<tr><td colspan="5">No line lists a deliverable yet.</td></tr>{% endfor %}</tbody></table>
+  <p><a href="{% url 'bid_grid' bid.bid_id 'compliance' %}">Compliance matrix (T1)</a></p>
+</main>
+</body>
+</html>

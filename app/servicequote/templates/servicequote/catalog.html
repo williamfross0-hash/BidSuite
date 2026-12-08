@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Catalog steps – {{ bid.name }} – BidSuite</title></head>
+<body>
+<main>
+  <h1>Catalog steps <small>7.11 step 3</small></h1>
+  <p>{{ bid.name }} <small>{{ bid.bid_no }}</small></p>
+  <nav aria-label="Service quote"><a href="{% url 'service_quote' bid.bid_id %}">Quote and price</a> · <a href="{% url 'service_quote_lines' bid.bid_id %}">Lines (T5-S)</a> · <a href="{% url 'service_quote_catalog' bid.bid_id %}">Catalog steps</a> · <a href="{% url 'service_quote_trials' bid.bid_id %}">Cleaning trials</a> · <a href="{% url 'service_quote_deliverables' bid.bid_id %}">Deliverables</a> · <a href="{% url 'service_quote_release' bid.bid_id %}">Release and quote letter</a></nav>
+  {% if errors %}<ul id="errors" role="alert">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+  <table id="steps"><thead><tr><th>Step</th><th>Process (J)</th><th>Test (K)</th></tr></thead><tbody>
+  {% for s in steps %}<tr><td>{{ s.name }}{% if s.example %} <small>EXAMPLE</small>{% endif %}</td><td>{{ s.process }}</td><td>{{ s.test_type }}</td></tr>
+  {% empty %}<tr><td colspan="3">The service catalog is empty. The example steps load with the example content pack.</td></tr>{% endfor %}</tbody></table>
+
+  <section id="pick" aria-label="Pick a step for a line">
+    <h2>Pick a step for a line</h2>
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="pick">
+      <p><label for="item_id">Line</label> <select id="item_id" name="item_id">{% for l in lines %}<option value="{{ l.item_id }}"{% if chosen and l.item_id == chosen.item_id %} selected{% endif %}>{{ l.item_id }} {{ l.part }}</option>{% endfor %}</select>
+        <label for="step">Step</label> <select id="step" name="step">{% for s in steps %}<option value="{{ s.name }}">{{ s.name }}</option>{% endfor %}</select></p>
+      <button type="submit" id="pick-step">Pick the step</button>
+    </form>
+  </section>
+
+  {% if chosen %}<section id="offer" aria-label="Labor rate offered">
+    <h2>{{ chosen.item_id }}: {{ chosen.process|default:"(no process)" }} | {{ chosen.test_type|default:"(no test)" }}</h2>
+    <p>Labor rate offered: <strong id="offered-rate">{{ offer.rate }}</strong> <small>{{ offer.why }} (service process rate card, 4D.3)</small></p>
+    <p>Labor rate on the line (P): {{ offer.current }}</p>
+    {% if offer.known %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="use_rate"><input type="hidden" name="item_id" value="{{ chosen.item_id }}"><button type="submit" id="use-rate">Use this rate</button></form>{% endif %}
+  </section>{% endif %}
+</main>
+</body>
+</html>
