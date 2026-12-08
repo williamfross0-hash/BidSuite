@@ -2,7 +2,8 @@
 blocks B29a, and B29b for EST-02 Missing inputs, EST-03 Bid/no-bid draft and EST-04 Route).
 B30a adds EST-06 Legal screen, EST-07 Scope map and EST-08 Quote extract; B30b EST-09
 Leveling compare, EST-10 Basis draft and EST-11 Challenge; B30c EST-12 Package draft, EST-13
-Addendum impact and EST-14 Checkpoint; B56 EST-15 ROM draft (7.4g §9).
+Addendum impact and EST-14 Checkpoint; B56 EST-15 ROM draft (7.4g §9); B33b SVC-01 service-quote
+requirements and flowdowns (7.11 step 2, 9.6).
 One template per task ID, versioned and reviewed like code; the rules come
 from the 10.2 estimating asset (§3 sequence, §4 evidence and data handling) and the shared
 rules, plus each task's own rules below.
@@ -27,6 +28,7 @@ from app.ai.schemas.estimating import (
     ScopeMapOut,
     ScreenOut,
 )
+from app.ai.schemas.servicequote import ServiceReqOut
 
 ASSET = "estimating@10.1:§3,§4"
 STEP1_ASSET = "estimating@10.1:§1,§2,§4"  # operating mode, routing, evidence rules
@@ -535,5 +537,51 @@ EST_15 = TaskTemplate(
         'SAMPLE: {"package_id": "SAMPLE-PKG", "item_id": "SAMPLE-M-0001-EST", "cost_kind": '
         '"Labor", "rate_source_kind": "RateCard", "rate_reference": "SAMPLE Pipefitter", '
         '"citations": [{"document_id": "", "record": "Bid rate SAMPLE Pipefitter"}]}',
+    ),
+)
+
+NO_INVENTED_SPECS = (
+    "Never supply a specification, cleanliness level, test pressure, test medium or "
+    "acceptance value the RFQ does not state: list it in missing_inputs (7.11 step 1, 4D.4 G)."
+)
+
+SVC_01 = TaskTemplate(
+    template_id="TPL-SVC-01",
+    version="1.0",
+    role="Quality and contracts analyst for a cleaning, testing and fabrication service quote",
+    task=(
+        "Extract the customer's quality clauses, cleanliness and test requirements, packaging, "
+        "certification and first article inspection (FAI) requirements from the RFQ or PO as "
+        "compliance matrix (T1) rows with page citations, link each to the quote lines it "
+        "applies to, and name the quality deliverable (CoC, Test Report, FAI or CDRL) a row "
+        "requires. The Bid Coordinator confirms each row."
+    ),
+    system_prompt_id=ASSET,
+    schema=ServiceReqOut,
+    slots=(
+        SlotSpec("bid", "Bid record", "bid record (7.4 bid) and routing Q1-Q4 (7.4 bid_routing)"),
+        SlotSpec("quote", "Service-quote header", "7.11 step 1 intake: customer, RFQ/PO, terms"),
+        SlotSpec("register", "Document register", "T2 rows: Doc ID, title, revision, rank"),
+        SlotSpec("rfq", "Customer RFQ, PO terms and flowdowns", "bid files: text by page"),
+        SlotSpec("lines", "Quote lines", "T5-S lines: SVC- Item ID, part, process, test, specs"),
+        SlotSpec("existing", "Compliance rows already on the bid", "T1 Req IDs and Doc IDs"),
+    ),
+    gate_slots=frozenset({"rfq"}),
+    task_rules=(
+        "Quote each requirement as written and cite its Doc ID and page; a requirement with "
+        "no page is not proposed.",
+        "Use only Doc IDs in the Document register, Item IDs in the quote lines and Req IDs "
+        "not already used on the bid.",
+        "A deliverable is one of CoC, Test Report, FAI or CDRL, named only when the RFQ "
+        "requires it, with the quote lines it applies to.",
+        "Never decide applicability: every row stays Not verified for the reviewer.",
+        NO_INVENTED_SPECS,
+        NO_TOTALS,
+    ),
+    examples=(
+        'SAMPLE: {"req_id": "SQ-001", "source_doc_id": "D-001", "section_page_clause": '
+        '"SAMPLE PO clause Q5 p.2", "obligation": "SAMPLE: first article inspection report '
+        'per AS9102 with first shipment", "due_phase": "Performance", "item_ids": '
+        '["SVC-0001"], "deliverable": "FAI", "citations": [{"document_id": "D-001", "page": 2}]}',
     ),
 )
