@@ -24,7 +24,7 @@ from app.estimating.contracts import BidType
 from app.estimating.models import Bid
 from app.estimating.pages import _open_bid
 from app.forms.contracts import FormRefused
-from app.forms.fill import SF24, SF30, SF1442
+from app.forms.fill import SF18, SF24, SF30, SF1442, SF1449
 from app.forms.fills import latest_fills, store_fill
 from app.forms.models import AmendmentAck, FormFill, OfferData
 from app.forms.offer import set_offer_data
@@ -36,6 +36,8 @@ FORMS = {
     SF1442.form_id: "Offer form (SF 1442)",
     SF24.form_id: "Bid bond (SF 24)",
     SF30.form_id: "Amendment acknowledgment (SF 30 item 15A)",
+    SF18.form_id: "Request for quotations (SF 18)",
+    SF1449.form_id: "Commercial products and services offer (SF 1449)",
 }
 UNKNOWN = "not entered on the Forms page"
 
