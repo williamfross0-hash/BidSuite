@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Forms – {{ bid.name }} – BidSuite</title></head>
+<body>
+<main>
+  <h1>Forms <small>7.10</small></h1>
+  <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small> · {{ bid_type }} · <a href="{% url 'bid_documents' bid.bid_id %}">Documents</a></p>
+  {% if errors %}<ul id="errors" role="alert">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+  {% if done %}<p id="done" role="status">{{ done }}</p>{% endif %}
+
+  {% if applies %}
+  <section id="main-action" aria-label="Main action">
+    <h2>Fill the offer form <small>SF 1442</small></h2>
+    <p>Needs every addendum acknowledged and the bid's price approved (step 7). The signature (20b) is always left blank for the Authorized Official.</p>
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="fill"><input type="hidden" name="form" value="FL-010">
+      <button type="submit" id="fill-FL-010">Fill the offer form</button></form>
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="fill"><input type="hidden" name="form" value="FL-002">
+      <button type="submit" id="fill-FL-002">Fill the bid bond</button> <small>SF 24: principal and bid data; bond execution left blank for the surety</small></form>
+  </section>
+
+  <section id="filled" aria-label="Filled forms">
+    <h2>Filled forms</h2>
+    {% for f, label in fills %}
+    <article id="fill-{{ f.fill_id }}">
+      <h3>{{ label }}{% if f.ack %} – amendment {{ f.ack.amendment_no }}{% endif %} <small>{{ f.form_id }}</small></h3>
+      <p>Filled {{ f.created_at }} by {{ f.created_by.username }}.</p>
+      {% if f.blanks %}
+      <p>Left blank ({{ f.blanks|length }}) – check these before you download:</p>
+      <table class="blanks">
+        <thead><tr><th>Item</th><th>Bid field that would fill it</th><th>Why blank</th><th><small>PDF field</small></th></tr></thead>
+        <tbody>{% for b in f.blanks %}<tr><td>{{ b.label }}</td><td>{{ b.bid_field }}</td><td>{{ b.reason }}</td><td><small>{{ b.pdf_field }}</small></td></tr>{% endfor %}</tbody>
+      </table>
+      {% else %}<p>No fillable field was left blank.</p>{% endif %}
+      <p>Download: <a href="{% url 'bid_file_download' bid.bid_id f.file.file_id %}">{{ f.file.name }}</a> <small>revision {{ f.file.revision }}</small></p>
+    </article>
+    {% empty %}<p>No form filled yet. Fill the offer form above once the price is approved.</p>
+    {% endfor %}
+  </section>
+
+  <section id="offer" aria-label="Offer data">
+    <h2>Offer data <small>SF 1442 items 17, 20a, 20c</small></h2>
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="offer">
+      <label for="acceptance_days">How many calendar days is the offer open for acceptance? <small>item 17</small></label>
+      <input id="acceptance_days" name="acceptance_days" inputmode="numeric" value="{{ offer.acceptance_days.value|default_if_none:''|floatformat:0 }}">
+      <label for="offer_date">Offer date <small>item 20c</small></label>
+      <input id="offer_date" name="offer_date" type="date" value="{{ offer.offer_date.value|date:'Y-m-d' }}">
+      <label for="signer_title">Title of the Authorized Official who signs <small>item 20a</small></label>
+      <input id="signer_title" name="signer_title" value="{{ offer.signer_title }}">
+      <small>Leave a field empty for Unknown; an Unknown field is left blank on the form and listed.</small>
+      <button type="submit" id="save-offer">Save offer data</button></form>
+  </section>
+
+  <section id="amendments" aria-label="Amendments">
+    <h2>Amendments <small>SF 30, SF 1442 item 19</small></h2>
+    {% if acks %}<table><thead><tr><th>Amendment</th><th>Date</th><th>How recorded</th><th>Fill item 15A</th></tr></thead>
+      <tbody>{% for a in acks %}<tr id="ack-{{ a.amendment_no }}"><td>{{ a.amendment_no }}</td>
+        <td>{% if a.amendment_date.value %}{{ a.amendment_date.value }}{% else %}Unknown{% endif %}</td>
+        <td>{% if a.sf30_file_id %}SF 30 imported{% else %}By hand{% endif %}</td>
+        <td>{% if a.sf30_file_id %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="fill"><input type="hidden" name="form" value="FL-008"><input type="hidden" name="ack" value="{{ a.change_id }}"><button type="submit">Fill item 15A</button></form>{% else %}<small>No SF 30 file</small>{% endif %}</td></tr>{% endfor %}</tbody></table>
+    {% else %}<p>No amendment recorded yet.</p>{% endif %}
+
+    <h3>Import an SF 30 from this bid's files</h3>
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="import">
+      <label for="file_id">Which file is the SF 30?</label>
+      <select id="file_id" name="file_id" required>{% for f in files %}<option value="{{ f.file_id }}">{{ f.name }} (revision {{ f.revision }})</option>{% endfor %}</select>
+      <small>Upload it on the <a href="{% url 'bid_file_upload' bid.bid_id %}">upload page</a> first. Importing records an addendum, which reopens the affected steps.</small>
+      <button type="submit" id="import-sf30">Import the SF 30</button></form>
+
+    {% if unacknowledged %}
+    <h3>Acknowledge an addendum recorded by hand ({{ unacknowledged|length }})</h3>
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="acknowledge">
+      <label for="change_id">Which addendum?</label>
+      <select id="change_id" name="change_id">{% for c in unacknowledged %}<option value="{{ c.change_id }}">{{ c.detail }} ({{ c.created_at|date:'Y-m-d' }})</option>{% endfor %}</select>
+      <label for="amendment_no">Amendment number</label><input id="amendment_no" name="amendment_no" required>
+      <label for="amendment_date">Amendment date</label><input id="amendment_date" name="amendment_date" type="date">
+      <small>Leave the date empty if it is Unknown.</small>
+      <button type="submit" id="acknowledge">Acknowledge</button></form>
+    {% endif %}
+  </section>
+  {% else %}
+  <section id="main-action" aria-label="Main action"><p>No form on this page is filled for a {{ bid_type }} bid.</p></section>
+  <details id="not-applicable"><summary>Not applicable to this bid ({{ forms|length }})</summary>
+    <ul>{% for key, label in forms.items %}<li>{{ label }} <small>{{ key }}</small> – used on Federal and Defense bids only (7.10)</li>{% endfor %}</ul></details>
+  {% endif %}
+
+  <section id="help" aria-label="Help for this page">
+    <h2>Help for this page</h2>
+    <p>Enter the offer data, record every amendment (import its SF 30 or acknowledge an addendum recorded by hand), then fill the forms. Each filled form is saved on the Documents page; filling again adds a new revision and keeps the earlier file. Before you download a filled form, check the fields it left blank: each one shows the bid field that would fill it. Signature, certification and bond-execution fields are always left blank.</p>
+  </section>
+</main>
+</body>
+</html>
