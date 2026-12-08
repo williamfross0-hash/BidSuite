@@ -5,6 +5,7 @@
 <main>
   <h1>Release and quote letter <small>7.11 T12-S</small></h1>
   <p><a href="{% url 'service_quote' bid.bid_id %}">Service quote</a> · {{ bid.name }} <small>{{ bid.bid_no }}</small> · Price: {% if price.value is not None %}{{ price.value }}{% else %}Unknown{% endif %} · <a href="{% url 'bid_documents' bid.bid_id %}">Documents</a></p>
+  <nav aria-label="Service quote"><a href="{% url 'service_quote' bid.bid_id %}">Quote and price</a> · <a href="{% url 'service_quote_lines' bid.bid_id %}">Lines (T5-S)</a> · <a href="{% url 'service_quote_catalog' bid.bid_id %}">Catalog steps</a> · <a href="{% url 'service_quote_trials' bid.bid_id %}">Cleaning trials</a> · <a href="{% url 'service_quote_deliverables' bid.bid_id %}">Deliverables</a> · <a href="{% url 'service_quote_release' bid.bid_id %}">Release and quote letter</a></nav>
   {% if errors %}<ul id="errors" role="alert">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
   {% if done %}<p id="done" role="status">{{ done }}</p>{% endif %}
 

@@ -199,7 +199,8 @@ def test_at_g2_work_types(people: People) -> None:
     assert client.get(reverse("bid_start_screen", args=["basics"]))["Location"] == reverse(
         "bid_new"
     )
-    assert "7.11" in client.post(reverse("bid_new"), {"path": "service"}).content.decode()
+    service = client.post(reverse("bid_new"), {"path": "service"})  # B33c2: the start page
+    assert service.status_code == 302 and service["Location"] == reverse("service_quote_new")
     with pytest.raises(SettingRefused):  # turning it on needs an Administrator
         switch_work_type(people.estimator, WorkType.CONSTRUCTION, True, "SAMPLE")
 

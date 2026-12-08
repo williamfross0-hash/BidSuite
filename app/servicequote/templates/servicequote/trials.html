@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Cleaning trials – {{ bid.name }} – BidSuite</title></head>
+<body>
+<main>
+  <h1>Cleaning trials <small>7.11 step 5</small></h1>
+  <p>{{ bid.name }} <small>{{ bid.bid_no }}</small></p>
+  <nav aria-label="Service quote"><a href="{% url 'service_quote' bid.bid_id %}">Quote and price</a> · <a href="{% url 'service_quote_lines' bid.bid_id %}">Lines (T5-S)</a> · <a href="{% url 'service_quote_catalog' bid.bid_id %}">Catalog steps</a> · <a href="{% url 'service_quote_trials' bid.bid_id %}">Cleaning trials</a> · <a href="{% url 'service_quote_deliverables' bid.bid_id %}">Deliverables</a> · <a href="{% url 'service_quote_release' bid.bid_id %}">Release and quote letter</a></nav>
+  {% if errors %}<ul id="errors" role="alert">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+  {% if done %}<p id="done" role="status">{{ done }}</p>{% endif %}
+  <table id="trials"><thead><tr><th>Trial ID</th><th>Parts cleaned</th><th>Results</th><th>Process proven</th><th>Linked lines (AD)</th></tr></thead><tbody>
+  {% for t in trials %}<tr><td>{{ t.trial.trial_id }}</td><td>{{ t.trial.parts }}</td><td>{{ t.trial.results|default:"Unknown" }}</td><td>{{ t.trial.process_proven|default:"Unknown" }}</td><td>{{ t.lines|join:", "|default:"none" }}</td></tr>
+  {% empty %}<tr><td colspan="5">No cleaning trials yet.</td></tr>{% endfor %}</tbody></table>
+
+  <section id="record" aria-label="Record a trial"><h2>Record a trial</h2>
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="record">
+      <p><label for="parts">Parts cleaned at no cost</label> <input id="parts" name="parts" required></p>
+      <p><label for="results">Results</label> <input id="results" name="results"> <small>blank = Unknown</small></p>
+      <p><label for="process_proven">Process proven</label> <input id="process_proven" name="process_proven"> <small>blank = Unknown</small></p>
+      <button type="submit" id="record-trial">Record the trial</button>
+    </form></section>
+
+  {% if trials %}<section id="results-form" aria-label="Record results"><h2>Record results</h2>
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="results">
+      <p><label for="r_trial">Trial</label> <select id="r_trial" name="trial_id">{% for t in trials %}<option>{{ t.trial.trial_id }}</option>{% endfor %}</select></p>
+      <p><label for="r_results">Results</label> <input id="r_results" name="results"></p>
+      <p><label for="r_process">Process proven</label> <input id="r_process" name="process_proven"></p>
+      <button type="submit" id="record-results">Record the results</button>
+    </form></section>
+
+  <section id="link" aria-label="Link a trial to a line"><h2>Link a trial to a line <small>T5-S AD</small></h2>
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="link">
+      <p><label for="l_item">Line</label> <select id="l_item" name="item_id">{% for l in lines %}<option value="{{ l.item_id }}">{{ l.item_id }} {{ l.part }}</option>{% endfor %}</select>
+        <label for="l_trial">Trial</label> <select id="l_trial" name="trial_id"><option value="">(no trial)</option>{% for t in trials %}<option>{{ t.trial.trial_id }}</option>{% endfor %}</select></p>
+      <button type="submit" id="link-trial">Link</button>
+    </form></section>{% endif %}
+</main>
+</body>
+</html>
