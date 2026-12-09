@@ -11,7 +11,9 @@ certifications, participation goals, release check 18 (AT-ST2) and tax treatment
 Build choices (B51a plan, standing approval 2026-12-08), each TODO(design):
 - 7.4h does not say when the checklist is seeded: seed() adds the ten items on a State and
   local or Commercial bid the first time the bid team opens or answers it; a bid with no
-  rows has no material item, so it is not held.
+  rows has no material item, so it is not held. B51c (B51a's approved recommendation):
+  seed_at_start() also adds them when a construction bid starts as, or its bid type is
+  confirmed as, State and local or Commercial (bids.start_bid, bids.confirm_bid_type).
 - 7.4h does not say who answers or who marks an item material: the bid team. Material is
   Y, N or Unknown (as T9); only Y holds step 3 (an Unknown materiality does not).
 - 7.4h gives no Risk ID for the opened T9 row: "CT-<nn>" (nn = the item's number); the row
@@ -69,12 +71,23 @@ def seed(bid: Bid, *, by: User) -> list[ContractTerm]:
         raise GridInputError(
             {"": "the contract-terms checklist is for State and local and Commercial bids (7.4h)"}
         )
+    _add_items(bid, by)
+    return terms(bid)
+
+
+def seed_at_start(bid: Bid, by: User) -> None:
+    """B51c: the items of a bid that starts as, or is confirmed as, State and local or
+    Commercial (the person starting the bid or the Contracts Lead; no team check)."""
+    if applies(bid):
+        _add_items(bid, by)
+
+
+def _add_items(bid: Bid, by: User) -> None:
     with transaction.atomic(), audit_context(person=str(by.pk), source="user"):
         have = set(ContractTerm.objects.filter(bid=bid).values_list("seq", flat=True))
         for seq, item in enumerate(ITEMS, start=1):
             if seq not in have:
                 ContractTerm.objects.create(bid=bid, seq=seq, item=item, created_by=by)
-    return terms(bid)
 
 
 def terms(bid: Bid) -> list[ContractTerm]:

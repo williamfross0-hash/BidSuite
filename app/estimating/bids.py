@@ -108,7 +108,20 @@ def start_bid(start: BidStart, *, by: str) -> uuid.UUID:
     """
     if not work_type_enabled(WorkType.CONSTRUCTION):
         raise BidStartRefused("construction bids are switched off (1A, 4B)")
-    return _create(start, by)
+    bid_id = _create(start, by)
+    _seed_checklist(bid_id, by)
+    return bid_id
+
+
+def _seed_checklist(bid_id: uuid.UUID, by: str) -> None:
+    """B51c: the 7.4h contract-terms checklist from bid start on State and local and
+    Commercial construction bids. TODO(design): 7.4h names step 3 only; service quotes
+    (7.11 steps) are not seeded."""
+    from app.estimating import statelocal  # noqa: PLC0415 (statelocal imports grids)
+
+    bid = Bid.objects.get(bid_id=bid_id)
+    if not hasattr(bid, "service_quote"):
+        statelocal.seed_at_start(bid, User.objects.get(pk=int(by)))
 
 
 def start_service_quote(start: BidStart, *, by: str) -> uuid.UUID:
@@ -202,6 +215,7 @@ def confirm_bid_type(bid_id: uuid.UUID, bid_type: BidType, *, by: str, reason: s
         bid.save()
         if changed:  # 7.3 reopen rule "Bid type change" (AT-E28)
             record_bid_type_change(bid, by=by, detail=f"Bid type changed to {chosen.label()}")
+    _seed_checklist(bid_id, by)
     return chosen
 
 

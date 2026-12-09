@@ -15,6 +15,8 @@
         <legend>Add a wage decision</legend>
         {% if blocked %}<p id="blocked"><strong>Not available:</strong> {{ blocked }}</p>{% endif %}
         <label>Wage decision number <input name="identifier" value="{{ entered.identifier }}"> <small>wd_identifier, as published on SAM.gov</small></label>
+        <label>Who issued it <select name="issuing_authority">{% for a in authorities %}<option{% if entered.issuing_authority == a %} selected{% endif %}>{{ a }}</option>{% endfor %}</select> <small>issuing_authority · 7.4h</small></label>
+        <label>The issuer's reference <input name="authority_ref" value="{{ entered.authority_ref }}"> <small>authority_ref, e.g. the state determination number</small></label>
         <label>Modification number <input name="modification_no" value="{{ entered.modification_no }}"> <small>modification_no</small></label>
         <label>Locality <input name="locality" value="{{ entered.locality }}"> <small>locality</small></label>
         <label>Construction type <input name="construction_type" list="construction-types" value="{{ entered.construction_type }}"> <small>construction_type</small></label>
@@ -32,7 +34,7 @@
     <h2>Decisions on this version</h2>
     {% if rows %}<table><thead><tr><th>Decision</th><th>Status</th><th>Checked</th><th>Covers</th><th>Replaces</th></tr></thead>
       <tbody>{% for r in rows %}<tr>
-        <td><a href="{% url 'bid_wage_decision' bid.bid_id r.decision.wd_id %}">{{ r.label }}</a><br><small>{{ r.decision.locality }} · {{ r.decision.construction_type }}</small></td>
+        <td><a href="{% url 'bid_wage_decision' bid.bid_id r.decision.wd_id %}">{{ r.label }}</a><br><small>{{ r.decision.issuing_authority }}{% if r.decision.authority_ref %} {{ r.decision.authority_ref }}{% endif %} · {{ r.decision.locality }} · {{ r.decision.construction_type }}</small></td>
         <td>{{ r.words }} <small>{{ r.decision.status }}</small></td>
         <td>{{ r.checked }}</td>
         <td>{{ r.decision.applies_to|default:"Whole bid" }}</td>

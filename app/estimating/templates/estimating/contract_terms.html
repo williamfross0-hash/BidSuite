@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Contract terms – {{ bid.name }} – BidSuite</title></head>
+<body>
+<main>
+  <h1>Contract terms checklist <small>7.4h · step 3</small></h1>
+  <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small></p>
+  {% if reasons %}<section id="hold-reasons" aria-label="Hold reasons"><h2>Step 3 is held · {{ reasons|length }} <small>HOLD · 7.4h</small></h2>
+    <ul>{% for r in reasons %}<li>{{ r }} Answer it from the contract with a citation to clear it.</li>{% endfor %}</ul></section>{% endif %}
+  {% if errors %}<ul id="errors" role="alert">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+
+  {% if applies %}
+  <section id="main-action" aria-label="Main action">
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="answer">
+      <fieldset{% if blocked %} disabled{% endif %}>
+        <legend>Answer a contract term</legend>
+        {% if blocked %}<p id="blocked"><strong>Not available:</strong> {{ blocked }}</p>{% endif %}
+        <p><small>Answer from the contract with where it says so, or leave both blank (Unknown). A material term opens a risk row (T9).</small></p>
+        <label>Which term <select name="seq"><option value=""></option>{% for t in terms %}<option value="{{ t.seq }}"{% if entered.seq == t.seq|stringformat:"s" %} selected{% endif %}>{{ t.seq }}. {{ t.item }}</option>{% endfor %}</select></label>
+        <label>What the contract says <input name="answer" value="{{ entered.answer }}"></label>
+        <label>Where it says so <input name="citation" value="{{ entered.citation }}"> <small>citation, e.g. section and article</small></label>
+        <label>Does it matter to the price or risk? <select name="material">{% for m in materials %}<option value="{{ m }}"{% if entered.material == m %} selected{% endif %}>{% for k, w in material_words.items %}{% if k == m %}{{ w }}{% endif %}{% endfor %}</option>{% endfor %}</select> <small>material</small></label>
+        <button type="submit">Save the answer</button>
+      </fieldset>
+    </form>
+  </section>
+
+  <section id="terms" aria-label="Contract terms">
+    <h2>Terms on this bid</h2>
+    {% if terms %}<table><thead><tr><th>Term</th><th>Answer</th><th>Where it says so</th><th>Material</th><th>Risk row</th></tr></thead>
+      <tbody>{% for t in terms %}<tr id="term-{{ t.seq }}">
+        <td>{{ t.seq }}. {{ t.item }}</td>
+        <td>{{ t.answer|default:"Unknown" }}</td>
+        <td>{{ t.citation|default:"—" }}</td>
+        <td>{% for k, w in material_words.items %}{% if k == t.material %}{{ w }}{% endif %}{% endfor %} <small>{{ t.material }}</small></td>
+        <td>{{ t.risk_id|default:"—" }}</td>
+      </tr>{% endfor %}</tbody></table>
+    {% else %}
+    <p id="empty">No checklist yet. The ten terms of 7.4h are added here so each one is answered from the contract before step 3 is accepted.</p>
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="seed">
+      <fieldset{% if blocked %} disabled{% endif %}><button type="submit">Add the ten terms</button></fieldset></form>
+    {% endif %}
+  </section>
+  {% else %}
+  <details id="not-applicable"><summary>Not applicable to this bid (1)</summary>
+    <ul><li>Contract terms checklist: {{ not_applicable }}</li></ul></details>
+  {% endif %}
+</main>
+</body>
+</html>

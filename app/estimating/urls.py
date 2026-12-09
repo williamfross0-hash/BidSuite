@@ -19,6 +19,7 @@ from app.estimating import (
     regpages,
     reportpages,
     rompages,
+    statepages,
     wagepages,
     workbookpages,
 )
@@ -87,6 +88,16 @@ urlpatterns: list[URLPattern] = [
         name="bid_pricing_inputs",
     ),
     path("bids/<uuid:bid_id>/new-version/", pricingpages.new_version_page, name="bid_new_version"),
+    path(
+        "bids/<uuid:bid_id>/contract-terms/",
+        statepages.contract_terms_page,
+        name="bid_contract_terms",
+    ),
+    path(
+        "bids/<uuid:bid_id>/state-requirements/",
+        statepages.state_requirements_page,
+        name="bid_state_requirements",
+    ),
     path(
         "bids/<uuid:bid_id>/wage-decisions/",
         wagepages.wage_decisions_page,

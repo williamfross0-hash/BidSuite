@@ -14,6 +14,10 @@ the reason (11.2a). Only people who may open the bid open these pages (pages._op
 - /bids/<uuid>/new-version/ (bid_new_version): the latest version; "Create a new bid
   version" (reason, detail); afterwards the rows copied per table and the steps reopened.
 
+- B51c (7.4h, 9.3): a "Tax treatment" form on the pricing inputs page (action "tax") →
+  taxtreatment.record on the latest version; Exempt with certificate needs the bid's
+  certificate file. It is offered whatever the payment type (only the bid team saves it).
+
 TODO(design): 4D.4 B gives no input syntax: a number, "Unknown", "Known zero: <reason>" or
 "Not applicable: <reason>" with a source (as B58c, plus Not applicable for an input the
 contract does not have, e.g. a T&M ceiling); a blank field keeps the stored value; a "%"
@@ -34,10 +38,11 @@ from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods
 
 from app.core.models import User
-from app.estimating import pricing, pricingterms, versions
+from app.estimating import pricing, pricingterms, taxtreatment, versions
 from app.estimating.capture import latest_version
+from app.estimating.changepages import _files
 from app.estimating.grids import GridInputError, team_people
-from app.estimating.models import Bid, PricingTerm, VersionReason
+from app.estimating.models import TAX_TREATMENTS, Bid, PricingTerm, TaxTreatment, VersionReason
 from app.estimating.pages import _open_bid
 from app.estimating.regpages import _listed, _tracked
 from app.estimating.typedsnapshots import say
@@ -166,6 +171,19 @@ def _save(bid: Bid, user: User, payment_type: str, items: list[Input], data: dic
     return errors
 
 
+def _save_tax(bid: Bid, user: User, on_team: bool, data: dict[str, str]) -> list[str]:
+    """7.4h tax_treatment through taxtreatment.record (an exemption is never assumed)."""
+    if not on_team:
+        return [TEAM_ONLY]
+    try:
+        taxtreatment.record(bid, data.get("treatment", ""), by=user,
+                            certificate_id=data.get("certificate_id") or None,
+                            source_ref=data.get("tax_source", ""))  # fmt: skip
+    except GridInputError as refused:
+        return [f"Tax treatment: {line}" for line in _listed(refused.errors)]
+    return []
+
+
 @require_http_methods(["GET", "POST"])
 def pricing_inputs_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
     """Record the latest version's pricing inputs for the bid's payment type (4D.4 B)."""
@@ -183,7 +201,12 @@ def pricing_inputs_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse
         blocked = TEAM_ONLY
     items = _inputs(bid, payment_type) if not blocked or blocked == TEAM_ONLY else []
     errors: list[str] = []
-    if request.method == "POST":
+    on_team = user.pk in {u.pk for u in team_people(bid)}
+    if request.method == "POST" and request.POST.get("action") == "tax":
+        errors = _save_tax(bid, user, on_team, {k: str(v) for k, v in request.POST.items()})
+        if not errors:
+            return redirect("bid_pricing_inputs", bid_id=bid_id)
+    elif request.method == "POST":
         if blocked:
             errors.append(blocked)
         else:
@@ -204,6 +227,12 @@ def pricing_inputs_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse
         "items": items,
         "other_reasons": other,
         "bearers": pricingterms.BEARERS,
+        "tax": TaxTreatment.objects.filter(version=latest_version(bid))
+        .select_related("certificate")
+        .first(),
+        "treatments": TAX_TREATMENTS,
+        "files": _files(bid),
+        "tax_blocked": "" if on_team else TEAM_ONLY,
         "blocked": blocked,
         "errors": errors,
     }

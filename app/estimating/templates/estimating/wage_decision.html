@@ -6,6 +6,7 @@
   <h1>Wage decision {{ row.label }} <small>4D.4 C · 7.4d</small></h1>
   <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small> · <a href="{% url 'bid_wage_decisions' bid.bid_id %}">All wage decisions</a></p>
   <p id="status">{{ row.words }} <small>{{ d.status }}</small> · {{ row.checked }} · Covers {{ d.applies_to|default:"the whole bid" }}{% if row.supersedes %} · Replaces {{ row.supersedes }}{% endif %}{% for s in successors %} · Replaced by {{ s }}{% endfor %}</p>
+  <p id="authority">Issued by {{ d.issuing_authority }}{% if d.authority_ref %} <small>{{ d.authority_ref }}</small>{% endif %}{% if state_local %} · <span id="applicability">{{ applicability }}</span> <small>7.4h regulatory_check</small>{% endif %}</p>
   {% if reasons %}<section id="hold-reasons" aria-label="Hold reasons"><h2>On hold · {{ reasons|length }} <small>HOLD · G-5</small></h2>
     <ul>{% for r in reasons %}<li>{{ r }}</li>{% endfor %}</ul></section>{% endif %}
   {% if errors %}<ul id="errors" role="alert">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
@@ -65,6 +66,19 @@
       </fieldset>
     </form>
   </section>
+
+  {% if state_local %}
+  <section id="applicability-check" aria-label="Does the act apply">
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="applicability">
+      <fieldset{% if blocked %} disabled{% endif %}>
+        <legend>Link the check that the {{ d.issuing_authority|lower }} act applies <small>7.4h · applicability_check</small></legend>
+        <p><small>Until a verified regulatory check finds the act applies, this decision's applicability stays Not verified.</small></p>
+        <label>Regulatory check <select name="applicability_check"><option value=""></option>{% for c in timing_checks %}<option value="{{ c.check_id }}"{% if d.applicability_check_id == c.check_id %} selected{% endif %}>{{ c.citation }}</option>{% endfor %}</select> <small>regulatory_check, WageDecision</small></label>
+        <button type="submit">Link the applicability check</button>
+      </fieldset>
+    </form>
+  </section>
+  {% endif %}
 
   <section id="determination" aria-label="Contracts Lead determination">
     <form method="post">{% csrf_token %}<input type="hidden" name="action" value="determine">

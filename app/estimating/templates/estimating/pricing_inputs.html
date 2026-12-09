@@ -39,6 +39,21 @@
       </fieldset>
     </form>
   </section>
+
+  <section id="tax-treatment" aria-label="Tax treatment">
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="tax">
+      <fieldset{% if tax_blocked %} disabled{% endif %}>
+        <legend>Is the work taxed? <small>tax_treatment · 7.4h</small></legend>
+        {% if tax_blocked %}<p id="tax-blocked"><strong>Not available:</strong> {{ tax_blocked }}</p>{% endif %}
+        <p id="tax-recorded">Recorded: <strong>{{ tax.treatment|default:"Unknown" }}</strong>{% if tax.certificate %} <small>certificate {{ tax.certificate.name }}</small>{% endif %}{% if tax.source_ref %} <small>{{ tax.source_ref }}</small>{% endif %}</p>
+        <p><small>An exemption is never assumed: Exempt needs the exemption certificate file.</small></p>
+        <label>Tax treatment <select name="treatment">{% for t in treatments %}<option{% if tax.treatment == t %} selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
+        <label>Exemption certificate <select name="certificate_id"><option value=""></option>{% for f in files %}<option value="{{ f.pk }}">{{ f.name }}</option>{% endfor %}</select></label>
+        <label>Where it comes from <input name="tax_source"></label>
+        <button type="submit">Save the tax treatment</button>
+      </fieldset>
+    </form>
+  </section>
 </main>
 </body>
 </html>
