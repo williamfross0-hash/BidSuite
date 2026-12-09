@@ -29,6 +29,8 @@ class LiveSheet:
     blank_formulas: Mapping[int, str] = field(default_factory=dict)  # column → "…{r}…"
     blank_rows: int = 0  # empty rows below the data pre-filled with blank_formulas
     lists: Mapping[int, str] = field(default_factory=dict)  # column → Lists column name
+    locked: frozenset[int] = frozenset()  # columns kept locked below the header (B38a)
+    read_only: bool = False  # every cell locked when the book is protected (B38a)
 
 
 @dataclass(frozen=True)
@@ -40,3 +42,6 @@ class LiveBook:
     extra: tuple[tuple[Sheet, LiveSheet], ...] = ()  # read-only sheets, never imported
     front: tuple[Sheet, ...] = ()  # read-only text sheets before the keyed sheets (B26c1)
     banner: str = ""  # marking banner for every sheet's header and footer (4C, 7.9a; B26c1)
+    protect: bool = False  # protect every sheet; only input cells stay unlocked (8.7; B38a)
+    filters: bool = False  # a filter on every keyed sheet's header row (8.5; B38a)
+    meta: tuple[tuple[str, str], ...] = ()  # more _bidsuite rows, after the sheet keys (B38a)
