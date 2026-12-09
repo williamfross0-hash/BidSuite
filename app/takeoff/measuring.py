@@ -1,0 +1,151 @@
+"""Save a measurement with its geometry (design 8.1 step 6, 8.2, 8.3a; B35a).
+
+save_measurement() works out the quantity (app.takeoff.measure), gives the measurement a new
+Item ID on the chosen package (6.2, B16 next_item_id/create_item, origin TAKEOFF) and stores
+the geometry in PDF points. Length, Area and Volume need the sheet's scale lock open (8.1
+step 4, B34 require_scaled_tool) and go through the stated scale of its newest (passing)
+check; that check also says whether the sheet is measured in metric units (AT-T13). Count is
+never locked. A saved measurement is never changed or deleted.
+
+TODO(design): 8.1 step 1 puts each quote package's Item ID prefix on the intake page (B67, not
+built). Built: the caller passes the package prefix; there is no default package (8.1 step 6
+"starts blank ('- Choose a package -') unless the bid has one package").
+TODO(design): 6.2 does not state an item's first current_rev. Built: the sheet's revision,
+or "Unknown" while it is blank.
+"""
+
+from decimal import Decimal
+from typing import Any
+
+from django.db import IntegrityError, transaction
+
+from app.core.items import create_item, next_item_id
+from app.core.models import ItemOrigin, User
+from app.rules.contracts import Marker
+from app.rules.tracked import Tracked
+from app.takeoff import measure
+from app.takeoff.contracts import Point, ScaledTool
+from app.takeoff.measure import GeometryRefused, Quantity
+from app.takeoff.models import Measurement, Sheet
+from app.takeoff.register import ScaledToolLocked, latest_check, require_scaled_tool
+
+
+class MeasurementRefused(ValueError):
+    """A measurement cannot be saved; the message says why."""
+
+
+def _text_points(pts: list[Point]) -> list[list[str]]:
+    return [[str(p.x), str(p.y)] for p in pts]
+
+
+def _depth(raw: object) -> Tracked:
+    if raw is None or raw == "":
+        return Tracked.unknown("depth not entered")
+    try:
+        value = Decimal(str(raw))
+    except ArithmeticError:
+        value = Decimal("NaN")
+    if not value.is_finite():
+        raise MeasurementRefused(f"depth {raw!r} is not a number")
+    return Tracked(value, Marker.NONE, source_ref="entered depth")
+
+
+def _work_out(sheet: Sheet, tool: str, geometry: dict[str, Any], depth: object) -> tuple[
+    Quantity, dict[str, Any], Tracked
+]:  # fmt: skip
+    na = Tracked.not_applicable("not a volume")
+    if tool == "Count":
+        marks = measure.points(geometry.get("marks"), 1, "a count")
+        return measure.count(marks), {"marks": _text_points(marks)}, na
+    require_scaled_tool(sheet, ScaledTool(tool))
+    check = latest_check(sheet)
+    if check is None:  # require_scaled_tool already refuses a sheet with no check
+        raise ScaledToolLocked(f"{tool} is locked on {sheet}: no scale check yet")
+    scale, metric = check.stated_scale, check.metric
+    if tool == "Length":
+        pts = measure.points(geometry.get("points"), 2, "a length")
+        return measure.length(pts, scale, metric), {"points": _text_points(pts)}, na
+    outline = measure.points(geometry.get("outline"), 3, "an area outline")
+    raw = geometry.get("deductions") or []
+    if not isinstance(raw, list):
+        raise GeometryRefused("deductions are a list of outlines")
+    openings = [measure.points(d, 3, "a deduction") for d in raw]
+    stored = {"outline": _text_points(outline), "deductions": [_text_points(d) for d in openings]}
+    if tool == "Area":
+        return measure.area(outline, openings, scale, metric), stored, na
+    d = _depth(depth)
+    return measure.volume(outline, openings, d, scale, metric), stored, d
+
+
+@transaction.atomic
+def save_measurement(
+    sheet: Sheet,
+    *,
+    tool: str,
+    geometry: object,
+    package: str,
+    description: str,
+    by: User,
+    tag: str = "",
+    depth: object = None,
+) -> Measurement:
+    """Save one Count, Length, Area or Volume with its geometry and a new Item ID."""
+    if tool not in ("Count", "Length", "Area", "Volume"):
+        raise MeasurementRefused(f"{tool!r} is not a measuring tool")
+    if not package:
+        raise MeasurementRefused("choose a package")
+    if not isinstance(geometry, dict):
+        raise MeasurementRefused("geometry is an object")
+    try:
+        quantity, stored, depth_value = _work_out(sheet, tool, geometry, depth)
+    except (GeometryRefused, ScaledToolLocked, ValueError) as e:
+        raise MeasurementRefused(str(e)) from e
+    try:
+        item_id = next_item_id(sheet.bid_id, package)
+    except ValueError as e:
+        raise MeasurementRefused(str(e)) from e
+    text = description.strip() or f"{tool} on {sheet}"
+    try:
+        with transaction.atomic():
+            create_item(bid_id=sheet.bid_id, item_id=item_id, origin=ItemOrigin.TAKEOFF,
+                        description=text, current_rev=sheet.revision or "Unknown",
+                        created_by=by, work_package=package)  # fmt: skip
+    except IntegrityError:
+        raise MeasurementRefused(f"{item_id} was taken; save again") from None
+    row = Measurement(
+        bid_id=sheet.bid_id,
+        item_id=item_id,
+        sheet=sheet,
+        scale_check=None if tool == "Count" else latest_check(sheet),
+        tool=tool,
+        package=package,
+        description=text,
+        tag=tag.strip(),
+        geometry=stored,
+        unit=quantity.unit,
+        created_by=by,
+    )
+    setattr(row, "quantity", quantity.quantity)  # noqa: B010
+    setattr(row, "gross", quantity.gross)  # noqa: B010
+    setattr(row, "deducted", quantity.deducted)  # noqa: B010
+    setattr(row, "depth", depth_value)  # noqa: B010
+    row.save()
+    return row
+
+
+def _tracked_json(t: Tracked) -> dict[str, str | None]:
+    return {"value": None if t.value is None else str(t.value), "marker": t.marker.value}
+
+
+def as_json(row: Measurement) -> dict[str, Any]:
+    """A saved measurement for the viewer: enough to highlight it again on its sheet."""
+    return {
+        "item_id": row.item_id,
+        "tool": row.tool,
+        "package": row.package,
+        "description": row.description,
+        "tag": row.tag,
+        "geometry": row.geometry,
+        "unit": row.unit,
+        **{n: _tracked_json(getattr(row, n)) for n in ("quantity", "gross", "deducted", "depth")},
+    }
