@@ -14,7 +14,7 @@
 Tolerance and waste are stored as fractions (B34, B36) and shown and entered as percentages.
 
 TODO(design): 8.1 step 1 "Answers already in the bid record are carried over" names no field.
-Built (recommended, standing approval 2026-12-09): Bidding role <- bid.role and Project basics
+Built as the design owner chose on 2026-12-09: Bidding role <- bid.role and Project basics
 <- bid name, location, owner/agency and due date are pre-filled as suggestions marked "from
 the bid record"; nothing is written until a person presses Save. Other questions start blank.
 TODO(design): 8.1 step 1 puts the cost-code system on the intake page, 4D.3 makes it a company
