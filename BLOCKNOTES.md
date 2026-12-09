@@ -1566,3 +1566,17 @@ TODO(design): 8.3 item_revision (6.2 table, app/core, not built): the revision t
 TODO(design): 8.3 revision: measurements are never changed (B35a), so geometry and line-less measurements stay on the old sheet. Sheet progress is set by a person, not worked out from measurements.
 TODO(design): the line page (typical copies), sheet register page (revisions) and viewer/register progress display (8.3a "Where") are not built; services only.
 Next (B68b): schedule rows and the 8.3 cross-check (AT-T15), the text-layer tag count with its review (AT-T22), the double-count warning (AT-T19 in B80), registered in qa.CHECKS.
+
+## B68b
+Built (Step 54 part 2; plan under the standing approval 2026-12-09). AT-T15, AT-T22; the double-count warning is tested here, AT-T19 stays with B80.
+Models (migration takeoff 0006): ScheduleRow (takeoff_schedule_row: sheet, title, tag, quantity Tracked, disposition In scope / Out of scope / No quantity, reason; CHECK: the last two need one), TagSearch (sheet, tag, measurement once applied) and TagMatch (row_no, x/y text in PDF points, context, decision Pending/Accepted/Rejected with who and when; CHECK).
+app/takeoff/schedule.py (8.3): add_row(sheet, title=, tag=, quantity=, by=), set_disposition(row, disposition, by=, reason=), schedule_titles(sheet), tag_pattern/names_tag (whole word; "-" and "_" join a tag), rfis_naming(bid, tag), plan_count(bid, tag), cross_check(bid) → CrossCheck(failures, warnings, not_counted). ScheduleRefused.
+app/takeoff/tagcount.py (8.3a): search(sheet, tag, by=) (vector sheets only; pypdfium2 text with character boxes; 30 characters of context each side), decide(match, accepted, by=) (once), apply(search, package=, description=, by=) → one Count measurement with the tag from the accepted matches (refused while any is Pending or a second time; None when none accepted). TagCountRefused.
+app/takeoff/doublecount.py (8.3a): warnings(bid): marks on the same spot, same-tag marks within 1/4 inch (18 pt), same shape measured twice, identical lines (same or different packages).
+app/takeoff/qa.py: check 4 = check_schedule (Fail / Warning when an RFI names the tag / Pass; not-counted rows listed), check 12 = check_double_count (Warning). tests/test_b37_qa.py: SCHEDULE left the unbuilt stand-ins.
+Tests: tests/test_b68b_checks.py (3; Done when = test_at_t15_schedule_cross_check, test_at_t22_text_layer_tag_count). No pages or URLs.
+Size: schedule 160, tagcount 125, doublecount 94, models +90, qa +21, plus the generated migration.
+TODO(design): 8.3 schedule title = a capitals line ending in SCHEDULE ("PIPE SCHEDULE 40" is not); rows read per sheet; raster sheets give no title; plan count = Count measurements with the tag on register sheets, compared bid-wide; an Unknown schedule quantity is an unexplained difference.
+TODO(design): 8.3 "an open or answered RFI names the tag": any RFI of the bid whose Question, Location or Conflict Between has the tag as a whole word (T8 status is free text).
+TODO(design): 8.3a tag count: an accepted result becomes one Count measurement (package and description chosen when applying); mark = centre of the matched text. 8.3a "same spot" = exactly the same point; identical lines compare every T4 column except Item ID, package, measurement link and typical mark.
+TODO(design): the Legends page (8.4a.3) and the viewer search panel / AI review listing are not built; services only.

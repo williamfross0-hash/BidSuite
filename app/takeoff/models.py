@@ -450,3 +450,93 @@ class WasteFactor(Stamped):
 
     def __str__(self) -> str:
         return f"waste {self.package or 'all'}/{self.unit or 'all'}"
+
+
+SCHEDULE_DISPOSITIONS = ("In scope", "Out of scope", "No quantity")  # 8.3 (Legends page)
+IN_SCOPE = "In scope"
+
+
+class ScheduleRow(Stamped):
+    """8.3 schedule vs plan count cross-check: one schedule row read from a sheet (title, tag,
+    schedule quantity). Out of scope or No quantity needs a reason; such a row is left out
+    of the cross-check and listed as "not counted" (B68b)."""
+
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="schedule_rows")
+    sheet = models.ForeignKey(Sheet, on_delete=models.PROTECT, related_name="schedule_rows")
+    title = models.TextField()
+    tag = models.TextField()
+    quantity = TrackedField()
+    disposition = models.CharField(max_length=12, default=IN_SCOPE)
+    reason = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "takeoff_schedule_row"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(disposition__in=sorted(SCHEDULE_DISPOSITIONS)),
+                name="takeoff_schedule_row_disposition",
+            ),
+            models.CheckConstraint(
+                condition=Q(disposition=IN_SCOPE) | ~Q(reason=""),
+                name="takeoff_schedule_row_reason",
+            ),
+            models.CheckConstraint(condition=~Q(tag=""), name="takeoff_schedule_row_tag"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.title} {self.tag}"
+
+
+TAG_DECISIONS = ("Pending", "Accepted", "Rejected")
+
+
+class TagSearch(Stamped):
+    """8.3a text-layer tag count: one search of a vector sheet's text for a tag. Its matches
+    are reviewed like an AI proposal; measurement is the Count saved from the accepted
+    matches (null until then). Never changed once applied (B68b)."""
+
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="tag_searches")
+    sheet = models.ForeignKey(Sheet, on_delete=models.PROTECT, related_name="tag_searches")
+    tag = models.TextField()
+    measurement = models.OneToOneField(
+        Measurement, on_delete=models.PROTECT, null=True, blank=True, related_name="tag_search"
+    )
+
+    class Meta:
+        db_table = "takeoff_tag_search"
+
+    def __str__(self) -> str:
+        return f"search {self.tag} on {self.sheet}"
+
+
+class TagMatch(Stamped):
+    """One whole-word match of a TagSearch: the centre of the text in PDF points (text, as
+    Measurement.geometry), the text around it, and the person's decision."""
+
+    search = models.ForeignKey(TagSearch, on_delete=models.PROTECT, related_name="matches")
+    row_no = models.PositiveIntegerField()
+    x = models.TextField()
+    y = models.TextField()
+    context = models.TextField()
+    decision = models.CharField(max_length=8, default="Pending")
+    decided_by = models.ForeignKey(
+        "core.User", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    decided_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "takeoff_tag_match"
+        constraints = [
+            models.UniqueConstraint(fields=["search", "row_no"], name="takeoff_tag_match_row"),
+            models.CheckConstraint(
+                condition=Q(decision__in=sorted(TAG_DECISIONS)), name="takeoff_tag_match_decision"
+            ),
+            models.CheckConstraint(
+                condition=Q(decision="Pending", decided_by__isnull=True, decided_at__isnull=True)
+                | (~Q(decision="Pending") & Q(decided_by__isnull=False, decided_at__isnull=False)),
+                name="takeoff_tag_match_decided_who_and_when",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.search} row {self.row_no}: {self.decision}"

@@ -24,7 +24,7 @@ from app.takeoff import intake, qa
 from app.takeoff.detail import change_line, save_line
 from app.takeoff.models import DetailLine
 
-UNBUILT = (qa.LEGEND, qa.SCHEDULE, qa.EASY)
+UNBUILT = (qa.LEGEND, qa.EASY)  # the schedule cross-check is built (B68b)
 
 
 def _n(value: str) -> Tracked:
@@ -115,7 +115,9 @@ def test_fourteen_checks_in_design_order(team: Team) -> None:  # noqa: F811
     assert tuple(r.name for r in report.rows) == qa.NAMES and len(qa.NAMES) == 14
     for name in UNBUILT:  # not built yet: never READY unchecked
         assert _row(report, name).result is qa.Result.NOT_CHECKED and _row(report, name).blocks
-    for name in (qa.ASSEMBLY, qa.DOUBLE, qa.REASONABLE):
+    for name in (qa.SCHEDULE, qa.DOUBLE):  # built in B68b; nothing to find here
+        assert _row(report, name).result is qa.Result.PASS
+    for name in (qa.ASSEMBLY, qa.REASONABLE):
         assert _row(report, name).result is qa.Result.WARNING and not _row(report, name).blocks
     assert _row(report, qa.PROGRESS).result is qa.Result.INFORMATION
     assert _row(report, qa.ASSUMPTIONS).result is qa.Result.FAIL  # intake not answered
