@@ -44,6 +44,7 @@ from app.estimating.acceptance import Outcome, TestResult
 from app.estimating.capture import latest_version
 from app.estimating.grids import GridInputError, team_people
 from app.estimating.models import (
+    WD_AUTHORITIES,
     Bid,
     ChangeTrigger,
     EstimateLine,
@@ -154,8 +155,11 @@ def add_decision(
     source_doc_id: str = "",
     published_date: date | None = None,
     supersedes: WageDecision | None = None,
+    issuing_authority: str = "Federal",
+    authority_ref: str = "",
 ) -> WageDecision:
-    """Record a wage decision (status Proposed) on the latest version (4D.4 C)."""
+    """Record a wage decision (status Proposed) on the latest version (4D.4 C); 7.4h:
+    issuing_authority Federal, State or Local, with the authority's reference."""
     _team(bid, by)
     version = latest_version(bid)
     fields = {
@@ -165,6 +169,8 @@ def add_decision(
         "construction_type": construction_type.strip(),
     }
     errors = {k: "required (4D.4 C)" for k, v in fields.items() if not v}
+    if issuing_authority not in WD_AUTHORITIES:
+        errors["issuing_authority"] = ", ".join(WD_AUTHORITIES) + " (7.4h)"
     if version is None:
         errors[""] = "the bid has no version"
     elif any(label(d) == _label(fields) for d in decisions(bid)):
@@ -180,6 +186,8 @@ def add_decision(
             source_doc_id=source_doc_id.strip(),
             published_date=published_date,
             supersedes=supersedes,
+            issuing_authority=issuing_authority,
+            authority_ref=authority_ref.strip(),
             created_by=by,
             **fields,
         )
@@ -246,6 +254,8 @@ def receive_modification(
         source_doc_id=source_doc_id,
         published_date=published_date,
         supersedes=old,
+        issuing_authority=old.issuing_authority,
+        authority_ref=old.authority_ref,
     )
     try:
         steps.record_change(
@@ -388,9 +398,67 @@ def problems(bid: Bid) -> list[str]:
     return reasons
 
 
+# ---- 7.4h state and local wage decisions (block B51a) ----
+STATE_LOCAL = ("State", "Local")
+NOT_APPLICABLE_YET = (
+    "applicability Not verified: no verified regulatory check that the {who} act applies (7.4h)"
+)
+
+
+@transaction.atomic
+def link_applicability(d: WageDecision, check: RegulatoryCheck, *, by: User) -> None:
+    """7.4h "Whether a state act applies is a regulatory_check": link a WageDecision
+    regulatory_check of the same bid version to a State or Local decision."""
+    _team(d.bid, by)
+    _current(d)
+    errors: dict[str, str] = {}
+    if d.issuing_authority not in STATE_LOCAL:
+        errors["issuing_authority"] = "only a State or Local decision takes this check (7.4h)"
+    if (check.bid_id, check.version_id, check.subject_type) != (
+        d.bid_id,
+        d.version_id,
+        "WageDecision",
+    ):
+        errors["applicability_check"] = "a WageDecision regulatory check of this bid version"
+    if errors:
+        raise GridInputError(errors)
+    d.applicability_check, d.updated_by = check, by
+    with audit_context(person=str(by.pk), source="user", reason="wage act applicability"):
+        d.save()
+
+
+def applicability(d: WageDecision) -> tuple[Marker, str]:
+    """7.4h, AT-ST1: a State or Local decision's applicability is Not verified until its
+    linked regulatory check is verified and applies; (Marker.NONE, "") otherwise. A Federal
+    decision keeps the 7.4d rules (no 7.4h check)."""
+    if d.issuing_authority not in STATE_LOCAL:
+        return regulatory.VERIFIED
+    why = NOT_APPLICABLE_YET.format(who=d.issuing_authority.lower())
+    check = d.applicability_check
+    if check is None:
+        return Marker.NOT_VERIFIED, why
+    marker, reason = regulatory.state(check)
+    if marker is not Marker.NONE:
+        return Marker.NOT_VERIFIED, f"{why}: {reason}"
+    if check.applies != "Yes":
+        return Marker.NOT_VERIFIED, f"{why}: the check found the act does not apply"
+    return regulatory.VERIFIED
+
+
+def applicability_problems(bid: Bid) -> list[str]:
+    """G-5 reasons from 7.4h: each Governing State or Local decision not yet verified."""
+    reasons = []
+    for d in decisions(bid):
+        marker, why = applicability(d)
+        if d.status == "Governing" and marker is not Marker.NONE:
+            reasons.append(f"{label(d)}: {why}")
+    return reasons
+
+
 def gate(bid: Bid) -> TestResult:
-    """4D.5 G-5: Not verified while any reason stands."""
-    reasons = problems(bid)
+    """4D.5 G-5: Not verified while any reason stands (7.4h applicability included; it
+    does not guard the steps, TODO(design) in the B51 BLOCKNOTES entry)."""
+    reasons = problems(bid) + applicability_problems(bid)
     return TestResult(Outcome.NOT_VERIFIED, tuple(reasons)) if reasons else TestResult.passed()
 
 

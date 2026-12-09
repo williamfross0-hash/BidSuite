@@ -43,6 +43,7 @@ class EstimatingConfig(AppConfig):
             scope,
             scopegrids,
             scopeterms,
+            statelocal,
             strategies,
             versioncopy,
             versions,
@@ -84,3 +85,4 @@ class EstimatingConfig(AppConfig):
         ethics.load()  # 5.6 competitor-name QA check (B60b)
         qualifications.load()  # gate G-3, its step 2 guard, release check 14 (B61a)
         partyoutputs.load()  # the per-prime, JV and GMP 7.9 outputs (B63b2)
+        statelocal.load()  # 7.4h contract-terms hold on step 3 (B51a)

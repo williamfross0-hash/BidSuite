@@ -3088,6 +3088,7 @@ class PricingTerm(Stamped):
 
 
 WD_STATUSES = ("Proposed", "Governing", "Superseded", "NotApplicable")  # 7.4d
+WD_AUTHORITIES = ("Federal", "State", "Local")  # 7.4h issuing_authority
 
 
 class WageDecision(Stamped):
@@ -3119,10 +3120,21 @@ class WageDecision(Stamped):
     governs = models.ForeignKey(
         "WageDetermination", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
     )
+    # 7.4h (block B51a): who issued the decision, the issuing authority's reference, and
+    # (State or Local) the regulatory_check that the state or local act applies.
+    issuing_authority = models.TextField(default="Federal")
+    authority_ref = models.TextField(blank=True, default="")
+    applicability_check = models.ForeignKey(
+        RegulatoryCheck, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
 
     class Meta:
         db_table = "wage_decision"
         constraints = [
+            models.CheckConstraint(
+                condition=Q(issuing_authority__in=WD_AUTHORITIES),
+                name="wage_decision_issuing_authority",
+            ),
             models.CheckConstraint(
                 condition=Q(status__in=WD_STATUSES), name="wage_decision_status_valid"
             ),
@@ -3215,6 +3227,54 @@ class WageDetermination(Stamped):
 
     def __str__(self) -> str:
         return f"determination {self.determination_id} for {self.decision_id}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+# ---- 7.4h contract-terms checklist (block B51a) ----
+
+
+class ContractTerm(Stamped):
+    """7.4h contract-terms checklist (State and local and Commercial bids, step 3): one
+    seeded item per bid, answered from the contract with a citation or left Unknown (answer
+    and citation both blank). material is Y, N or Unknown; a material item opens a T9 risk
+    row, whose Risk ID is kept in risk_id. Never deleted.
+
+    TODO(design): 7.4h does not say whether the checklist is per bid or per bid version:
+    per bid (contract terms belong to the solicitation; an addendum is answered again).
+    """
+
+    pk = models.CompositePrimaryKey("bid", "seq")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="contract_terms")
+    seq = models.PositiveSmallIntegerField()
+    item = models.TextField()
+    answer = models.TextField(blank=True, default="")
+    citation = models.TextField(blank=True, default="")
+    material = models.TextField(default="Unknown")
+    risk_id = models.TextField(blank=True, default="")
+    answered_by = models.ForeignKey(
+        "core.User", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    answered_on = models.DateField(null=True, blank=True)
+
+    class Meta:
+        db_table = "contract_term"
+        constraints = [
+            models.CheckConstraint(condition=~Q(item=""), name="contract_term_item_filled"),
+            models.CheckConstraint(
+                condition=Q(material__in=T9_MATERIAL), name="contract_term_material"
+            ),
+            models.CheckConstraint(
+                condition=(Q(answer="") & Q(citation=""))
+                | (~Q(answer="") & ~Q(citation="") & Q(answered_on__isnull=False)),
+                name="contract_term_answer_cited",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} contract term {self.seq}: {self.item}"
 
     @property
     def audit_bid_ref(self) -> str:

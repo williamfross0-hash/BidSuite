@@ -163,7 +163,7 @@ def _wages(old: BidVersion, new: BidVersion, by: User) -> int:
             d,
             new,
             by,
-            clear=("governs",),
+            clear=("governs", "applicability_check"),
             wd_id=uuid.uuid4(),
             status=PROPOSED if d.status == GOVERNING else d.status,
             supersedes=new_ids.get(d.supersedes_id) if d.supersedes_id else None,
