@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Takeoff QA checks – {{ bid.name }} – BidSuite</title></head>
+<body>
+<main>
+  <h1>Takeoff QA checks <small>8.4</small></h1>
+  <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small></p>
+  <p id="label" data-ready="{{ report.ready|yesno:'yes,no' }}"><strong>{{ report.label }}</strong></p>
+  <p id="notice">{{ report.notice }}</p>
+{% if report.blockers %}
+  <h2>What keeps this takeoff from READY FOR QUOTING</h2>
+  <ul id="blockers">{% for b in report.blockers %}<li>{{ b }}</li>{% endfor %}</ul>
+{% endif %}
+  <h2>Checks</h2>
+  <p>Warnings and information rows are listed for the estimator and do not block the label.</p>
+  <table id="checks">
+    <thead><tr><th>#</th><th>Check</th><th>Result</th><th>Details</th></tr></thead>
+    <tbody>
+{% for row in report.rows %}
+      <tr data-result="{{ row.result }}"><td>{{ row.number }}</td><td>{{ row.name }}</td><td>{{ row.result }}</td>
+        <td>{% if row.details %}<ul>{% for d in row.details %}<li>{{ d }}</li>{% endfor %}</ul>{% endif %}</td></tr>
+{% endfor %}
+    </tbody>
+  </table>
+  <p><a href="{% url 'takeoff_intake' bid.bid_id %}">Takeoff intake</a></p>
+</main>
+</body>
+</html>

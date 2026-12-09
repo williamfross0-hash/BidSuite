@@ -1540,3 +1540,16 @@ Size: intakepages 227, intake.html 107, intake_defaults.html 23, pages/urls/view
 TODO(design): 8.1 step 1 "Answers already in the bid record are carried over" names no field. Built as Bill chose on 2026-12-09 (card in the B67b thread): Bidding role ← bid.role, Project basics ← name, location, owner/agency, due date, shown as suggestions "from the bid record" and saved (source Bid) only when a person presses Save answers.
 TODO(design): 8.1 step 1 puts the cost-code system on the intake page; 4D.3 makes it a company setting: shown read only, version recorded at completion (B67a). No bid-level choice.
 TODO(design): 11.2a one map of the work: the bid page (estimating, outside this block's folders) has no link to the intake page yet; whether completing the intake gates registering sheets (8.1 step 2 onwards) is not stated.
+
+## B37
+Built (Step 53; one block, no split; plan under the standing approval 2026-12-09). No models, no migrations. AT-T1.
+app/takeoff/qa.py: the fourteen 8.4 checks in design order (names SHEETS … PROGRESS, NAMES); Result Pass/Fail/Warning/Information/Not checked yet (Fail and Not checked yet block); run(bid) → QaReport(rows, label TakeoffStatus, blockers, notice (8.5 AI-assisted text), ready); label(bid) → (text, blockers); the decision goes through app.rules.status.check_transition (Takeoff workbook DRAFT → READY) with the three takeoff evidence flags; package_totals(bid) (T4 S by package and unit with total(): known subtotal + Unknown count, never 0); open_rfis(bid); register_check(name, evaluator|None) for later blocks.
+Built checks: sheets used (a measurement or line on it), scale (Scaled line on a sheet whose lock_reason is not blank, or no sheet), re-foot (each package/unit footed again in reverse; exact), reasonableness (Warning: none recorded), quantity or open RFI, Assumptions (intake.unanswered), re-measure flag, Low-confidence list.
+URL: takeoff_qa `bids/<uuid>/takeoff/qa/` (qapages.qa_page, GET, bid team only; template takeoff/qa.html).
+Tests: tests/test_b37_qa.py (4; Done when = test_at_t1_takeoff_never_zero). Fixture later_checks registers SAMPLE Pass stand-ins for the three unbuilt Fail checks.
+Size: qa 298, qapages 26, qa.html 30, urls +2, with docstrings.
+TODO(design): 8.4 legend dispositions (B41/B64), schedule cross-check (B68) and easy-to-miss (B64) show "Not checked yet" and block READY until built; assembly reminders and double-count (Warning) and sheet progress (Information) likewise wait for 8.3a/B68.
+TODO(design): 8.4 "Fail while any sheet is neither used nor marked Not used with a reason": the Not used marking is B68 (8.3a sheet progress); until then an unused sheet fails.
+TODO(design): T8 status is free text (7.4c): an "open RFI" is an RFI of the bid with a blank Response. No line-level scope flag: every Detail line is in scope.
+TODO(design): 5.3 "does not go back from READY FOR QUOTING" needs a stored workbook status; the label is computed each time (8.5). 5.3 "pass or explained": 8.4 says no check may fail, so no explanation path is built.
+Next: B38 workbook export uses qa.run(bid) for the QA Checks sheet and the label.
