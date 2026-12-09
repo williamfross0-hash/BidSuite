@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Takeoff intake defaults – Company settings – BidSuite</title></head>
+<body>
+<main>
+  <h1>Takeoff intake defaults <small>Company settings · 8.3b</small></h1>
+  <p>{% if version %}Now in effect: version {{ version.version }}, saved {{ version.effective_from|date:"Y-m-d H:i" }} <small>({{ version.reason }})</small>{% else %}No defaults saved yet: every intake question must be answered on each bid.{% endif %}</p>
+  <p>A company answer here is offered on every bid by <strong>Use defaults for the rest</strong>, which writes it to the bid's Assumptions with source "company default". Leave a question blank to make it mandatory on every bid. Every save is a new version and is logged as an Administrator action.</p>
+  {% if error %}<p role="alert" id="error">Not saved: {{ error }}</p>{% endif %}
+  <form method="post">
+    {% csrf_token %}
+    {% for key, label, answer in questions %}
+    <label>{{ label }} <small>optional company answer</small> <textarea name="q_{{ key }}">{{ answer }}</textarea></label>
+    {% endfor %}
+    <label>Scale-check tolerance <input name="tolerance" value="{{ tolerance }}" size="6"> %
+      <small>{% if tolerance_unknown %}Unknown until the company sets one; {% endif %}the bid's tolerance starts from this and is entered per bid on its intake page</small></label>
+    <label>Reason <textarea name="reason" required></textarea></label>
+    <button type="submit">Save</button>
+  </form>
+  <p><a href="{% url 'administration' %}">Back to Administration</a></p>
+</main>
+</body>
+</html>

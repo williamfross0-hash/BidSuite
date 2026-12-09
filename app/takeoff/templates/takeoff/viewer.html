@@ -24,7 +24,7 @@
       {% endfor %}<button type="button" id="deduct" disabled>Add deduction</button>
     </fieldset>
     <label>Package <select id="package"><option value="">{{ choose }}</option>{% for id, title in packages %}<option value="{{ id }}"{% if id == chosen %} selected{% endif %}>{{ title }} ({{ id }})</option>{% endfor %}</select></label>
-    {% if not packages %}<small id="no-packages">This bid has no trade packages yet; add them on the scope page first.</small>{% endif %}
+    {% if not packages %}<small id="no-packages">This bid has no quote packages yet; add them on the <a href="{% url 'takeoff_intake' bid.bid_id %}">takeoff intake page</a> first.</small>{% endif %}
     <label>Description <input id="description"></label>
     <label>Tag <input id="tag" size="8"> <small>legend tag, colours count marks</small></label>
     <label>Depth <input id="depth" size="6"> <small>Volume only; feet, or m on a metric sheet; blank is Unknown</small></label>
