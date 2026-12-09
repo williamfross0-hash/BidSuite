@@ -14,9 +14,8 @@ PDF.js (npm pdfjs-dist 6.5.438, Apache-2.0, LICENSE beside it) and the viewer sc
 served by asset() from a fixed list, so the viewer works without a static-files setting
 (production has no STATIC_ROOT or static route).
 
-TODO(design): 8.1 step 1 puts the quote packages with their Item ID prefixes on the intake
-page, and 6.2 says the prefix comes from the cost-code system chosen there (B67, not built).
-Built: the package list shows the bid's 7.4f trade packages on its latest version.
+The package list shows the bid's intake quote packages (8.1 step 1; B67b), each by its Item ID
+prefix and scope description.
 TODO(design): 8.3a "Package, system, size and other fields are remembered between
 measurements": the measurement has no system or size column (B35a); built: package, tag,
 description and depth are remembered in the page until it is reloaded.
@@ -31,9 +30,9 @@ from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.views.decorators.http import require_GET
 
-from app.estimating.models import Bid, TradePackage
+from app.estimating.models import Bid
 from app.estimating.pages import _open_bid, _signed_in_user
-from app.takeoff import measure
+from app.takeoff import intake, measure
 from app.takeoff.measuring import as_json
 from app.takeoff.models import Sheet
 from app.takeoff.register import latest_check, lock_reason
@@ -51,10 +50,8 @@ CHOOSE = "- Choose a package -"  # 8.1 step 6
 
 
 def packages(bid: Bid) -> list[tuple[str, str]]:
-    """(package ID, title) of the bid's trade packages on its latest version (TODO above)."""
-    version = bid.versions.order_by("-seq").first()
-    rows = TradePackage.objects.filter(bid=bid, version=version).order_by("package_id")
-    return [(p.package_id, p.title) for p in rows]
+    """(Item ID prefix, scope description) of the bid's intake quote packages (8.1 step 1)."""
+    return [(p.prefix, p.scope_description) for p in intake.packages(bid)]
 
 
 def package_choices(bid: Bid) -> tuple[list[tuple[str, str]], str]:

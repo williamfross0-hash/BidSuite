@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Takeoff intake – {{ bid.name }} – BidSuite</title></head>
+<body>
+<main>
+  <h1>Takeoff intake <small>8.1 step 1</small></h1>
+  <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small></p>
+  {% if note %}<p role="status" id="note">{{ note }}</p>{% endif %}
+  {% if error %}<p role="alert" id="error" data-for="{{ error_for }}">Not saved: {{ error }}</p>{% endif %}
+{% if not intake %}
+  <p>The takeoff intake records how this bid is taken off: the nine intake questions, the units, the scope, the scale-check tolerance, the quote packages and the waste factors. Start it by choosing the bid's units.</p>
+  <form method="post" id="main-action">
+    {% csrf_token %}<input type="hidden" name="action" value="open">
+    <fieldset><legend>Units</legend>
+      {% for u in unit_systems %}<label><input type="radio" name="units" value="{{ u }}" required> {{ u }}</label>{% endfor %}
+    </fieldset>
+    <button type="submit">Open the intake</button>
+  </form>
+{% else %}
+  <p>Status: {% if intake.completed_at %}<strong>Complete</strong> <small>{{ intake.completed_at|date:"Y-m-d H:i" }}</small>{% else %}<strong>Open</strong>{% endif %}</p>
+  {% if unanswered %}<section id="hold-reasons" aria-label="Hold reasons"><h2>Unanswered · {{ unanswered|length }} <small>blocks completion</small></h2>
+    <ul>{% for label in unanswered %}<li>{{ label }}: answer it below, or ask an Administrator to set a company default and press Use defaults for the rest.</li>{% endfor %}</ul></section>{% endif %}
+  {% if not intake.completed_at %}
+  <form method="post" id="main-action">
+    {% csrf_token %}<input type="hidden" name="action" value="complete">
+    <button type="submit"{% if unanswered %} disabled title="Answer every question first"{% endif %}>Complete intake</button>
+  </form>{% endif %}
+
+  <section id="questions"><h2>Intake questions</h2>
+    <form method="post">
+      {% csrf_token %}<input type="hidden" name="action" value="answers">
+      {% for q in questions %}
+      <label>{{ q.label }}{% if q.source %} <small>{% if q.saved %}source: {{ q.source }}{% else %}{{ q.source }}: press Save answers to keep{% endif %}</small>{% endif %}
+        <textarea name="q_{{ q.key }}">{{ q.answer }}</textarea>
+        {% if q.default and not q.saved %}<small>company default: {{ q.default }}</small>{% endif %}</label>
+      {% endfor %}
+      <button type="submit">Save answers</button>
+    </form>
+    <form method="post">
+      {% csrf_token %}<input type="hidden" name="action" value="defaults">
+      <button type="submit">Use defaults for the rest</button>
+      <small>Each unanswered question with a company default takes it and the default is written to Assumptions; a question with no default stays blank.</small>
+    </form>
+  </section>
+
+  <section id="settings"><h2>Units, scope and scale-check tolerance</h2>
+    <form method="post">
+      {% csrf_token %}<input type="hidden" name="action" value="settings">
+      <fieldset><legend>Units</legend>
+        {% for u in unit_systems %}<label><input type="radio" name="units" value="{{ u }}"{% if u == intake.units %} checked{% endif %}> {{ u }}</label>{% endfor %}
+      </fieldset>
+      <label>Scope included <textarea name="scope_included">{{ intake.scope_included }}</textarea></label>
+      <label>Scope excluded <textarea name="scope_excluded">{{ intake.scope_excluded }}</textarea></label>
+      <label>Scale-check tolerance <input name="tolerance" value="{{ tolerance }}" size="6"> %
+        <small>{% if tolerance %}source: {{ tolerance_source }}{% else %}Unknown: enter it before checking a scale{% endif %}</small></label>
+      <button type="submit">Save</button>
+    </form>
+  </section>
+
+  <section id="cost-codes"><h2>Cost-code system</h2>
+    <p>In effect: <strong>{{ cost_codes.describe }}</strong>{% if cost_codes.assumed %} <small>an Administrator must save a cost-code system before the intake can be completed</small>{% endif %}
+      {% if intake.cost_code_version %}<small>recorded at completion: version {{ intake.cost_code_version.version }}</small>{% endif %}</p>
+  </section>
+
+  <section id="packages"><h2>Quote packages</h2>
+    {% if packages %}<table>
+      <thead><tr><th scope="col">Item ID prefix</th><th scope="col">Cost code</th><th scope="col">Scope description</th><th scope="col">Inclusions</th><th scope="col">Exclusions</th></tr></thead>
+      <tbody>{% for p in packages %}<tr><td>{{ p.prefix }}-</td><td>{{ p.cost_code }}</td><td>{{ p.scope_description }}</td><td>{{ p.inclusions }}</td><td>{{ p.exclusions }}</td></tr>{% endfor %}</tbody>
+    </table>{% else %}<p>No quote packages yet. Each takeoff line is filed under a package, and its Item IDs start with the package prefix.</p>{% endif %}
+    <form method="post">
+      {% csrf_token %}<input type="hidden" name="action" value="package">
+      <label>Item ID prefix <input name="prefix" size="8" required> <small>1 to 8 of A-Z and 0-9</small></label>
+      <label>Cost code <input name="cost_code" size="12"> <small>optional, from the company list</small></label>
+      <label>Scope description <input name="scope_description" required></label>
+      <label>Inclusions <textarea name="inclusions"></textarea></label>
+      <label>Exclusions <textarea name="exclusions"></textarea></label>
+      <button type="submit">Add package</button>
+    </form>
+  </section>
+
+  <section id="waste"><h2>Waste factors</h2>
+    <p>A new line with a blank waste takes the most specific row: package and unit, then package, then unit, then all.</p>
+    {% if factors %}<table>
+      <thead><tr><th scope="col">Package</th><th scope="col">Unit</th><th scope="col">Waste %</th></tr></thead>
+      <tbody>{% for f, pct in factors %}<tr><td>{{ f.package|default:"all" }}</td><td>{{ f.unit|default:"all" }}</td><td>{{ pct|default:"0" }}</td></tr>{% endfor %}</tbody>
+    </table>{% endif %}
+    <form method="post">
+      {% csrf_token %}<input type="hidden" name="action" value="waste">
+      <label>Package <select name="package"><option value="">all</option>{% for p in packages %}<option value="{{ p.prefix }}">{{ p.prefix }}</option>{% endfor %}</select></label>
+      <label>Unit <select name="unit"><option value="">all</option>{% for u in units %}<option value="{{ u }}">{{ u }}</option>{% endfor %}</select></label>
+      <label>Waste <input name="waste" size="6" required> %</label>
+      <button type="submit">Save waste factor</button>
+    </form>
+    <form method="post">
+      {% csrf_token %}<input type="hidden" name="action" value="fill">
+      <button type="submit">Fill blank waste</button>
+      <small>Applies the table to existing lines with a blank waste; a typed waste is never changed.</small>
+    </form>
+  </section>
+
+  {% if assumptions %}<section id="assumptions"><h2>Assumptions</h2>
+    <ul>{% for a in assumptions %}<li>A-{{ a.number|stringformat:"03d" }} {{ a.topic }}: {{ a.text }} <small>source: {{ a.source }}</small></li>{% endfor %}</ul>
+  </section>{% endif %}
+{% endif %}
+</main>
+</body>
+</html>

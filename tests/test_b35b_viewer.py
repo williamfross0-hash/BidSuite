@@ -21,7 +21,7 @@ from test_b18a_steps import Team
 from test_b34_takeoff import DETAIL, FAILING, team  # noqa: F401
 from test_b35a_measure import PLAN, _register, _sheet
 
-from app.estimating import scope
+from app.takeoff import intake
 from app.takeoff.models import Measurement, Sheet
 from app.takeoff.pages import ASSETS, CHOOSE
 from app.takeoff.register import record_scale_check
@@ -29,6 +29,15 @@ from app.takeoff.register import record_scale_check
 SQUARE = [[0, 0], [180, 0], [180, 180], [0, 180]]
 OPENING = [[0, 0], [90, 0], [90, 90], [0, 90]]
 VIEWER_CONFIG = r'<script id="viewer-config" type="application/json">(.*?)</script>'
+
+
+def _package(people: Team, sheet: Sheet, prefix: str, scope: str) -> None:
+    """A quote package from the takeoff intake (B67b: the viewer lists intake packages)."""
+    try:
+        intake.intake_of(sheet.bid)
+    except intake.IntakeRefused:
+        intake.open_intake(sheet.bid, units="Imperial", by=people.manager)
+    intake.add_package(sheet.bid, prefix=prefix, scope_description=scope, by=people.manager)
 
 
 def _page(people: Team, sheet: Sheet) -> Client:  # noqa: ARG001
@@ -101,7 +110,7 @@ def test_viewer_opens_for_team_and_serves_pdfjs(team: Team) -> None:  # noqa: F8
 @pytest.mark.django_db
 def test_page_saves_through_its_endpoint_and_lists_them(team: Team) -> None:  # noqa: F811
     sheet = _sheet(team)
-    scope.add_package(sheet.bid, "MECH", "SAMPLE mechanical", by=team.manager)
+    _package(team, sheet, "MECH", "SAMPLE mechanical")
     client = _page(team, sheet)
     config = _config(client.get(_url(sheet)).content.decode())
     assert config["measurements"] == []
@@ -135,11 +144,11 @@ def test_package_list_starts_blank_unless_one(team: Team) -> None:  # noqa: F811
     sheet = _sheet(team)
     client = _page(team, sheet)
     assert _options(client.get(_url(sheet)).content.decode()) == [("", False)]
-    scope.add_package(sheet.bid, "MECH", "SAMPLE mechanical", by=team.manager)
+    _package(team, sheet, "MECH", "SAMPLE mechanical")
     html = client.get(_url(sheet)).content.decode()
     assert CHOOSE in html
     assert _options(html) == [("", False), ("MECH", True)]  # one package: chosen
-    scope.add_package(sheet.bid, "PLMB", "SAMPLE plumbing", by=team.manager)
+    _package(team, sheet, "PLMB", "SAMPLE plumbing")
     assert _options(client.get(_url(sheet)).content.decode()) == [
         ("", False), ("MECH", False), ("PLMB", False)
     ]  # fmt: skip
