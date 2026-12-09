@@ -153,3 +153,129 @@ class Measurement(Stamped):
         if self.pk is not None and Measurement.objects.filter(pk=self.pk).exists():
             raise MeasurementChangeRefused("a saved measurement is never changed")
         super().save(*args, **kwargs)
+
+
+# 8.2 / 7.4b T4: Method and Unit lists (Product 3 Lists sheet) plus the 8.2 metric units.
+METHODS = ("Counted", "Written Dimension", "Scaled", "Schedule", "Calculated")
+UNITS = ("EA", "LF", "SF", "SY", "CY", "LB", "TON", "LS", "HR", "M", "M2", "M3", "KG", "TONNE")
+CONFIDENCE = ("High", "Medium", "Low")
+TEXT_COLUMNS = (
+    "revision", "package", "cost_code", "description", "system", "size", "material_spec",
+    "schedule_class", "sheet_ref", "detail", "location", "formula", "purchase_unit",
+    "linked_rfi_id", "notes",
+)  # fmt: skip
+
+
+class DetailLine(Stamped):
+    """8.2 Takeoff Detail line with the 7.4b T4 columns (A-Y). Quantity with Waste (S) and
+    Rounded Purchase Quantity (V) are formulas, worked out in app.takeoff.detail, never
+    stored. measurement links a measured line to its geometry (8.2 re-highlight); template
+    names the 8.6 assembly that generated a component line (blank otherwise). remeasure is
+    the 8.2 re-measure flag (set by the sheet-revision block, 8.3)."""
+
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="detail_lines")
+    item_id = models.TextField()
+    item = models.ForeignObject(
+        "core.Item",
+        on_delete=models.PROTECT,
+        related_name="+",
+        from_fields=("bid", "item_id"),
+        to_fields=("bid", "item_id"),
+    )
+    parent_item_id = models.TextField(blank=True, default="")
+    revision = models.TextField(blank=True, default="")
+    package = models.TextField()
+    cost_code = models.TextField(blank=True, default="")
+    description = models.TextField()
+    system = models.TextField(blank=True, default="")
+    size = models.TextField(blank=True, default="")
+    material_spec = models.TextField(blank=True, default="")
+    schedule_class = models.TextField(blank=True, default="")
+    sheet_ref = models.TextField(blank=True, default="")
+    detail = models.TextField(blank=True, default="")
+    location = models.TextField(blank=True, default="")
+    method = models.CharField(max_length=17, choices=[(m, m) for m in METHODS])
+    raw_quantity = TrackedField()
+    unit = models.CharField(max_length=5, choices=[(u, u) for u in UNITS])
+    formula = models.TextField(blank=True, default="")
+    waste = TrackedField()
+    purchase_unit = models.TextField(blank=True, default="")
+    units_per_purchase = TrackedField()
+    confidence = models.CharField(max_length=6, choices=[(c, c) for c in CONFIDENCE])
+    linked_rfi_id = models.TextField(blank=True, default="")
+    notes = models.TextField(blank=True, default="")
+    sheet = models.ForeignKey(
+        Sheet, on_delete=models.PROTECT, null=True, blank=True, related_name="detail_lines"
+    )
+    measurement = models.OneToOneField(
+        Measurement, on_delete=models.PROTECT, null=True, blank=True, related_name="line"
+    )
+    template = models.TextField(blank=True, default="")
+    remeasure = models.BooleanField(default=False)
+
+    class Meta:
+        db_table = "takeoff_detail_line"
+        constraints = [
+            models.UniqueConstraint(fields=["bid", "item_id"], name="takeoff_detail_line_item"),
+            models.CheckConstraint(
+                condition=Q(method__in=sorted(METHODS)), name="takeoff_detail_line_method"
+            ),
+            models.CheckConstraint(
+                condition=Q(unit__in=sorted(UNITS)), name="takeoff_detail_line_unit"
+            ),
+            models.CheckConstraint(
+                condition=Q(confidence__in=sorted(CONFIDENCE)),
+                name="takeoff_detail_line_confidence",
+            ),
+            models.CheckConstraint(
+                condition=~Q(package=""), name="takeoff_detail_line_package_chosen"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.item_id} {self.description}"
+
+
+class AssemblyTemplate(Stamped):
+    """8.6: an editable assembly template (one measured input expands into component
+    lines). performer is the default performer of the generated lines ("Service quote" for
+    the pressure-test and cleaning templates, 8.6; blank otherwise)."""
+
+    template_id = models.TextField(unique=True)
+    name = models.TextField()
+    measured_input = models.TextField()
+    performer = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "takeoff_assembly_template"
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class AssemblyComponent(Stamped):
+    """8.6 "Generated component lines": one line of a template. takes_measured: the line
+    copies the measured input's quantity (for example Pipe LF from a pipe run); otherwise
+    the quantity starts Unknown, to be counted from the drawing."""
+
+    template = models.ForeignKey(
+        AssemblyTemplate, on_delete=models.PROTECT, related_name="components"
+    )
+    position = models.PositiveIntegerField()
+    description = models.TextField()
+    unit = models.CharField(max_length=5, choices=[(u, u) for u in UNITS])
+    takes_measured = models.BooleanField(default=False)
+
+    class Meta:
+        db_table = "takeoff_assembly_component"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["template", "position"], name="takeoff_assembly_component_position"
+            ),
+            models.CheckConstraint(
+                condition=Q(unit__in=sorted(UNITS)), name="takeoff_assembly_component_unit"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.template} {self.position}: {self.description}"
