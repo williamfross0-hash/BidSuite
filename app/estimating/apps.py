@@ -22,6 +22,7 @@ class EstimatingConfig(AppConfig):
             markupgrid,
             markups,
             packagegrid,
+            participation,
             partyoutputs,
             phases,
             pricingterms,
@@ -45,6 +46,7 @@ class EstimatingConfig(AppConfig):
             scopeterms,
             statelocal,
             strategies,
+            taxtreatment,
             versioncopy,
             versions,
             wagedecisions,
@@ -86,3 +88,5 @@ class EstimatingConfig(AppConfig):
         qualifications.load()  # gate G-3, its step 2 guard, release check 14 (B61a)
         partyoutputs.load()  # the per-prime, JV and GMP 7.9 outputs (B63b2)
         statelocal.load()  # 7.4h contract-terms hold on step 3 (B51a)
+        participation.load()  # release check 18, automatic part (B51b)
+        taxtreatment.load()  # 7.4h tax_treatment Missing Inputs entry (B51b)
