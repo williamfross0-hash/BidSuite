@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Take off {{ sheet }} – {{ bid.name }} – BidSuite</title>
+<style>
+  #stage { position: relative; overflow: auto; max-height: 80vh; border: 1px solid #888; }
+  #stage canvas, #stage svg { position: absolute; left: 0; top: 0; }
+  #stage svg { cursor: crosshair; }
+  .taken-hidden .saved { display: none; }
+  button[aria-pressed="true"] { outline: 3px solid #1a5fb4; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Take off sheet {{ sheet }} <small>8.1 step 6 · {{ sheet.label }} · page {{ sheet.page }}</small></h1>
+  <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small></p>
+  {% if locked_because %}<section id="hold-reasons" aria-label="Hold reasons"><h2>Length, Area and Volume are locked · 1 <small>scale lock · 8.1 step 4</small></h2>
+    <ul><li>{{ locked_because }}. Only written dimensions are allowed on this sheet; a passing scale check clears it.</li></ul></section>{% endif %}
+  <p id="message" role="status"></p>
+
+  <section id="main-action" aria-label="Main action">
+    {% csrf_token %}
+    <fieldset id="tools"><legend>What are you measuring?</legend>
+      {% for t in tools %}<button type="button" data-tool="{{ t.name }}" aria-pressed="false"{% if t.locked %} disabled title="Locked: {{ t.locked }}"{% endif %}>{{ t.name }}{% if t.locked %} <small>locked: {{ t.locked }}</small>{% endif %}</button>
+      {% endfor %}<button type="button" id="deduct" disabled>Add deduction</button>
+    </fieldset>
+    <label>Package <select id="package"><option value="">{{ choose }}</option>{% for id, title in packages %}<option value="{{ id }}"{% if id == chosen %} selected{% endif %}>{{ title }} ({{ id }})</option>{% endfor %}</select></label>
+    {% if not packages %}<small id="no-packages">This bid has no trade packages yet; add them on the scope page first.</small>{% endif %}
+    <label>Description <input id="description"></label>
+    <label>Tag <input id="tag" size="8"> <small>legend tag, colours count marks</small></label>
+    <label>Depth <input id="depth" size="6"> <small>Volume only; feet, or m on a metric sheet; blank is Unknown</small></label>
+    <button type="button" id="finish">Save the measurement</button> <small>Enter</small>
+    <p><small>Enter finishes, Esc clears, Backspace undoes a point, Shift draws straight lines, Ctrl + wheel zooms.</small></p>
+    <p id="readout" aria-live="polite">Last segment: – · Running total: –</p>
+    <label><input type="checkbox" id="show-taken" checked> Show taken off</label>
+  </section>
+
+  <div id="stage"><canvas id="sheet"></canvas><svg id="overlay" role="img" aria-label="Measurements on the sheet"></svg></div>
+
+  <section id="taken-off" aria-label="Taken off on this sheet">
+    <h2>Taken off on this sheet · {{ measurements|length }}</h2>
+    {% if not measurements %}<p id="empty">Nothing is taken off on this sheet yet. Choose a tool and a package, then click on the sheet; each saved line gets its own Item ID and is highlighted here again.</p>{% endif %}
+    <table><thead><tr><th>Item ID</th><th>Tool</th><th>Package</th><th>Tag</th><th>Description</th><th>Quantity</th></tr></thead>
+      <tbody id="taken-rows">{% for m in measurements %}<tr data-item="{{ m.item_id }}"><td>{{ m.item_id }}</td><td>{{ m.tool }}</td><td>{{ m.package }}</td><td>{{ m.tag }}</td><td>{{ m.description }}</td><td>{% if m.quantity.value is None %}{{ m.quantity.marker }}{% else %}{{ m.quantity.value }}{% endif %} {{ m.unit }}</td></tr>{% endfor %}</tbody></table>
+  </section>
+  <p><small>Drawings shown with PDF.js (pdfjs-dist 6.5.438, <a href="{{ licence }}">Apache-2.0 licence</a>).</small></p>
+</main>
+{{ config|json_script:"viewer-config" }}
+<script type="module" src="{{ viewer_js }}"></script>
+</body>
+</html>

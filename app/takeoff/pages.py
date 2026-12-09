@@ -1,0 +1,130 @@
+"""The takeoff viewer page (design 8.1 step 6, 8.3a rows 1-3, 11.2a; B35b).
+
+One sheet is shown with the PDF.js viewer served by BidSuite (CLAUDE.md 3, design 4.1). The
+page loads the sheet's PDF through the B13b checked download (permission-checked and logged),
+draws with the Count, Length, Area (with Add deduction) and Volume tools and saves each
+measurement through the B35a endpoint (takeoff_sheet_measurements). The sheet's saved
+measurements are embedded in the page so each is highlighted again on its sheet.
+
+Length, Area and Volume are shown locked, with the reason, on a failed or not-to-scale sheet
+(8.1 step 4, B34 lock_reason); the endpoint refuses them as well. Only the bid team opens the
+page (4A, estimating.pages._open_bid); Administrators are refused.
+
+PDF.js (npm pdfjs-dist 6.5.438, Apache-2.0, LICENSE beside it) and the viewer script are
+served by asset() from a fixed list, so the viewer works without a static-files setting
+(production has no STATIC_ROOT or static route).
+
+TODO(design): 8.1 step 1 puts the quote packages with their Item ID prefixes on the intake
+page, and 6.2 says the prefix comes from the cost-code system chosen there (B67, not built).
+Built: the package list shows the bid's 7.4f trade packages on its latest version.
+TODO(design): 8.3a "Package, system, size and other fields are remembered between
+measurements": the measurement has no system or size column (B35a); built: package, tag,
+description and depth are remembered in the page until it is reloaded.
+"""
+
+import uuid
+from pathlib import Path
+
+from django.http import FileResponse, Http404, HttpRequest, HttpResponse
+from django.http.response import HttpResponseBase
+from django.shortcuts import get_object_or_404, render
+from django.urls import reverse
+from django.views.decorators.http import require_GET
+
+from app.estimating.models import Bid, TradePackage
+from app.estimating.pages import _open_bid, _signed_in_user
+from app.takeoff import measure
+from app.takeoff.measuring import as_json
+from app.takeoff.models import Sheet
+from app.takeoff.register import latest_check, lock_reason
+
+STATIC = Path(__file__).resolve().parent / "static" / "takeoff"
+ASSETS: dict[str, str] = {
+    "pdfjs/pdf.min.mjs": "text/javascript",
+    "pdfjs/pdf.worker.min.mjs": "text/javascript",
+    "pdfjs/LICENSE": "text/plain; charset=utf-8",
+    "viewer.mjs": "text/javascript",
+}
+TOOLS = ("Count", "Length", "Area", "Volume")
+SCALED = ("Length", "Area", "Volume")
+CHOOSE = "- Choose a package -"  # 8.1 step 6
+
+
+def packages(bid: Bid) -> list[tuple[str, str]]:
+    """(package ID, title) of the bid's trade packages on its latest version (TODO above)."""
+    version = bid.versions.order_by("-seq").first()
+    rows = TradePackage.objects.filter(bid=bid, version=version).order_by("package_id")
+    return [(p.package_id, p.title) for p in rows]
+
+
+def package_choices(bid: Bid) -> tuple[list[tuple[str, str]], str]:
+    """The package list and the one chosen at the start: "" (CHOOSE) unless exactly one."""
+    found = packages(bid)
+    return found, found[0][0] if len(found) == 1 else ""
+
+
+def readout_scale(sheet: Sheet, reason: str) -> dict[str, str]:
+    """Real length per PDF point for the readout (a display aid; the endpoint recomputes the
+    saved quantity in Decimal). Empty while the scaled tools are locked."""
+    check = latest_check(sheet)
+    if reason or check is None:
+        return {"per_point": "", "unit": ""}
+    per_point = measure._real_per_point(check.stated_scale, check.metric)  # noqa: SLF001
+    return {"per_point": str(per_point), "unit": "M" if check.metric else "LF"}
+
+
+@require_GET
+def viewer(request: HttpRequest, bid_id: uuid.UUID, sheet_id: int) -> HttpResponse:
+    opened = _open_bid(request, bid_id)
+    if isinstance(opened, HttpResponse):
+        return opened
+    _user, bid = opened
+    sheet = get_object_or_404(Sheet.objects.select_related("bid_file"), pk=sheet_id, bid=bid)
+    reason = lock_reason(sheet)
+    choices, chosen = package_choices(bid)
+    tools = [
+        {"name": t, "locked": reason if t in SCALED else ""} for t in TOOLS
+    ]  # fmt: skip
+    measurements = [as_json(r) for r in sheet.measurements.order_by("created_at", "pk")]
+    pdf_url = reverse(
+        "bid_file_download",
+        kwargs={"bid_ref": sheet.bid_file.bid_ref, "file_id": sheet.bid_file.file_id},
+    )
+    config = {
+        "pdf": pdf_url,
+        "page": sheet.page,
+        "measurements_url": reverse("takeoff_sheet_measurements", args=[bid.bid_id, sheet.pk]),
+        "pdfjs": reverse("takeoff_asset", args=["pdfjs/pdf.min.mjs"]),
+        "worker": reverse("takeoff_asset", args=["pdfjs/pdf.worker.min.mjs"]),
+        "locked_because": reason,
+        "scale": readout_scale(sheet, reason),
+        "measurements": measurements,
+    }
+    return render(request, "takeoff/viewer.html", {
+        "bid": bid,
+        "sheet": sheet,
+        "tools": tools,
+        "packages": choices,
+        "chosen": chosen,
+        "choose": CHOOSE,
+        "locked_because": reason,
+        "measurements": measurements,
+        "config": config,
+        "viewer_js": reverse("takeoff_asset", args=["viewer.mjs"]),
+        "licence": reverse("takeoff_asset", args=["pdfjs/LICENSE"]),
+    })  # fmt: skip
+
+
+@require_GET
+def asset(request: HttpRequest, name: str) -> HttpResponseBase:
+    """One file of the fixed list (PDF.js, its LICENSE, the viewer script), signed in only."""
+    user = _signed_in_user(request)
+    if isinstance(user, HttpResponse):
+        return user
+    content_type = ASSETS.get(name)
+    if content_type is None:
+        raise Http404
+    response = FileResponse((STATIC / name).open("rb"), content_type=content_type)
+    response["X-Content-Type-Options"] = "nosniff"
+    response["Cache-Control"] = "private, max-age=86400"
+    return response

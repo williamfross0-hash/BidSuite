@@ -1491,3 +1491,15 @@ Size: measure 162, measuring 151, views 58, urls 13, models +67 lines, plus the 
 TODO(design): 8.1 step 1 package Item ID prefixes live on the intake page (B67, not built); the caller passes the prefix, and there is no default package (8.1 step 6).
 TODO(design): 8.1 step 6 does not state the Volume depth unit: feet on Imperial sheets, m on metric. 6.2 first current_rev: the sheet revision, or "Unknown".
 TODO(design): the units come from the sheet's scale check (metric flag) until the intake page stores the bid's units (8.1 step 1, B67). Confidence, waste and the 8.2 line columns: B36.
+
+## B35b
+Built (second part of B35; plan under the standing approval 2026-12-09). PDF.js vendored from npm pdfjs-dist 6.5.438 (tarball sha512 matched the registry): only build/pdf.min.mjs, build/pdf.worker.min.mjs and LICENSE (Apache-2.0) in app/takeoff/static/takeoff/pdfjs/.
+app/takeoff/pages.py: viewer(request, bid_id, sheet_id) (bid team only via estimating.pages._open_bid; GET), packages(bid) / package_choices(bid) (blank "- Choose a package -" unless exactly one), readout_scale(sheet, reason) (real length per PDF point for the readout; empty while locked), asset(request, name) serves a fixed list (PDF.js files, LICENSE, viewer.mjs) to signed-in users, because production has no static-files setting (no STATIC_ROOT, whitenoise or Caddy route).
+URLs: takeoff_sheet_viewer `bids/<uuid>/takeoff/sheets/<id>/`; takeoff_asset `takeoff/assets/<name>`. The PDF loads through the B13b checked download (bid_file_download, logged).
+Template takeoff/viewer.html: tool buttons (Length, Area, Volume disabled with "locked: <reason>" and a HOLD-style banner on a failed or not-to-scale sheet), package list, description, tag, depth, readout, Show taken off, the taken-off table; saved measurements embedded (json_script "viewer-config") for re-highlighting.
+static/takeoff/viewer.mjs: PDF.js render on a canvas with an SVG overlay; Count, Length, Area with Add deduction, Volume; Enter saves through takeoff_sheet_measurements (B35a), Esc clears, Backspace undoes a point, Shift snaps straight, Ctrl + wheel zooms; readout of last segment and running total (display only; the server recomputes in Decimal); fields stay filled between saves; count marks coloured and labelled by tag; Show taken off hides saved work. Checked by hand in headless Chrome (Playwright, mocked server; not a committed test).
+Tests: tests/test_b35b_viewer.py (4; the four Done-when conditions).
+Size: pages 141, viewer.mjs 208, viewer.html 50, urls +6.
+TODO(design): 6.2/8.1 step 1 package prefixes come from the intake page's cost-code system (B67, not built): the list shows the bid's 7.4f trade packages on its latest version until then.
+TODO(design): 8.3a "system, size and other fields are remembered": Measurement has no system or size column; package, tag, description and depth are remembered until the page reloads.
+TODO(design): PDF.js cmaps and standard fonts are not vendored (sheets with non-embedded CJK or standard fonts fall back to browser fonts); page images from 8.1 step 3 are not used by the viewer.
