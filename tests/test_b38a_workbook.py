@@ -1,10 +1,10 @@
 """B38a: the seven-sheet takeoff workbook export (design 8.5, 8.7 "The downloaded workbook").
 
-Done when: the workbook opens with live formulas (test_done_when_workbook_has_live_formulas).
-Excel is not available in the test workspace: the file is recalculated by LibreOffice in
-headless mode, which opens .xlsx files as Excel does; the test skips that part when LibreOffice
-is not installed. SAMPLE drawings are made by WeasyPrint (B34/B35a helpers); nothing is real
-bid data.
+Done when: the workbook opens with live formulas (test_done_when_workbook_has_live_formulas)
+and they give BidSuite's numbers (test_done_when_formulas_recalculate). Excel is not available
+in the test workspace: the file is recalculated by LibreOffice in headless mode, which opens
+.xlsx files as Excel does; that test skips where LibreOffice is not installed. SAMPLE drawings
+are made by WeasyPrint (B34/B35a helpers); nothing is real bid data.
 """
 
 import io
@@ -88,7 +88,7 @@ def _recalculated(data: bytes, tmp: Path) -> Any:
 
 
 @pytest.mark.django_db
-def test_done_when_workbook_has_live_formulas(team: Team, tmp_path: Path) -> None:  # noqa: F811
+def test_done_when_workbook_has_live_formulas(team: Team) -> None:  # noqa: F811
     bid, run, hidden = _bid(team)
     data = workbook.export_workbook(bid, team.manager.username)
     book = load_workbook(io.BytesIO(data))
@@ -105,6 +105,14 @@ def test_done_when_workbook_has_live_formulas(team: Team, tmp_path: Path) -> Non
     assert packages["G2"].value.startswith("=IFERROR(INDEX('Takeoff Detail'!$S$2:$S$203,")
     assert packages["M2"].value is None and packages["N2"].value.startswith('=IF(M2="",""')
 
+
+@pytest.mark.django_db
+def test_done_when_formulas_recalculate(team: Team, tmp_path: Path) -> None:  # noqa: F811
+    """The live formulas give BidSuite's numbers when a spreadsheet program recalculates them
+    (LibreOffice headless; skipped where it is not installed, as on the GitHub runner)."""
+    bid, run, hidden = _bid(team)
+    book = load_workbook(io.BytesIO(workbook.export_workbook(bid, team.manager.username)))
+    detail, packages = book["Takeoff Detail"], book["Quote Packages"]
     detail["O10"], detail["R10"], detail["U10"] = 10, Decimal("0.1"), 4  # a hand-entered row
     packages["M2"] = Decimal("12.5")  # a unit price typed by the supplier
     edited = io.BytesIO()
