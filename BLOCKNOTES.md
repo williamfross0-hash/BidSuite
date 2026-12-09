@@ -1553,3 +1553,16 @@ TODO(design): 8.4 "Fail while any sheet is neither used nor marked Not used with
 TODO(design): T8 status is free text (7.4c): an "open RFI" is an RFI of the bid with a blank Response. No line-level scope flag: every Detail line is in scope.
 TODO(design): 5.3 "does not go back from READY FOR QUOTING" needs a stored workbook status; the label is computed each time (8.5). 5.3 "pass or explained": 8.4 says no check may fail, so no explanation path is built.
 Next: B38 workbook export uses qa.run(bid) for the QA Checks sheet and the label.
+
+## B68a
+Built (Step 54; B68 split at the plan into B68a and B68b; standing approval 2026-12-09). AT-T18 (area deduction part already built by B35a measure.py; tested again here).
+Models (migration takeoff 0005): Sheet.progress (Not started / In progress / Complete / Not used, CHECK), not_used_reason (CHECK: Not used needs one), replaced_by (newer revision; a replaced sheet leaves the register, never deleted); DetailLine.typical_of (Item ID of the original).
+app/takeoff/aids.py: register_sheets(bid_id) (sheets not replaced), copy_typical(line, locations, by=) (one copy per location via detail.save_line: own new Item ID, every T4 column, location changed, typical_of = first original), mark_revision(old, new, revision, by=) (old's lines move to new with their Item IDs, Revision = tag, re-measure flag; new.revision = tag; old.replaced_by = new), remeasure_checked(line, by=), set_progress(sheet, progress, by=, reason=), progress_totals(bid_id). AidRefused.
+app/takeoff/qa.py: check 1 (sheets) reads the register only and accepts Not used with a reason; check 14 (sheet progress) is Information: totals by status plus each Not used sheet with its reason. Schedule cross-check and double-count still "Not checked yet"/Warning stand-ins for B68b.
+Tests: tests/test_b68a_aids.py (3; Done when = test_at_t18_deductions_and_typical_copies). No pages or URLs.
+Size: aids 158, qa +22, models +27, plus the generated migration.
+TODO(design): 8.3a typical copies name no columns: every T4 column is copied except Location and the measurement link; a copy of a copy points to the first original; an assembly run's components are not copied with it.
+TODO(design): 8.3 item_revision (6.2 table, app/core, not built): the revision tag goes in the line's Revision column only. Easy-to-miss reset to Re-review (AT-T8) waits for B64 (8.4a).
+TODO(design): 8.3 revision: measurements are never changed (B35a), so geometry and line-less measurements stay on the old sheet. Sheet progress is set by a person, not worked out from measurements.
+TODO(design): the line page (typical copies), sheet register page (revisions) and viewer/register progress display (8.3a "Where") are not built; services only.
+Next (B68b): schedule rows and the 8.3 cross-check (AT-T15), the text-layer tag count with its review (AT-T22), the double-count warning (AT-T19 in B80), registered in qa.CHECKS.

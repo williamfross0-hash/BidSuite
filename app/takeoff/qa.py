@@ -7,8 +7,8 @@ goes through the rules engine's Takeoff workbook machine (5.3, app.rules.status)
 names the blockers. Warnings and information rows are listed and do not block.
 
 Later blocks plug in the checks they build with register_check(name, evaluator):
-legend dispositions (B41/B64), schedule cross-check, double-count, sheet progress and the
-Not used sheet marking (B68), the easy-to-miss checklist (B64).
+legend dispositions (B41/B64), schedule cross-check and double-count (B68b), the
+easy-to-miss checklist (B64). Sheet progress and the Not used marking are B68a (app.takeoff.aids).
 
 TODO(design): 8.4 Fail checks whose records are not built yet (legends table 8.4a.3,
 schedule cross-check 8.3, easy-to-miss 8.4a) show "Not checked yet" and block the label
@@ -31,8 +31,9 @@ from app.rules.contracts import Marker
 from app.rules.status import Machine, TakeoffStatus, TransitionEvidence, check_transition
 from app.rules.tracked import Total, Tracked, total
 from app.takeoff import intake
+from app.takeoff.aids import progress_totals, register_sheets
 from app.takeoff.detail import quantity_with_waste
-from app.takeoff.models import DetailLine, Sheet
+from app.takeoff.models import NOT_USED, DetailLine, Sheet
 from app.takeoff.register import lock_reason
 
 NOTICE = (
@@ -107,18 +108,33 @@ def open_rfis(bid: Bid) -> set[str]:
 
 
 def check_sheets(bid: Bid) -> Outcome:
-    """Fail while a sheet has no measurement or line and no Not used marking (B68 adds it)."""
+    """Fail while a register sheet has no measurement or line and is not marked Not used
+    with a reason (8.4, 8.3a sheet progress; B68a). Replaced revisions are not checked."""
     used = set(DetailLine.objects.filter(bid=bid).values_list("sheet_id", flat=True))
     used |= set(
         Sheet.objects.filter(bid=bid, measurements__isnull=False).values_list("pk", flat=True)
     )
-    unused = [s.label for s in Sheet.objects.filter(bid=bid).order_by("pk") if s.pk not in used]
+    unused = [
+        s.label
+        for s in register_sheets(bid.bid_id)
+        if s.pk not in used and not (s.progress == NOT_USED and s.not_used_reason)
+    ]
     if unused:
         return Outcome(
             Result.FAIL,
             tuple(f"{label}: not used and not marked Not used with a reason" for label in unused),
         )
     return Outcome(Result.PASS)
+
+
+def check_progress(bid: Bid) -> Outcome:
+    """Information: the register's sheets by 8.3a progress, Not used with its reason."""
+    details = [f"{status}: {n}" for status, n in progress_totals(bid.bid_id).items()]
+    details += [
+        f"{s.label}: Not used ({s.not_used_reason})"
+        for s in register_sheets(bid.bid_id).filter(progress=NOT_USED)
+    ]
+    return Outcome(Result.INFORMATION, tuple(details))
 
 
 def check_scale(bid: Bid) -> Outcome:
@@ -211,7 +227,7 @@ CHECKS: tuple[tuple[str, Evaluator], ...] = (
     (SHEETS, check_sheets),
     (LEGEND, _not_built(Result.NOT_CHECKED, "B41/B64 (legends table, 8.4a.3 rule 4)")),
     (SCALE, check_scale),
-    (SCHEDULE, _not_built(Result.NOT_CHECKED, "B68 (schedule cross-check, 8.3)")),
+    (SCHEDULE, _not_built(Result.NOT_CHECKED, "B68b (schedule cross-check, 8.3)")),
     (REFOOT, check_refoot),
     (REASONABLE, check_reasonableness),
     (QUANTITY, check_quantities),
@@ -219,9 +235,9 @@ CHECKS: tuple[tuple[str, Evaluator], ...] = (
     (REMEASURE, check_remeasure),
     (EASY, _not_built(Result.NOT_CHECKED, "B64 (easy-to-miss checklist, 8.4a)")),
     (ASSEMBLY, _not_built(Result.WARNING, "a later block (assembly reminders, 8.3a)")),
-    (DOUBLE, _not_built(Result.WARNING, "B68 (double-count check, 8.3a)")),
+    (DOUBLE, _not_built(Result.WARNING, "B68b (double-count check, 8.3a)")),
     (LOW, check_low_confidence),
-    (PROGRESS, _not_built(Result.INFORMATION, "B68 (sheet progress, 8.3a)")),
+    (PROGRESS, check_progress),
 )
 NAMES = tuple(name for name, _ in CHECKS)
 _REGISTERED: dict[str, Evaluator] = {}
