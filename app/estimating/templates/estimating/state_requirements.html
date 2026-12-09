@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>State certifications and participation goals – {{ bid.name }} – BidSuite</title></head>
+<body>
+<main>
+  <h1>State certifications and participation goals <small>7.4h · release check 18</small></h1>
+  <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small></p>
+  <p id="check18">Certifications signed and goals met: <strong>{{ check_words }}</strong> <small>release check 18 · {{ check.outcome }}</small></p>
+  {% if check.reasons %}<section id="hold-reasons" aria-label="What check 18 found"><h2>What check 18 found · {{ check.reasons|length }}</h2>
+    <ul>{% for r in check.reasons %}<li>{{ r }}</li>{% endfor %}</ul></section>{% endif %}
+  {% if errors %}<ul id="errors" role="alert">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+
+  <section id="main-action" aria-label="Main action">
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="certification">
+      <fieldset{% if blocked %} disabled{% endif %}>
+        <legend>Add or sign a state certification</legend>
+        {% if blocked %}<p id="blocked"><strong>Not available:</strong> {{ blocked }}</p>{% endif %}
+        <label>Certification already listed <select name="record_id"><option value="">A new certification</option>{% for c in certs %}<option value="{{ c.record_id }}">{{ c.cert_type }}</option>{% endfor %}</select></label>
+        <label>What it certifies <input name="cert_type" value="{{ entered.cert_type }}"> <small>type, e.g. public-entity crime, E-Verify</small></label>
+        <label>Form <select name="form_id"><option value="">None named</option>{% for f in forms %}<option value="{{ f.form_id }}"{% if entered.form_id == f.form_id %} selected{% endif %}>{{ f.title }} ({{ f.form_no }})</option>{% endfor %}</select> <small>form mapper (4C)</small></label>
+        <label>Statute <input name="statute_citation" value="{{ entered.statute_citation }}"> <small>statute citation</small></label>
+        <label>Signed by <input name="signer" value="{{ entered.signer }}"> <small>name as signed</small></label>
+        <label>Signed file <select name="evidence_id"><option value=""></option>{% for f in files %}<option value="{{ f.pk }}">{{ f.name }}</option>{% endfor %}</select></label>
+        <button type="submit">Save the certification</button>
+      </fieldset>
+    </form>
+  </section>
+
+  <section id="certifications" aria-label="State certifications">
+    <h2>State certifications</h2>
+    {% if certs %}<table><thead><tr><th>Certifies</th><th>Form</th><th>Statute</th><th>Signed</th></tr></thead>
+      <tbody>{% for c in certs %}<tr>
+        <td>{{ c.cert_type }}</td><td>{{ c.form.form_no|default:"—" }}</td><td>{{ c.statute_citation|default:"—" }}</td>
+        <td>{% if c.signer and c.evidence %}Signed by {{ c.signer }} · {{ c.evidence.name }}{% else %}Not signed yet{% endif %}</td>
+      </tr>{% endfor %}</tbody></table>
+    {% else %}<p>No state certification recorded. Add each one the solicitation requires, so release check 18 can confirm it is signed.</p>{% endif %}
+  </section>
+
+  <section id="goals" aria-label="Participation goals">
+    <h2>Participation goals <small>DBE, MBE, WBE or similar</small></h2>
+    {% for g in goals %}<article id="goal-{{ g.goal.record_id }}">
+      <h3>{{ g.goal.program }} goal {{ g.amount }}{% if g.goal.goal_text %} <small>{{ g.goal.goal_text }}</small>{% endif %}</h3>
+      <p>Committed {{ g.committed }} · <strong>{{ g.words }}</strong>{% if g.why %} <small>{{ g.why }}</small>{% endif %}</p>
+      <ul>{% for name, amount, file in g.firms %}<li>{{ name }}: {{ amount }} <small>{{ file }}</small></li>{% empty %}<li>No firm listed.</li>{% endfor %}</ul>
+      {% for text, file in g.efforts %}<p>Good-faith efforts: {{ text }} <small>{{ file }}</small></p>{% endfor %}
+    </article>{% empty %}<p>No participation goal recorded. Add one when the solicitation sets a goal.</p>{% endfor %}
+
+    <form method="post" id="add-goal">{% csrf_token %}<input type="hidden" name="action" value="goal">
+      <fieldset{% if blocked %} disabled{% endif %}><legend>Add a goal</legend>
+        <label>Program <input name="program" value="{{ entered.program }}"> <small>e.g. DBE</small></label>
+        <label>Goal amount <input name="goal" value="{{ entered.goal }}"> <small>a number, "Unknown" or "Known zero: &lt;reason&gt;"</small></label>
+        <label>Where the amount comes from <input name="goal_source" value="{{ entered.goal_source }}"></label>
+        <label>Goal as the solicitation words it <input name="goal_text" value="{{ entered.goal_text }}"></label>
+        <button type="submit">Add the goal</button></fieldset></form>
+
+    {% if goals %}
+    <form method="post" id="add-firm">{% csrf_token %}<input type="hidden" name="action" value="firm">
+      <fieldset{% if blocked %} disabled{% endif %}><legend>List a firm</legend>
+        <label>Goal <select name="goal_id">{% for g in goals %}<option value="{{ g.goal.record_id }}">{{ g.goal.program }}</option>{% endfor %}</select></label>
+        <label>Firm <input name="firm_name" value="{{ entered.firm_name }}"></label>
+        <label>Committed amount <input name="committed" value="{{ entered.committed }}"></label>
+        <label>Where the amount comes from <input name="committed_source" value="{{ entered.committed_source }}"></label>
+        <label>Certification file <select name="evidence_id"><option value=""></option>{% for f in files %}<option value="{{ f.pk }}">{{ f.name }}</option>{% endfor %}</select></label>
+        <button type="submit">List the firm</button></fieldset></form>
+
+    <form method="post" id="add-effort">{% csrf_token %}<input type="hidden" name="action" value="effort">
+      <fieldset{% if blocked %} disabled{% endif %}><legend>Record good-faith efforts</legend>
+        <label>Goal <select name="goal_id">{% for g in goals %}<option value="{{ g.goal.record_id }}">{{ g.goal.program }}</option>{% endfor %}</select></label>
+        <label>What was done <input name="description" value="{{ entered.description }}"></label>
+        <label>Documentation file <select name="evidence_id"><option value=""></option>{% for f in files %}<option value="{{ f.pk }}">{{ f.name }}</option>{% endfor %}</select></label>
+        <button type="submit">Record the efforts</button></fieldset></form>
+    {% endif %}
+  </section>
+
+  {% if check_na %}
+  <details id="not-applicable"><summary>Not applicable to this bid (1)</summary>
+    <ul><li>Release check 18: {{ check_na.na_reason }} <small>N/A</small></li></ul></details>
+  {% endif %}
+</main>
+</body>
+</html>

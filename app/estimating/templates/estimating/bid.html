@@ -63,6 +63,11 @@
       <a href="{% url 'bid_new_version' bid.bid_id %}">Create a new bid version</a> <small>G-11</small></p>
     <p id="wage-links">Wage decisions:
       <a href="{% url 'bid_wage_decisions' bid.bid_id %}">Wage decisions and rates</a> <small>G-5</small></p>
+    <p id="state-links">Contract requirements:
+      {% if bid.bid_type == "StateLocal" or bid.bid_type == "Commercial" %}<a href="{% url 'bid_contract_terms' bid.bid_id %}">Contract terms checklist</a> <small>7.4h · step 3</small> · {% endif %}
+      <a href="{% url 'bid_state_requirements' bid.bid_id %}">State certifications and participation goals</a> <small>7.4h · release check 18</small></p>
+    {% if bid.bid_type != "StateLocal" and bid.bid_type != "Commercial" %}<details id="state-not-applicable"><summary>Not applicable to this bid (1)</summary>
+      <ul><li><a href="{% url 'bid_contract_terms' bid.bid_id %}">Contract terms checklist</a>: for State and local and Commercial bids only (7.4h)</li></ul></details>{% endif %}
     <p id="cost-links">Cost proposal:
       <a href="{% url 'bid_cost_proposal' bid.bid_id %}">Cost elements and indirect rates</a> <small>G-16</small> ·
       <a href="{% url 'bid_cost_data' bid.bid_id %}">Cost data and certificate</a> <small>G-16</small></p>

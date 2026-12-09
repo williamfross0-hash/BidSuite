@@ -14,6 +14,10 @@ shown disabled with the reason (11.2a). Only people who may open the bid open th
   record_check; "Receive a modification" → receive_modification, then the steps reopened and
   the lines flagged (reprice_lines); "Record the determination" → determine, disabled for
   anyone who is not the bid's Contracts Lead.
+- B51c (7.4h, AT-ST1): the list adds the issuing authority (Federal, State, Local) and the
+  authority's reference; a State or Local decision's page shows whether the state or local
+  act applies (wagedecisions.applicability) and links its regulatory check
+  ("Link the applicability check" → link_applicability).
 
 TODO(design): 11.2a "One main action per page": 4D.4 C puts the rates, the check, the
 modification and the determination on one decision; "Add a classification rate" is the main
@@ -40,6 +44,7 @@ from app.estimating.capture import latest_version
 from app.estimating.changepages import _files
 from app.estimating.grids import GridInputError, team_people
 from app.estimating.models import (
+    WD_AUTHORITIES,
     Bid,
     ChangeEvent,
     ChangeTrigger,
@@ -50,6 +55,7 @@ from app.estimating.models import (
 from app.estimating.pages import _open_bid
 from app.estimating.regpages import _date, _listed, _tracked
 from app.estimating.typedsnapshots import say
+from app.rules.contracts import Marker
 from app.rules.tracked import Tracked
 
 STATUS_WORDS = {
@@ -118,6 +124,8 @@ def wage_decisions_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse
                 source_url=data.get("source_url", ""),
                 source_doc_id=data.get("source_doc_id", ""),
                 published_date=published,
+                issuing_authority=data.get("issuing_authority", "Federal"),
+                authority_ref=data.get("authority_ref", ""),
             )
             return redirect("bid_wage_decision", bid_id=bid_id, wd_id=made.wd_id)
         except GridInputError as refused:
@@ -130,6 +138,7 @@ def wage_decisions_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse
         "rows": [_row(d) for d in wd.decisions(bid)],
         "reasons": wd.problems(bid),
         "types": CONSTRUCTION_TYPES,
+        "authorities": WD_AUTHORITIES,
         "blocked": blocked,
         "errors": errors,
         "entered": data if errors else {},
@@ -163,6 +172,12 @@ def _timing(bid: Bid, d: WageDecision, check_id: str) -> RegulatoryCheck | None:
                                               check_id=uuid.UUID(check_id)).first()  # fmt: skip
     except ValueError:
         return None
+
+
+def _applicability(d: WageDecision) -> str:
+    """7.4h in words: whether the state or local act applies (AT-ST1)."""
+    marker, why = wd.applicability(d)
+    return "Applies: checked" if marker is Marker.NONE else f"Not verified: {why}"
 
 
 @dataclass
@@ -219,6 +234,11 @@ def wage_decision_page(request: HttpRequest, bid_id: uuid.UUID, wd_id: uuid.UUID
                                                                "checked date"))  # fmt: skip
             elif action == "modification":
                 received = _receive(bid, d, user, data)
+            elif action == "applicability":
+                found = _timing(bid, d, data.get("applicability_check", ""))
+                if found is None:
+                    raise GridInputError({"applicability_check": "choose a regulatory check"})
+                wd.link_applicability(d, found, by=user)
             elif action == "determine":
                 timing = _timing(bid, d, data.get("timing_check", ""))
                 wd.determine(d, by=user, authority=data.get("authority", ""),
@@ -249,6 +269,8 @@ def wage_decision_page(request: HttpRequest, bid_id: uuid.UUID, wd_id: uuid.UUID
             bid=bid, version_id=d.version_id, subject_type="WageDecision"
         ).order_by("citation"),
         "is_modification": d.supersedes_id is not None,
+        "state_local": d.issuing_authority in wd.STATE_LOCAL,
+        "applicability": _applicability(d),
         "blocked": blocked,
         "lead_blocked": lead_blocked,
         "received": received,
