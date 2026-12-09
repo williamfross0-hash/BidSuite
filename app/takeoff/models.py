@@ -23,8 +23,17 @@ class ScaleCheckChangeRefused(Exception):
     """A recorded scale check is never changed."""
 
 
+SHEET_PROGRESS = ("Not started", "In progress", "Complete", "Not used")
+NOT_USED = "Not used"
+
+
 class Sheet(Stamped):
-    """8.1 step 3: one page of a drawing file in the bid's sheet register."""
+    """8.1 step 3: one page of a drawing file in the bid's sheet register.
+
+    progress and not_used_reason are the 8.3a sheet progress (B68a); Not used needs a reason.
+    replaced_by is the newer revision of this sheet (8.3 Revisions, B68a): a replaced sheet
+    leaves the register but is kept, never deleted.
+    """
 
     bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="sheets")
     bid_file = models.ForeignKey("core.BidFile", on_delete=models.PROTECT, related_name="sheets")
@@ -39,11 +48,25 @@ class Sheet(Stamped):
     kind = models.CharField(max_length=6, choices=[(k.value, k.value) for k in SheetKind])
     not_to_scale = models.BooleanField(default=False)
     not_to_scale_line = models.TextField(blank=True, default="")
+    progress = models.CharField(
+        max_length=11, choices=[(p, p) for p in SHEET_PROGRESS], default="Not started"
+    )
+    not_used_reason = models.TextField(blank=True, default="")
+    replaced_by = models.ForeignKey(
+        "self", on_delete=models.PROTECT, null=True, blank=True, related_name="replaces"
+    )
 
     class Meta:
         db_table = "takeoff_sheet"
         constraints = [
             models.UniqueConstraint(fields=["bid_file", "page"], name="takeoff_sheet_page"),
+            models.CheckConstraint(
+                condition=Q(progress__in=sorted(SHEET_PROGRESS)), name="takeoff_sheet_progress"
+            ),
+            models.CheckConstraint(
+                condition=~Q(progress=NOT_USED) | ~Q(not_used_reason=""),
+                name="takeoff_sheet_not_used_reason",
+            ),
             models.CheckConstraint(
                 condition=Q(kind__in=sorted(k.value for k in SheetKind)),
                 name="takeoff_sheet_kind",
@@ -171,7 +194,8 @@ class DetailLine(Stamped):
     Rounded Purchase Quantity (V) are formulas, worked out in app.takeoff.detail, never
     stored. measurement links a measured line to its geometry (8.2 re-highlight); template
     names the 8.6 assembly that generated a component line (blank otherwise). remeasure is
-    the 8.2 re-measure flag (set by the sheet-revision block, 8.3)."""
+    the 8.2 re-measure flag (set by the sheet-revision block, 8.3). typical_of is the Item
+    ID of the line this one is a typical copy of (8.3a typical copies, B68a; blank otherwise)."""
 
     bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="detail_lines")
     item_id = models.TextField()
@@ -212,6 +236,7 @@ class DetailLine(Stamped):
     )
     template = models.TextField(blank=True, default="")
     remeasure = models.BooleanField(default=False)
+    typical_of = models.TextField(blank=True, default="")
 
     class Meta:
         db_table = "takeoff_detail_line"
