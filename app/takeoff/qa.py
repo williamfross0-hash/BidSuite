@@ -7,11 +7,12 @@ goes through the rules engine's Takeoff workbook machine (5.3, app.rules.status)
 names the blockers. Warnings and information rows are listed and do not block.
 
 Later blocks plug in the checks they build with register_check(name, evaluator):
-legend dispositions (B41/B64), schedule cross-check and double-count (B68b), the
-easy-to-miss checklist (B64). Sheet progress and the Not used marking are B68a (app.takeoff.aids).
+legend dispositions (B41/B64) and the easy-to-miss checklist (B64). The schedule
+cross-check and the double-count check are B68b (app.takeoff.schedule, app.takeoff.doublecount).
+Sheet progress and the Not used marking are B68a (app.takeoff.aids).
 
 TODO(design): 8.4 Fail checks whose records are not built yet (legends table 8.4a.3,
-schedule cross-check 8.3, easy-to-miss 8.4a) show "Not checked yet" and block the label
+easy-to-miss 8.4a) show "Not checked yet" and block the label
 (chosen at the B37 plan), so a takeoff is never called ready unchecked.
 TODO(design): T8 RFI status is free text (7.4c); "open RFI" (8.4, Takeoff §6) is read as an
 RFI of the bid whose Response is blank.
@@ -30,7 +31,7 @@ from app.estimating.models import Bid, Rfi
 from app.rules.contracts import Marker
 from app.rules.status import Machine, TakeoffStatus, TransitionEvidence, check_transition
 from app.rules.tracked import Total, Tracked, total
-from app.takeoff import intake
+from app.takeoff import doublecount, intake, schedule
 from app.takeoff.aids import progress_totals, register_sheets
 from app.takeoff.detail import quantity_with_waste
 from app.takeoff.models import NOT_USED, DetailLine, Sheet
@@ -215,6 +216,22 @@ def check_low_confidence(bid: Bid) -> Outcome:
     return Outcome(Result.INFORMATION, low or ("no Low lines",))
 
 
+def check_schedule(bid: Bid) -> Outcome:
+    """8.3 cross-check (B68b): Fail, else Warning when an RFI names the tag, else Pass; rows
+    marked Out of scope or No quantity are listed as not counted."""
+    found = schedule.cross_check(bid)
+    details = found.failures + found.warnings + found.not_counted
+    if found.failures:
+        return Outcome(Result.FAIL, details)
+    return Outcome(Result.WARNING if found.warnings else Result.PASS, details)
+
+
+def check_double_count(bid: Bid) -> Outcome:
+    """8.3a double-count check (B68b): a Warning, never a Fail."""
+    found = doublecount.warnings(bid)
+    return Outcome(Result.WARNING, found) if found else Outcome(Result.PASS)
+
+
 def _not_built(result: Result, block: str) -> Evaluator:
     def evaluate(bid: Bid) -> Outcome:
         return Outcome(result, (f"Not checked yet: built in {block}",))
@@ -227,7 +244,7 @@ CHECKS: tuple[tuple[str, Evaluator], ...] = (
     (SHEETS, check_sheets),
     (LEGEND, _not_built(Result.NOT_CHECKED, "B41/B64 (legends table, 8.4a.3 rule 4)")),
     (SCALE, check_scale),
-    (SCHEDULE, _not_built(Result.NOT_CHECKED, "B68b (schedule cross-check, 8.3)")),
+    (SCHEDULE, check_schedule),
     (REFOOT, check_refoot),
     (REASONABLE, check_reasonableness),
     (QUANTITY, check_quantities),
@@ -235,7 +252,7 @@ CHECKS: tuple[tuple[str, Evaluator], ...] = (
     (REMEASURE, check_remeasure),
     (EASY, _not_built(Result.NOT_CHECKED, "B64 (easy-to-miss checklist, 8.4a)")),
     (ASSEMBLY, _not_built(Result.WARNING, "a later block (assembly reminders, 8.3a)")),
-    (DOUBLE, _not_built(Result.WARNING, "B68b (double-count check, 8.3a)")),
+    (DOUBLE, check_double_count),
     (LOW, check_low_confidence),
     (PROGRESS, check_progress),
 )
