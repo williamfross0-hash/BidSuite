@@ -279,3 +279,149 @@ class AssemblyComponent(Stamped):
 
     def __str__(self) -> str:
         return f"{self.template} {self.position}: {self.description}"
+
+
+# --- B67a: takeoff intake (8.1 step 1), Assumptions, quote packages, waste factors (8.3b) ---
+
+UNIT_SYSTEMS = ("Imperial", "Metric")  # 8.1 step 1 "the units (Imperial or Metric)"
+ANSWER_SOURCES = ("Bid", "company default")  # 8.3b "source 'company default'"
+
+
+class TakeoffIntake(Stamped):
+    """8.1 step 1: the bid's intake page fields other than the nine questions. tolerance is
+    the bid's scale-check tolerance as a fraction of the written value (B34). cost_code_version
+    is the company cost-code system in effect when intake was completed (4D.3, 6.2)."""
+
+    bid = models.OneToOneField(Bid, on_delete=models.PROTECT, related_name="takeoff_intake")
+    units = models.CharField(max_length=8, choices=[(u, u) for u in UNIT_SYSTEMS])
+    scope_included = models.TextField(blank=True, default="")
+    scope_excluded = models.TextField(blank=True, default="")
+    tolerance = TrackedField()
+    cost_code_version = models.ForeignKey(
+        "core.CostCodeSystemVersion", on_delete=models.PROTECT, null=True, blank=True
+    )
+    completed_at = models.DateTimeField(null=True, blank=True)
+    completed_by = models.ForeignKey(
+        "core.User", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+
+    class Meta:
+        db_table = "takeoff_intake"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(units__in=sorted(UNIT_SYSTEMS)), name="takeoff_intake_units"
+            ),
+            models.CheckConstraint(
+                condition=Q(tolerance_value__isnull=True)
+                | Q(tolerance_value__gt=0) & Q(tolerance_value__lt=1),
+                name="takeoff_intake_tolerance",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"takeoff intake of {self.bid}"
+
+
+class IntakeAnswer(Stamped):
+    """One answer to an 8.1 step 1 intake question (key from app.takeoff.intake.QUESTIONS)."""
+
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="intake_answers")
+    question = models.TextField()
+    answer = models.TextField()
+    source = models.CharField(max_length=16, choices=[(s, s) for s in ANSWER_SOURCES])
+
+    class Meta:
+        db_table = "takeoff_intake_answer"
+        constraints = [
+            models.UniqueConstraint(fields=["bid", "question"], name="takeoff_intake_answer_q"),
+            models.CheckConstraint(condition=~Q(answer=""), name="takeoff_intake_answer_text"),
+            models.CheckConstraint(
+                condition=Q(source__in=sorted(ANSWER_SOURCES)), name="takeoff_intake_answer_src"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.question}: {self.answer}"
+
+
+class AssumptionChangeRefused(Exception):
+    """A takeoff Assumptions row is never changed."""
+
+
+class TakeoffAssumption(Stamped):
+    """A row of the takeoff Assumptions sheet (8.3b, 8.5). number counts from 1 per bid."""
+
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="takeoff_assumptions")
+    number = models.PositiveIntegerField()
+    topic = models.TextField()
+    text = models.TextField()
+    source = models.TextField()
+
+    class Meta:
+        db_table = "takeoff_assumption"
+        constraints = [
+            models.UniqueConstraint(fields=["bid", "number"], name="takeoff_assumption_no"),
+            models.CheckConstraint(
+                condition=~Q(text="") & ~Q(source=""), name="takeoff_assumption_filled"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"A-{self.number:03d} {self.topic}"
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if self.pk is not None and TakeoffAssumption.objects.filter(pk=self.pk).exists():
+            raise AssumptionChangeRefused("an Assumptions row is never changed")
+        super().save(*args, **kwargs)
+
+
+class QuotePackage(Stamped):
+    """8.1 step 1: a quote package with its Item ID prefix (6.2; B15b rule 1-8 of A-Z 0-9),
+    cost code, scope description, inclusions and exclusions."""
+
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="quote_packages")
+    prefix = models.CharField(max_length=8)
+    cost_code = models.TextField(blank=True, default="")
+    scope_description = models.TextField()
+    inclusions = models.TextField(blank=True, default="")
+    exclusions = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "takeoff_quote_package"
+        constraints = [
+            models.UniqueConstraint(fields=["bid", "prefix"], name="takeoff_quote_package_prefix"),
+            models.CheckConstraint(
+                condition=Q(prefix__regex=r"^[A-Z0-9]{1,8}$"), name="takeoff_quote_package_rule"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.prefix}- {self.scope_description}"
+
+
+class WasteFactor(Stamped):
+    """8.3b: one waste-factor row: package prefix ("" = all), unit ("" = all) and waste (a
+    fraction, as the T4 Waste % column, B36). Each row is an Assumptions-sheet waste factor."""
+
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="waste_factors")
+    package = models.CharField(max_length=8, blank=True, default="")
+    unit = models.CharField(max_length=5, blank=True, default="")
+    waste = TrackedField()
+
+    class Meta:
+        db_table = "takeoff_waste_factor"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["bid", "package", "unit"], name="takeoff_waste_factor_row"
+            ),
+            models.CheckConstraint(
+                condition=Q(unit__in=["", *sorted(UNITS)]), name="takeoff_waste_factor_unit"
+            ),
+            models.CheckConstraint(
+                condition=Q(waste_value__isnull=False, waste_value__gte=0),
+                name="takeoff_waste_factor_value",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"waste {self.package or 'all'}/{self.unit or 'all'}"

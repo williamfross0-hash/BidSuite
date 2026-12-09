@@ -2098,3 +2098,40 @@ class Item(models.Model):
 
     def _key(self) -> tuple[str, str]:
         return (str(self.bid_id), str(self.item_id))
+
+
+# --- B67a: company takeoff intake defaults (8.1 step 1, 8.3b) ---
+
+
+class IntakeDefaultVersion(SettingVersion):
+    """One version of the company Takeoff intake defaults (8.3b; Administrator → Company
+    settings → Takeoff intake defaults). answers maps an intake question key (8.1 step 1,
+    app.takeoff.intake.QUESTIONS) to the company's answer; a key left out is a blank default
+    and makes that question mandatory on every bid. scale_tolerance is the company
+    scale-check tolerance as a fraction of the written value (8.3b: Unknown until set).
+    No row = no defaults at all."""
+
+    version_id = models.BigAutoField(primary_key=True)
+    version = models.PositiveIntegerField(unique=True)
+    answers = models.JSONField(default=dict, blank=True)
+    scale_tolerance = TrackedField()
+    effective_from = models.DateTimeField(default=timezone.now)
+    changed_by = models.CharField(max_length=20)
+    reason = models.TextField()
+    superseded_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=Q(version__gte=1), name="core_intakedef_1"),
+            models.CheckConstraint(
+                condition=~Q(changed_by="") & ~Q(reason=""), name="core_intakedef_filled"
+            ),
+            models.CheckConstraint(
+                condition=Q(scale_tolerance_value__isnull=True)
+                | Q(scale_tolerance_value__gt=0) & Q(scale_tolerance_value__lt=1),
+                name="core_intakedef_tolerance",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"takeoff intake defaults v{self.version}"

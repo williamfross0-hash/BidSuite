@@ -9,9 +9,8 @@ whose quantity is Unknown with no linked T8 RFI (8.2 "stored Unknown with a link
 
 Confidence is forced to at most Medium on a raster sheet (8.2, Appendix B Q18).
 
-TODO(design): 8.2 "A blank Waste % is filled from the waste-factor table (8.3b)": the table
-is not built; a blank Waste % stays Unknown, so Quantity with Waste is Unknown until a
-person types it.
+A blank Waste % is filled from the bid's waste-factor table (8.2, 8.3b; B67a waste.lookup);
+with no row that applies it stays Unknown. A typed waste is never overwritten.
 TODO(design): 8.2 and 7.4b T4 require a linked RFI when the quantity is Unknown, but 8.6
 component lines start Unknown until counted. Built: a line may be saved Unknown without an
 RFI and unknown_without_rfi() lists it (for QA and export); it is never set to zero.
@@ -38,6 +37,7 @@ from app.takeoff.models import (
     Measurement,
     Sheet,
 )
+from app.takeoff.waste import lookup
 
 TRACKED_COLUMNS = ("raw_quantity", "waste", "units_per_purchase")
 RASTER_CAP = "Medium"
@@ -130,6 +130,8 @@ def save_line(
             raise LineRefused(f"no Item ID for the line: {e}") from None
     line.item_id = item_id
     setattr(line, "raw_quantity", raw_quantity)  # noqa: B010
+    if waste is None:  # 8.2 "A blank Waste % is filled from the waste-factor table" (B67a)
+        waste = lookup(bid, package, unit)
     setattr(line, "waste", waste or _blank("Waste %"))  # noqa: B010
     per = units_per_purchase or _blank("units per purchase unit")
     setattr(line, "units_per_purchase", per)  # noqa: B010
