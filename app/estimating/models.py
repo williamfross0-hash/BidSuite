@@ -3281,6 +3281,138 @@ class ContractTerm(Stamped):
         return str(self.bid_id)
 
 
+# ---- 7.4h state certifications, participation goals, tax treatment (block B51b) ----
+
+TAX_TREATMENTS = ("Taxable", "Exempt with certificate", "Owner direct purchase", "Unknown")
+
+
+class _BidRecord(Stamped):
+    """A B51b record of one bid (never deleted; the bid team adds and updates it)."""
+
+    record_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+
+    class Meta:
+        abstract = True
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(getattr(self, "bid_id"))  # noqa: B009
+
+
+class StateCertification(_BidRecord):
+    """7.4h state_certification: a certification the solicitation requires, with its type,
+    form (a published form-mapper form, 4C; null = none named), statute citation, signer and
+    evidence file. It is signed when the signer and the signed evidence file are both set.
+
+    TODO(design): 7.4h names no signer designation: signer is the name as signed (text)."""
+
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="state_certifications")
+    cert_type = models.TextField()
+    form = models.ForeignKey(
+        "forms.MappedForm", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    statute_citation = models.TextField(blank=True, default="")
+    signer = models.TextField(blank=True, default="")
+    evidence = models.ForeignKey(
+        "core.BidFile", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+
+    class Meta:
+        db_table = "state_certification"
+        constraints = [
+            models.CheckConstraint(condition=~Q(cert_type=""), name="state_cert_type_filled"),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} state certification {self.cert_type}"
+
+
+class ParticipationGoal(_BidRecord):
+    """7.4h participation goal (DBE, MBE, WBE or similar) the solicitation sets.
+
+    TODO(design): 7.4h "records the goal" does not say percentage or amount: goal is a
+    Tracked amount; goal_text keeps the solicitation's wording (for example "12% of bid")."""
+
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="participation_goals")
+    program = models.TextField()
+    goal = TrackedField()
+    goal_text = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "participation_goal"
+        constraints = [
+            models.CheckConstraint(condition=~Q(program=""), name="participation_program_filled"),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} {self.program} goal"
+
+
+class ParticipationFirm(_BidRecord):
+    """7.4h listed firm: certification evidence file and committed amount (Tracked)."""
+
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    goal = models.ForeignKey(ParticipationGoal, on_delete=models.PROTECT, related_name="firms")
+    firm_name = models.TextField()
+    evidence = models.ForeignKey("core.BidFile", on_delete=models.PROTECT, related_name="+")
+    committed = TrackedField()
+
+    class Meta:
+        db_table = "participation_firm"
+        constraints = [
+            models.CheckConstraint(condition=~Q(firm_name=""), name="participation_firm_named"),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} firm {self.firm_name}"
+
+
+class GoodFaithEffort(_BidRecord):
+    """7.4h good-faith-effort record for a goal whose commitments fall short."""
+
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    goal = models.ForeignKey(ParticipationGoal, on_delete=models.PROTECT, related_name="efforts")
+    description = models.TextField()
+    evidence = models.ForeignKey("core.BidFile", on_delete=models.PROTECT, related_name="+")
+
+    class Meta:
+        db_table = "good_faith_effort"
+        constraints = [
+            models.CheckConstraint(condition=~Q(description=""), name="gfe_description_filled"),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} good-faith effort {self.record_id}"
+
+
+class TaxTreatment(_BidRecord):
+    """7.4h tax_treatment pricing input (4D.4 B), one per bid version. Exempt with
+    certificate needs the certificate file; an exemption is never assumed (9.3)."""
+
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    version = models.OneToOneField(BidVersion, on_delete=models.PROTECT, related_name="+")
+    treatment = models.TextField()
+    certificate = models.ForeignKey(
+        "core.BidFile", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    source_ref = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "tax_treatment"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(treatment__in=TAX_TREATMENTS), name="tax_treatment_value"
+            ),
+            models.CheckConstraint(
+                condition=~Q(treatment="Exempt with certificate") | Q(certificate__isnull=False),
+                name="tax_exempt_has_certificate",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} tax treatment {self.treatment}"
+
+
 # ---- 7.4e bid records and 7.4 price-cut requests (block B60a) ----
 
 
