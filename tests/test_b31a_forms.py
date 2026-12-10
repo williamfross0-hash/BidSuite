@@ -90,7 +90,9 @@ def test_b31a_library_copy_matches_the_package() -> None:
     assert ours == theirs
     assert all((FORMS / p).read_bytes() == (package / p).read_bytes() for p in ours)
     manifest = json.loads((library_source() / "manifest.json").read_text(encoding="utf-8"))
-    listed = {(e["file"], e["sha256"]) for e in manifest["entries"]}
+    listed = {  # other blocks' masters (B38b takeoff blank) are not form library files
+        (e["file"], e["sha256"]) for e in manifest["entries"] if e["file"].startswith("forms/")
+    }
     rows = read_register()
     assert listed == {(f"forms/{r.file}", r.sha256) for r in rows if r.status in FILE_STATUSES}
 
