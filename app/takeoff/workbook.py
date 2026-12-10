@@ -103,7 +103,9 @@ def fingerprint(row: tuple[str, ...]) -> str:
 
 
 def _lines(bid: Bid) -> list[DetailLine]:
-    return list(DetailLine.objects.filter(bid=bid).order_by("item_id"))
+    # Lines marked superseded on an import (B40) are left out of the next download.
+    lines = DetailLine.objects.filter(bid=bid, superseded__isnull=True)
+    return list(lines.order_by("item_id"))
 
 
 def _detail(lines: list[DetailLine]) -> tuple[Sheet, LiveSheet, tuple[tuple[str, str], ...]]:

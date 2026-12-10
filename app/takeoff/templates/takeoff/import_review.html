@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Review takeoff workbook upload – {{ bid.name }} – BidSuite</title></head>
+<body>
+<main>
+  <h1>Review takeoff workbook upload <small>8.7</small></h1>
+  <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small></p>
+  {% if error %}<p role="alert" id="error">Not accepted: {{ error }}</p>{% endif %}
+{% if record %}
+  <section id="accepted">
+    <h2>Import accepted</h2>
+    <p role="status">{{ review.report.file_name }} was imported. Every change is in the change log
+      (source: Workbook upload, file SHA-256 <code>{{ record.sha256 }}</code>). The file stays on the Documents page.</p>
+    {% if record.new_item_ids %}<p>New Item IDs: <span id="new-ids">{{ record.new_item_ids|join:", " }}</span></p>{% endif %}
+    <p>Takeoff label after the QA checks ran again: <strong id="label">{{ qa.label }}</strong></p>
+    {% if qa.blockers %}<ul>{% for b in qa.blockers %}<li>{{ b }}</li>{% endfor %}</ul>{% endif %}
+    <p><a id="fresh-download" href="{% url 'takeoff_workbook_download' bid.bid_id %}"><strong>Download fresh workbook</strong></a>
+      <small>with the new Item IDs filled in, so your offline copy stays in step</small></p>
+  </section>
+{% elif review %}
+  {% if review.accepted %}<p role="status" id="already">This file was already accepted on {{ review.accepted.created_at }}.
+    <a href="{% url 'takeoff_workbook_download' bid.bid_id %}">Download fresh workbook</a></p>
+  {% elif not review.report.ok %}<p role="alert">The workbook has errors. <a href="{% url 'takeoff_workbook_upload' bid.bid_id %}">Check it on the upload page</a>.</p>
+  {% else %}
+  <h2>{{ review.report.file_name }}</h2>
+  {% if review.report.cross_bid %}<p id="cross-bid">Cross-bid import from {{ review.report.named_bid }}: every row is new and keeps its original Item ID as its source reference.</p>{% endif %}
+  <p>Nothing changes until you accept. {{ review.added|length }} added · {{ review.changed|length }} changed ·
+    {{ review.conflicts|length }} changed in both places · {{ review.unchanged|length }} unchanged ·
+    {{ review.missing|length }} missing from the upload.</p>
+  <form method="post">
+    {% csrf_token %}
+    {% if confirm %}<input type="hidden" name="confirm_bid" value="yes">{% endif %}
+    <section id="added"><h3>Rows added</h3>
+    {% if review.added %}<table><thead><tr><th>Row</th><th>Package</th><th>Description</th><th>Quantity</th><th>Unit</th><th>Item ID</th></tr></thead><tbody>
+    {% for r in review.added %}<tr data-row="{{ r.row }}"><td>{{ r.row }}</td><td>{{ r.texts.package }}</td><td>{{ r.texts.description }}</td><td>{{ r.raw_quantity }}</td><td>{{ r.texts.unit }}</td><td>{% if r.item_id %}original {{ r.item_id }}; {% endif %}issued on accept</td></tr>{% endfor %}
+    </tbody></table>{% else %}<p>None.</p>{% endif %}</section>
+    <section id="changed"><h3>Rows changed</h3>
+    {% for c in review.changed %}<table data-item="{{ c.line.item_id }}"><caption>{{ c.line.item_id }} (row {{ c.row.row }})</caption>
+      <thead><tr><th>Field</th><th>Old</th><th>New</th></tr></thead><tbody>
+      {% for ch in c.changes %}<tr data-field="{{ ch.field }}"><td>{{ ch.label }}</td><td>{{ ch.old }}</td><td>{{ ch.new }}</td></tr>{% endfor %}
+    </tbody></table>{% empty %}<p>None.</p>{% endfor %}</section>
+    <section id="conflicts"><h3>Changed in the program after the download</h3>
+    {% for c in review.conflicts %}<fieldset data-item="{{ c.line.item_id }}"><legend>{{ c.line.item_id }} (row {{ c.row.row }}): pick one</legend>
+      <table><thead><tr><th>Field</th><th>In the program now</th><th>In the upload</th></tr></thead><tbody>
+      {% for ch in c.changes %}<tr data-field="{{ ch.field }}"><td>{{ ch.label }}</td><td>{{ ch.old }}</td><td>{{ ch.new }}</td></tr>{% endfor %}
+      </tbody></table>
+      <label><input type="radio" name="{{ prefix }}{{ c.line.item_id }}" value="{{ program }}" required> {{ program }}</label>
+      <label><input type="radio" name="{{ prefix }}{{ c.line.item_id }}" value="{{ upload }}"> {{ upload }}</label>
+    </fieldset>{% empty %}<p>None.</p>{% endfor %}</section>
+    <section id="missing"><h3>Rows missing from the upload</h3><p>Missing rows are never deleted.</p>
+    {% for line in review.missing %}<fieldset data-item="{{ line.item_id }}"><legend>{{ line.item_id }} {{ line.description }}</legend>
+      <label><input type="radio" name="{{ prefix }}{{ line.item_id }}" value="{{ keep }}" required> {{ keep }}</label>
+      <label><input type="radio" name="{{ prefix }}{{ line.item_id }}" value="{{ supersede }}"> {{ supersede }}</label>
+    </fieldset>{% empty %}<p>None.</p>{% endfor %}</section>
+    <p>{{ review.unchanged|length }} unchanged row{{ review.unchanged|length|pluralize }} stay as they are.</p>
+    <button type="submit"><strong>Accept import</strong></button>
+  </form>
+  {% endif %}
+{% endif %}
+  <p><a href="{% url 'takeoff_workbook_upload' bid.bid_id %}">Upload takeoff workbook</a> · <a href="{% url 'takeoff_page' bid.bid_id %}">Takeoff</a> · <a href="{% url 'takeoff_qa' bid.bid_id %}">Takeoff QA checks</a></p>
+</main>
+</body>
+</html>
