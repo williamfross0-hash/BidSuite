@@ -33,6 +33,7 @@ from django.views.decorators.http import require_GET
 from app.estimating.models import Bid
 from app.estimating.pages import _open_bid, _signed_in_user
 from app.takeoff import intake, measure
+from app.takeoff.legends import symbol_options
 from app.takeoff.measuring import as_json
 from app.takeoff.models import Sheet
 from app.takeoff.register import latest_check, lock_reason
@@ -106,6 +107,7 @@ def viewer(request: HttpRequest, bid_id: uuid.UUID, sheet_id: int) -> HttpRespon
         "choose": CHOOSE,
         "locked_because": reason,
         "measurements": measurements,
+        "symbols": symbol_options(sheet),
         "config": config,
         "viewer_js": reverse("takeoff_asset", args=["viewer.mjs"]),
         "licence": reverse("takeoff_asset", args=["pdfjs/LICENSE"]),
