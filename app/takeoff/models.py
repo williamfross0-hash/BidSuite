@@ -9,7 +9,7 @@ TODO(design): 8.1 step 3 names the register facts but no columns; the column cho
 (text fields, scales_found as a JSON list) are build choices.
 """
 
-from typing import Any
+from typing import Any, NoReturn
 
 from django.db import models
 from django.db.models import Q
@@ -676,3 +676,152 @@ class LegendRow(Stamped):
 
     def __str__(self) -> str:
         return f"{self.kind} {self.tag} on {self.sheet}"
+
+
+# 8.4a.4 easy-to-miss checklist (B64a). Answer and disposition values as the design spells them.
+EASY_APPLIES_AT = ("TakeoffPackage", "ScopeMap")
+EASY_ANSWERS = ("TakenOff", "NotShown", "OutOfScope", "RFIRaised", "NotApplicable", "ReReview")
+LEGEND_DISPOSITIONS = ("TakenOff", "ScopeChange", "NoQuantity", "OutOfScope")
+
+
+class EasyCategoryDeleteRefused(Exception):
+    """8.4a.2: Administrators may add checklist items but not remove the core ones."""
+
+
+class EasyCategory(models.Model):
+    """8.4a.4 easy_to_miss_category: one checklist category (EM-01 to EM-15 seeded by
+    migration takeoff 0011). Company configuration, not bid data, so it is not Stamped."""
+
+    code = models.CharField(max_length=10, primary_key=True)
+    label = models.TextField()
+    applies_at = models.CharField(max_length=14)
+    source_cite = models.TextField()
+    hint = models.TextField(blank=True, default="")
+    is_core = models.BooleanField(default=True)
+
+    class Meta:
+        db_table = "easy_to_miss_category"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(applies_at__in=sorted(EASY_APPLIES_AT)), name="easy_category_applies"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.code} {self.label}"
+
+    def delete(self, *args: object, **kwargs: object) -> NoReturn:
+        """Core rows cannot be deleted (8.4a.2); added rows are kept too, since records are
+        never deleted (BidSuite rule; TODO(design): removing an added category)."""
+        raise EasyCategoryDeleteRefused(f"{self.code}: checklist categories are never deleted")
+
+
+class EasyAnswer(Stamped):
+    """8.4a.4 easy_to_miss_answer: the answer for one package (Item ID prefix) and category.
+    No row = a blank answer = Unknown (8.4a.3 rule 3). rfi_id is a T8 RFI of the same bid
+    (checked in app.takeoff.checklist; composite FOREIGN KEY on PostgreSQL, migration 0011).
+    ai_proposal_id names the TKO-04 review row an answer was accepted from (B64b)."""
+
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="easy_answers")
+    package = models.CharField(max_length=8)
+    category = models.ForeignKey(
+        EasyCategory, on_delete=models.PROTECT, related_name="answers", db_column="code"
+    )
+    answer = models.CharField(max_length=13)
+    reason = models.TextField(blank=True, default="")
+    sheets_reviewed = models.TextField(blank=True, default="")
+    rfi_id = models.TextField(null=True, blank=True)  # noqa: DJ001 (8.4a.4 FK to rfi)
+    checked_by = models.ForeignKey(
+        "core.User", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    checked_at = models.DateTimeField(null=True, blank=True)
+    ai_proposal_id = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "easy_to_miss_answer"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["bid", "package", "category"], name="easy_answer_one_per_category"
+            ),
+            models.CheckConstraint(
+                condition=Q(answer__in=sorted(EASY_ANSWERS)), name="easy_answer_value"
+            ),
+            models.CheckConstraint(
+                condition=~Q(answer__in=["NotApplicable", "OutOfScope"]) | ~Q(reason=""),
+                name="easy_answer_reason",
+            ),
+            models.CheckConstraint(
+                condition=~Q(answer="NotShown") | ~Q(sheets_reviewed=""),
+                name="easy_answer_sheets",
+            ),
+            models.CheckConstraint(
+                condition=~Q(answer="RFIRaised") | Q(rfi_id__isnull=False), name="easy_answer_rfi"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.package} {self.category_id}: {self.answer}"
+
+
+class EasyItem(Stamped):
+    """8.4a.4 easy_to_miss_item: an Item ID linked to a TakenOff answer (6.2 composite FK)."""
+
+    answer = models.ForeignKey(EasyAnswer, on_delete=models.PROTECT, related_name="items")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    item_id = models.TextField()
+    item = models.ForeignObject(
+        "core.Item",
+        on_delete=models.PROTECT,
+        related_name="+",
+        from_fields=("bid", "item_id"),
+        to_fields=("bid", "item_id"),
+    )
+
+    class Meta:
+        db_table = "easy_to_miss_item"
+        constraints = [
+            models.UniqueConstraint(fields=["answer", "item_id"], name="easy_item_once"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.answer_id}: {self.item_id}"
+
+
+class LegendDisposition(Stamped):
+    """8.4a.4 disposition of a legends-table row (8.4a.3 rule 4). A side table, not columns on
+    takeoff_legend_row: legend rows are never changed and a new column would rebuild the
+    table on SQLite. TakenOff lists Item IDs; ScopeChange links an Assumptions row or a T8
+    RFI; NoQuantity and OutOfScope need a reason."""
+
+    row = models.OneToOneField(
+        LegendRow, on_delete=models.PROTECT, primary_key=True, related_name="disposition"
+    )
+    disposition = models.CharField(max_length=11)
+    reason = models.TextField(blank=True, default="")
+    item_ids = models.JSONField(default=list)
+    assumption = models.ForeignKey(
+        TakeoffAssumption, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    rfi_id = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "takeoff_legend_disposition"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(disposition__in=sorted(LEGEND_DISPOSITIONS)),
+                name="legend_disposition_value",
+            ),
+            models.CheckConstraint(
+                condition=~Q(disposition__in=["NoQuantity", "OutOfScope"]) | ~Q(reason=""),
+                name="legend_disposition_reason",
+            ),
+            models.CheckConstraint(
+                condition=~Q(disposition="ScopeChange")
+                | Q(assumption__isnull=False)
+                | ~Q(rfi_id=""),
+                name="legend_disposition_scope_link",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.row_id}: {self.disposition}"
