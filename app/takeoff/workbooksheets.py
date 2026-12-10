@@ -12,27 +12,44 @@ is text worked out by BidSuite:
   factors (8.7 "the Assumptions and default waste factors").
 - RFIs and Clarifications: the bid's open RFIs of origin Takeoff (8.7 "open takeoff RFIs";
   open = blank Response, as qa.open_rfis).
-- QA Checks: the fourteen 8.4 checks with their results and details.
-Summary and QA Checks are locked whole (READ_ONLY): they are BidSuite's results.
+- QA Checks: the fourteen 8.4 checks with their results and details, then (B64c, 8.4a.3
+  rule 7) the easy-to-miss answers, one row per in-scope package x EM category: Code,
+  Category, Package, Answer, Item IDs / RFI ID / Reason, Checked By and Date. A blank Answer
+  is Unknown. The answer rows are input cells (validated on upload, app.takeoff.upload).
+Summary is locked whole (READ_ONLY); on QA Checks the check rows, the answer header and the
+Checked By and Date columns stay locked (qa_live).
 
 TODO(design): 8.7 "drawing set, revision" are not defined fields: the drawing set is the
 register's file names and the revision the sheets' revision tags ("Unknown" when none).
 TODO(design): the Instructions wording is this block's, taken from the 8.7 table.
+TODO(design): 8.4a.3 rule 7 gives the answer columns but no layout: the answer table sits
+below the check rows on the same sheet (a blank row, then its own header row), so the
+workbook keeps exactly the seven Takeoff §5 sheets. Item IDs are listed with "; ", and a
+"Not shown" answer lists the sheets reviewed in the Item IDs / RFI ID / Reason column.
 """
 
 from typing import Any
 
+from django.utils import timezone
+
 from app.core.models import BidFile
 from app.estimating.models import Bid, Rfi
 from app.exports.contracts import Sheet
+from app.exports.live import LiveSheet
 from app.rules.contracts import Marker
 from app.rules.status import TakeoffStatus
 from app.rules.tracked import Tracked, TrackedDate
-from app.takeoff import aids, qa, register, waste
+from app.takeoff import aids, checklist, qa, register, waste
 from app.takeoff.intake import LABELS
-from app.takeoff.models import DetailLine, IntakeAnswer, TakeoffAssumption, TakeoffIntake
+from app.takeoff.models import (
+    DetailLine,
+    EasyAnswer,
+    IntakeAnswer,
+    TakeoffAssumption,
+    TakeoffIntake,
+)
 
-READ_ONLY = frozenset({"summary", "qa-checks"})
+READ_ONLY = frozenset({"summary"})
 
 
 def _text(t: Tracked) -> str:
@@ -59,6 +76,10 @@ ASSUMPTION_HEADERS = ("Type", "Topic", "Assumption or Value", "Source")
 RFI_HEADERS = ("RFI ID", "Sheet and Detail", "Question", "Impact on Quantity",
                "Suggested Resolution")  # fmt: skip
 QA_HEADERS = ("No.", "Check", "Result", "Details")
+# 8.4a.3 rule 7: the easy-to-miss answer columns on the QA Checks sheet (B64c).
+EASY_HEADERS = ("Code", "Category", "Package", "Answer", "Item IDs / RFI ID / Reason",
+                "Checked By", "Date")  # fmt: skip
+EASY_ANSWER, EASY_EVIDENCE, EASY_CHECKED_BY, EASY_DATE = 3, 4, 5, 6
 SUMMARY_HEADERS = ("Item", "Value")
 
 
@@ -151,15 +172,55 @@ def _rfis(bid: Bid) -> Sheet:
     return Sheet(key="rfis", name="RFIs and Clarifications", headers=RFI_HEADERS, rows=rows)
 
 
-def _qa(report: qa.QaReport) -> Sheet:
-    rows = tuple((str(r.number), r.name, str(r.result), "; ".join(r.details)) for r in report.rows)
+def evidence(row: EasyAnswer) -> str:
+    """The Item IDs / RFI ID / Reason cell of an answer (a Re-review shows what it held)."""
+    items = "; ".join(sorted(row.items.values_list("item_id", flat=True)))
+    by_answer = {"TakenOff": items, "NotShown": row.sheets_reviewed, "RFIRaised": row.rfi_id,
+                 "OutOfScope": row.reason, "NotApplicable": row.reason}  # fmt: skip
+    if row.answer in by_answer:
+        return by_answer[row.answer] or ""
+    return items or row.rfi_id or row.sheets_reviewed or row.reason
+
+
+def easy_rows(bid: Bid) -> tuple[tuple[str, ...], ...]:
+    """One row per in-scope package x Takeoff category (8.4a.3 rule 7); blank = Unknown."""
+    held = {(a.package, a.category_id): a for a in
+            EasyAnswer.objects.filter(bid=bid).select_related("checked_by")}  # fmt: skip
+    rows = []
+    for package in checklist.in_scope_packages(bid):
+        for category in checklist.categories():
+            a = held.get((package, category.code))
+            if a is None:
+                rows.append((category.code, category.label, package, "", "", "", ""))
+                continue
+            when = timezone.localdate(a.checked_at).isoformat() if a.checked_at else ""
+            who = a.checked_by.username if a.checked_by else ""
+            rows.append((category.code, category.label, package, a.answer, evidence(a), who, when))
+    return tuple(rows)
+
+
+def _qa_sheet(checks: tuple[tuple[str, ...], ...], answers: tuple[tuple[str, ...], ...]) -> Sheet:
+    rows = (*checks, ("",) * len(QA_HEADERS), EASY_HEADERS, *answers)
     return Sheet(key="qa-checks", name="QA Checks", headers=QA_HEADERS, rows=rows)
+
+
+def qa_live(sheet: Sheet) -> LiveSheet:
+    """Check rows and the answer header locked; answer rows (and the empty rows below them,
+    for answers typed by hand) open, except Checked By and Date, which BidSuite fills."""
+    first = sheet.rows.index(EASY_HEADERS) + 1
+    return LiveSheet(locked=frozenset({EASY_CHECKED_BY, EASY_DATE}), first_input=first,
+                     lists={2: "Package", EASY_ANSWER: "Answer"})  # fmt: skip
+
+
+def _qa(bid: Bid, report: qa.QaReport) -> Sheet:
+    rows = tuple((str(r.number), r.name, str(r.result), "; ".join(r.details)) for r in report.rows)
+    return _qa_sheet(rows, easy_rows(bid))
 
 
 def sheets(bid: Bid, report: qa.QaReport, detail: Sheet, packages: Sheet) -> tuple[Sheet, ...]:
     """The seven sheets in the 8.5 order."""
     return (_summary(bid, report), _register(bid), detail, packages, _assumptions(bid),
-            _rfis(bid), _qa(report))  # fmt: skip
+            _rfis(bid), _qa(bid, report))  # fmt: skip
 
 
 def blank_sheets(detail: Sheet, packages: Sheet) -> tuple[Sheet, ...]:
@@ -186,5 +247,5 @@ def blank_sheets(detail: Sheet, packages: Sheet) -> tuple[Sheet, ...]:
         packages,
         Sheet(key="assumptions", name="Assumptions", headers=ASSUMPTION_HEADERS, rows=()),
         Sheet(key="rfis", name="RFIs and Clarifications", headers=RFI_HEADERS, rows=()),
-        Sheet(key="qa-checks", name="QA Checks", headers=QA_HEADERS, rows=checks),
+        _qa_sheet(checks, ()),
     )

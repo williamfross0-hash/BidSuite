@@ -171,4 +171,5 @@ def test_qa_page_shows_label_and_checks(team: Team) -> None:  # noqa: F811
     assert html.count('<tr data-result="') == 14 and "Quantities are AI-assisted" in html
     assert Client().get(url).status_code == 302  # signed out: to the sign-in page
     assert _client(team.admin, team.admin_secret).get(url).status_code == 403
-    assert _client(team.estimator, team.estimator_secret).post(url).status_code == 405
+    # B64c: the page takes the checklist forms; a POST with no action is refused
+    assert _client(team.estimator, team.estimator_secret).post(url).status_code == 400

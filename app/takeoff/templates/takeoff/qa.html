@@ -25,6 +25,45 @@
 {% endfor %}
     </tbody>
   </table>
+  <h2 id="easy">Easy-to-miss checklist <small>8.4a, EM-01 to EM-09</small></h2>
+  {% if error %}<p role="alert" id="error">Not recorded: {{ error }}</p>{% endif %}
+  <p>Answer every category for each package with a takeoff line. Taken off needs Item IDs; Not shown needs the sheets reviewed;
+    Out of scope and Not applicable need a reason; RFI raised needs a T8 RFI. A blank answer is Unknown.</p>
+{% for p in packages %}
+  <section class="package" data-package="{{ p.package }}">
+    <h3>Package {{ p.package }}</h3>
+    <p><a href="{% url 'bid_ai' bid.bid_id %}">Run the Easy-to-miss scan (TKO-04) for {{ p.package }} on the AI page</a>
+      <small>proposals land as Not verified; nothing changes until you accept one</small></p>
+    <table><thead><tr><th>Category</th><th>Answer now</th><th>Item IDs / RFI ID / Reason</th><th>Checked by</th><th>Record an answer</th></tr></thead><tbody>
+    {% for r in p.rows %}<tr data-code="{{ r.category.code }}" data-answer="{{ r.answer.answer|default:'' }}">
+      <td>{{ r.category.label }} <small>{{ r.category.code }}</small>{% if r.category.hint %}<br><small>{{ r.category.hint }}</small>{% endif %}</td>
+      <td>{% if r.answer %}<strong>{{ r.label }}</strong>{% else %}Unknown{% endif %}</td>
+      <td>{{ r.evidence }}</td>
+      <td>{% if r.answer.checked_by %}{{ r.answer.checked_by.username }} {{ r.answer.checked_at|date:"Y-m-d" }}{% endif %}</td>
+      <td><form method="post">{% csrf_token %}<input type="hidden" name="action" value="answer">
+        <input type="hidden" name="package" value="{{ p.package }}"><input type="hidden" name="code" value="{{ r.category.code }}">
+        <select name="answer">{% for key, label in answers.items %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select>
+        <input name="item_ids" placeholder="Item IDs"> <input name="sheets_reviewed" placeholder="Sheets reviewed">
+        <input name="reason" placeholder="Reason"> <input name="rfi_id" placeholder="RFI ID">
+        <button type="submit">Save</button></form></td></tr>
+    {% endfor %}</tbody></table>
+  </section>
+{% empty %}
+  <p id="no-packages">No package has a takeoff line yet.</p>
+{% endfor %}
+  <h2 id="legends">Legends, notes and keynotes <small>8.4a.3 rule 4</small></h2>
+{% if legends %}
+  <table><thead><tr><th>Sheet</th><th>Row</th><th>Disposition now</th><th>Record a disposition</th></tr></thead><tbody>
+  {% for row in legends %}<tr data-legend="{{ row.pk }}" data-disposition="{{ row.disposition.disposition|default:'' }}">
+    <td>{{ row.sheet }}</td><td>{{ row.kind }} {{ row.tag }}: {{ row.description }}</td>
+    <td>{% if row.disposition %}{{ row.disposition.disposition }} {{ row.disposition.item_ids|join:", " }}{{ row.disposition.rfi_id }} {{ row.disposition.reason }}{% else %}None{% endif %}</td>
+    <td><form method="post">{% csrf_token %}<input type="hidden" name="action" value="dispose"><input type="hidden" name="row" value="{{ row.pk }}">
+      <select name="disposition">{% for key, label in dispositions.items %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select>
+      <input name="item_ids" placeholder="Item IDs"> <input name="rfi_id" placeholder="RFI ID">
+      <input name="assumption" placeholder="Assumption"> <input name="reason" placeholder="Reason">
+      <button type="submit">Save</button></form></td></tr>
+  {% endfor %}</tbody></table>
+{% else %}<p>No legends-table rows on current sheets.</p>{% endif %}
   <p><a href="{% url 'takeoff_intake' bid.bid_id %}">Takeoff intake</a></p>
 </main>
 </body>

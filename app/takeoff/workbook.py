@@ -52,7 +52,7 @@ from app.exports.live import LiveBook, LiveCell, LiveSheet
 from app.exports.xlsx import write_live_workbook
 from app.rules.contracts import Marker
 from app.rules.tracked import Tracked
-from app.takeoff import intake, qa, workbooksheets
+from app.takeoff import checklist, intake, qa, workbooksheets
 from app.takeoff.models import CONFIDENCE, METHODS, UNITS, DetailLine, QuotePackage
 
 KIND = "takeoff-workbook"
@@ -176,6 +176,7 @@ def _lists(bid: Bid, lines: list[DetailLine]) -> tuple[tuple[str, tuple[str, ...
         ("Confidence", CONFIDENCE),
         ("Package", tuple(sorted(packages))),
         ("CostCode", tuple(c.code for c in cost_codes())),
+        ("Answer", tuple(checklist.ANSWERS)),
     )
 
 
@@ -200,7 +201,7 @@ def blank_workbook() -> bytes:
     packages = Sheet(key="quote-packages", name=PACKAGES, headers=PACKAGE_HEADERS, rows=(),
                      read_only=frozenset({PQ, PR, PE}))  # fmt: skip
     lists = (("Method", METHODS), ("Unit", UNITS), ("Confidence", CONFIDENCE),
-             ("Package", ()), ("CostCode", ()))  # fmt: skip
+             ("Package", ()), ("CostCode", ()), ("Answer", tuple(checklist.ANSWERS)))  # fmt: skip
     meta = WorkbookMeta(kind=KIND, bid_ref="", bid_no="", version=None,
                         exported_at=timezone.now(), exported_by="")  # fmt: skip
     sheets = workbooksheets.blank_sheets(detail, packages)
@@ -219,6 +220,7 @@ def _write(
     live = LiveBook(
         lists=lists,
         sheets={"takeoff-detail": keyed[0], "quote-packages": keyed[1],
+                "qa-checks": workbooksheets.qa_live(sheets[-1]),
                 **{s.key: LiveSheet(read_only=True) for s in sheets if s.key in
                    workbooksheets.READ_ONLY}},
         front=(workbooksheets.instructions(marking),),

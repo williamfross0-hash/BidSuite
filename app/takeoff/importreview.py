@@ -26,6 +26,10 @@ TODO(design): 8.7 names no effect of "Mark superseded" on QA or totals: supersed
 left out of the next download only (workbook._lines); QA, the Takeoff page and estimate
 quantities still count them (recommended: a follow-up that filters them everywhere).
 TODO(design): a changed Sheet cell updates the line's Sheet text, not its register link.
+B64c: the easy-to-miss answers typed on the QA Checks sheet (UploadReport.answers) that differ
+from BidSuite's are recorded on accept through checklist.answer, by the accepting person,
+after the new rows have their Item IDs (TODO(design): 8.4a.3 rule 7 says only "validated on
+upload like other rows"; recording them on accept is 8.7's "Accepting the import" reading).
 """
 
 from collections.abc import Mapping
@@ -38,6 +42,7 @@ from app.core.models import User
 from app.estimating.models import Bid
 from app.exports.xlsx import read_workbook
 from app.rules.tracked import Tracked
+from app.takeoff import checklist
 from app.takeoff.detail import TRACKED_COLUMNS, LineRefused, change_line, save_line
 from app.takeoff.models import (
     DetailLine,
@@ -46,7 +51,7 @@ from app.takeoff.models import (
     SupersededLine,
     WorkbookImport,
 )
-from app.takeoff.upload import UploadReport, UploadRow, file_bytes, validate
+from app.takeoff.upload import UploadReport, UploadRow, file_bytes, split_ids, validate
 from app.takeoff.workbook import DETAIL_HEADERS, TEXTS, _detail, tracked_cell
 
 SOURCE = "Workbook upload"
@@ -216,6 +221,18 @@ def accept(
             added = [_add(bid, report, row, by).item_id for row in review.added]
         except LineRefused as e:
             raise ImportRefused(str(e)) from None
+        try:
+            for a in (a for a in report.answers if not a.unchanged):
+                kind = a.answer
+                checklist.answer(
+                    bid, a.package, a.code, kind, by=by,
+                    item_ids=split_ids(a.evidence) if kind == "TakenOff" else (),
+                    sheets_reviewed=a.evidence if kind == "NotShown" else "",
+                    rfi_id=a.evidence if kind == "RFIRaised" else "",
+                    reason=a.evidence if kind in ("OutOfScope", "NotApplicable") else "",
+                )  # fmt: skip
+        except checklist.ChecklistRefused as e:
+            raise ImportRefused(f"QA Checks row {a.row}: {e}") from None
         for line in review.missing:
             if chosen[line.item_id] == SUPERSEDE:
                 SupersededLine.objects.create(line=line, by_import=record, created_by=by)
