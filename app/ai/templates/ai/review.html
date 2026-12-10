@@ -26,6 +26,7 @@
     {% for spec, allowed in buttons %}
       <form method="post">{% csrf_token %}
         <input type="hidden" name="action" value="run"><input type="hidden" name="task" value="{{ spec.task.task_id }}">
+        {% if spec.task.task_id == "TKO-04" %}<label>Package <select name="package"><option value="">{{ choose }}</option>{% for id, title in packages.0 %}<option value="{{ id }}"{% if id == packages.1 %} selected{% endif %}>{{ title }} ({{ id }})</option>{% endfor %}</select></label>{% endif %}
         <button type="submit"{% if not allowed %} disabled{% endif %}>{{ spec.label }}</button> <small>{{ spec.task.task_id }}</small>
         {% if not allowed %}<small>Only a person who works on this step can run it.</small>{% endif %}
       </form>
@@ -44,6 +45,7 @@
         <form method="post">{% csrf_token %}<input type="hidden" name="row" value="{{ row.pk }}">
           {% for key, text in item.fields %}<p><label>{{ key }} <input name="v_{{ key }}" value="{{ text }}"></label></p>{% endfor %}
           {% if row.task_id == "TKO-03" %}<p><label>Package <select name="package"><option value="">{{ choose }}</option>{% for id, title in packages.0 %}<option value="{{ id }}"{% if id == packages.1 %} selected{% endif %}>{{ title }} ({{ id }})</option>{% endfor %}</select></label> <small>the count becomes a Count measurement and its takeoff line in this package</small></p>{% endif %}
+          {% if row.task_id == "TKO-04" %}<p><label>Accept as <select name="accept_as">{% for key, label in accept_as.items %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select></label> <label>Reason to dismiss <input name="reason"></label> <small>Reject dismisses the candidate with this reason; no checklist answer changes.</small></p>{% endif %}
           <button type="submit" name="action" value="accept">Accept</button>
           <button type="submit" name="action" value="edit">Save my edits and accept</button>
           <button type="submit" name="action" value="reject">Reject</button>

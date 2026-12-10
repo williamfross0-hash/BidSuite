@@ -763,6 +763,31 @@ class EasyAnswer(Stamped):
         return f"{self.package} {self.category_id}: {self.answer}"
 
 
+class EasyDismissal(Stamped):
+    """A TKO-04 candidate the estimator dismissed, with the reason (8.4a.3 rule 5; B64b).
+    It changes no answer. TODO(design): 8.4a.4 has no table for a dismissal's reason; this
+    side table keeps it with the review row it came from (ai_proposal_id)."""
+
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    package = models.CharField(max_length=8)
+    category = models.ForeignKey(
+        EasyCategory, on_delete=models.PROTECT, related_name="+", db_column="code"
+    )
+    description = models.TextField()
+    reason = models.TextField()
+    ai_proposal_id = models.TextField()
+
+    class Meta:
+        db_table = "easy_to_miss_dismissal"
+        constraints = [
+            models.CheckConstraint(condition=~Q(reason=""), name="easy_dismissal_reason"),
+            models.UniqueConstraint(fields=["ai_proposal_id"], name="easy_dismissal_once"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.package} {self.category_id}: dismissed"
+
+
 class EasyItem(Stamped):
     """8.4a.4 easy_to_miss_item: an Item ID linked to a TakenOff answer (6.2 composite FK)."""
 

@@ -9,7 +9,8 @@ re_review() sets the answers of the packages a revised sheet touches to ReReview
 rule 1; called from aids.mark_revision). dispose() records a legends-table row's disposition
 (8.4a.3 rule 4); legend_problems() is the 8.4 QA row "Every legend symbol / schedule entry /
 note / keynote taken off or disposed of". The AI never sets an answer (8.4a.3 rule 2):
-TKO-04 proposals reach answer() only when a person accepts them (B64b).
+TKO-04 proposals reach answer() only when a person accepts them (B64b); dismiss() records a
+dismissed TKO-04 candidate's reason and changes no answer.
 
 TODO(design): 8.4a.3 rule 3 "Taken off items must have a performer (7.4f, G-12)": the
 performer lives on the step 4 scope assignment (app.estimating); not checked here.
@@ -36,6 +37,7 @@ from app.takeoff.models import (
     DetailLine,
     EasyAnswer,
     EasyCategory,
+    EasyDismissal,
     EasyItem,
     LegendDisposition,
     LegendRow,
@@ -140,6 +142,23 @@ def answer(
         if item_id not in held:
             EasyItem.objects.create(answer=row, bid=bid, item_id=item_id, created_by=by)
     return row
+
+
+def dismiss(
+    bid: Bid, package: str, code: str, *, by: User, description: str, reason: str,
+    ai_proposal_id: str,
+) -> EasyDismissal:  # fmt: skip
+    """A TKO-04 candidate dismissed with a reason (8.4a.3 rule 5); no answer changes."""
+    if not EasyCategory.objects.filter(code=code, applies_at=TAKEOFF_PACKAGE).exists():
+        raise ChecklistRefused(f"{code} is not a takeoff checklist category")
+    if package not in {p.prefix for p in intake.packages(bid)}:
+        raise ChecklistRefused(f"{package} is not a package of this bid")
+    if not reason.strip():
+        raise ChecklistRefused("Dismiss: give a reason")
+    return EasyDismissal.objects.create(
+        bid=bid, package=package, category_id=code, description=description.strip(),
+        reason=reason.strip(), ai_proposal_id=ai_proposal_id, created_by=by,
+    )  # fmt: skip
 
 
 @transaction.atomic

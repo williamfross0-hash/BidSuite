@@ -1,6 +1,7 @@
 """Prompt templates of the takeoff AI tasks TKO-01 (read title blocks), TKO-02 (read
-notes, legends and schedules, template 1.1) and TKO-03 (count one legend symbol, template
-1.1) (design 8.1 steps 3, 5 and 6, 8.4b, 10.2a; blocks B41a and B41b). The rules come from
+notes, legends and schedules, template 1.1), TKO-03 (count one legend symbol, template
+1.1) and TKO-04 (easy-to-miss scan) (design 8.1 steps 3, 5 and 6, 8.4a.3 rule 5, 8.4b,
+10.2a; blocks B41a, B41b and B64b). The rules come from
 the 10.2 takeoff asset (Takeoff §2 read and register the set, §3 perform the takeoff for
 TKO-03, §7 working rules) and the shared rules, plus each task's own rules below.
 
@@ -9,15 +10,16 @@ the register entry, scale and scale-check result, governing specification sectio
 addenda and revisions that affect it, the intake answers and the open takeoff RFIs (10.2a).
 
 TODO(design): 10.2a sets TKO-02 and TKO-03 at template version 1.1 and gives no version for
-TKO-01: 1.0.
+TKO-01: 1.0. It gives none for TKO-04 either: 1.0 (B64b).
 """
 
 from app.ai.contracts import SlotSpec
 from app.ai.prompting import TaskTemplate
-from app.ai.schemas.takeoff import CountOut, LegendOut, SheetReadOut
+from app.ai.schemas.takeoff import CountOut, EasyScanOut, LegendOut, SheetReadOut
 
 ASSET = "takeoff@10.1:§2,§7"
 COUNT_ASSET = "takeoff@10.1:§3,§7"
+SCAN_ASSET = "takeoff@10.1:§2,§3,§7"  # §3 "work shown but easy to miss" (8.4a.1)
 
 # The 8.1 note slots every takeoff template carries (10.2a worked example).
 SHEET_SLOTS = (
@@ -160,5 +162,70 @@ TKO_03 = TaskTemplate(
         '[{"x0": 100, "y0": 200, "x1": 120, "y1": 220}, {"x0": 300, "y0": 200, "x1": 320, '
         '"y1": 220}], "notes": "1 left out: marked (E)", "citations": [{"document_id": '
         '"SAMPLE-DOC", "page": 1}]}',
+    ),
+)
+
+TKO_04 = TaskTemplate(
+    template_id="TPL-TKO-04",
+    version="1.0",
+    role="Takeoff estimator checking one quote package for work that is easy to miss",
+    task=(
+        "Read the supplied drawing sheets of the package and the notes and keynotes already "
+        "read from them, and propose candidates the takeoff may have missed, each under one "
+        "easy-to-miss category (EM-01 to EM-09), with its page citation. Propose a candidate "
+        "as a takeoff line (description, method, unit, quantity) or, when the documents do "
+        "not settle it, as an RFI. The estimator accepts, raises an RFI or dismisses each "
+        "candidate; you never answer the checklist."
+    ),
+    system_prompt_id=SCAN_ASSET,
+    schema=EasyScanOut,
+    slots=(
+        SlotSpec("package", "Quote package", "takeoff intake quote package (Item ID prefix)"),
+        SlotSpec(
+            "categories",
+            "Easy-to-miss categories",
+            "easy_to_miss_category EM-01 to EM-09 with their hints (8.4a.2)",
+        ),  # fmt: skip
+        SlotSpec(
+            "sheets",
+            "Sheets of the package",
+            "sheet register entries with a current line or measurement in the package; one "
+            "page image each, in order",
+        ),  # fmt: skip
+        SlotSpec(
+            "notes",
+            "Notes and keynotes",
+            "legends table rows read by TKO-02 on these sheets, with any disposition (8.4a.3 "
+            "rule 4); takeoff assumptions",
+        ),  # fmt: skip
+        SlotSpec(
+            "lines",
+            "Lines already taken off",
+            "current Takeoff Detail lines of the package: Item ID, description, unit",
+        ),  # fmt: skip
+        SlotSpec(
+            "answers",
+            "Checklist answers so far",
+            "easy_to_miss_answer rows of the package (8.4a.3 rule 3)",
+        ),  # fmt: skip
+        *SHEET_SLOTS,
+    ),
+    task_rules=(
+        "Check every category in Easy-to-miss categories: blocking, sleeves, penetrations, "
+        "terminations, trim, accessories, temporary works the drawings require, testing, "
+        "and items called out only in notes or keynotes (Takeoff §3).",
+        "Propose only work shown or called out in the supplied sheets or notes, and cite the "
+        "document ID and page; leave out anything already in Lines already taken off.",
+        "Give package as in Quote package and code as one EM code; quote the description "
+        "from the drawing or note.",
+        "A quantity the sheets do not give is null with marker Unknown, never 0; when the "
+        "documents conflict or are unclear, propose an RFI instead of a quantity.",
+        "Never give a checklist answer: the estimator answers each category.",
+    ),
+    examples=(
+        'SAMPLE: {"package": "MECH", "code": "EM-02", "description": "SAMPLE PIPE SLEEVE '
+        'AT RATED WALL (KEYNOTE 4)", "method": "Counted", "unit": "EA", "quantity": '
+        '{"value": "3", "marker": "Not verified"}, "rfi": null, "citations": '
+        '[{"document_id": "SAMPLE-DOC", "page": 1}]}',
     ),
 )
