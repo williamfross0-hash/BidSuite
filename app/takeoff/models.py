@@ -604,3 +604,44 @@ class LineEntry(Stamped):
 
     def __str__(self) -> str:
         return f"{self.line_id}: {self.way}"
+
+
+class WorkbookImport(Stamped):
+    """One accepted takeoff workbook upload (8.7 "Review before anything changes"; B40).
+    The uploaded file stays on the Documents page as evidence (file_id, sha256); decisions
+    keeps the user's choice for each missing row (Keep | Mark superseded) and each edit
+    conflict (Keep program | Use upload). A file is accepted into a bid once."""
+
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="workbook_imports")
+    file_id = models.BigIntegerField()
+    sha256 = models.TextField()
+    cross_bid = models.BooleanField(default=False)
+    decisions = models.JSONField(default=dict)
+    new_item_ids = models.JSONField(default=list)
+
+    class Meta:
+        db_table = "takeoff_workbook_import"
+        constraints = [
+            models.UniqueConstraint(fields=["bid", "file_id"], name="takeoff_import_once"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.bid_id}: file {self.file_id}"
+
+
+class SupersededLine(Stamped):
+    """8.7 "Missing rows are never deleted; the user chooses Keep or Mark superseded" (B40).
+    A side table (like LineEntry) so takeoff_detail_line is not rebuilt on SQLite."""
+
+    line = models.OneToOneField(
+        DetailLine, on_delete=models.PROTECT, primary_key=True, related_name="superseded"
+    )
+    by_import = models.ForeignKey(
+        WorkbookImport, on_delete=models.PROTECT, related_name="superseded_lines"
+    )
+
+    class Meta:
+        db_table = "takeoff_superseded_line"
+
+    def __str__(self) -> str:
+        return f"{self.line_id}: superseded"

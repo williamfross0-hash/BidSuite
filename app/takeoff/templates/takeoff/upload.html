@@ -11,6 +11,7 @@
   <h2>{{ report.file_name }}</h2>
   {% if report.ok %}
   <p role="status">No errors: the workbook can be imported. {{ report.rows|length }} rows were read and recalculated.</p>
+  <p><a id="review" href="{% url 'takeoff_workbook_review' bid.bid_id report.file_id %}{% if confirm %}?confirm_bid=yes{% endif %}"><strong>Review changes</strong></a> before anything changes in the takeoff.</p>
   {% else %}
   <p role="alert">{{ report.errors|length }} error{{ report.errors|length|pluralize }} block the import. Fix the cells and upload the file again.</p>
   <p><a id="errors-report" href="{% url 'takeoff_workbook_upload_report' bid.bid_id report.file_id 'errors' %}{% if confirm %}?confirm_bid=yes{% endif %}">Download error report</a>
