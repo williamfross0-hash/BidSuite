@@ -32,6 +32,7 @@ from django.db.models import QuerySet
 
 from app.core.models import User
 from app.rules.tracked import Tracked
+from app.takeoff import checklist
 from app.takeoff.detail import LineRefused, save_line
 from app.takeoff.models import NOT_USED, SHEET_PROGRESS, TEXT_COLUMNS, DetailLine, Sheet
 
@@ -91,7 +92,8 @@ def copy_typical(line: DetailLine, locations: Sequence[str], *, by: User) -> lis
 
 @transaction.atomic
 def mark_revision(old: Sheet, new: Sheet, revision: str, *, by: User) -> list[DetailLine]:
-    """Mark new as the revision of old (8.3): move old's lines, flag them for re-measure."""
+    """Mark new as the revision of old (8.3): move old's lines, flag them for re-measure, and
+    set the affected packages' easy-to-miss answers to ReReview (8.4a.3 rule 1)."""
     revision = revision.strip()
     if not revision:
         raise AidRefused("give the new revision tag")
@@ -103,6 +105,7 @@ def mark_revision(old: Sheet, new: Sheet, revision: str, *, by: User) -> list[De
         sheet.refresh_from_db()
         if sheet.replaced_by_id is not None:
             raise AidRefused(f"{sheet.label} has already been replaced by a revision")
+    checklist.re_review(old, by=by)  # 8.4a.3 rule 1 (B64a)
     moved = list(DetailLine.objects.select_for_update().filter(sheet=old).order_by("item_id"))
     for ln in moved:
         ln.sheet = new

@@ -167,7 +167,7 @@ def test_label_notice_and_prefilled_sheets(team: Team) -> None:  # noqa: F811
     bid, run, hidden = _bid(team)
     book = load_workbook(io.BytesIO(workbook.export_workbook(bid, team.manager.username)))
     summary = {r[0]: r[1] for r in _rows(book["Summary"])}
-    assert summary["Label"] == "DRAFT, NOT READY FOR QUOTING"  # legend and easy-to-miss unbuilt
+    assert summary["Label"] == "DRAFT, NOT READY FOR QUOTING"  # easy-to-miss unanswered
     blockers = [r[1] for r in _rows(book["Summary"]) if r[0] == "Blocker"]
     assert blockers and all(b for b in blockers)
     assert summary["Notice"].startswith("Quantities are AI-assisted")
