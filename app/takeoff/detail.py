@@ -34,6 +34,7 @@ from app.takeoff.models import (
     TEXT_COLUMNS,
     UNITS,
     DetailLine,
+    LineEntry,
     Measurement,
     Sheet,
 )
@@ -143,6 +144,7 @@ def save_line(
     return line
 
 
+@transaction.atomic
 def line_from_measurement(m: Measurement, *, confidence: str, by: User, **texts: str) -> DetailLine:
     """8.2: the measurement's own line (same Item ID); Count is Counted, the scaled tools
     are Scaled. An area or volume keeps gross and deductions in Formula or Dimensions."""
@@ -159,7 +161,7 @@ def line_from_measurement(m: Measurement, *, confidence: str, by: User, **texts:
         "sheet_ref": m.sheet.sheet_number or m.sheet.label,
         "formula": formula,
     } | texts
-    return save_line(
+    line = save_line(
         m.bid,
         package=m.package,
         description=m.description,
@@ -173,6 +175,8 @@ def line_from_measurement(m: Measurement, *, confidence: str, by: User, **texts:
         measurement=m,
         texts=texts,
     )
+    LineEntry.objects.create(line=line, way="Measured on screen", created_by=by)  # 8.7a (B39b)
+    return line
 
 
 @transaction.atomic

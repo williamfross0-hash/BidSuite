@@ -572,3 +572,35 @@ class TakeoffWorkbookStatus(Stamped):
 
     def __str__(self) -> str:
         return f"{self.bid_id}: {self.status}"
+
+
+ENTRY_WAYS = ("Measured on screen", "Manual entry", "Workbook upload", "Accepted AI proposal")
+
+
+class LineEntry(Stamped):
+    """8.7a "Each Takeoff Detail line records how it was entered" (B39b). A side table, so
+    takeoff_detail_line is not rebuilt on SQLite (its item-reference triggers). A manual line
+    that cites no drawing sheet keeps its other bid document and short reason here (8.7a
+    Source). Lines saved before B39b have no row (how they were entered is not recorded)."""
+
+    line = models.OneToOneField(
+        DetailLine, on_delete=models.PROTECT, primary_key=True, related_name="entry"
+    )
+    way = models.TextField()
+    source_document = models.TextField(blank=True, default="")
+    source_reason = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "takeoff_line_entry"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(way__in=sorted(ENTRY_WAYS)), name="takeoff_line_entry_way"
+            ),
+            models.CheckConstraint(
+                condition=Q(source_document="") | ~Q(source_reason=""),
+                name="takeoff_line_entry_document_reason",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.line_id}: {self.way}"
