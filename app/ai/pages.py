@@ -21,11 +21,12 @@ from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods
 
-from app.ai import tasks, tkotasks
+from app.ai import tasks, tkocount, tkotasks
 from app.ai.contracts import DataGateError, MissingGateInputs, TaskFailed
 from app.ai.models import AiOffer, AiReviewRow, Decision
 from app.estimating.pages import _open_bid
 from app.takeoff.models import Sheet
+from app.takeoff.pages import CHOOSE, package_choices
 
 DECISIONS = {"accept": Decision.ACCEPTED, "edit": Decision.EDITED, "reject": Decision.REJECTED}
 
@@ -71,13 +72,20 @@ def _post(request: HttpRequest, bid: Any, user: Any) -> str | None:
         tasks.accept_offer(row, user)
     elif action == "run" and request.POST.get("sheet"):  # B41a: a one-sheet takeoff task
         sheet = get_object_or_404(Sheet, pk=request.POST.get("sheet"), bid=bid)
-        tkotasks.start_on_sheet(request.POST.get("task", ""), sheet, user)
+        if request.POST.get("task") == tkocount.TASK_TKO03.task_id:  # B41b: one symbol
+            tkocount.start_count(sheet, request.POST.get("tag", ""), user)
+        else:
+            tkotasks.start_on_sheet(request.POST.get("task", ""), sheet, user)
     elif action == "run":
         tasks.start_task(request.POST.get("task", ""), bid, user)
     elif action in DECISIONS:
         row_ = get_object_or_404(AiReviewRow, pk=request.POST.get("row"), bid=bid)
         values = _values(request, row_) if action == "edit" else None
-        tasks.decide(row_, user, DECISIONS[action], values)
+        if row_.task_id == tkocount.TASK_TKO03.task_id:  # B41b: with the chosen package
+            package = request.POST.get("package", "")
+            tkocount.accept_count(row_, user, DECISIONS[action], package, values)
+        else:
+            tasks.decide(row_, user, DECISIONS[action], values)
     else:
         return "Choose an action"
     return None
@@ -128,5 +136,7 @@ def bid_ai(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
         "pending": [s for s, r in shown if r.decision == Decision.PENDING],
         "decided": [s for s, r in shown if r.decision != Decision.PENDING],
         "error": error,
+        "packages": package_choices(bid),  # 8.1 step 6: blank unless one package (B41b)
+        "choose": CHOOSE,
     }
     return render(request, "ai/review.html", context, status=400 if error else 200)
