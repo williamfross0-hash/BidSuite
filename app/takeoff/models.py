@@ -645,3 +645,34 @@ class SupersededLine(Stamped):
 
     def __str__(self) -> str:
         return f"{self.line_id}: superseded"
+
+
+LEGEND_KINDS = ("Legend", "Symbol key", "Keynote")  # 8.1 step 5 (schedules: ScheduleRow)
+
+
+class LegendRow(Stamped):
+    """8.1 step 5 legends table: one legend, symbol-key or keynote row read from a sheet
+    (by TKO-02, accepted by a person; B41a). source says where it came from. Schedule rows
+    are ScheduleRow (B68b). Rows are never changed or deleted."""
+
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="legend_rows")
+    sheet = models.ForeignKey(Sheet, on_delete=models.PROTECT, related_name="legend_rows")
+    kind = models.CharField(max_length=10)
+    tag = models.TextField()
+    description = models.TextField()
+    source = models.TextField()
+
+    class Meta:
+        db_table = "takeoff_legend_row"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(kind__in=sorted(LEGEND_KINDS)), name="takeoff_legend_row_kind"
+            ),
+            models.CheckConstraint(
+                condition=~Q(tag="") & ~Q(description="") & ~Q(source=""),
+                name="takeoff_legend_row_filled",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.kind} {self.tag} on {self.sheet}"

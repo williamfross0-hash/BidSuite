@@ -1,0 +1,113 @@
+"""Prompt templates of the takeoff AI tasks TKO-01 (read title blocks) and TKO-02 (read
+notes, legends and schedules, template 1.1) (design 8.1 steps 3 and 5, 8.4b, 10.2a; block
+B41a). The rules come from the 10.2 takeoff asset (Takeoff §2 read and register the set,
+§7 working rules) and the shared rules, plus each task's own rules below.
+
+Every takeoff call sends the drawing page with the bid's data for that sheet (8.1 note):
+the register entry, scale and scale-check result, governing specification sections, the
+addenda and revisions that affect it, the intake answers and the open takeoff RFIs (10.2a).
+
+TODO(design): 10.2a sets TKO-02 and TKO-03 at template version 1.1 and gives no version for
+TKO-01: 1.0.
+"""
+
+from app.ai.contracts import SlotSpec
+from app.ai.prompting import TaskTemplate
+from app.ai.schemas.takeoff import LegendOut, SheetReadOut
+
+ASSET = "takeoff@10.1:§2,§7"
+
+# The 8.1 note slots every takeoff template carries (10.2a worked example).
+SHEET_SLOTS = (
+    SlotSpec("bid", "Bid record", "bid record (7.4 bid) and routing Q1-Q4 (7.4 bid_routing)"),
+    SlotSpec("scaling", "Scale and scale check", "sheet register scales found; 8.1 step 4 check"),
+    SlotSpec("specs", "Governing specification sections", "specification register (8.3c)"),
+    SlotSpec(
+        "addenda",
+        "Addenda, amendments and revisions",
+        "T2 register with precedence; sheets this sheet replaces (8.3 Revisions)",
+    ),  # fmt: skip
+    SlotSpec(
+        "intake",
+        "Takeoff intake answers and assumptions",
+        "Takeoff §1 intake (8.1 step 1); takeoff Assumptions sheet",
+    ),  # fmt: skip
+    SlotSpec("rfis", "Open takeoff RFIs", "T8 RFIs with origin Takeoff and no response"),
+)
+
+TKO_01 = TaskTemplate(
+    template_id="TPL-TKO-01",
+    version="1.0",
+    role="Drawing set clerk for a mechanical construction takeoff",
+    task=(
+        "Read the title block of each supplied drawing page and propose its sheet register "
+        "row: sheet number, title, discipline, revision and date, citing the page. The "
+        "estimator confirms each row."
+    ),
+    system_prompt_id=ASSET,
+    schema=SheetReadOut,
+    slots=(
+        SlotSpec(
+            "sheets",
+            "Sheets to read",
+            "sheet register rows (8.1 step 3): sheet_id, "
+            "document ID, page, label, vector or raster; one page image each, in order",
+        ),  # fmt: skip
+        *SHEET_SLOTS,
+    ),
+    task_rules=(
+        "Return one row per supplied sheet, with its sheet_id, and cite its document ID and page.",
+        "Copy the title block text as printed; leave a field blank, or sheet_date null, "
+        "when the title block does not show it.",
+        "Give sheet_date as an ISO date (YYYY-MM-DD) only when the title block shows the "
+        "full date.",
+    ),
+    examples=(
+        'SAMPLE: {"sheet_id": 7, "sheet_number": "M-101", "title": "SAMPLE FIRST FLOOR '
+        'MECHANICAL PLAN", "discipline": "Mechanical", "revision": "1", "sheet_date": '
+        '"2026-01-15", "citations": [{"document_id": "SAMPLE-DOC", "page": 1}]}',
+    ),
+)
+
+TKO_02 = TaskTemplate(
+    template_id="TPL-TKO-02",
+    version="1.1",
+    role="Takeoff estimator reading a drawing sheet before measuring",
+    task=(
+        "Read the general notes, legends, symbol keys, schedules and keynotes on the "
+        "supplied drawing sheet and propose each as a row: a legend, symbol key or keynote "
+        "row (tag and description), a schedule row (schedule title, tag and quantity), or a "
+        "note that changes scope, proposed as an assumption or an RFI. The estimator "
+        "accepts each row."
+    ),
+    system_prompt_id=ASSET,
+    schema=LegendOut,
+    slots=(
+        SlotSpec(
+            "sheet",
+            "Sheet",
+            "sheet register entry (8.1 step 3): document ID, page, "
+            "number, title, discipline, revision, date, vector or raster",
+        ),  # fmt: skip
+        *SHEET_SLOTS,
+        SlotSpec(
+            "recorded",
+            "Rows already recorded",
+            "legends table, schedule rows, takeoff assumptions and RFIs of this bid",
+        ),  # fmt: skip
+    ),
+    task_rules=(
+        "Do not return items already recorded: a legend row, schedule row, RFI or "
+        "assumption in Rows already recorded is left out.",
+        "Quote each tag and description as printed and cite the document ID and page; an "
+        "item you cannot find on the sheet is not proposed.",
+        "A schedule quantity is the number printed in the schedule; when none is printed "
+        "it is null with marker Unknown, never 0.",
+        "A note that changes scope (owner-furnished, existing, by others, not in contract) "
+        "is a Scope note with either an assumption or an RFI, never both.",
+    ),
+    examples=(
+        'SAMPLE: {"kind": "Legend", "tag": "V1", "description": "SAMPLE BALL VALVE", '
+        '"citations": [{"document_id": "SAMPLE-DOC", "page": 1}]}',
+    ),
+)

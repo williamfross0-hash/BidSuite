@@ -26,13 +26,17 @@
     <label>Package <select id="package"><option value="">{{ choose }}</option>{% for id, title in packages %}<option value="{{ id }}"{% if id == chosen %} selected{% endif %}>{{ title }} ({{ id }})</option>{% endfor %}</select></label>
     {% if not packages %}<small id="no-packages">This bid has no quote packages yet; add them on the <a href="{% url 'takeoff_intake' bid.bid_id %}">takeoff intake page</a> first.</small>{% endif %}
     <label>Description <input id="description"></label>
-    <label>Tag <input id="tag" size="8"> <small>legend tag, colours count marks</small></label>
+    <label>Tag <input id="tag" size="8" list="symbols"> <small>legend tag, colours count marks</small></label>
+    <datalist id="symbols">{% for o in symbols %}<option value="{{ o.tag }}">{{ o.text }}</option>{% endfor %}</datalist>
     <label>Depth <input id="depth" size="6"> <small>Volume only; feet, or m on a metric sheet; blank is Unknown</small></label>
     <button type="button" id="finish">Save the measurement</button> <small>Enter</small>
     <p><small>Enter finishes, Esc clears, Backspace undoes a point, Shift draws straight lines, Ctrl + wheel zooms.</small></p>
     <p id="readout" aria-live="polite">Last segment: – · Running total: –</p>
     <label><input type="checkbox" id="show-taken" checked> Show taken off</label>
   </section>
+
+  <form method="post" action="{% url 'bid_ai' bid.bid_id %}">{% csrf_token %}<input type="hidden" name="action" value="run"><input type="hidden" name="task" value="TKO-02"><input type="hidden" name="sheet" value="{{ sheet.pk }}">
+    <button type="submit">Read notes, legends and schedules with AI</button> <small>TKO-02; proposals land on the AI page, Not verified, for you to accept row by row</small></form>
 
   <div id="stage"><canvas id="sheet"></canvas><svg id="overlay" role="img" aria-label="Measurements on the sheet"></svg></div>
 

@@ -21,10 +21,11 @@ from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods
 
-from app.ai import tasks
+from app.ai import tasks, tkotasks
 from app.ai.contracts import DataGateError, MissingGateInputs, TaskFailed
 from app.ai.models import AiOffer, AiReviewRow, Decision
 from app.estimating.pages import _open_bid
+from app.takeoff.models import Sheet
 
 DECISIONS = {"accept": Decision.ACCEPTED, "edit": Decision.EDITED, "reject": Decision.REJECTED}
 
@@ -68,6 +69,9 @@ def _post(request: HttpRequest, bid: Any, user: Any) -> str | None:
     if action == "offer":
         row = get_object_or_404(AiOffer, pk=request.POST.get("offer"), bid=bid)
         tasks.accept_offer(row, user)
+    elif action == "run" and request.POST.get("sheet"):  # B41a: a one-sheet takeoff task
+        sheet = get_object_or_404(Sheet, pk=request.POST.get("sheet"), bid=bid)
+        tkotasks.start_on_sheet(request.POST.get("task", ""), sheet, user)
     elif action == "run":
         tasks.start_task(request.POST.get("task", ""), bid, user)
     elif action in DECISIONS:
