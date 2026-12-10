@@ -1,5 +1,5 @@
-"""Response schemas of the takeoff AI tasks TKO-01, TKO-02 and TKO-03 (design 8.1 steps 3,
-5 and 6, 10.2a "Schemas"; blocks B41a and B41b).
+"""Response schemas of the takeoff AI tasks TKO-01, TKO-02, TKO-03 and TKO-04 (design 8.1
+steps 3, 5 and 6, 8.4a.3 rule 5, 10.2a "Schemas"; blocks B41a, B41b and B64b).
 
 TKO-01 rows carry the sheet register columns TKO-01 reads from a title block (8.1 step 3:
 sheet number, title, discipline, revision, date); TKO-02 rows carry the legends table
@@ -89,3 +89,26 @@ class SymbolCount(BaseModel):
 
 class CountOut(TaskOutput):
     counts: list[SymbolCount] = Field(default_factory=list)
+
+
+class EasyCandidate(BaseModel):
+    """TKO-04 (B64b): one easy-to-miss candidate for one package and category (8.4a.3 rule
+    5). The person accepts it as a new takeoff line (description, method, unit, quantity:
+    the Takeoff Detail columns), as a T8 RFI (rfi), or dismisses it with a reason.
+
+    TODO(design): 8.4a.3 rule 5 names the TKO-04 output ("candidates per category, with page
+    citations") but no fields: package and code are the easy_to_miss_answer keys; the rest
+    are the takeoff line's and the RFI's columns."""
+
+    package: str
+    code: str
+    description: str
+    method: str = ""
+    unit: str = ""
+    quantity: TrackedOut = Field(default_factory=TrackedOut)
+    rfi: ConflictRfi | None = None
+    citations: list[CitationOut] = Field(default_factory=list)
+
+
+class EasyScanOut(TaskOutput):
+    candidates: list[EasyCandidate] = Field(default_factory=list)
