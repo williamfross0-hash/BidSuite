@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Takeoff – {{ bid.name }} – BidSuite</title></head>
+<body>
+<main>
+  <h1>Takeoff <small>8.7</small></h1>
+  <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small></p>
+  <p id="label" data-ready="{{ report.ready|yesno:'yes,no' }}"><strong>{{ report.label }}</strong>
+    <small>Stored status: {{ bid.takeoff_status.status|default:"DRAFT, NOT READY FOR QUOTING" }}</small></p>
+{% if report.blockers %}
+  <h2>What keeps this takeoff from READY FOR QUOTING</h2>
+  <ul id="blockers">{% for b in report.blockers %}<li>{{ b }}</li>{% endfor %}</ul>
+{% endif %}
+  <p><a id="main-action" href="{{ main.1 }}"><strong>{{ main.0 }}</strong></a></p>
+  <p>Three ways feed the same Takeoff Detail, mixed package by package; the same rules, QA checks and READY FOR QUOTING test apply to all of them.</p>
+
+  <section id="measure">
+    <h2>Measure on screen <small>8.1</small></h2>
+{% if sheets %}
+    <ul>{% for sheet, locked in sheets %}<li><a href="{% url 'takeoff_sheet_viewer' bid.bid_id sheet.pk %}">{{ sheet }}</a> {{ sheet.title }}{% if locked %} <small>Length, Area and Volume locked: {{ locked }}</small>{% endif %}</li>{% endfor %}</ul>
+{% else %}
+    <p>No drawing sheets are on the Sheet Register yet. Upload the drawings to the bid's Documents to measure on screen.</p>
+{% endif %}
+  </section>
+
+  <section id="by-hand">
+    <h2>Enter by hand <small>8.7a</small></h2>
+    <p>For quantities from paper drawings, schedules, written dimensions or other documents.</p>
+    <ul>
+      <li><a id="line-form" href="{% url 'takeoff_line_new' bid.bid_id %}">One line at a time</a> (every Takeoff Detail field)</li>
+      <li><a id="grid" href="{% url 'takeoff_grid' bid.bid_id %}">Many lines in a grid</a> (key or paste rows)</li>
+    </ul>
+  </section>
+
+  <section id="workbook">
+    <h2>Takeoff workbook <small>8.7</small></h2>
+    <p>Work offline in Excel from paper or PDF drawings, then upload it to be checked.</p>
+    <ul>
+      <li><a id="download" href="{% url 'takeoff_workbook_download' bid.bid_id %}">Download takeoff workbook</a></li>
+      <li><a id="upload" href="{% url 'takeoff_workbook_upload' bid.bid_id %}">Upload takeoff workbook</a></li>
+    </ul>
+  </section>
+
+  <section id="detail">
+    <h2>Takeoff Detail <small>8.2</small></h2>
+{% if lines %}
+    <table id="lines">
+      <thead><tr><th>Item ID</th><th>Package</th><th>Description</th><th>Method</th><th>Raw Quantity</th><th>Confidence</th><th>How entered</th><th>Source reference</th></tr></thead>
+      <tbody>
+{% for row in lines %}
+        <tr data-item="{{ row.line.item_id }}"><td>{% if row.manual %}<a href="{% url 'takeoff_line' bid.bid_id row.line.item_id %}">{{ row.line.item_id }}</a>{% else %}{{ row.line.item_id }}{% endif %}</td>
+          <td>{{ row.line.package }}</td><td>{{ row.line.description }}</td><td>{{ row.line.method }}</td><td>{{ row.quantity }}</td>
+          <td>{{ row.line.confidence }}</td><td class="entered">{{ row.entered }}</td><td class="source">{{ row.source }}</td></tr>
+{% endfor %}
+      </tbody>
+    </table>
+{% else %}
+    <p>No takeoff lines yet. Every quantity the bid prices comes from these lines: start with one of the three ways above.</p>
+{% endif %}
+  </section>
+  <p><a href="{% url 'takeoff_qa' bid.bid_id %}">Takeoff QA checks</a> · <a href="{% url 'takeoff_intake' bid.bid_id %}">Takeoff intake</a></p>
+</main>
+</body>
+</html>
