@@ -1592,3 +1592,17 @@ TODO(design): 8.7 template version value ("1"); no protection password (a passwo
 TODO(design): Takeoff §5 "one block per package": one table sorted by package; Extended Price = ROUND(Rounded Purchase Quantity × Unit Price, 2). "Drawing set, revision" = register file names and sheet revision tags (Unknown when none). Instructions wording is this block's.
 TODO(design): CUI guide vs 4C: the banner is 4C category names, not CUI//SP-CTI/SP-EXPT; no designation block ("Controlled by", category, dissemination, POC) and no ITAR / EAR notices: BidSuite holds no CUI category codes, ITAR vs EAR99 flag or POC. Recommended: a rules/core contract block for those fields and one shared marking builder used by every export.
 Next: B38b download button, Takeoff_<bid name>_<YYYY-MM-DD>.xlsx, download logged with hash (6.1), blank copy in the Master Library (4C), store READY FOR QUOTING on a ready export (B37 follow-up).
+
+## B38b
+Built (Step 55 part 2; plan under the standing approval 2026-12-09). Done when = tests/test_b38b_download.py::test_done_when_download_logged_with_hash.
+app/takeoff/download.py: download view (GET, bid team only; Administrators 403, signed out → sign-in; every allowed or refused download is one download-log row, file_ref "workbook:takeoff:<bid>", detail name, sha256 of the bytes sent, size, label, template_version, status_stored); file_name(bid, today) = Takeoff_<bid name>_<YYYY-MM-DD>.xlsx (date left off when the name holds it; non [A-Za-z0-9._-] → "_"); stored_status(bid); store_ready(bid, report, by, sha256) through rules.status.require_transition (DRAFT → READY).
+URL: takeoff_workbook_download `bids/<uuid>/takeoff/workbook/download/`; the QA Checks page (takeoff/qa.html) carries the Download takeoff workbook action and the stored status.
+Model (migration takeoff 0007): TakeoffWorkbookStatus (takeoff_workbook_status: bid one-to-one, status CHECK, ready_at, ready_sha256; CHECK: READY needs both). No row = DRAFT.
+app/takeoff/workbook.py: export_workbook(bid, username, report=None) (one QA run per download); blank_workbook() (no bid; empty Package and CostCode lists; label DRAFT, every check "Not checked yet"); workbooksheets.blank_sheets and header constants.
+Master Library (4C): library/takeoff/Takeoff_Workbook_Blank.xlsx + a Takeoff-folder manifest entry (outside the block's folders; asked in the thread, recommended yes). Regenerate after a template change: write blank_workbook() to that path, update the manifest SHA-256 and raise its version. tests b14 (77 entries) and b31a (forms/ entries only) adjusted.
+Tests: tests/test_b38b_download.py (4).
+TODO(design): 8.5 "the date is added only when the bid name does not already contain it": read as the download date (company local date).
+TODO(design): 5.3 has no READY → DRAFT transition: a stored READY stays even when a later export is DRAFT (the label in each file is still computed, 8.5).
+TODO(design): 8.7 blank copy: no bid, so no label can be worked out (DRAFT, "Not checked yet"), no company cost codes or packages in the lists; uploading it into a bid (confirm the bid first) is the upload block's.
+TODO(design): 8.7 names "the bid's Takeoff page", which is not built; the action sits on the QA Checks page until it is. CUI guide designation block / ITAR-EAR notices still wait for the fields named in B38a.
+Next: Step 56 B39 hand-takeoff upload (8.7 upload and validation, 8.7a); it reads B38a and B38b.

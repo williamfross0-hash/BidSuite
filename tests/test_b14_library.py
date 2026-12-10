@@ -203,9 +203,10 @@ def test_seed_command(bid: User, tmp_path: Path) -> None:
 
 
 def test_shipped_manifest_loads(settings: Any, tmp_path: Path) -> None:
-    """Q3: entries come from the owning blocks; B31a added the 76 form library files."""
+    """Q3: entries come from the owning blocks; B31a added the 76 form library files and
+    B38b the blank takeoff workbook."""
     settings.BIDSUITE_FILES_ROOT = str(tmp_path)
-    assert seed_library(example_pack=True) == 76
+    assert seed_library(example_pack=True) == 77
     assert seed_library(example_pack=True) == 0
 
 

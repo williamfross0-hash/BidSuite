@@ -16,6 +16,7 @@ from django.db.models import Q
 
 from app.estimating.models import Bid, Stamped
 from app.rules.fields import TrackedDateField, TrackedField
+from app.rules.status import TakeoffStatus
 from app.takeoff.contracts import ScaleResult, SheetKind
 
 
@@ -540,3 +541,34 @@ class TagMatch(Stamped):
 
     def __str__(self) -> str:
         return f"{self.search} row {self.row_no}: {self.decision}"
+
+
+TAKEOFF_STATUSES = frozenset(s.value for s in TakeoffStatus)
+
+
+class TakeoffWorkbookStatus(Stamped):
+    """5.3 Takeoff workbook status, stored (B38b; B37 follow-up). One row per bid, written
+    when a download first exports a READY FOR QUOTING workbook; no row = DRAFT. 5.3 allows
+    only DRAFT → READY, so the row is never changed back. ready_sha256 is the SHA-256 of the
+    exported file that moved it (the same hash as its download-log row, 6.1)."""
+
+    bid = models.OneToOneField(Bid, on_delete=models.PROTECT, related_name="takeoff_status")
+    status = models.TextField()
+    ready_at = models.DateTimeField(null=True, blank=True)
+    ready_sha256 = models.CharField(max_length=64, blank=True, default="")
+
+    class Meta:
+        db_table = "takeoff_workbook_status"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(status__in=sorted(TAKEOFF_STATUSES)), name="takeoff_status_valid"
+            ),
+            models.CheckConstraint(
+                condition=~Q(status=TakeoffStatus.READY.value)
+                | (Q(ready_at__isnull=False) & Q(ready_sha256__regex=r"^[0-9a-f]{64}$")),
+                name="takeoff_status_ready_evidence",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.bid_id}: {self.status}"

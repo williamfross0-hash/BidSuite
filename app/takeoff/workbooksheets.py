@@ -26,6 +26,7 @@ from app.core.models import BidFile
 from app.estimating.models import Bid, Rfi
 from app.exports.contracts import Sheet
 from app.rules.contracts import Marker
+from app.rules.status import TakeoffStatus
 from app.rules.tracked import Tracked, TrackedDate
 from app.takeoff import aids, qa, register, waste
 from app.takeoff.intake import LABELS
@@ -48,6 +49,17 @@ def _get(row: object, name: str) -> Any:
 
 def _date(d: TrackedDate) -> str:
     return d.value.isoformat() if d.value is not None else str(d.marker.value)
+
+
+REGISTER_HEADERS = (
+    "Sheet Number", "Title", "Discipline", "Revision", "Date", "Scales Shown", "PDF Type",
+    "Scale Check", "Used in Takeoff", "Not Used Reason", "File and Page",
+)  # fmt: skip
+ASSUMPTION_HEADERS = ("Type", "Topic", "Assumption or Value", "Source")
+RFI_HEADERS = ("RFI ID", "Sheet and Detail", "Question", "Impact on Quantity",
+               "Suggested Resolution")  # fmt: skip
+QA_HEADERS = ("No.", "Check", "Result", "Details")
+SUMMARY_HEADERS = ("Item", "Value")
 
 
 def instructions(marking: str = "") -> Sheet:
@@ -95,7 +107,7 @@ def _summary(bid: Bid, report: qa.QaReport) -> Sheet:
         rows.append(
             (f"Total {package} ({unit})", shown if t.unknown_count else str(t.known_subtotal))
         )
-    return Sheet(key="summary", name="Summary", headers=("Item", "Value"), rows=tuple(rows))
+    return Sheet(key="summary", name="Summary", headers=SUMMARY_HEADERS, rows=tuple(rows))
 
 
 def _register(bid: Bid) -> Sheet:
@@ -107,11 +119,8 @@ def _register(bid: Bid) -> Sheet:
             "; ".join(s.scales_found), s.kind, "Pass" if not reason else f"Not passed: {reason}",
             s.progress, s.not_used_reason, s.label,
         ))  # fmt: skip
-    headers = (
-        "Sheet Number", "Title", "Discipline", "Revision", "Date", "Scales Shown", "PDF Type",
-        "Scale Check", "Used in Takeoff", "Not Used Reason", "File and Page",
-    )  # fmt: skip
-    return Sheet(key="sheet-register", name="Sheet Register", headers=headers, rows=tuple(rows))
+    return Sheet(key="sheet-register", name="Sheet Register", headers=REGISTER_HEADERS,
+                 rows=tuple(rows))  # fmt: skip
 
 
 def _assumptions(bid: Bid) -> Sheet:
@@ -130,8 +139,8 @@ def _assumptions(bid: Bid) -> Sheet:
     for f in waste.factors(bid):
         where = f"{f.package or 'All packages'} / {f.unit or 'All units'}"
         rows.append(("Waste factor", where, _text(_get(f, "waste")), waste.SOURCE))
-    headers = ("Type", "Topic", "Assumption or Value", "Source")
-    return Sheet(key="assumptions", name="Assumptions", headers=headers, rows=tuple(rows))
+    return Sheet(key="assumptions", name="Assumptions", headers=ASSUMPTION_HEADERS,
+                 rows=tuple(rows))  # fmt: skip
 
 
 def _rfis(bid: Bid) -> Sheet:
@@ -139,18 +148,43 @@ def _rfis(bid: Bid) -> Sheet:
     rows = tuple(
         (r.rfi_id, r.location, r.question, r.impact_quantity, r.suggested_resolution) for r in found
     )
-    headers = ("RFI ID", "Sheet and Detail", "Question", "Impact on Quantity",
-               "Suggested Resolution")  # fmt: skip
-    return Sheet(key="rfis", name="RFIs and Clarifications", headers=headers, rows=rows)
+    return Sheet(key="rfis", name="RFIs and Clarifications", headers=RFI_HEADERS, rows=rows)
 
 
 def _qa(report: qa.QaReport) -> Sheet:
     rows = tuple((str(r.number), r.name, str(r.result), "; ".join(r.details)) for r in report.rows)
-    return Sheet(key="qa-checks", name="QA Checks", headers=("No.", "Check", "Result", "Details"),
-                 rows=rows)  # fmt: skip
+    return Sheet(key="qa-checks", name="QA Checks", headers=QA_HEADERS, rows=rows)
 
 
 def sheets(bid: Bid, report: qa.QaReport, detail: Sheet, packages: Sheet) -> tuple[Sheet, ...]:
     """The seven sheets in the 8.5 order."""
     return (_summary(bid, report), _register(bid), detail, packages, _assumptions(bid),
             _rfis(bid), _qa(report))  # fmt: skip
+
+
+def blank_sheets(detail: Sheet, packages: Sheet) -> tuple[Sheet, ...]:
+    """The seven sheets of the Master Library blank (4C, 8.7): no bid, so nothing is
+    pre-filled; the label is DRAFT and every check reads "Not checked yet" until the
+    workbook is uploaded into a bid (TODO(design), BLOCKNOTES B38b)."""
+    summary = (
+        ("Bid number", ""),
+        ("Project", ""),
+        ("Location", ""),
+        ("Drawing set", "Unknown"),
+        ("Revision", "Unknown"),
+        ("Label", str(TakeoffStatus.DRAFT)),
+        ("Blocker", "Not checked yet: blank workbook, not yet uploaded into a bid"),
+        ("Notice", qa.NOTICE),
+    )
+    checks = tuple(
+        (str(n), name, str(qa.Result.NOT_CHECKED), "") for n, name in enumerate(qa.NAMES, start=1)
+    )
+    return (
+        Sheet(key="summary", name="Summary", headers=SUMMARY_HEADERS, rows=summary),
+        Sheet(key="sheet-register", name="Sheet Register", headers=REGISTER_HEADERS, rows=()),
+        detail,
+        packages,
+        Sheet(key="assumptions", name="Assumptions", headers=ASSUMPTION_HEADERS, rows=()),
+        Sheet(key="rfis", name="RFIs and Clarifications", headers=RFI_HEADERS, rows=()),
+        Sheet(key="qa-checks", name="QA Checks", headers=QA_HEADERS, rows=checks),
+    )

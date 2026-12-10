@@ -177,17 +177,46 @@ def _lists(bid: Bid, lines: list[DetailLine]) -> tuple[tuple[str, tuple[str, ...
     )
 
 
-def export_workbook(bid: Bid, username: str) -> bytes:
-    """The bid's takeoff workbook (8.5, 8.7) as .xlsx bytes."""
+def export_workbook(bid: Bid, username: str, report: qa.QaReport | None = None) -> bytes:
+    """The bid's takeoff workbook (8.5, 8.7) as .xlsx bytes. report: a QA run already made
+    for this download (B38b), so the label in the file is the one that was stored."""
     lines = _lines(bid)
-    report = qa.run(bid)
+    report = report or qa.run(bid)
     detail, detail_live, prints = _detail(lines)
     packages, packages_live = _packages(bid, lines, len(lines) + 1 + BLANK_ROWS)
     sheets = workbooksheets.sheets(bid, report, detail, packages)
-    marking = banner(bid)
+    meta = WorkbookMeta(kind=KIND, bid_ref=str(bid.bid_id), bid_no=bid.bid_no, version=None,
+                        exported_at=timezone.now(), exported_by=username)  # fmt: skip
+    return _write(meta, sheets, (detail_live, packages_live), _lists(bid, lines), banner(bid),
+                  prints)  # fmt: skip
+
+
+def blank_workbook() -> bytes:
+    """The Master Library blank (4C, 8.7 "for takeoffs started before a bid exists"): the
+    same seven sheets, lists, formulas and protection, with no bid named in _bidsuite."""
+    detail, detail_live, _ = _detail([])
+    packages = Sheet(key="quote-packages", name=PACKAGES, headers=PACKAGE_HEADERS, rows=(),
+                     read_only=frozenset({PQ, PR, PE}))  # fmt: skip
+    lists = (("Method", METHODS), ("Unit", UNITS), ("Confidence", CONFIDENCE),
+             ("Package", ()), ("CostCode", ()))  # fmt: skip
+    meta = WorkbookMeta(kind=KIND, bid_ref="", bid_no="", version=None,
+                        exported_at=timezone.now(), exported_by="")  # fmt: skip
+    sheets = workbooksheets.blank_sheets(detail, packages)
+    live = LiveSheet(locked=frozenset({PQ, PR, PE}))
+    return _write(meta, sheets, (detail_live, live), lists, "", ())
+
+
+def _write(
+    meta: WorkbookMeta,
+    sheets: tuple[Sheet, ...],
+    keyed: tuple[LiveSheet, LiveSheet],
+    lists: tuple[tuple[str, tuple[str, ...]], ...],
+    marking: str,
+    prints: tuple[tuple[str, str], ...],
+) -> bytes:
     live = LiveBook(
-        lists=_lists(bid, lines),
-        sheets={detail.key: detail_live, packages.key: packages_live,
+        lists=lists,
+        sheets={"takeoff-detail": keyed[0], "quote-packages": keyed[1],
                 **{s.key: LiveSheet(read_only=True) for s in sheets if s.key in
                    workbooksheets.READ_ONLY}},
         front=(workbooksheets.instructions(marking),),
@@ -196,12 +225,4 @@ def export_workbook(bid: Bid, username: str) -> bytes:
         filters=True,
         meta=(("template_version", TEMPLATE_VERSION), *prints),
     )  # fmt: skip
-    meta = WorkbookMeta(
-        kind=KIND,
-        bid_ref=str(bid.bid_id),
-        bid_no=bid.bid_no,
-        version=None,
-        exported_at=timezone.now(),
-        exported_by=username,
-    )
     return write_live_workbook(meta, sheets, live)
