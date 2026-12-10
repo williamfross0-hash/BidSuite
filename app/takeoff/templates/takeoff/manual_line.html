@@ -5,7 +5,7 @@
 <main>
   <h1>{% if line %}Takeoff line {{ line.item_id }}{% else %}Enter a takeoff line by hand{% endif %} <small>8.7a</small></h1>
   <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small>
-    · <a href="{% url 'takeoff_line_new' bid.bid_id %}">New line</a> · <a href="{% url 'takeoff_qa' bid.bid_id %}">QA checks</a></p>
+    · <a href="{% url 'takeoff_page' bid.bid_id %}">Takeoff</a> · <a href="{% url 'takeoff_line_new' bid.bid_id %}">New line</a> · <a href="{% url 'takeoff_qa' bid.bid_id %}">QA checks</a></p>
   {% if error %}<p role="alert" id="error">Not saved: {{ error }}</p>{% endif %}
   {% if saved %}<p role="status" id="saved">Saved as {{ line.item_id }}.</p>{% endif %}
   {% if line %}

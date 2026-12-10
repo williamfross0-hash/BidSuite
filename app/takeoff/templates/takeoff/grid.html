@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Takeoff grid – {{ bid.name }} – BidSuite</title>
+<style>td.bad input{outline:2px solid #b00020;background:#fde8eb} tr.kept td.row-msg{color:#b00020}</style></head>
+<body>
+<main>
+  <h1>Enter takeoff lines in a grid <small>8.7a</small></h1>
+  <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small>
+    · <a href="{% url 'takeoff_page' bid.bid_id %}">Takeoff</a> · <a href="{% url 'takeoff_line_new' bid.bid_id %}">One line at a time</a></p>
+  {% if kept %}<p role="alert" id="kept">{{ kept }} row{{ kept|pluralize }} not saved: fix the marked cells and save again.</p>{% endif %}
+  {% if saved %}
+  <div role="status" id="saved"><p>Saved {{ saved|length }} line{{ saved|length|pluralize }}:</p>
+    <ul>{% for line in saved %}<li><a href="{% url 'takeoff_line' bid.bid_id line.item_id %}">{{ line.item_id }}</a> {{ line.description }}</li>{% endfor %}</ul></div>
+  {% endif %}
+  <form method="post" id="grid-form">
+    {% csrf_token %}
+    <input type="hidden" name="rows" value="{{ rows }}">
+    <p><button type="submit" name="action" value="save" id="save"><strong>Save rows</strong></button>
+      <small>Each row is checked as it is saved, with the same checks as the workbook upload. A row with an error stays here with the bad cells marked; correct rows save and get their Item IDs.</small></p>
+    <p><small>Raw Quantity: a number, or Unknown with a Linked RFI ID (never blank or 0). Leave it blank to work it out from Formula or Dimensions (12'-6", 3 x 20', 4 x 3 x 0.5). Waste % as a fraction (0.05 = 5 %). With no Sheet, give a Source Document and a short Source Reason.</small></p>
+    <table id="grid">
+      <thead><tr><th>#</th>{% for h in headers %}<th>{{ h }}</th>{% endfor %}<th>Row problems</th></tr></thead>
+      <tbody>
+{% for row, cells in table %}
+        <tr id="row-{{ row.number }}"{% if row.marks %} class="kept"{% endif %}><td>{{ row.number }}</td>
+{% for i, h, value, marks, list in cells %}
+          <td{% if marks %} class="bad" title="{{ marks|join:'; ' }}"{% endif %}><input name="r{{ row.number }}-c{{ forloop.counter0 }}" value="{{ value }}" aria-label="{{ h }}, row {{ row.number }}"{% if list %} list="list-{{ list }}"{% endif %}{% if marks %} aria-invalid="true"{% endif %}></td>
+{% endfor %}
+          <td class="row-msg">{% for c, ms in row.marks.items %}{% for m in ms %}<div data-column="{{ c }}">{{ m }}</div>{% endfor %}{% endfor %}</td></tr>
+{% endfor %}
+      </tbody>
+    </table>
+    <datalist id="list-methods">{% for v in lists.methods %}<option value="{{ v }}">{% endfor %}</datalist>
+    <datalist id="list-units">{% for v in lists.units %}<option value="{{ v }}">{% endfor %}</datalist>
+    <datalist id="list-confidences">{% for v in lists.confidences %}<option value="{{ v }}">{% endfor %}</datalist>
+    <datalist id="list-packages">{% for v in lists.packages %}<option value="{{ v }}">{% endfor %}</datalist>
+    <datalist id="list-sheets">{% for v in lists.sheets %}<option value="{{ v }}">{% endfor %}</datalist>
+    <h2>Paste rows</h2>
+    <p><label for="paste">Copy rows from Excel in the grid's column order (a header row is skipped) and paste them here; they are added to the grid without saving.</label></p>
+    <textarea name="paste" id="paste" rows="6" cols="100"></textarea>
+    <p><button type="submit" name="action" value="paste">Add pasted rows to the grid</button></p>
+  </form>
+</main>
+</body>
+</html>

@@ -57,7 +57,7 @@
   <p>The file is scanned for malware and kept on the Documents page. Every quantity is worked
     out again from the input cells; values saved in the file are ignored. Nothing changes in
     the takeoff until the import is reviewed and accepted.</p>
-  <p><a href="{% url 'takeoff_qa' bid.bid_id %}">Takeoff QA checks</a></p>
+  <p><a href="{% url 'takeoff_page' bid.bid_id %}">Takeoff</a> · <a href="{% url 'takeoff_qa' bid.bid_id %}">Takeoff QA checks</a></p>
 </main>
 </body>
 </html>

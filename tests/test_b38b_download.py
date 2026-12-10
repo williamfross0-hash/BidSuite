@@ -48,7 +48,7 @@ def _logs(bid: Bid) -> list[DownloadLog]:
 def test_done_when_download_logged_with_hash(team: Team) -> None:  # noqa: F811
     bid, _run, _hidden = _bid(team)
     page = _client(team.estimator, team.estimator_secret).get(
-        reverse("takeoff_qa", args=[bid.bid_id])
+        reverse("takeoff_page", args=[bid.bid_id])
     )
     assert f'href="{_url(bid)}"' in page.content.decode()  # the Takeoff page's action
     assert "Download takeoff workbook" in page.content.decode()

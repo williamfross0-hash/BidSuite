@@ -1,0 +1,91 @@
+"""The bid's Takeoff page (design 8.7, 8.7a, 11.2a; B39c).
+
+    /bids/<bid_id>/takeoff/    GET
+
+Laid out as 11.2a asks: title and label (READY FOR QUOTING or DRAFT, from the QA runner, 8.4
+and 8.5), then what keeps the takeoff from READY FOR QUOTING, then the one main action, then
+the content: the three paths that feed the same Takeoff Detail (8.7) and the Takeoff Detail
+lines, each with how it was entered and its source reference (8.7a).
+
+- Measure on screen (8.1): every sheet of the Sheet Register with its viewer and, when the
+  scaled tools are locked, the reason (8.1 step 4).
+- Enter by hand (8.7a): the line form (B39b) and the grid (B39c).
+- Takeoff workbook (8.7): Download (B38b) and Upload (B39a), moved here from the QA Checks
+  page now that the Takeoff page exists.
+
+TODO(design): 11.2a "one main action per page", but 8.7 offers three equal paths; built: the
+main action is Measure on screen (the first register sheet's viewer) when the bid has
+register sheets, otherwise Enter lines by hand (the grid).
+TODO(design): 8.7a "Manual lines ... cannot be highlighted on a sheet; the line shows its
+source reference instead": a measured line's reference is its sheet and detail; lines saved
+before B39b have no LineEntry and show "Not recorded".
+"""
+
+import uuid
+from dataclasses import dataclass
+
+from django.http import HttpRequest, HttpResponse
+from django.shortcuts import render
+from django.urls import reverse
+from django.views.decorators.http import require_GET
+
+from app.estimating.pages import _open_bid
+from app.rules.tracked import Tracked
+from app.takeoff import aids, qa
+from app.takeoff.manual import SOURCE
+from app.takeoff.models import DetailLine, LineEntry
+from app.takeoff.register import lock_reason
+
+NOT_RECORDED = "Not recorded"
+
+
+@dataclass(frozen=True)
+class ListedLine:
+    line: DetailLine
+    quantity: str
+    entered: str
+    source: str
+    manual: bool
+
+
+def source_reference(line: DetailLine, entry: LineEntry | None) -> str:
+    """The sheet (and detail) a line cites, or its other bid document and short reason."""
+    if line.sheet_ref or line.sheet_id:
+        ref = f"Sheet {line.sheet_ref or line.sheet}"
+        return f"{ref}, detail {line.detail}" if line.detail else ref
+    if entry is not None and entry.source_document:
+        return f"{entry.source_document} ({entry.source_reason})"
+    return NOT_RECORDED
+
+
+def _quantity(line: DetailLine) -> str:
+    raw: Tracked = getattr(line, "raw_quantity")  # noqa: B009
+    return f"{raw.marker.value}" if raw.value is None else f"{raw.value.normalize():f} {line.unit}"
+
+
+def listed(bid_id: uuid.UUID) -> list[ListedLine]:
+    entries = {e.line_id: e for e in LineEntry.objects.filter(line__bid_id=bid_id)}
+    rows = []
+    for line in DetailLine.objects.filter(bid_id=bid_id).order_by("item_id"):
+        entry = entries.get(line.pk)
+        way = entry.way if entry else NOT_RECORDED
+        rows.append(ListedLine(line, _quantity(line), way, source_reference(line, entry),
+                               way == SOURCE))  # fmt: skip
+    return rows
+
+
+@require_GET
+def takeoff_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
+    opened = _open_bid(request, bid_id)
+    if isinstance(opened, HttpResponse):
+        return opened
+    _user, bid = opened
+    sheets = [(s, lock_reason(s)) for s in aids.register_sheets(bid.bid_id)]
+    if sheets:
+        first = reverse("takeoff_sheet_viewer", args=[bid.bid_id, sheets[0][0].pk])
+        main = ("Measure on screen", first)
+    else:
+        main = ("Enter lines by hand", reverse("takeoff_grid", args=[bid.bid_id]))
+    context = {"bid": bid, "report": qa.run(bid), "sheets": sheets, "main": main,
+               "lines": listed(bid.bid_id)}  # fmt: skip
+    return render(request, "takeoff/takeoff.html", context)

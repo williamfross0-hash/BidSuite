@@ -201,7 +201,7 @@ def test_upload_page_and_logged_reports(team: Team, monkeypatch: pytest.MonkeyPa
     data = _edit(workbook.export_workbook(bid, "sample"), lambda ws: _put(ws, 10, Unit="FT"))
     client = _client(team.estimator, team.estimator_secret)
     url = reverse("takeoff_workbook_upload", args=[bid.bid_id])
-    qa = client.get(reverse("takeoff_qa", args=[bid.bid_id])).content.decode()
+    qa = client.get(reverse("takeoff_page", args=[bid.bid_id])).content.decode()
     assert url in qa
     stored: list[BidFile] = []
 
