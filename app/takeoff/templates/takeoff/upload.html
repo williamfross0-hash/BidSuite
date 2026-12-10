@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Upload takeoff workbook – {{ bid.name }} – BidSuite</title></head>
+<body>
+<main>
+  <h1>Upload takeoff workbook <small>8.7</small></h1>
+  <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small></p>
+  {% if error %}<p role="alert" id="error">Upload refused: {{ error }}</p>{% endif %}
+{% if report %}
+  <section id="result" data-ok="{{ report.ok|yesno:'yes,no' }}">
+  <h2>{{ report.file_name }}</h2>
+  {% if report.ok %}
+  <p role="status">No errors: the workbook can be imported. {{ report.rows|length }} rows were read and recalculated.</p>
+  {% else %}
+  <p role="alert">{{ report.errors|length }} error{{ report.errors|length|pluralize }} block the import. Fix the cells and upload the file again.</p>
+  <p><a id="errors-report" href="{% url 'takeoff_workbook_upload_report' bid.bid_id report.file_id 'errors' %}{% if confirm %}?confirm_bid=yes{% endif %}">Download error report</a>
+    · <a id="highlighted" href="{% url 'takeoff_workbook_upload_report' bid.bid_id report.file_id 'highlighted' %}{% if confirm %}?confirm_bid=yes{% endif %}">Download the workbook with the bad cells highlighted</a></p>
+  {% endif %}
+  {% if report.problems %}
+  <table id="problems">
+    <thead><tr><th>Severity</th><th>Sheet</th><th>Cell</th><th>Problem</th></tr></thead>
+    <tbody>
+{% for p in report.problems %}
+      <tr data-severity="{{ p.severity }}"><td>{{ p.severity }}</td><td>{{ p.sheet }}</td><td>{{ p.cell }}</td><td>{{ p.message }}</td></tr>
+{% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+  </section>
+{% endif %}
+  <h2>Upload a filled-in workbook</h2>
+  <form method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    <label>Takeoff workbook (.xlsx) <input type="file" name="file" accept=".xlsx" required></label>
+    <fieldset>
+      <legend>Information category (tick every one that applies)</legend>
+      {% for category in categories %}
+      <label><input type="checkbox" name="category" value="{{ category }}"> {{ category }}</label>
+      {% endfor %}
+    </fieldset>
+    <label><input type="checkbox" name="attest_unclassified" value="yes" required>
+      This file contains no classified material.</label>
+    <label><input type="checkbox" name="confirm_bid" value="yes">
+      If the workbook names another bid or no bid, import it into this bid.</label>
+    <button type="submit"><strong>Upload and check</strong></button>
+  </form>
+{% if files %}
+  <h2>Or check a workbook already on the Documents page</h2>
+  <form method="post">
+    {% csrf_token %}
+    <label>File <select name="file_id">{% for f in files %}<option value="{{ f.file_id }}">{{ f.name }} (revision {{ f.revision }})</option>{% endfor %}</select></label>
+    <label><input type="checkbox" name="confirm_bid" value="yes">
+      If the workbook names another bid or no bid, import it into this bid.</label>
+    <button type="submit">Check</button>
+  </form>
+{% endif %}
+  <p>The file is scanned for malware and kept on the Documents page. Every quantity is worked
+    out again from the input cells; values saved in the file are ignored. Nothing changes in
+    the takeoff until the import is reviewed and accepted.</p>
+  <p><a href="{% url 'takeoff_qa' bid.bid_id %}">Takeoff QA checks</a></p>
+</main>
+</body>
+</html>

@@ -8,6 +8,7 @@
   <p id="label" data-ready="{{ report.ready|yesno:'yes,no' }}"><strong>{{ report.label }}</strong></p>
   <p id="notice">{{ report.notice }}</p>
   <p><a id="download" href="{% url 'takeoff_workbook_download' bid.bid_id %}"><strong>Download takeoff workbook</strong></a>
+    · <a id="upload" href="{% url 'takeoff_workbook_upload' bid.bid_id %}">Upload takeoff workbook</a>
     <small>Stored status: {{ bid.takeoff_status.status|default:"DRAFT, NOT READY FOR QUOTING" }}</small></p>
 {% if report.blockers %}
   <h2>What keeps this takeoff from READY FOR QUOTING</h2>
