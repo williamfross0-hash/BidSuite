@@ -37,6 +37,9 @@
 
   <form method="post" action="{% url 'bid_ai' bid.bid_id %}">{% csrf_token %}<input type="hidden" name="action" value="run"><input type="hidden" name="task" value="TKO-02"><input type="hidden" name="sheet" value="{{ sheet.pk }}">
     <button type="submit">Read notes, legends and schedules with AI</button> <small>TKO-02; proposals land on the AI page, Not verified, for you to accept row by row</small></form>
+  <form method="post" action="{% url 'bid_ai' bid.bid_id %}">{% csrf_token %}<input type="hidden" name="action" value="run"><input type="hidden" name="task" value="TKO-03"><input type="hidden" name="sheet" value="{{ sheet.pk }}">
+    <label>Symbol <input name="tag" size="8" list="symbols" required></label>
+    <button type="submit"{% if not symbols %} disabled title="Read the legends first"{% endif %}>Count this symbol with AI</button> <small>TKO-03; new work only, one box per item; you choose the package when you accept the count on the AI page</small></form>
 
   <div id="stage"><canvas id="sheet"></canvas><svg id="overlay" role="img" aria-label="Measurements on the sheet"></svg></div>
 

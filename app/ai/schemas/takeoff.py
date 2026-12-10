@@ -1,5 +1,5 @@
-"""Response schemas of the takeoff AI tasks TKO-01 and TKO-02 (design 8.1 steps 3 and 5,
-10.2a "Schemas"; block B41a).
+"""Response schemas of the takeoff AI tasks TKO-01, TKO-02 and TKO-03 (design 8.1 steps 3,
+5 and 6, 10.2a "Schemas"; blocks B41a and B41b).
 
 TKO-01 rows carry the sheet register columns TKO-01 reads from a title block (8.1 step 3:
 sheet number, title, discipline, revision, date); TKO-02 rows carry the legends table
@@ -57,3 +57,35 @@ class LegendItem(BaseModel):
 
 class LegendOut(TaskOutput):
     items: list[LegendItem] = Field(default_factory=list)
+
+
+class CountBox(BaseModel):
+    """One counted item's bounding box on the supplied page image, in image pixels from the
+    image's top-left corner (B41b; 10.2a "bounding boxes")."""
+
+    x0: int
+    y0: int
+    x1: int
+    y1: int
+
+
+class SymbolCount(BaseModel):
+    """TKO-03 (template 1.1): the proposed count of one legend symbol on the sheet, one box
+    per item (8.1 step 6). count is recomputed by the program as the number of boxes
+    (tkocount.recount). notes: how many items were left out as existing, (E) or to be
+    demolished, and why (8.4b "New work only").
+
+    TODO(design): 10.2a names the TKO-03 schema's parts (counts per legend entry, boxes,
+    citations, missing_inputs) but no field names: tag and description are the Count
+    measurement's columns; count, boxes and notes are as named here."""
+
+    tag: str
+    description: str = ""
+    count: int = 0
+    boxes: list[CountBox] = Field(default_factory=list)
+    notes: str = ""
+    citations: list[CitationOut] = Field(default_factory=list)
+
+
+class CountOut(TaskOutput):
+    counts: list[SymbolCount] = Field(default_factory=list)

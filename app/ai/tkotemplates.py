@@ -1,7 +1,8 @@
-"""Prompt templates of the takeoff AI tasks TKO-01 (read title blocks) and TKO-02 (read
-notes, legends and schedules, template 1.1) (design 8.1 steps 3 and 5, 8.4b, 10.2a; block
-B41a). The rules come from the 10.2 takeoff asset (Takeoff §2 read and register the set,
-§7 working rules) and the shared rules, plus each task's own rules below.
+"""Prompt templates of the takeoff AI tasks TKO-01 (read title blocks), TKO-02 (read
+notes, legends and schedules, template 1.1) and TKO-03 (count one legend symbol, template
+1.1) (design 8.1 steps 3, 5 and 6, 8.4b, 10.2a; blocks B41a and B41b). The rules come from
+the 10.2 takeoff asset (Takeoff §2 read and register the set, §3 perform the takeoff for
+TKO-03, §7 working rules) and the shared rules, plus each task's own rules below.
 
 Every takeoff call sends the drawing page with the bid's data for that sheet (8.1 note):
 the register entry, scale and scale-check result, governing specification sections, the
@@ -13,9 +14,10 @@ TKO-01: 1.0.
 
 from app.ai.contracts import SlotSpec
 from app.ai.prompting import TaskTemplate
-from app.ai.schemas.takeoff import LegendOut, SheetReadOut
+from app.ai.schemas.takeoff import CountOut, LegendOut, SheetReadOut
 
 ASSET = "takeoff@10.1:§2,§7"
+COUNT_ASSET = "takeoff@10.1:§3,§7"
 
 # The 8.1 note slots every takeoff template carries (10.2a worked example).
 SHEET_SLOTS = (
@@ -109,5 +111,54 @@ TKO_02 = TaskTemplate(
     examples=(
         'SAMPLE: {"kind": "Legend", "tag": "V1", "description": "SAMPLE BALL VALVE", '
         '"citations": [{"document_id": "SAMPLE-DOC", "page": 1}]}',
+    ),
+)
+
+TKO_03 = TaskTemplate(
+    template_id="TPL-TKO-03",
+    version="1.1",
+    role="Takeoff estimator counting one legend symbol on a drawing sheet",
+    task=(
+        "Count every item of the one legend symbol named in Symbol to count on the supplied "
+        "drawing sheet, drawing one bounding box per item on the page image, and propose the "
+        "count with its boxes and its citation. The program counts the boxes; the estimator "
+        "accepts or corrects the count."
+    ),
+    system_prompt_id=COUNT_ASSET,
+    schema=CountOut,
+    slots=(
+        SlotSpec(
+            "sheet",
+            "Sheet",
+            "sheet register entry (8.1 step 3): document ID, page, "
+            "number, title, discipline, revision, date, vector or raster",
+        ),  # fmt: skip
+        SlotSpec("symbol", "Symbol to count", "the legend row chosen on the viewer (8.1 step 6)"),
+        SlotSpec(
+            "legends",
+            "Legend, symbol keys and schedules",
+            "legends table and schedule rows for this sheet, from TKO-02 (8.1 step 5)",
+        ),  # fmt: skip
+        SlotSpec(
+            "image",
+            "Page image",
+            "the supplied page image: width and height in pixels, origin top-left",
+        ),  # fmt: skip
+        *SHEET_SLOTS,
+    ),
+    task_rules=(
+        "Count only the symbol in Symbol to count: return one row with its tag, and one box "
+        "per item, in page image pixels (x0, y0 top-left corner; x1, y1 bottom-right).",
+        "Count new work only: leave out items marked existing, (E) or to be demolished, and "
+        "say in notes how many you left out and why.",
+        "Do not count the symbol where it appears in a legend, symbol key, schedule or note.",
+        "count is the number of boxes; cite the document ID and page. When the symbol is not "
+        "on the sheet, return no boxes and say so in notes.",
+    ),
+    examples=(
+        'SAMPLE: {"tag": "V1", "description": "SAMPLE BALL VALVE", "count": 2, "boxes": '
+        '[{"x0": 100, "y0": 200, "x1": 120, "y1": 220}, {"x0": 300, "y0": 200, "x1": 320, '
+        '"y1": 220}], "notes": "1 left out: marked (E)", "citations": [{"document_id": '
+        '"SAMPLE-DOC", "page": 1}]}',
     ),
 )
