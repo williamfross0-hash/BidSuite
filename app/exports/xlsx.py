@@ -15,6 +15,14 @@ number cells, cell notes, formula rows pre-filled below the data, named Lists co
 (Product 3 Lists, 7.4b) that dropdowns point at, and read-only extra sheets. A formula
 cell is read back by read_workbook() as its cached value (blank until Excel saves it).
 
+B38a (takeoff workbook, 8.5, 8.7): LiveBook.protect protects every sheet, leaving only the
+input cells of keyed sheets unlocked (header rows, LiveSheet.locked formula columns and
+LiveSheet.read_only sheets stay locked; filters, sorting and column widths still work), and
+the hidden _bidsuite sheet is protected too. LiveBook.filters puts a filter on each keyed
+sheet's header row; LiveBook.meta adds rows to _bidsuite after the sheet keys.
+TODO(design): 8.7 gives no protection password; a password kept in code would be a shared
+secret, so sheets are protected without one (protection guards against typing slips, 8.7).
+
 B26c1 (Bid Raw Data, 7.9a): LiveBook.front sheets come first (read-only, never named in
 _bidsuite), and LiveBook.banner is printed in the centre header and footer of every sheet.
 TODO(design): 4C/7.9a give no banner wording or placement; a banner row on every sheet
@@ -33,7 +41,7 @@ from typing import Any
 
 from openpyxl import Workbook, load_workbook
 from openpyxl.comments import Comment
-from openpyxl.styles import Font, PatternFill
+from openpyxl.styles import Font, PatternFill, Protection
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.datavalidation import DataValidation
 
@@ -123,6 +131,27 @@ def _write_sheet(ws: Any, sheet: Sheet, live: LiveSheet) -> None:
     ws.freeze_panes = "B2"
 
 
+UNLOCKED = Protection(locked=False)
+
+
+def _protect(ws: Any) -> None:
+    ws.protection.sheet = True
+    ws.protection.autoFilter = False  # False = allowed while protected
+    ws.protection.sort = False
+    ws.protection.formatColumns = False
+
+
+def _unlock_inputs(ws: Any, sheet: Sheet, part: LiveSheet, last: int) -> None:
+    """Unlock every data cell of the keyed sheet except its locked (formula) columns."""
+    if part.read_only:
+        return
+    for c in range(len(sheet.headers)):
+        if c in part.locked:
+            continue
+        for r in range(2, last + 1):
+            ws.cell(row=r, column=c + 1).protection = UNLOCKED
+
+
 def write_live_workbook(meta: WorkbookMeta, sheets: tuple[Sheet, ...], live: LiveBook) -> bytes:
     """As write_workbook(), plus live formulas, numbers, notes and named Lists (B26b).
     Extra sheets follow the keyed sheets; they are not named in _bidsuite, so an import
@@ -147,9 +176,13 @@ def write_live_workbook(meta: WorkbookMeta, sheets: tuple[Sheet, ...], live: Liv
         values.append((f"sheet:{sheet.name}", sheet.key))
         part = live.sheets.get(sheet.key, LiveSheet())
         _write_sheet(ws, sheet, part)
+        last = max(len(sheet.rows) + 1, 2) + max(500, part.blank_rows)
+        if live.filters:
+            ws.auto_filter.ref = f"A1:{get_column_letter(len(sheet.headers))}{ws.max_row}"
+        if live.protect:
+            _unlock_inputs(ws, sheet, part, last)
         if lists is None:
             continue
-        last = max(len(sheet.rows) + 1, 2) + max(500, part.blank_rows)
         for c, name in part.lists.items():
             lists.bind(ws, c, name, last)
         for c, choices in sheet.choices.items():
@@ -164,10 +197,14 @@ def write_live_workbook(meta: WorkbookMeta, sheets: tuple[Sheet, ...], live: Liv
             for edge in (ws.oddHeader, ws.oddFooter):
                 if edge is not None:
                     edge.center.text = live.banner
-    for r, (name, value) in enumerate(values, start=1):
+                    edge.center.font = "-,Bold"  # bold, centred (CUI marking guide; B38a)
+    for r, (name, value) in enumerate([*values, *live.meta], start=1):
         _text_cell(info, r, 1, name)
         _text_cell(info, r, 2, value)
     info.sheet_state = "hidden"
+    if live.protect:
+        for ws in book.worksheets:
+            _protect(ws)
     out = io.BytesIO()
     book.save(out)
     return out.getvalue()
