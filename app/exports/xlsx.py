@@ -20,6 +20,8 @@ input cells of keyed sheets unlocked (header rows, LiveSheet.locked formula colu
 LiveSheet.read_only sheets stay locked; filters, sorting and column widths still work), and
 the hidden _bidsuite sheet is protected too. LiveBook.filters puts a filter on each keyed
 sheet's header row; LiveBook.meta adds rows to _bidsuite after the sheet keys.
+B64c: LiveSheet.first_input keeps the rows above it locked (the takeoff QA Checks sheet's
+fourteen check rows stay locked; its easy-to-miss answer rows below them are input cells).
 TODO(design): 8.7 gives no protection password; a password kept in code would be a shared
 secret, so sheets are protected without one (protection guards against typing slips, 8.7).
 
@@ -145,10 +147,10 @@ def _unlock_inputs(ws: Any, sheet: Sheet, part: LiveSheet, last: int) -> None:
     """Unlock every data cell of the keyed sheet except its locked (formula) columns."""
     if part.read_only:
         return
-    for c in range(len(sheet.headers)):
+    for c in range(max(len(sheet.headers), max((len(row) for row in sheet.rows), default=0))):
         if c in part.locked:
             continue
-        for r in range(2, last + 1):
+        for r in range(2 + part.first_input, last + 1):
             ws.cell(row=r, column=c + 1).protection = UNLOCKED
 
 

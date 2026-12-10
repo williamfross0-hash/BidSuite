@@ -52,6 +52,8 @@
       <label><input type="radio" name="{{ prefix }}{{ line.item_id }}" value="{{ keep }}" required> {{ keep }}</label>
       <label><input type="radio" name="{{ prefix }}{{ line.item_id }}" value="{{ supersede }}"> {{ supersede }}</label>
     </fieldset>{% empty %}<p>None.</p>{% endfor %}</section>
+    <section id="answers"><h3>Easy-to-miss answers to record <small>QA Checks sheet, 8.4a.3</small></h3>
+    <ul>{% for a in review.report.answers %}{% if not a.unchanged %}<li data-row="{{ a.row }}">{{ a.package }} {{ a.code }}: {{ a.answer }} – {{ a.evidence }}</li>{% endif %}{% empty %}<li>None.</li>{% endfor %}</ul></section>
     <p>{{ review.unchanged|length }} unchanged row{{ review.unchanged|length|pluralize }} stay as they are.</p>
     <button type="submit"><strong>Accept import</strong></button>
   </form>

@@ -33,6 +33,20 @@ error unless the row is unchanged since the download (a Known zero line is writt
 B38a), found by the row fingerprint in _bidsuite.
 TODO(design): 8.7 names no row check for Package against the package list or for Cost Code:
 Package is required, both are free text here (the dropdowns guide the user).
+
+B64c (8.4a.3 rule 7, AT-T9): the easy-to-miss answer rows on the QA Checks sheet (below the
+check rows, found by their header row, columns by header name) are checked cell by cell
+like other rows. A row with a blank Answer is Unknown and is skipped. Otherwise: Code a
+takeoff checklist category, Package a package of the bid, Answer one of the five 8.4a.3
+answers (ReReview is BidSuite's and may only stay as written), one row per package x code,
+and the evidence: Taken off = Item IDs of the bid's lines, Not shown = the sheets reviewed,
+Out of scope / Not applicable = a reason, RFI raised = an RFI of the bid. They are given in
+UploadReport.answers; B40's accept records the ones that differ from BidSuite's
+(app.takeoff.importreview).
+TODO(design): Checked By and Date in an uploaded row are not read: the person who accepts
+the import and the time of the accept are recorded (8.4a.4 checked_by is a person).
+TODO(design): a Taken off answer may only cite Item IDs that exist before the import (new
+rows get their Item IDs on accept, 8.7).
 """
 
 import hashlib
@@ -52,9 +66,9 @@ from app.exports.contracts import WorkbookUnreadable
 from app.exports.xlsx import as_text, read_workbook
 from app.rules.contracts import Marker
 from app.rules.tracked import Tracked
-from app.takeoff import register
+from app.takeoff import checklist, intake, register
 from app.takeoff.detail import purchase_quantity, quantity_with_waste
-from app.takeoff.models import CONFIDENCE, METHODS, UNITS, DetailLine, Sheet
+from app.takeoff.models import CONFIDENCE, METHODS, UNITS, DetailLine, EasyAnswer, Sheet
 from app.takeoff.workbook import (
     DETAIL,
     DETAIL_HEADERS,
@@ -68,6 +82,10 @@ from app.takeoff.workbook import (
     Z,
     fingerprint,
 )
+from app.takeoff.workbooksheets import EASY_HEADERS, evidence
+
+QA_SHEET = "QA Checks"
+EVIDENCE = EASY_HEADERS[4]
 
 ERROR = "Error"
 WARNING = "Warning"
@@ -108,6 +126,18 @@ class UploadRow:
     unchanged: bool
 
 
+@dataclass(frozen=True)
+class UploadAnswer:
+    """One easy-to-miss answer row as read (B64c); unchanged = as BidSuite holds it."""
+
+    row: int
+    code: str
+    package: str
+    answer: str
+    evidence: str
+    unchanged: bool
+
+
 @dataclass
 class UploadReport:
     file_id: int
@@ -117,6 +147,7 @@ class UploadReport:
     named_bid: str = ""
     problems: list[Problem] = field(default_factory=list)
     rows: list[UploadRow] = field(default_factory=list)
+    answers: list[UploadAnswer] = field(default_factory=list)
 
     def errors(self) -> list[Problem]:
         return [p for p in self.problems if p.severity == ERROR]
@@ -277,6 +308,78 @@ def _detail_rows(data: bytes, title: str) -> tuple[list[str], list[tuple[int, li
         book.close()
 
 
+def split_ids(text: str) -> list[str]:
+    return [p.strip() for p in text.replace(",", ";").split(";") if p.strip()]
+
+
+def _answer_rows(data: bytes, title: str) -> list[tuple[int, dict[str, tuple[int, str]]]]:
+    """The QA Checks answer rows below their header row, columns by header name."""
+    book = load_workbook(io.BytesIO(data), read_only=True, data_only=False)
+    try:
+        if title not in book.sheetnames:
+            return []
+        found, where = [], dict[str, int]()
+        for r, values in enumerate(book[title].iter_rows(values_only=True), start=1):
+            texts = [as_text(v) for v in values]
+            if not where:
+                if set(EASY_HEADERS[:5]) <= set(texts):
+                    where = {h: i for i, h in enumerate(texts) if h in EASY_HEADERS}
+                continue
+            cells = {h: (i + 1, texts[i] if i < len(texts) else "") for h, i in where.items()}
+            if any(cells[h][1] for h in ("Code", "Package", "Answer", EVIDENCE) if h in cells):
+                found.append((r, cells))
+        return found
+    finally:
+        book.close()
+
+
+def _check_answers(bid: Bid, report: UploadReport, rows: list[Any], title: str) -> None:
+    codes = {c.code for c in checklist.categories()}
+    packages = {p.prefix for p in intake.packages(bid)}
+    lines = set(DetailLine.objects.filter(bid=bid).values_list("item_id", flat=True))
+    rfis = set(Rfi.objects.filter(bid=bid).values_list("rfi_id", flat=True))
+    held = {(a.package, a.category_id): a for a in EasyAnswer.objects.filter(bid=bid)}
+    seen: dict[tuple[str, str], int] = {}
+    for r, cells in rows:
+
+        def text(header: str, cells: Any = cells) -> str:
+            return str(cells.get(header, (0, ""))[1])
+
+        def err(header: str, message: str, r: int = r, cells: Any = cells) -> None:
+            column = cells.get(header, (0, ""))[0]
+            report.problems.append(Problem(ERROR, message, title, r, column))
+
+        code, package, value, proof = text("Code"), text("Package"), text("Answer"), text(EVIDENCE)
+        if not value:
+            continue  # a blank answer is Unknown (8.4a.3 rule 3): nothing to check or record
+        if code not in codes:
+            err("Code", f"Code must be a takeoff checklist category ({', '.join(sorted(codes))})")
+        if package not in packages:
+            err("Package", f"{package or 'a blank Package'} is not a package of this bid")
+        if (package, code) in seen:
+            err("Code", f"{package} {code} is also on row {seen[(package, code)]}")
+        seen.setdefault((package, code), r)
+        old = held.get((package, code))
+        same = old is not None and old.answer == value and evidence(old) == proof
+        if value == checklist.RE_REVIEW and not same:
+            err("Answer", "Re-review is set by BidSuite after a revision: choose an answer")
+        elif value and value not in checklist.ANSWERS and value != checklist.RE_REVIEW:
+            err("Answer", f"Answer must be one of: {', '.join(checklist.ANSWERS)}")
+        elif value in ("OutOfScope", "NotApplicable", "NotShown") and not proof:
+            need = "the sheets reviewed" if value == "NotShown" else "a reason"
+            err(EVIDENCE, f"{value}: {need} is required in {EVIDENCE}")
+        elif value == "TakenOff":
+            ids = split_ids(proof)
+            if not ids:
+                err(EVIDENCE, f"TakenOff: list at least one Item ID in {EVIDENCE}")
+            elif bad := [i for i in ids if i not in lines]:
+                err(EVIDENCE, f"not a takeoff line of this bid: {', '.join(bad)}")
+        elif value == "RFIRaised" and proof not in rfis:
+            err(EVIDENCE, f"RFIRaised: {proof or 'a blank RFI ID'} is not an RFI of this bid (T8)")
+        # TODO(design): a blank Answer is Unknown; it never clears a recorded answer.
+        report.answers.append(UploadAnswer(r, code, package, value, proof, same))
+
+
 def validate(bid: Bid, file_id: int, *, confirm_bid: bool = False) -> UploadReport:
     """Steps 1 to 3 of 8.7 upload and validation for one uploaded file; saves nothing."""
     row, data = file_bytes(bid, file_id)
@@ -303,4 +406,6 @@ def validate(bid: Bid, file_id: int, *, confirm_bid: bool = False) -> UploadRepo
                  for h, i in where.items() if h in COLUMN}  # fmt: skip
         if any(v for h, (_, v) in cells.items() if h not in FORMULAS and h != "Re-measure"):
             checker.row(r, cells)
+    qa_title = next((s.name for s in book.sheets if s.key == "qa-checks"), QA_SHEET)
+    _check_answers(bid, report, _answer_rows(data, qa_title), qa_title)
     return report

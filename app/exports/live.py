@@ -31,6 +31,7 @@ class LiveSheet:
     lists: Mapping[int, str] = field(default_factory=dict)  # column → Lists column name
     locked: frozenset[int] = frozenset()  # columns kept locked below the header (B38a)
     read_only: bool = False  # every cell locked when the book is protected (B38a)
+    first_input: int = 0  # Sheet.rows before this index stay locked when protected (B64c)
 
 
 @dataclass(frozen=True)

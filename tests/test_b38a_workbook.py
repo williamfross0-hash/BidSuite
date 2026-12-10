@@ -181,7 +181,8 @@ def test_label_notice_and_prefilled_sheets(team: Team) -> None:  # noqa: F811
     assert ("Waste factor", "MECH / LF", "0.05", waste.SOURCE) in assumptions
     assert sum(1 for r in assumptions if r[0] == "Intake answer") == 9
     qa_rows = _rows(book["QA Checks"])
-    assert [r[0] for r in qa_rows] == [str(n) for n in range(1, 15)]
+    assert [r[0] for r in qa_rows][:14] == [str(n) for n in range(1, 15)]
+    assert qa_rows[14][0] == "Code"  # B64c: the easy-to-miss answer rows follow
     register = _rows(book["Sheet Register"])
     assert len(register) == 1 and register[0][7] == "Pass" and register[0][6] == "Vector"
     assert book["Instructions"]["B7"].value.startswith("Quantities are AI-assisted")
