@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>{% if line %}{{ line.item_id }}{% else %}New takeoff line{% endif %} – {{ bid.name }} – BidSuite</title></head>
+<body>
+<main>
+  <h1>{% if line %}Takeoff line {{ line.item_id }}{% else %}Enter a takeoff line by hand{% endif %} <small>8.7a</small></h1>
+  <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small>
+    · <a href="{% url 'takeoff_line_new' bid.bid_id %}">New line</a> · <a href="{% url 'takeoff_qa' bid.bid_id %}">QA checks</a></p>
+  {% if error %}<p role="alert" id="error">Not saved: {{ error }}</p>{% endif %}
+  {% if saved %}<p role="status" id="saved">Saved as {{ line.item_id }}.</p>{% endif %}
+  {% if line %}
+  <dl id="line-facts">
+    <dt>Item ID</dt><dd id="item-id">{{ line.item_id }}</dd>
+    <dt>How it was entered</dt><dd id="entered">{% if entry %}{{ entry.way }}{% else %}Not recorded{% endif %}</dd>
+    <dt>Source</dt><dd id="source">{% if line.sheet %}Sheet {{ line.sheet_ref }}{% if line.detail %}, detail {{ line.detail }}{% endif %}{% elif entry %}{{ entry.source_document }} ({{ entry.source_reason }}){% endif %}</dd>
+    <dt>Raw Quantity</dt><dd id="raw">{% with q=line.raw_quantity %}{% if q.value is None %}{{ q.marker }}{% else %}{{ q.value }} {{ line.unit }}{% endif %}{% endwith %}</dd>
+    <dt>Quantity with Waste</dt><dd>{% if quantity_with_waste.value is None %}Unknown{% else %}{{ quantity_with_waste.value }}{% endif %}</dd>
+    <dt>Rounded Purchase Quantity</dt><dd>{% if purchase_quantity.value is None %}Unknown{% else %}{{ purchase_quantity.value }}{% endif %}</dd>
+  </dl>
+  {% endif %}
+  <form method="post" id="line-form">
+    {% csrf_token %}
+    <fieldset>
+      <legend>What it is</legend>
+      <label>Package <small>Item ID prefix</small>
+        <select name="package" required {% if line %}disabled{% endif %}>
+          <option value="">{{ choose }}</option>
+          {% for prefix, scope in packages %}<option value="{{ prefix }}"{% if prefix == package %} selected{% endif %}>{{ prefix }} – {{ scope }}</option>{% endfor %}
+        </select></label>
+      {% if line %}<input type="hidden" name="package" value="{{ line.package }}">{% endif %}
+      {% if not packages %}<p>No quote packages yet: add them on the <a href="{% url 'takeoff_intake' bid.bid_id %}">takeoff intake</a>.</p>{% endif %}
+      <label>Description <input name="description" value="{{ v.description }}" required></label>
+      {% if not line %}<label>Parent Item ID <input name="parent_item_id" value="{{ v.parent_item_id }}"></label>{% endif %}
+      {% for name, label, value in free_fields %}<label>{{ label }} <input name="{{ name }}" value="{{ value }}"></label>
+      {% endfor %}
+    </fieldset>
+    <fieldset>
+      <legend>Source <small>a sheet on the register, or another document of the bid with a short reason</small></legend>
+      <label>Sheet
+        <select name="sheet">
+          <option value="">- No drawing sheet (capped at Medium confidence) -</option>
+          {% for s in sheets %}<option value="{{ s.pk }}"{% if v.sheet == s.pk|stringformat:'s' %} selected{% endif %}>{{ s.sheet_number|default:s.label }}</option>{% endfor %}
+        </select></label>
+      <label>Revision <small>when no sheet</small> <input name="revision" value="{{ v.revision }}"></label>
+      <label>Other document <input name="source_document" value="{{ v.source_document }}"></label>
+      <label>Reason <input name="source_reason" value="{{ v.source_reason }}"></label>
+    </fieldset>
+    <fieldset>
+      <legend>Quantity</legend>
+      <label>Method
+        <select name="method" required>
+          <option value="">- Choose a method -</option>
+          {% for m in methods %}<option{% if v.method == m %} selected{% endif %}>{{ m }}</option>{% endfor %}
+        </select></label>
+      <label>Formula or Dimensions <small>for example 4 x 12'-6", 20' x 30' x 6", 3.5 m x 450 mm</small>
+        <input name="formula" value="{{ v.formula }}"></label>
+      <label>Raw Quantity <small>leave blank when the formula gives it</small> <input name="quantity" value="{{ v.quantity }}" inputmode="decimal"></label>
+      <label>Marker
+        <select name="quantity_m">
+          {% for m in markers %}<option value="{{ m }}"{% if v.quantity_m == m %} selected{% endif %}>{{ m|default:"- none -" }}</option>{% endfor %}
+        </select></label>
+      <label>Marker reason <input name="quantity_reason" value="{{ v.quantity_reason }}"></label>
+      <label>Unit
+        <select name="unit" required>
+          <option value="">- Choose a unit -</option>
+          {% for u in units %}<option{% if v.unit == u %} selected{% endif %}>{{ u }}</option>{% endfor %}
+        </select></label>
+      <label>Waste % <small>blank: from the waste-factor table</small> <input name="waste" value="{{ v.waste }}" inputmode="decimal"></label>
+      <label>Units per Purchase Unit <input name="units_per_purchase" value="{{ v.units_per_purchase }}" inputmode="decimal"></label>
+      <label>Confidence
+        <select name="confidence" required>
+          <option value="">- Choose -</option>
+          {% for c in confidences %}<option{% if v.confidence == c %} selected{% endif %}>{{ c }}</option>{% endfor %}
+        </select></label>
+    </fieldset>
+    <button type="submit">Save line</button>
+  </form>
+</main>
+</body>
+</html>
