@@ -21,7 +21,7 @@ from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods
 
-from app.ai import tasks, tkocount, tkoscan, tkotasks
+from app.ai import tasks, tkochecks, tkocount, tkoscan, tkotasks
 from app.ai.contracts import DataGateError, MissingGateInputs, TaskFailed
 from app.ai.models import AiOffer, AiReviewRow, Decision
 from app.estimating.pages import _open_bid
@@ -127,6 +127,7 @@ def bid_ai(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
                 "row": r,
                 "cites": _cites(r.proposed),
                 "fields": _fields(r),
+                "checks": tkochecks.check(r) if r.decision == Decision.PENDING else None,
                 "may_decide": r.task_id in tasks.TASKS
                 and tasks.may_decide(bid, user, tasks.TASKS[r.task_id]),
             },
