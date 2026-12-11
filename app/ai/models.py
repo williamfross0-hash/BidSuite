@@ -417,3 +417,30 @@ class AiMessage(models.Model):
 
     def __str__(self) -> str:
         return f"{self.role} in conversation {self.conversation_id}"
+
+
+class EvaluationBid(models.Model):
+    """ai_eval_bid (10.7; B69b2): the SAMPLE evaluation bid the AI evaluation kit created
+    itself. The kit opens only the bid recorded here and never another one.
+    TODO(design): until bid.is_practice (6.3, 11.2a; B82) exists, this side table is what
+    marks the bid as the kit's SAMPLE bid. Never edited or deleted."""
+
+    bid = models.OneToOneField("estimating.Bid", on_delete=models.PROTECT, related_name="+")
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
+    )
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        db_table = "ai_eval_bid"
+
+    def __str__(self) -> str:
+        return f"AI evaluation bid {self.bid_id}"
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if not self._state.adding:
+            raise AiCallLogRefused("the evaluation bid record is never changed")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args: Any, **kwargs: Any) -> tuple[int, dict[str, int]]:
+        raise AiCallLogRefused("the evaluation bid record is never deleted")
