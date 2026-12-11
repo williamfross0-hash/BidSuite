@@ -6,7 +6,8 @@ PoPackage is 9.2b po_package; PurchasingItem is 9.2b purchasing_item, one row pe
 and exception_link (the Exceptions sheet; B42b). Keys are (bid_id, own text ID) and every
 reference carries bid_id, so a record can only point at records of the same bid (9.2b);
 the composite FOREIGN KEYs a ForeignObject does not create are added by migrations 0001
-and 0002. Rows are stamped, never deleted
+and 0002. Vendor and Quote are 9.2b vendor and quote (the Vendors and Quotes sheets; B43,
+migration 0003). Rows are stamped, never deleted
 (Stamped) and change-logged (B12).
 
 TODO(design): 9.2b has no table for the workbook header (9.2a control block: mode,
@@ -26,9 +27,14 @@ from django.db.models import Q
 from app.estimating.models import Bid, Stamped
 from app.purchasing.contracts import (
     DEFAULT_SEARCH_MODE,
+    SLOT_NOT_APPLICABLE,
+    EvidenceType,
     ExceptionSource,
     ExceptionStatus,
+    FallbackReason,
+    HoldReason,
     LinkedRecord,
+    ListedStatus,
     PackageKind,
     PurchasingMode,
     QuantityBasis,
@@ -323,6 +329,198 @@ class ExceptionLink(Stamped):
 
     def __str__(self) -> str:
         return f"bid {self.bid_id} exception {self.issue_id} → {self.record_type} {self.record_id}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+USE_VALUES = ("Use", "Do not use")  # 9.2b vendor.use_flag; NULL = blank = not permission
+
+
+class Vendor(Stamped):
+    """9.2b vendor: one row of the Vendors sheet (9.2a Vendor table + SAM.gov check; B43).
+
+    use_flag blank is not permission (the vendor is not researched); Do not use excludes the
+    seller, its aliases (trading_names) and marketplace listings in every mode (Purchasing §7).
+    The SAM.gov fields are recorded by a person (vendors.record_sam_check); blank = Not
+    verified. Newly researched suppliers are never added here (9.2a): they are outside-list
+    quotes.
+    TODO(design): 9.2a gives the SAM.gov and US-presence fields no value lists; built: an
+    exclusion counts only when sam_exclusion_status is "Excluded", and US presence is
+    "Verified", "Not in US" or blank (Not verified).
+    """
+
+    pk = models.CompositePrimaryKey("bid", "vendor_id")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    vendor_id = models.TextField()
+    use_flag = models.TextField(null=True, blank=True)  # noqa: DJ001 (9.2b: blank ≠ permission)
+    approval_status = models.TextField(blank=True, default="")
+    scope = models.TextField(blank=True, default="")
+    approval_basis = models.TextField(blank=True, default="")
+    approver = models.TextField(blank=True, default="")
+    approval_date = models.DateField(null=True, blank=True)
+    search_priority = models.TextField(blank=True, default="")
+    legal_name = models.TextField()
+    trading_names = models.TextField(blank=True, default="")  # aliases, one per line
+    vendor_type = models.TextField(blank=True, default="")  # manufacturer / distributor
+    product_categories = models.TextField(blank=True, default="")
+    represented_brands = models.TextField(blank=True, default="")
+    distributor_evidence = models.TextField(blank=True, default="")
+    website = models.TextField(blank=True, default="")
+    us_presence = models.TextField(blank=True, default="")
+    street = models.TextField(blank=True, default="")
+    city = models.TextField(blank=True, default="")
+    state = models.TextField(blank=True, default="")
+    zip_code = models.TextField(blank=True, default="")
+    country = models.TextField(blank=True, default="")
+    sam_registration_status = models.TextField(blank=True, default="")
+    sam_exclusion_status = models.TextField(blank=True, default="")
+    sam_checked_date = models.DateField(null=True, blank=True)
+    sam_checked_by = models.TextField(blank=True, default="")
+    size_status = models.TextField(blank=True, default="")  # size and socioeconomic status
+    size_evidence = models.TextField(blank=True, default="")
+    sales_contact = models.TextField(blank=True, default="")
+    contact_title = models.TextField(blank=True, default="")
+    rfq_email = models.TextField(blank=True, default="")
+    telephone = models.TextField(blank=True, default="")
+    alternate_contact = models.TextField(blank=True, default="")
+    rfq_url = models.TextField(blank=True, default="")
+    payment_terms = models.TextField(blank=True, default="")
+    shipping_terms = models.TextField(blank=True, default="")
+    last_verified = models.DateField(null=True, blank=True)
+    source = models.TextField(blank=True, default="")
+    notes = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "vendor"
+        constraints = [
+            models.CheckConstraint(condition=~Q(vendor_id=""), name="vendor_id_filled"),
+            models.CheckConstraint(condition=~Q(legal_name=""), name="vendor_legal_name"),
+            models.CheckConstraint(
+                condition=Q(use_flag__isnull=True) | Q(use_flag__in=USE_VALUES),
+                name="vendor_use_flag",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} vendor {self.vendor_id}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class Quote(Stamped):
+    """9.2b quote: one Quotes record per Item ID, supplier offer and revision (9.2a; B43).
+
+    Built groups: Record control, Identity and contacts, Product and eligibility,
+    Recommendation and Mandatory seller. A slot that a single-seller contract closes is a
+    Current record with slot_not_applicable_reason and no supplier (9.2b). At most one
+    Current record per Item ID and slot (partial unique index quote_one_current).
+    TODO(design): the Price and order basis and Delivery and terms groups (Tracked prices,
+    freight, tax, lead time) are cost rules, B45 (9.3); a side table there keeps this
+    table from being rebuilt.
+    """
+
+    pk = models.CompositePrimaryKey("bid", "quote_id")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    quote_id = models.TextField()
+    item_id = models.TextField()
+    item = _same_bid("purchasing.PurchasingItem", "item_id", "item_id")
+    slot = models.PositiveSmallIntegerField()
+    is_current = models.BooleanField()
+    keep_lock = models.BooleanField(default=False)
+    vendor_id = models.TextField(null=True, blank=True)  # noqa: DJ001 (NULL = outside list)
+    vendor = _same_bid("purchasing.Vendor", "vendor_id", "vendor_id")
+    listed_status = models.TextField(null=True, blank=True)  # noqa: DJ001 (9.2b DDL)
+    supersedes_quote_id = models.TextField(null=True, blank=True)  # noqa: DJ001 (9.2b FK quote)
+    supersedes = _same_bid("purchasing.Quote", "supersedes_quote_id", "quote_id")
+    mandatory_seller = models.BooleanField(default=False)
+    requirement_source = models.TextField(blank=True, default="")  # clause or approval record
+    hold_reason = models.TextField(null=True, blank=True)  # noqa: DJ001 (9.2a HOLD cases)
+    fallback_reason = models.TextField(null=True, blank=True)  # noqa: DJ001 (9.2b DDL)
+    evidence_type = models.TextField(null=True, blank=True)  # noqa: DJ001 (9.2b DDL)
+    slot_not_applicable_reason = models.TextField(null=True, blank=True)  # noqa: DJ001 (9.2b DDL)
+    supplier_name = models.TextField(blank=True, default="")  # legal supplier name
+    contact = models.TextField(blank=True, default="")
+    email = models.TextField(blank=True, default="")
+    telephone = models.TextField(blank=True, default="")
+    address = models.TextField(blank=True, default="")
+    website = models.TextField(blank=True, default="")
+    rfq_url = models.TextField(blank=True, default="")
+    us_presence = models.TextField(blank=True, default="")
+    sam_status = models.TextField(blank=True, default="")
+    evidence = models.TextField(blank=True, default="")
+    manufacturer = models.TextField(blank=True, default="")
+    model_number = models.TextField(blank=True, default="")
+    seller_sku = models.TextField(blank=True, default="")
+    configuration = models.TextField(blank=True, default="")
+    condition = models.TextField(blank=True, default="")
+    accessories = models.TextField(blank=True, default="")
+    match = models.TextField(blank=True, default="")  # exact / alternative
+    deviations = models.TextField(blank=True, default="")
+    authorization_evidence = models.TextField(blank=True, default="")
+    restriction_check = models.TextField(blank=True, default="")
+    product_origin = models.TextField(blank=True, default="")
+    domestic_evidence = models.TextField(blank=True, default="")
+    unresolved_approvals = models.TextField(blank=True, default="")
+    eligibility = models.TextField(blank=True, default="")
+    ranking_reason = models.TextField(blank=True, default="")
+    missing_evidence = models.TextField(blank=True, default="")
+    next_action = models.TextField(blank=True, default="")
+    notes = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "quote"
+        constraints = [
+            models.CheckConstraint(condition=~Q(quote_id=""), name="quote_id_filled"),
+            models.CheckConstraint(condition=Q(slot__in=[1, 2, 3]), name="quote_slot"),
+            models.CheckConstraint(
+                condition=Q(listed_status__isnull=True)
+                | Q(listed_status__in=_values(ListedStatus)),
+                name="quote_listed_status",
+            ),
+            models.CheckConstraint(  # 9.2b: Listed needs a Vendor ID
+                condition=~Q(listed_status=ListedStatus.LISTED.value) | Q(vendor_id__isnull=False),
+                name="quote_listed_vendor",
+            ),
+            models.CheckConstraint(
+                condition=Q(fallback_reason__isnull=True)
+                | Q(fallback_reason__in=_values(FallbackReason)),
+                name="quote_fallback_reason",
+            ),
+            models.CheckConstraint(
+                condition=Q(evidence_type__isnull=True)
+                | Q(evidence_type__in=_values(EvidenceType)),
+                name="quote_evidence_type",
+            ),
+            models.CheckConstraint(
+                condition=Q(hold_reason__isnull=True) | Q(hold_reason__in=_values(HoldReason)),
+                name="quote_hold_reason",
+            ),
+            models.CheckConstraint(  # a closed slot has no supplier; an open one has a name
+                condition=Q(slot_not_applicable_reason__isnull=True, supplier_name__gt="")
+                | Q(slot_not_applicable_reason=SLOT_NOT_APPLICABLE, supplier_name=""),
+                name="quote_slot_not_applicable",
+            ),
+            models.CheckConstraint(  # 9.2a: the mandatory seller is Quote 1
+                condition=Q(mandatory_seller=False) | Q(slot=1), name="quote_mandatory_slot"
+            ),
+            models.UniqueConstraint(  # 9.2b quote_one_current (§10)
+                fields=["bid", "item_id", "slot"],
+                condition=Q(is_current=True),
+                name="quote_one_current",
+            ),
+        ]
+        indexes = [  # 11.6: an index on every foreign key
+            models.Index(fields=["bid", "item_id"], name="quote_item_idx"),
+            models.Index(fields=["bid", "vendor_id"], name="quote_vendor_idx"),
+            models.Index(fields=["bid", "supersedes_quote_id"], name="quote_supersedes_idx"),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} quote {self.quote_id}"
 
     @property
     def audit_bid_ref(self) -> str:

@@ -35,6 +35,8 @@ from app.purchasing.models import (
     PurchasingException,
     PurchasingItem,
     PurchasingWorkbook,
+    Quote,
+    Vendor,
 )
 from app.rules.tracked import Tracked
 from app.takeoff.models import DetailLine
@@ -53,12 +55,18 @@ def next_issue_id(bid: Bid) -> str:
 
 def link(exc: PurchasingException, record_type: LinkedRecord, record_id: str, by: User) -> None:
     """Add an affected record ID. TODO(design): 9.2b's per-record_type trigger waits for
-    the Quote/Submittal/Flowdown/Vendor tables; only Item is checked (purchasing_item)."""
-    if (
-        record_type == LinkedRecord.ITEM
-        and not PurchasingItem.objects.filter(bid_id=exc.bid_id, item_id=record_id).exists()
-    ):
-        raise ValueError(f"{record_id} is not a Purchasing item of this bid")
+    the Submittal/Flowdown tables (B44); Item, Quote and Vendor are checked here (B43)."""
+    bid_id = exc.bid_id
+    if record_type == LinkedRecord.ITEM:
+        found = PurchasingItem.objects.filter(bid_id=bid_id, item_id=record_id).exists()
+    elif record_type == LinkedRecord.QUOTE:
+        found = Quote.objects.filter(bid_id=bid_id, quote_id=record_id).exists()
+    elif record_type == LinkedRecord.VENDOR:
+        found = Vendor.objects.filter(bid_id=bid_id, vendor_id=record_id).exists()
+    else:
+        found = True
+    if not found:
+        raise ValueError(f"{record_id} is not a {record_type.value} of this bid")
     ExceptionLink.objects.get_or_create(
         bid_id=exc.bid_id,
         issue_id=exc.issue_id,
