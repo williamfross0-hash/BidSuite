@@ -10,6 +10,9 @@ and 0002. Vendor and Quote are 9.2b vendor and quote (the Vendors and Quotes she
 migration 0003). Submittal, SubmittalEvent and ItemSubmittal are 9.2b submittal,
 submittal_event and item_submittal (the Submittals sheet with the 9.6 deliverable types; B44a,
 migration 0004). Flowdown is 9.2b flowdown (the Flowdowns sheet; B44b, migration 0005).
+QuotePrice and ItemSchedule are side tables for the 9.2a Quotes price/delivery groups and the
+Purchasing schedule durations (B45b, migration 0007), so quote and purchasing_item are not
+rebuilt.
 Rows are stamped, never deleted
 (Stamped) and change-logged (B12).
 
@@ -825,6 +828,93 @@ class SourceCitation(Stamped):
         return (
             f"bid {self.bid_id} citation {self.citation_id} → {self.record_type} {self.record_id}"
         )
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class QuotePrice(Stamped):
+    """9.2a Quotes: the Price and order basis and Delivery and terms groups of one quote, as a
+    side table so quote is not rebuilt (B45b; 9.3). Money and quantities are Tracked: a
+    missing price, tax, freight or fee stays Unknown ("blank numeric inputs with status").
+    The calculated fields (vendor order quantity, normalized unit price, extension, Known
+    subtotal, Complete delivered cost) are worked out by quoteprices.quote_cost(), never
+    stored. A known value is never changed (the supplier's offer is kept as given; a new
+    offer is a revised quote); only Unknown or blank fields can be filled in.
+    """
+
+    pk = models.CompositePrimaryKey("bid", "quote_id")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    quote_id = models.TextField()
+    quote = _same_bid("purchasing.Quote", "quote_id", "quote_id")
+    quote_number = models.TextField(blank=True, default="")
+    quote_date = TrackedDateField()
+    expiration = TrackedDateField()  # Unknown unless provided (9.2a)
+    date_checked = TrackedDateField()
+    currency = models.TextField(blank=True, default="")
+    unit_price = TrackedField()  # price per selling unit
+    selling_unit = models.TextField(blank=True, default="")
+    pack_content = models.TextField(blank=True, default="")
+    minimum_order = TrackedField()  # selling units
+    price_tier = models.TextField(blank=True, default="")
+    required_qty = TrackedField()  # base units, as delivered by takeoff (9.3)
+    conversion = TrackedField()  # base units per selling unit
+    discounts = TrackedField()  # money, taken off the extension
+    freight = TrackedField()
+    tax = TrackedField()
+    other_charges = TrackedField()
+    completeness = models.TextField(blank=True, default="")  # completeness and exclusions
+    stock = models.TextField(blank=True, default="")
+    availability = models.TextField(blank=True, default="")
+    lead_time = TrackedField()  # calendar days
+    lead_time_clock = models.TextField(blank=True, default="")  # when the clock starts
+    quoted_delivery = TrackedDateField()
+    destination = models.TextField(blank=True, default="")
+    payment_terms = models.TextField(blank=True, default="")
+    retainage = models.TextField(blank=True, default="")
+    warranty = models.TextField(blank=True, default="")
+    return_terms = models.TextField(blank=True, default="")
+    source_reference = models.TextField(blank=True, default="")  # URL or uploaded quote
+
+    class Meta:
+        db_table = "quote_price"
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} quote {self.quote_id} price"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class ItemSchedule(Stamped):
+    """9.2a Purchasing, Schedule and submittals group: the need-by date and the durations
+    the latest order date is back-scheduled through (submittal preparation, review,
+    resubmittal allowance, fabrication, shipping; calendar days), as a side table so
+    purchasing_item is not rebuilt (B45b; 9.3). A duration counts only with a documented
+    or user-entered source (its _source column); the latest order date is calculated by
+    schedule.latest_order_date(), never stored.
+    """
+
+    pk = models.CompositePrimaryKey("bid", "item_id")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    item_id = models.TextField()
+    item = _same_bid("purchasing.PurchasingItem", "item_id", "item_id")
+    need_by = TrackedDateField()
+    schedule_activity = models.TextField(blank=True, default="")
+    long_lead = models.BooleanField(null=True, blank=True)  # None = Unknown
+    submittal_prep = TrackedField()
+    review = TrackedField()
+    resubmittal = TrackedField()
+    fabrication = TrackedField()
+    shipping = TrackedField()
+
+    class Meta:
+        db_table = "item_schedule"
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} item {self.item_id} schedule"
 
     @property
     def audit_bid_ref(self) -> str:
