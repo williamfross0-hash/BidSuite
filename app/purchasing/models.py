@@ -32,6 +32,7 @@ from app.estimating.models import Bid, Stamped
 from app.purchasing.contracts import (
     DEFAULT_SEARCH_MODE,
     SLOT_NOT_APPLICABLE,
+    CitationRecord,
     EvidenceType,
     ExceptionSource,
     ExceptionStatus,
@@ -187,6 +188,11 @@ class PurchasingItem(Stamped):
     recommended_quote_id = models.TextField(null=True, blank=True)  # noqa: DJ001 (FK quote, B43)
     selected_quote_id = models.TextField(null=True, blank=True)  # noqa: DJ001 (FK quote, B43)
     estimate_basis_quote_id = models.TextField(null=True, blank=True)  # noqa: DJ001 (FK quote, B43)
+    # B45a: the same keys as ForeignObjects (no column), so deleting a chosen quote is refused
+    # by Django as by the composite FOREIGN KEYs of migration 0003 (9.2b RESTRICT, AT-P11).
+    recommended_quote = _same_bid("purchasing.Quote", "recommended_quote_id", "quote_id")
+    selected_quote = _same_bid("purchasing.Quote", "selected_quote_id", "quote_id")
+    estimate_basis_quote = _same_bid("purchasing.Quote", "estimate_basis_quote_id", "quote_id")
     estimate_level_id = models.TextField(null=True, blank=True)  # noqa: DJ001 (9.2b FK quote_level)
     estimate_level = _same_bid("estimating.QuoteLevel", "estimate_level_id", "level_id")
     mandatory_seller_req_id = models.TextField(null=True, blank=True)  # noqa: DJ001 (9.2b FK compliance_req)
@@ -771,6 +777,54 @@ class Flowdown(Stamped):
 
     def __str__(self) -> str:
         return f"bid {self.bid_id} flowdown {self.flowdown_id} ({self.clause_number})"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class SourceCitation(Stamped):
+    """9.2b source_citation: where a Purchasing record's requirement comes from in the
+    document register (T2). Sources sheet = T2 rows (no Sources table); a citation points at
+    one T2 row (same bid) and one Item, Submittal, Flowdown, Quote or Exception, checked per
+    record_type by the trigger of migration purchasing 0006 (B45a). stale is set when the
+    cited document is superseded or changed by an addendum (9.2b change rules); the row is
+    never re-pointed or deleted.
+    """
+
+    pk = models.CompositePrimaryKey("bid", "citation_id")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    citation_id = models.TextField()
+    doc_id = models.TextField()
+    doc = _same_bid("estimating.Document", "doc_id", "doc_id")
+    pdf_page = models.PositiveIntegerField(null=True, blank=True)
+    printed_page = models.TextField(blank=True, default="")
+    spec_paragraph = models.TextField(blank=True, default="")
+    sheet_detail = models.TextField(blank=True, default="")
+    record_type = models.TextField()
+    record_id = models.TextField()
+    stale = models.BooleanField(default=False)
+
+    class Meta:
+        db_table = "source_citation"
+        constraints = [
+            models.CheckConstraint(condition=~Q(citation_id=""), name="source_citation_id"),
+            models.CheckConstraint(
+                condition=Q(record_type__in=_values(CitationRecord)),
+                name="source_citation_record_type",
+            ),
+        ]
+        indexes = [  # 11.6: an index on every foreign key
+            models.Index(fields=["bid", "doc_id"], name="source_citation_doc_idx"),
+            models.Index(
+                fields=["bid", "record_type", "record_id"], name="source_citation_record_idx"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return (
+            f"bid {self.bid_id} citation {self.citation_id} → {self.record_type} {self.record_id}"
+        )
 
     @property
     def audit_bid_ref(self) -> str:
