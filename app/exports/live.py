@@ -32,6 +32,9 @@ class LiveSheet:
     locked: frozenset[int] = frozenset()  # columns kept locked below the header (B38a)
     read_only: bool = False  # every cell locked when the book is protected (B38a)
     first_input: int = 0  # Sheet.rows before this index stay locked when protected (B64c)
+    top: tuple[tuple[str, ...], ...] = ()  # text rows above the header row (B45c1)
+    top_lists: Mapping[tuple[int, int], tuple[str, ...]] = field(default_factory=dict)
+    # ^ a dropdown on one top cell (row, column), left unlocked (Vendors!B2; B45c1)
 
 
 @dataclass(frozen=True)
@@ -46,3 +49,5 @@ class LiveBook:
     protect: bool = False  # protect every sheet; only input cells stay unlocked (8.7; B38a)
     filters: bool = False  # a filter on every keyed sheet's header row (8.5; B38a)
     meta: tuple[tuple[str, str], ...] = ()  # more _bidsuite rows, after the sheet keys (B38a)
+    hidden: tuple[Sheet, ...] = ()  # hidden read-only sheets after the extras, never imported
+    hide_lists: bool = False  # the Lists sheet hidden (9.2a: exactly eight visible; B45c1)

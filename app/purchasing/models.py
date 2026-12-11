@@ -919,3 +919,34 @@ class ItemSchedule(Stamped):
     @property
     def audit_bid_ref(self) -> str:
         return str(self.bid_id)
+
+
+class FieldBaseline(Stamped):
+    """9.5 Agent Baseline: one row per bid, Purchasing sheet, record ID and field (B45c1).
+
+    value is the last value BidSuite generated for the field, as the workbook shows it, and
+    is what a re-upload is diffed against (9.5 "diffs by header and permanent ID"). Once a
+    person changes the field it is user_owned and BidSuite no longer replaces it (B45c2).
+    TODO(design): 9.5 "the stored last AI-generated value per field": no Purchasing AI task
+    writes values yet (PUR-01 to PUR-05 are B46), so the baseline is the last value the
+    export wrote; B46 sets it when an accepted AI value lands.
+    """
+
+    pk = models.CompositePrimaryKey("bid", "sheet", "record_id", "field")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    sheet = models.TextField()  # the sheet key, for example "purchasing"
+    record_id = models.TextField()  # the row's permanent ID as the sheet shows it
+    field = models.TextField()  # the header
+    value = models.TextField(blank=True, default="")
+    user_owned = models.BooleanField(default=False)
+    version = models.PositiveIntegerField()  # the workbook version that last wrote it
+
+    class Meta:
+        db_table = "field_baseline"
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} {self.sheet} {self.record_id} {self.field}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)

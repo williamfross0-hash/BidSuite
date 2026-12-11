@@ -32,6 +32,12 @@ would move B26b's formula rows, so the banner is the print header and footer her
 
 TODO(design): 11.6 and 7.9 give no size limit for an imported workbook; MAX_FILE_BYTES,
 MAX_UNZIPPED_BYTES, MAX_SHEETS and MAX_ROWS below are this block's.
+
+B45c1 (purchasing workbook, 9.2a): LiveSheet.top rows are written above a keyed sheet's
+header (the Purchasing control block, Vendors A2/B2 Search_Mode); _bidsuite records
+"top:<sheet>" = their count and read_workbook() skips them, so the header is still found by
+name. LiveBook.hidden sheets are written hidden (the Agent Baseline) and LiveBook.hide_lists
+hides the Lists sheet the dropdowns point at.
 """
 
 import io
@@ -91,7 +97,7 @@ class _Lists:
     def find(self, choices: tuple[str, ...]) -> str | None:
         return next((n for n, (_, c) in self.columns.items() if set(c) == set(choices)), None)
 
-    def bind(self, ws: Any, column: int, name: str, last: int) -> None:
+    def bind(self, ws: Any, column: int, name: str, last: int, first: int = 2) -> None:
         letter, choices = self.columns[name]
         if not choices:
             return  # an empty list (no business units yet): no dropdown
@@ -102,7 +108,7 @@ class _Lists:
         )
         ws.add_data_validation(rule)
         col = get_column_letter(column + 1)
-        rule.add(f"{col}2:{col}{last}")
+        rule.add(f"{col}{first}:{col}{last}")
 
 
 def _live_cell(ws: Any, row: int, col: int, live: LiveCell) -> None:
@@ -117,20 +123,24 @@ def _live_cell(ws: Any, row: int, col: int, live: LiveCell) -> None:
 
 
 def _write_sheet(ws: Any, sheet: Sheet, live: LiveSheet) -> None:
+    o = len(live.top)  # rows above the header (B45c1)
+    for r, line in enumerate(live.top, start=1):
+        for c, value in enumerate(line, start=1):
+            _text_cell(ws, r, c, value, bold=c == 1)
     for c, header in enumerate(sheet.headers, start=1):
-        _text_cell(ws, 1, c, header, bold=True)
+        _text_cell(ws, o + 1, c, header, bold=True)
         ws.column_dimensions[get_column_letter(c)].width = max(12, min(40, len(header) + 2))
-    for r, line in enumerate(sheet.rows, start=2):
+    for r, line in enumerate(sheet.rows, start=o + 2):
         for c, value in enumerate(line, start=1):
             _text_cell(ws, r, c, value)
             if c - 1 in sheet.read_only:
                 ws.cell(row=r, column=c).fill = SHADE
     for (r, c), cell in live.cells.items():
-        _live_cell(ws, r + 2, c + 1, cell)
-    for r in range(len(sheet.rows) + 2, len(sheet.rows) + 2 + live.blank_rows):
+        _live_cell(ws, o + r + 2, c + 1, cell)
+    for r in range(o + len(sheet.rows) + 2, o + len(sheet.rows) + 2 + live.blank_rows):
         for c, template in live.blank_formulas.items():
             ws.cell(row=r, column=c + 1, value=template.format(r=r)).fill = SHADE
-    ws.freeze_panes = "B2"
+    ws.freeze_panes = f"B{o + 2}"
 
 
 UNLOCKED = Protection(locked=False)
@@ -145,12 +155,14 @@ def _protect(ws: Any) -> None:
 
 def _unlock_inputs(ws: Any, sheet: Sheet, part: LiveSheet, last: int) -> None:
     """Unlock every data cell of the keyed sheet except its locked (formula) columns."""
+    for r, c in part.top_lists:
+        ws.cell(row=r + 1, column=c + 1).protection = UNLOCKED
     if part.read_only:
         return
     for c in range(max(len(sheet.headers), max((len(row) for row in sheet.rows), default=0))):
         if c in part.locked:
             continue
-        for r in range(2 + part.first_input, last + 1):
+        for r in range(2 + len(part.top) + part.first_input, last + 1):
             ws.cell(row=r, column=c + 1).protection = UNLOCKED
 
 
@@ -160,7 +172,11 @@ def write_live_workbook(meta: WorkbookMeta, sheets: tuple[Sheet, ...], live: Liv
     never reads them."""
     book = Workbook()
     book.remove(book.active)  # type: ignore[arg-type]
-    wanted = live.lists or any(s.choices for s in sheets)
+    wanted = (
+        live.lists
+        or any(s.choices for s in sheets)
+        or any(p.top_lists for p in live.sheets.values())
+    )
     lists = _Lists(book.create_sheet(LISTS_SHEET), live.lists) if wanted else None
     info = book.create_sheet(META_SHEET)
     values = [
@@ -177,23 +193,36 @@ def write_live_workbook(meta: WorkbookMeta, sheets: tuple[Sheet, ...], live: Liv
         ws = book.create_sheet(sheet.name, index)
         values.append((f"sheet:{sheet.name}", sheet.key))
         part = live.sheets.get(sheet.key, LiveSheet())
+        o = len(part.top)
+        if o:
+            values.append((f"top:{sheet.name}", str(o)))
         _write_sheet(ws, sheet, part)
-        last = max(len(sheet.rows) + 1, 2) + max(500, part.blank_rows)
+        last = o + max(len(sheet.rows) + 1, 2) + max(500, part.blank_rows)
         if live.filters:
-            ws.auto_filter.ref = f"A1:{get_column_letter(len(sheet.headers))}{ws.max_row}"
+            right = get_column_letter(len(sheet.headers))
+            ws.auto_filter.ref = f"A{o + 1}:{right}{max(ws.max_row, o + 1)}"
         if live.protect:
             _unlock_inputs(ws, sheet, part, last)
         if lists is None:
             continue
         for c, name in part.lists.items():
-            lists.bind(ws, c, name, last)
+            lists.bind(ws, c, name, last, o + 2)
         for c, choices in sheet.choices.items():
             if c in part.lists or not choices:
                 continue
             name = lists.find(choices) or lists.add(f"{sheet.name}: {sheet.headers[c]}", choices)
-            lists.bind(ws, c, name, last)
+            lists.bind(ws, c, name, last, o + 2)
+        for (r, c), choices in part.top_lists.items():
+            name = lists.find(choices) or lists.add(f"{sheet.name}: row {r + 1}", choices)
+            lists.bind(ws, c, name, r + 1, r + 1)
     for index, (sheet, part) in enumerate(live.extra, start=len(live.front) + len(sheets)):
         _write_sheet(book.create_sheet(sheet.name, index), sheet, part)
+    for sheet in live.hidden:
+        hidden = book.create_sheet(sheet.name)
+        _write_sheet(hidden, sheet, LiveSheet())
+        hidden.sheet_state = "hidden"
+    if lists is not None and live.hide_lists:
+        lists.ws.sheet_state = "hidden"
     if live.banner:
         for ws in book.worksheets:
             for edge in (ws.oddHeader, ws.oddFooter):
@@ -267,6 +296,9 @@ def read_workbook(data: bytes, /) -> ReadBook:
             if title not in book.sheetnames:
                 continue  # a sheet the user removed: its rows are left as they are
             lines = iter(_lines(book[title]))
+            top = meta.get(f"top:{title}", "0")
+            for _ in range(int(top) if top.isdigit() else 0):
+                next(lines, ())  # rows above the header (B45c1)
             headers = next(lines, ())
             while headers and not headers[-1]:
                 headers = headers[:-1]
