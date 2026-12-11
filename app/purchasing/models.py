@@ -2,9 +2,11 @@
 
 PurchasingWorkbook is the bid's Purchasing header (mode, Search_Mode, workbook version).
 PoPackage is 9.2b po_package; PurchasingItem is 9.2b purchasing_item, one row per Item ID
-(the Purchasing sheet). Keys are (bid_id, own text ID) and every reference carries bid_id,
-so a record can only point at records of the same bid (9.2b); the composite FOREIGN KEYs a
-ForeignObject does not create are added by migration 0001. Rows are stamped, never deleted
+(the Purchasing sheet). PurchasingException and ExceptionLink are 9.2b purchasing_exception
+and exception_link (the Exceptions sheet; B42b). Keys are (bid_id, own text ID) and every
+reference carries bid_id, so a record can only point at records of the same bid (9.2b);
+the composite FOREIGN KEYs a ForeignObject does not create are added by migrations 0001
+and 0002. Rows are stamped, never deleted
 (Stamped) and change-logged (B12).
 
 TODO(design): 9.2b has no table for the workbook header (9.2a control block: mode,
@@ -24,12 +26,16 @@ from django.db.models import Q
 from app.estimating.models import Bid, Stamped
 from app.purchasing.contracts import (
     DEFAULT_SEARCH_MODE,
+    ExceptionSource,
+    ExceptionStatus,
+    LinkedRecord,
     PackageKind,
     PurchasingMode,
     QuantityBasis,
     ResearchAction,
     Responsibility,
     SearchMode,
+    SourcingCategory,
 )
 from app.rules.fields import TrackedField
 from app.rules.status import PoStatus
@@ -216,6 +222,107 @@ class PurchasingItem(Stamped):
 
     def __str__(self) -> str:
         return f"bid {self.bid_id} purchasing item {self.item_id}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class PurchasingException(Stamped):
+    """9.2b purchasing_exception: one row of the Exceptions sheet (9.2a; B42b).
+
+    source_kind says where the issue came from; source_rfi_id is the ORIGINAL RFI ID, never
+    renumbered (Purchasing §2A), with a composite FK to rfi (bid, rfi_id) added by migration
+    0002. category is one of the 9.2a sourcing categories or blank (Unknown). owner is the
+    person's user ID as text (9.2b owner TEXT). review_flag is set by the 9.2b change rules.
+    """
+
+    pk = models.CompositePrimaryKey("bid", "issue_id")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="purchasing_exceptions")
+    issue_id = models.TextField()
+    source_kind = models.TextField()
+    source_rfi_id = models.TextField(null=True, blank=True)  # noqa: DJ001 (9.2b FK rfi)
+    source_rfi = _same_bid("estimating.Rfi", "source_rfi_id", "rfi_id")
+    category = models.TextField(blank=True, default="")
+    description = models.TextField()
+    evidence = models.TextField(blank=True, default="")
+    consequence = models.TextField(blank=True, default="")
+    priority = models.TextField(blank=True, default="")
+    hold = models.BooleanField(default=False)
+    action_needed = models.TextField(blank=True, default="")
+    owner = models.TextField(blank=True, default="")
+    status = models.TextField(default=ExceptionStatus.OPEN.value)
+    review_flag = models.TextField(blank=True, default="")
+    raised_on = models.DateField()
+
+    class Meta:
+        db_table = "purchasing_exception"
+        constraints = [
+            models.CheckConstraint(condition=~Q(issue_id=""), name="purchasing_exception_id"),
+            models.CheckConstraint(condition=~Q(description=""), name="purchasing_exception_text"),
+            models.CheckConstraint(
+                condition=Q(source_kind__in=_values(ExceptionSource)),
+                name="purchasing_exception_source_kind",
+            ),
+            models.CheckConstraint(
+                condition=Q(status__in=_values(ExceptionStatus)),
+                name="purchasing_exception_status",
+            ),
+            models.CheckConstraint(
+                condition=Q(category__in=["", *_values(SourcingCategory)]),
+                name="purchasing_exception_category",
+            ),
+            models.CheckConstraint(  # 9.2b: (source_kind = 'New') = (source_rfi_id IS NULL)
+                condition=Q(source_kind=ExceptionSource.NEW.value, source_rfi_id__isnull=True)
+                | (~Q(source_kind=ExceptionSource.NEW.value) & Q(source_rfi_id__isnull=False)),
+                name="purchasing_exception_rfi_source",
+            ),
+        ]
+        indexes = [  # 11.6: an index on every foreign key
+            models.Index(fields=["bid", "source_rfi_id"], name="purchasing_exception_rfi_idx"),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} exception {self.issue_id}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class ExceptionLink(Stamped):
+    """9.2b exception_link: an affected record ID of an Exception.
+
+    TODO(design): 9.2b checks (bid_id, record_id) per record_type with a trigger; the Quote,
+    Submittal, Flowdown and Vendor tables do not exist yet (B43, B44), so the check is in
+    exceptions.link() (Item → purchasing_item only); the trigger belongs with those tables.
+    """
+
+    pk = models.CompositePrimaryKey("bid", "issue_id", "record_type", "record_id")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    issue_id = models.TextField()
+    exception = models.ForeignObject(
+        PurchasingException,
+        on_delete=models.PROTECT,
+        related_name="links",
+        from_fields=("bid", "issue_id"),
+        to_fields=("bid", "issue_id"),
+    )
+    record_type = models.TextField()
+    record_id = models.TextField()
+
+    class Meta:
+        db_table = "exception_link"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(record_type__in=_values(LinkedRecord)),
+                name="exception_link_record_type",
+            ),
+            models.CheckConstraint(condition=~Q(record_id=""), name="exception_link_record_id"),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} exception {self.issue_id} → {self.record_type} {self.record_id}"
 
     @property
     def audit_bid_ref(self) -> str:
