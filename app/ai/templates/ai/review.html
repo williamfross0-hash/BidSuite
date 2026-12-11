@@ -41,6 +41,8 @@
       <article id="row-{{ row.pk }}">
         <h3>{{ row.task_id }} row {{ row.row_no }} <small>Not verified · started by {{ row.start.user.get_full_name|default:row.start.user.username }}</small></h3>
         <p>Cited: {% for c in item.cites %}{% if c.document_id.isdigit %}<a href="{% url 'bid_file_download' bid_ref=bid.bid_id file_id=c.document_id %}">document {{ c.document_id }}</a>{% else %}document {{ c.document_id }}{% endif %}{% if c.revision %} rev {{ c.revision }}{% endif %}{% if c.page %} page {{ c.page }}{% endif %}{% if c.record %} record {{ c.record }}{% endif %}{% if not forloop.last %}; {% endif %}{% empty %}no citation <small>numbers are Not verified</small>{% endfor %}</p>
+        {% if item.checks.flags %}<ul class="flags" aria-label="Checks on this AI result (8.4b)">{% for flag in item.checks.flags %}<li><strong>Check:</strong> {{ flag }}</li>{% endfor %}</ul>{% endif %}
+        {% for note in item.checks.notes %}<p class="check-note"><small>{{ note }}</small></p>{% endfor %}
         {% if item.may_decide %}
         <form method="post">{% csrf_token %}<input type="hidden" name="row" value="{{ row.pk }}">
           {% for key, text in item.fields %}<p><label>{{ key }} <input name="v_{{ key }}" value="{{ text }}"></label></p>{% endfor %}

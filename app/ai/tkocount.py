@@ -17,7 +17,7 @@ cross-check"; a raster sheet caps it at Medium anyway).
 TODO(design): a row with no boxes cannot be accepted (no Count measurement of nothing): the
 person rejects it. A rotated page is refused (box-to-point conversion for rotation is not
 stated); boxes are page-image pixels at tkotasks.IMAGE_SCALE from the crop box's top-left.
-TODO(design): 8.4b mark-position and raster checks on TKO-03 results (AT-T21) are B69.
+8.4b mark-position and raster checks on TKO-03 results (AT-T21): app.ai.tkochecks (B69a).
 """
 
 from __future__ import annotations
