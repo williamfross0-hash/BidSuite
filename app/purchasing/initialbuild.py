@@ -1,8 +1,9 @@
 """Initial Build: start Purchasing and carry takeoff and estimate by Item ID (9.1; B42a).
 
-start_purchasing(bid_id, by=) opens the bid's Purchasing workbook in Initial Build and
-runs map_items(). map_items() adds one purchasing_item per active item that has a current
-takeoff line or an estimate line, under the same Item ID (9.1 "map Item IDs"; 6.2). A
+start_purchasing(bid_id, by=) opens the bid's Purchasing workbook in Initial Build, runs
+map_items() and carries the open takeoff RFIs into Exceptions (exceptions.carry, B42b).
+map_items() adds one purchasing_item per active item that has a current takeoff line
+or an estimate line, under the same Item ID (9.1 "map Item IDs"; 6.2). A
 mapped row is never renumbered or changed by a later run (Purchasing §13: user edits are
 kept); only items not yet mapped are added. Every award starts Purchasing, whatever its bid
 type (9.1, AT-A2); the bid type at start is recorded on the workbook.
@@ -85,7 +86,11 @@ def start_purchasing(bid_id: uuid.UUID, *, by: str) -> InitialBuildResult:
         PurchasingWorkbook.objects.get_or_create(
             bid=bid, defaults={"bid_type": bid.bid_type, "created_by": user}
         )
-        return _map(bid, user)
+        result = _map(bid, user)
+        from app.purchasing.exceptions import carry  # noqa: PLC0415 (exceptions imports this module)
+
+        carry(bid, user)  # 9.1: open takeoff RFIs into Exceptions, original IDs (B42b)
+        return result
 
 
 def map_items(bid_id: uuid.UUID, *, by: str) -> InitialBuildResult:
