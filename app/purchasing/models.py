@@ -7,7 +7,9 @@ and exception_link (the Exceptions sheet; B42b). Keys are (bid_id, own text ID) 
 reference carries bid_id, so a record can only point at records of the same bid (9.2b);
 the composite FOREIGN KEYs a ForeignObject does not create are added by migrations 0001
 and 0002. Vendor and Quote are 9.2b vendor and quote (the Vendors and Quotes sheets; B43,
-migration 0003). Rows are stamped, never deleted
+migration 0003). Submittal, SubmittalEvent and ItemSubmittal are 9.2b submittal,
+submittal_event and item_submittal (the Submittals sheet with the 9.6 deliverable types; B44a,
+migration 0004). Rows are stamped, never deleted
 (Stamped) and change-logged (B12).
 
 TODO(design): 9.2b has no table for the workbook header (9.2a control block: mode,
@@ -19,6 +21,7 @@ omitted", 9.2b); built: Identification, Quantities and the 9.2b DDL columns. The
 Schedule and Quote-summary groups are left to the blocks that fill them (B43, B44, B46).
 """
 
+from enum import StrEnum
 from typing import Any
 
 from django.db import models
@@ -42,9 +45,11 @@ from app.purchasing.contracts import (
     Responsibility,
     SearchMode,
     SourcingCategory,
+    SubmittalEventKind,
+    SubmittalNormalized,
 )
-from app.rules.fields import TrackedField
-from app.rules.status import PoStatus
+from app.rules.fields import TrackedDateField, TrackedField
+from app.rules.status import PoStatus, SubmittalStatus
 
 
 def _values(enum: Any) -> list[str]:
@@ -521,6 +526,180 @@ class Quote(Stamped):
 
     def __str__(self) -> str:
         return f"bid {self.bid_id} quote {self.quote_id}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class DeliverableType(StrEnum):
+    """9.6 deliverable types of a Submittals record. TODO(design): 9.6 names these kinds in
+    its list but 9.2a gives no fixed value list; built from the 9.6 headings."""
+
+    SUBMITTAL = "Construction submittal"
+    CDRL = "CDRL item (DD 1423)"
+    FAI = "First Article Inspection (AS9102)"
+    CERTIFICATE = "Certificate or test report"
+
+
+class Submittal(Stamped):
+    """9.2b submittal: one Submittals record per Submittal ID and revision (9.2a §11; B44a).
+
+    At most one Current revision per Submittal ID (partial unique index
+    submittal_one_current); prior revisions are kept. The items a submittal covers are never
+    stored here: ItemSubmittal is the single authority and the displayed lists are derived
+    (9.2a). status is the 5.3 submittal machine; normalized_status and original_code are the
+    9.2a review status (contract terminology kept as given). approval_date is Not verified
+    when a person enters it without evidence (approval_evidence blank, 9.2a §11).
+    9.6: a CDRL item carries frequency and distribution from its DD 1423; an FAI record
+    carries the customer PO that requires it; a certificate or test report links to its T1
+    requirement (customer_req → compliance_req).
+    """
+
+    pk = models.CompositePrimaryKey("bid", "submittal_id", "revision")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    submittal_id = models.TextField()
+    revision = models.TextField()
+    is_current = models.BooleanField()
+    deliverable_type = models.TextField(default=DeliverableType.SUBMITTAL.value)
+    title = models.TextField()
+    spec_section = models.TextField(blank=True, default="")
+    drawing_ref = models.TextField(blank=True, default="")
+    required_deliverable = models.TextField(blank=True, default="")
+    sd_designation = models.TextField(blank=True, default="")  # contract SD designation
+    government_approval = models.BooleanField(null=True, blank=True)  # None = Unknown
+    proposed_product = models.TextField(blank=True, default="")  # manufacturer/model
+    supplier = models.TextField(blank=True, default="")
+    preparer = models.TextField(blank=True, default="")
+    qc_reviewer = models.TextField(blank=True, default="")
+    approving_authority = models.TextField(blank=True, default="")
+    cdrl_frequency = models.TextField(blank=True, default="")  # 9.6, from DD 1423
+    cdrl_distribution = models.TextField(blank=True, default="")
+    customer_po = models.TextField(blank=True, default="")  # 9.6 FAI: the PO requiring it
+    customer_req_id = models.TextField(null=True, blank=True)  # noqa: DJ001 (FK compliance_req)
+    customer_req = _same_bid("estimating.ComplianceReq", "customer_req_id", "req_id")
+    planned_preparation = TrackedDateField()
+    planned_submission = TrackedDateField()
+    review_period = TrackedField()  # days
+    review_basis = models.TextField(blank=True, default="")  # calendar or working days
+    approval_needed = TrackedDateField()
+    material_needed = TrackedDateField()
+    schedule_activity = models.TextField(blank=True, default="")
+    status = models.TextField(default=SubmittalStatus.HOLD.value)
+    normalized_status = models.TextField(default=SubmittalNormalized.NOT_STARTED.value)
+    original_code = models.TextField(blank=True, default="")
+    comments = models.TextField(blank=True, default="")
+    resubmission_required = models.BooleanField(null=True, blank=True)
+    approval_date = TrackedDateField()
+    approval_authority = models.TextField(blank=True, default="")
+    approval_evidence = models.TextField(blank=True, default="")  # attachment reference
+    release_conditions = models.TextField(blank=True, default="")
+    agency_register_required = models.BooleanField(null=True, blank=True)
+    agency_system_name = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "submittal"
+        constraints = [
+            models.CheckConstraint(condition=~Q(submittal_id=""), name="submittal_id_filled"),
+            models.CheckConstraint(condition=~Q(revision=""), name="submittal_revision_filled"),
+            models.CheckConstraint(
+                condition=Q(deliverable_type__in=_values(DeliverableType)),
+                name="submittal_deliverable_type",
+            ),
+            models.CheckConstraint(
+                condition=Q(status__in=_values(SubmittalStatus)), name="submittal_status"
+            ),
+            models.CheckConstraint(
+                condition=Q(normalized_status__in=_values(SubmittalNormalized)),
+                name="submittal_normalized_status",
+            ),
+            models.UniqueConstraint(  # 9.2b submittal_one_current
+                fields=["bid", "submittal_id"],
+                condition=Q(is_current=True),
+                name="submittal_one_current",
+            ),
+        ]
+        indexes = [  # 11.6: an index on every foreign key
+            models.Index(fields=["bid", "customer_req_id"], name="submittal_req_idx"),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} submittal {self.submittal_id} rev {self.revision}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+def _submittal_of() -> models.ForeignObject[Any, Any]:
+    return models.ForeignObject(
+        Submittal,
+        on_delete=models.PROTECT,
+        related_name="+",
+        from_fields=("bid", "submittal_id", "revision"),
+        to_fields=("bid", "submittal_id", "revision"),
+    )
+
+
+class SubmittalEvent(Stamped):
+    """9.2b submittal_event: one review-cycle step of a revision (submission, receipt,
+    referral, action, return, resubmission). Rows are only added, so history is never
+    overwritten (9.2a Actual dates and history)."""
+
+    pk = models.CompositePrimaryKey("bid", "submittal_id", "revision", "event_no")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    submittal_id = models.TextField()
+    revision = models.TextField()
+    submittal = _submittal_of()
+    event_no = models.PositiveIntegerField()
+    event = models.TextField()
+    event_date = models.DateField()
+    actor = models.TextField(blank=True, default="")
+    action_code = models.TextField(blank=True, default="")
+    transmittal_no = models.TextField(blank=True, default="")
+    attachment_id = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "submittal_event"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(event__in=_values(SubmittalEventKind)), name="submittal_event_kind"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} {self.submittal_id} rev {self.revision} event {self.event_no}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class ItemSubmittal(Stamped):
+    """9.2b item_submittal: the single authority for which Item IDs a submittal revision
+    covers (§11). Many items per submittal and many submittals per item; it holds the
+    item-specific exclusions, partial approvals and conditions. Rows of earlier revisions
+    are kept as history."""
+
+    pk = models.CompositePrimaryKey("bid", "item_id", "submittal_id", "revision")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    item_id = models.TextField()
+    item = _same_bid("purchasing.PurchasingItem", "item_id", "item_id")
+    submittal_id = models.TextField()
+    revision = models.TextField()
+    submittal = _submittal_of()
+    item_exclusions = models.TextField(blank=True, default="")
+    partial_approval = models.TextField(blank=True, default="")
+    conditions = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "item_submittal"
+        indexes = [  # 11.6: an index on every foreign key
+            models.Index(fields=["bid", "submittal_id", "revision"], name="item_submittal_sub_idx"),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} {self.item_id} ↔ {self.submittal_id} rev {self.revision}"
 
     @property
     def audit_bid_ref(self) -> str:
