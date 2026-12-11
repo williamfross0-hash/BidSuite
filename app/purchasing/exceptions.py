@@ -35,10 +35,8 @@ from app.purchasing.models import (
     PurchasingException,
     PurchasingItem,
     PurchasingWorkbook,
-    Quote,
-    Submittal,
-    Vendor,
 )
+from app.purchasing.references import check_reference
 from app.rules.tracked import Tracked
 from app.takeoff.models import DetailLine
 
@@ -55,24 +53,9 @@ def next_issue_id(bid: Bid) -> str:
 
 
 def link(exc: PurchasingException, record_type: LinkedRecord, record_id: str, by: User) -> None:
-    """Add an affected record ID. TODO(design): 9.2b's per-record_type trigger waits for
-    the Flowdown table (B44b); Item, Quote, Vendor (B43) and Submittal (current revision,
-    B44a) are checked here."""
-    bid_id = exc.bid_id
-    if record_type == LinkedRecord.ITEM:
-        found = PurchasingItem.objects.filter(bid_id=bid_id, item_id=record_id).exists()
-    elif record_type == LinkedRecord.QUOTE:
-        found = Quote.objects.filter(bid_id=bid_id, quote_id=record_id).exists()
-    elif record_type == LinkedRecord.VENDOR:
-        found = Vendor.objects.filter(bid_id=bid_id, vendor_id=record_id).exists()
-    elif record_type == LinkedRecord.SUBMITTAL:  # 9.2b: Submittal → current revision
-        found = Submittal.objects.filter(
-            bid_id=bid_id, submittal_id=record_id, is_current=True
-        ).exists()
-    else:
-        found = True
-    if not found:
-        raise ValueError(f"{record_id} is not a {record_type.value} of this bid")
+    """Add an affected record ID, checked per record_type against the same bid (9.2b;
+    references.check_reference, and the exception_link trigger of migration 0005)."""
+    check_reference(exc.bid_id, record_type, record_id)
     ExceptionLink.objects.get_or_create(
         bid_id=exc.bid_id,
         issue_id=exc.issue_id,

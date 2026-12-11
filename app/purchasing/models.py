@@ -9,7 +9,8 @@ the composite FOREIGN KEYs a ForeignObject does not create are added by migratio
 and 0002. Vendor and Quote are 9.2b vendor and quote (the Vendors and Quotes sheets; B43,
 migration 0003). Submittal, SubmittalEvent and ItemSubmittal are 9.2b submittal,
 submittal_event and item_submittal (the Submittals sheet with the 9.6 deliverable types; B44a,
-migration 0004). Rows are stamped, never deleted
+migration 0004). Flowdown is 9.2b flowdown (the Flowdowns sheet; B44b, migration 0005).
+Rows are stamped, never deleted
 (Stamped) and change-logged (B12).
 
 TODO(design): 9.2b has no table for the workbook header (9.2a control block: mode,
@@ -35,12 +36,14 @@ from app.purchasing.contracts import (
     ExceptionSource,
     ExceptionStatus,
     FallbackReason,
+    FlowdownApplies,
     HoldReason,
     LinkedRecord,
     ListedStatus,
     PackageKind,
     PurchasingMode,
     QuantityBasis,
+    RecipientType,
     ResearchAction,
     Responsibility,
     SearchMode,
@@ -304,9 +307,8 @@ class PurchasingException(Stamped):
 class ExceptionLink(Stamped):
     """9.2b exception_link: an affected record ID of an Exception.
 
-    TODO(design): 9.2b checks (bid_id, record_id) per record_type with a trigger; the Quote,
-    Submittal, Flowdown and Vendor tables do not exist yet (B43, B44), so the check is in
-    exceptions.link() (Item → purchasing_item only); the trigger belongs with those tables.
+    (bid_id, record_id) is checked per record_type against the same bid by the trigger of
+    migration 0005 and by references.check_reference() (9.2b; B44b).
     """
 
     pk = models.CompositePrimaryKey("bid", "issue_id", "record_type", "record_id")
@@ -700,6 +702,75 @@ class ItemSubmittal(Stamped):
 
     def __str__(self) -> str:
         return f"bid {self.bid_id} {self.item_id} ↔ {self.submittal_id} rev {self.revision}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class Flowdown(Stamped):
+    """9.2b flowdown: one row of the Flowdowns sheet, one clause per PO or subcontract
+    package (9.2, 9.2a §12; B44b). FAR/DFARS clauses and the customer quality flowdowns
+    (AS9100-related PO clauses, 9.6) are rows of the same table; a customer clause cites its
+    T1 row (source_req_id) and its PO document (source_doc_id).
+
+    applies is Yes, No or Not verified (default); Yes and No need a rationale and the
+    reviewer who decided (the person's user ID as text, 9.2b reviewer TEXT). regulatory_check
+    is the version/date check of the clause (4D.4 D); with none the clause is Not verified.
+    Rows of a WITHDRAWN package stay as history (9.2b change rules).
+    """
+
+    pk = models.CompositePrimaryKey("bid", "flowdown_id")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    flowdown_id = models.TextField()
+    package_id = models.TextField()
+    package = _same_bid("purchasing.PoPackage", "package_id", "package_id")
+    recipient_type = models.TextField(null=True, blank=True)  # noqa: DJ001 (9.2b DDL)
+    clause_number = models.TextField()
+    clause_title = models.TextField(blank=True, default="")
+    regulatory_check = models.ForeignKey(
+        "estimating.RegulatoryCheck", on_delete=models.PROTECT, null=True, blank=True,
+        related_name="+",
+    )  # fmt: skip
+    source_doc_id = models.TextField(null=True, blank=True)  # noqa: DJ001 (9.2b FK document)
+    source_doc = _same_bid("estimating.Document", "source_doc_id", "doc_id")
+    source_req_id = models.TextField(null=True, blank=True)  # noqa: DJ001 (9.2b FK compliance_req)
+    source_req = _same_bid("estimating.ComplianceReq", "source_req_id", "req_id")
+    trigger = models.TextField(blank=True, default="")  # 9.2a: threshold, work type, CUI/FCI …
+    applies = models.TextField(default=FlowdownApplies.NOT_VERIFIED.value)
+    rationale = models.TextField(blank=True, default="")
+    acceptance_evidence_attachment_id = models.TextField(blank=True, default="")
+    reviewer = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "flowdown"
+        constraints = [
+            models.CheckConstraint(condition=~Q(flowdown_id=""), name="flowdown_id_filled"),
+            models.CheckConstraint(condition=~Q(clause_number=""), name="flowdown_clause"),
+            models.CheckConstraint(
+                condition=Q(recipient_type__isnull=True)
+                | Q(recipient_type__in=_values(RecipientType)),
+                name="flowdown_recipient_type",
+            ),
+            models.CheckConstraint(
+                condition=Q(applies__in=_values(FlowdownApplies)), name="flowdown_applies"
+            ),
+            models.CheckConstraint(  # Yes/No carry a rationale and a reviewer (9.2)
+                condition=Q(applies=FlowdownApplies.NOT_VERIFIED.value)
+                | (~Q(rationale="") & ~Q(reviewer="")),
+                name="flowdown_decided_has_rationale",
+            ),
+            models.UniqueConstraint(  # one row per clause per package (9.2a)
+                fields=["bid", "package_id", "clause_number"], name="flowdown_one_per_package"
+            ),
+        ]
+        indexes = [  # 11.6: an index on every foreign key
+            models.Index(fields=["bid", "source_doc_id"], name="flowdown_doc_idx"),
+            models.Index(fields=["bid", "source_req_id"], name="flowdown_req_idx"),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} flowdown {self.flowdown_id} ({self.clause_number})"
 
     @property
     def audit_bid_ref(self) -> str:
