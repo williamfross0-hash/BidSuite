@@ -16,6 +16,12 @@ its source document in Sources, cited as Document ID plus PDF page and printed p
 paragraph or sheet/detail (9.2a §12), or describe one Exception: a conflict, missing
 information or a requirement no item covers (9.1).
 
+PUR-05 (Update and Source, B46c1) rows carry one researched supplier offer for one open
+Item ID (9.2a Quotes: Identity and contacts, Product and eligibility, the public Price and
+order basis fields, Delivery and terms, Recommendation), with the source URL it was read
+from and a drafted RFQ built from public information only. No quote number, approval,
+selection or status: people decide those (5.3, 9.2a Decision).
+
 TODO(design): 9.1 names "specialty-metals and counterfeit-parts restrictions" for PUR-01 but
 9.2a has no field for them: they go in domestic_content ("domestic-content and
 prohibited-source determination").
@@ -23,7 +29,7 @@ prohibited-source determination").
 
 from pydantic import BaseModel, Field
 
-from app.ai.schemas import CitationOut, TaskOutput
+from app.ai.schemas import CitationOut, TaskOutput, TrackedOut
 
 
 class ItemReqRow(BaseModel):
@@ -108,3 +114,43 @@ class SourceFindingRow(BaseModel):
 
 class SourceFindingOut(TaskOutput):
     findings: list[SourceFindingRow]
+
+
+class SupplierOfferRow(BaseModel):
+    """One PUR-05 offer: a distinct legal selling entity for one open item (9.1, 9.2a
+    Quotes). slot is the free Quote slot (1-3) it is proposed for; rank 1 is the best offer
+    for the item (ranking_reason says why, Purchasing §9)."""
+
+    item_id: str
+    slot: int
+    rank: int
+    supplier_name: str  # legal selling entity
+    vendor_id: str = ""  # the Vendors list ID when the seller is listed
+    contact: str = ""
+    email: str = ""
+    telephone: str = ""
+    address: str = ""
+    website: str = ""
+    rfq_url: str = ""
+    us_presence: str = ""
+    manufacturer: str = ""
+    model_number: str = ""
+    seller_sku: str = ""
+    match: str = ""  # exact / alternative
+    deviations: str = ""
+    evidence_type: str  # one of the 9.2a evidence types
+    fallback_reason: str = ""  # outside-list offer under Prioritize (9.2a)
+    unit_price: TrackedOut = Field(default_factory=TrackedOut)  # per selling unit
+    currency: str = ""
+    selling_unit: str = ""
+    lead_time: TrackedOut = Field(default_factory=TrackedOut)  # calendar days
+    availability: str = ""
+    source_url: str = ""  # product or supplier page read (Purchasing §9)
+    eligibility: str = ""  # e.g. Conditional where evidence is missing
+    ranking_reason: str = ""
+    missing_evidence: str = ""
+    rfq_draft: str = ""  # RFQ text from public information only (9.1)
+
+
+class SupplierOfferOut(TaskOutput):
+    offers: list[SupplierOfferRow]
