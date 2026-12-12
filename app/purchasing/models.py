@@ -991,3 +991,30 @@ class FieldBaseline(Stamped):
     @property
     def audit_bid_ref(self) -> str:
         return str(self.bid_id)
+
+
+class ErpTemplate(Stamped):
+    """4B "Generic accounting export": one version of the company's accounting-system import
+    template, uploaded by an Administrator (B46c2). Install-wide, not per bid. Every version
+    is kept (a new upload is a new row; rows are never edited or deleted, Stamped.delete
+    refuses) and the newest is the one in use. The file is stored unchanged under
+    <files root>/erp-templates/<sha256>; headers is its header row as read at upload.
+    """
+
+    version = models.PositiveIntegerField(primary_key=True)
+    file_name = models.TextField()
+    kind = models.TextField()  # "csv" or "xlsx"
+    sha256 = models.TextField()
+    size = models.PositiveIntegerField()
+    headers = models.JSONField(default=list)
+    reason = models.TextField()
+
+    class Meta:
+        db_table = "erp_template"
+        constraints = [
+            models.CheckConstraint(condition=Q(kind__in=["csv", "xlsx"]), name="erp_template_kind"),
+            models.CheckConstraint(condition=~Q(reason=""), name="erp_template_reason"),
+        ]
+
+    def __str__(self) -> str:
+        return f"ERP template v{self.version} {self.file_name}"
