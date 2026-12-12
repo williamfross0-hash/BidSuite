@@ -4,8 +4,8 @@
 Manager designation (403 for anyone else, AT-RP1). The one main action downloads the chosen
 report as Excel or PDF; each download is a logged report_run.
 /bids/<id>/reports/ is the bid's Reports page for anyone who can open the bid.
-B3 and B8 since B63d1 (B8 as a zip); B4–B6 since B63d2; B7 is a later block, listed as not
-built yet.
+B3 and B8 since B63d1 (B8 as a zip); B4–B6 since B63d2; B7 Award handoff pack and the 7.12
+schedule of values since B49c (both refused until the award setup allows them).
 /reports/schedules/ and /reports/schedules/<id>/ (block B62d) are the schedule part of the
 Reports page: a Bid Manager lists, adds, opens and turns on or off their own schedules (403
 for anyone else, AT-RP1).
@@ -24,18 +24,20 @@ from app.estimating import (
     addendareport,
     bidreports,
     coverage,
+    handoff,
     laborreport,
     recordpack,
     reportdata,
     reports,
     reportschedules,
+    sov,
     winloss,
 )
 from app.estimating.models import BidVersion, ReportSchedule
 from app.estimating.pages import _open_bid, _signed_in_user
 
-# B1, B2, A2 (B63c); B3, B8 (B63d1); B4, B5, B6 (B63d2)
-REGISTERS = (bidreports, winloss, coverage, recordpack, addendareport, laborreport)
+# B1, B2, A2 (B63c); B3, B8 (B63d1); B4, B5, B6 (B63d2); B7 and the schedule of values (B49c)
+REGISTERS = (bidreports, winloss, coverage, recordpack, addendareport, laborreport, handoff, sov)
 
 BID_REPORTS = (
     ("B1", "Bid summary"),
@@ -82,7 +84,7 @@ def reports_page(request: HttpRequest) -> HttpResponse:
 @require_http_methods(["GET"])
 def bid_reports_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponseBase:
     """The bid's Reports page (11.2 Bid, 7.9b): B1–B6 as Excel or PDF and B8 as a zip for
-    anyone who can open the bid; B7 is listed as not built yet (its own block)."""
+    anyone who can open the bid; B7 and the schedule of values (B49c) the same way."""
     opened = _open_bid(request, bid_id)
     if isinstance(opened, HttpResponse):
         return opened
