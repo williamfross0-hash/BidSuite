@@ -40,7 +40,8 @@ from app.core.models import User
 from app.estimating.grids import tracked_text
 from app.estimating.models import Bid, BidCategory, BidTeamMember, ReportRun, ReportSchedule
 from app.exports.contracts import Sheet, WorkbookMeta
-from app.exports.xlsx import write_workbook
+from app.exports.live import LiveBook
+from app.exports.xlsx import write_live_workbook
 from app.rules.categories import RESTRICTED
 from app.rules.contracts import Marker
 from app.rules.tracked import Total, Tracked
@@ -203,8 +204,10 @@ def _sheets(table: ReportTable) -> tuple[Sheet, ...]:
 
 
 def to_xlsx(table: ReportTable, user: User, at: datetime) -> bytes:
+    """B49c: a bid report's marking banner, in bold capitals, is the centred print header and
+    footer of every sheet (CUI marking guide: top and bottom of every page)."""
     meta = WorkbookMeta(f"report-{table.key}", "", "", None, at, user.get_username())
-    return write_workbook(meta, _sheets(table))
+    return write_live_workbook(meta, _sheets(table), LiveBook(banner=table.marking.upper()))
 
 
 def html(table: ReportTable, at: datetime) -> str:

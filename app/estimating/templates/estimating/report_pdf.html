@@ -2,7 +2,7 @@
 <html lang="en">
 <head><meta charset="utf-8"><title>{{ t.title }}</title>
 <style>
-@page { size: A4 landscape; margin: 12mm;{% if t.marking %} @top-center { content: "{{ t.marking }}"; font-weight: bold; } @bottom-center { content: "{{ t.marking }}"; font-weight: bold; }{% endif %} @bottom-right { content: "Page " counter(page) " of " counter(pages); font-size: 8pt; } }
+@page { size: A4 landscape; margin: 12mm;{% if t.marking %} @top-center { content: "{{ t.marking|upper }}"; font-weight: bold; } @bottom-center { content: "{{ t.marking|upper }}"; font-weight: bold; }{% endif %} @bottom-right { content: "Page " counter(page) " of " counter(pages); font-size: 8pt; } }
 body { font-family: "DejaVu Sans", sans-serif; font-size: 7.5pt; }
 h1 { font-size: 12pt; margin: 0 0 2mm; }
 table { border-collapse: collapse; width: 100%; }

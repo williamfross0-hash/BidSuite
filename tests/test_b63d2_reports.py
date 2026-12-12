@@ -173,14 +173,15 @@ def test_at_rp12_addenda_labor_and_long_lead(team: Team) -> None:
 
 def test_b63d2_bid_reports_page(team: Team) -> None:
     """The bid's Reports page runs B4, B5 and B6 as Excel and PDF for anyone who can open the
-    bid (7.9b), each run logged; an outsider gets 403; only B7 is listed as not built."""
+    bid (7.9b), each run logged; an outsider gets 403; nothing is listed as not built (B7 since
+    B49c)."""
     bid = _labor_bid(team)
     client = _client(team.estimator, team.estimator_secret)
     url = reverse("bid_reports", args=[bid.bid_id])
     page = client.get(url).content.decode()
     assert "Addenda impact" in page and "Award handoff pack" in page
     later = page.split('id="bid-reports-later"')[1].split("</ul>")[0]
-    assert "Award handoff pack" in later and "Labor hours" not in later
+    assert "Award handoff pack" not in later and "Labor hours" not in later  # B7: B49c
     for key in ("B4", "B5", "B6"):
         for fmt in ("xlsx", "pdf"):
             response = client.get(url, {"report": key, "format": fmt})
