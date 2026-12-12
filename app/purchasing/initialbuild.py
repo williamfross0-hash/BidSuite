@@ -14,8 +14,9 @@ quantity, the method as the quantity basis, confidence. Carried from the estimat
 (7.4 T5): Total Direct Cost as the basis-of-estimate amount, bid item, work package, and
 the estimate quantity when there is no takeoff line. Missing values stay Unknown.
 
-TODO(design): 9.1 "Initial Build starts once the award setup (7.12) is accepted (G-14)":
-the award setup and G-14 are B49 (after B42); built: the bid must be AWARDED; B49 adds G-14.
+G-14 (B49a): start_purchasing is refused until the award setup (7.12) is accepted
+(app.estimating.award.state). TODO(design): 4D.5 G-14 "except an approved at-risk package
+(9.1)": no at-risk package record exists yet, so there is no exception.
 TODO(design): 9.1 / 4A name no role that may start Purchasing; built: the bid's creator
 or a bid team member (as every bid page, 4A).
 TODO(design): 9.2a "Takeoff waste and rounding used as delivered and never applied twice":
@@ -32,6 +33,7 @@ from django.db import transaction
 
 from app.core.audit import audit_context
 from app.core.models import Item, ItemStatus, User
+from app.estimating.award import state as award_state
 from app.estimating.contracts import BidType
 from app.estimating.models import Bid, EstimateLine
 from app.estimating.reports import on_team
@@ -81,6 +83,12 @@ def start_purchasing(bid_id: uuid.UUID, *, by: str) -> InitialBuildResult:
     if bid.status != BidStatus.AWARDED.value:
         raise PurchasingStartRefused(
             f"Purchasing starts once the bid is awarded (9.1); this bid is {bid.status}"
+        )
+    setup = award_state(bid)  # 4D.5 G-14: Initial Build waits for the accepted award setup
+    if not setup.accepted:
+        raise PurchasingStartRefused(
+            "G-14 Award setup: Initial Build starts once the award setup (7.12) is accepted; "
+            + "; ".join(setup.reasons)
         )
     with transaction.atomic(), audit_context(person=by, source=SOURCE):
         PurchasingWorkbook.objects.get_or_create(

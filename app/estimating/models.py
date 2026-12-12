@@ -28,7 +28,7 @@ from app.estimating.contracts import (
 )
 from app.rules.categories import InformationCategory
 from app.rules.contracts import Marker
-from app.rules.fields import TrackedField
+from app.rules.fields import TrackedDateField, TrackedField
 from app.rules.status import BidStatus
 from app.rules.tracked import Tracked
 
@@ -4195,6 +4195,162 @@ class CopiedRow(Stamped):
 
     def __str__(self) -> str:
         return f"bid {self.bid_id} {self.table} {self.row_key} copied from {self.source_key}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+# ---- 7.12 award and contract setup (block B49a) ----
+
+
+class AwardArea(models.TextChoices):
+    """7.12 bid-to-award comparison: what a difference is about (the 7.12 list)."""
+
+    PRICE = "Price"
+    QUANTITY = "Quantity by bid line"
+    SCOPE = "Scope"
+    OPTIONS = "Options exercised"
+    PERIOD = "Period of performance"
+    TERMS = "Key terms"
+    CHANGE = "Change made at award"
+
+
+class AwardObligationKind(models.TextChoices):
+    """7.12 post-award bonds and insurance."""
+
+    PERFORMANCE_BOND = "Performance bond"
+    PAYMENT_BOND = "Payment bond"
+    INSURANCE_CERTIFICATE = "Insurance certificate"
+    INSURANCE_ENDORSEMENT = "Insurance endorsement"
+
+
+def _both_or_neither(by: str, at: str, name: str) -> models.CheckConstraint:
+    return models.CheckConstraint(
+        condition=Q(**{f"{by}__isnull": True, f"{at}__isnull": True})
+        | Q(**{f"{by}__isnull": False, f"{at}__isnull": False}),
+        name=name,
+    )
+
+
+class AwardSetup(Stamped):
+    """7.12 award-setup record: one per awarded bid, opened when a version moves to AWARDED.
+    Purchasing's Initial Build waits until it is accepted (G-14). award_doc_id is the T2
+    Document ID of the award, contract or notice; version is the version the award names.
+    Contract number and type "" = Unknown. The Contracts Lead accepts the contract terms
+    and the Bid Manager accepts the setup (terms first). Never deleted."""
+
+    bid = models.OneToOneField(Bid, on_delete=models.PROTECT, primary_key=True, related_name="+")
+    version = models.ForeignKey(BidVersion, on_delete=models.PROTECT, related_name="+")
+    award_doc_id = models.TextField(blank=True, default="")
+    contract_number = models.TextField(blank=True, default="")
+    contract_type = models.TextField(blank=True, default="")
+    notice_to_proceed = TrackedDateField()
+    contract_start = TrackedDateField()
+    contract_completion = TrackedDateField()
+    ld_rate = TrackedField()  # liquidated damages, as the contract states it
+    ld_rate_basis = models.TextField(blank=True, default="")  # e.g. "per calendar day"
+    terms_accepted_by = models.ForeignKey(
+        "core.User", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    terms_accepted_at = models.DateTimeField(null=True, blank=True)
+    accepted_by = models.ForeignKey(
+        "core.User", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    accepted_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "award_setup"
+        constraints = [
+            _both_or_neither("terms_accepted_by", "terms_accepted_at", "award_setup_terms_pair"),
+            _both_or_neither("accepted_by", "accepted_at", "award_setup_accepted_pair"),
+            models.CheckConstraint(
+                condition=Q(accepted_at__isnull=True)
+                | (Q(terms_accepted_at__isnull=False) & ~Q(award_doc_id="")),
+                name="award_setup_accepted_needs_terms_and_document",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} award setup"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class AwardDifference(Stamped):
+    """7.12 one difference between the award and the submitted version, with its owner.
+    Approved by the Bid Manager, and also by the Pricing Approver when the price differs.
+    source: "Manual" or the EST-16 review row that proposed it (B49b)."""
+
+    pk = models.CompositePrimaryKey("bid", "diff_no")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    diff_no = models.PositiveIntegerField()
+    area = models.TextField(choices=AwardArea.choices)
+    bid_line = models.TextField(blank=True, default="")
+    submitted = models.TextField()
+    awarded = models.TextField()
+    price_differs = models.BooleanField()
+    owner = models.ForeignKey("core.User", on_delete=models.PROTECT, related_name="+")
+    source = models.TextField(default="Manual")
+    manager_approved_by = models.ForeignKey(
+        "core.User", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    manager_approved_at = models.DateTimeField(null=True, blank=True)
+    pricing_approved_by = models.ForeignKey(
+        "core.User", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    pricing_approved_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "award_difference"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(area__in=AwardArea.values), name="award_difference_area"
+            ),
+            models.CheckConstraint(
+                condition=~Q(submitted="") & ~Q(awarded=""), name="award_difference_filled"
+            ),
+            _both_or_neither(
+                "manager_approved_by", "manager_approved_at", "award_difference_manager_pair"
+            ),
+            _both_or_neither(
+                "pricing_approved_by", "pricing_approved_at", "award_difference_pricing_pair"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} award difference {self.diff_no}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class AwardObligation(Stamped):
+    """7.12 a post-award bond or insurance item: its form, the due date cited from the
+    contract (Not verified until cited) and its evidence file. Never deleted."""
+
+    obligation_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    kind = models.TextField(choices=AwardObligationKind.choices)
+    form = models.TextField(blank=True, default="")  # "" = Unknown
+    due = TrackedDateField()
+    evidence = models.ForeignKey(
+        "core.BidFile", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+
+    class Meta:
+        db_table = "award_obligation"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(kind__in=AwardObligationKind.values), name="award_obligation_kind"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} {self.kind}"
 
     @property
     def audit_bid_ref(self) -> str:
