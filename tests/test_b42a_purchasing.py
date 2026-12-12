@@ -9,6 +9,7 @@ from decimal import Decimal
 
 import pytest
 from django.db import IntegrityError, transaction
+from django.utils import timezone
 from test_b18a_steps import Team, _bid
 from test_b20a_estimate import _calc, _item, _t, team  # noqa: F401
 
@@ -16,7 +17,7 @@ from app.core.items import supersede
 from app.core.models import Item, ItemOrigin
 from app.estimating.contracts import BidType
 from app.estimating.estimate import save_line as save_estimate
-from app.estimating.models import Bid, BidDeleteRefused, EstimateLine
+from app.estimating.models import AwardSetup, Bid, BidDeleteRefused, BidVersion, EstimateLine
 from app.purchasing.contracts import (
     DEFAULT_SEARCH_MODE,
     PurchasingMode,
@@ -28,7 +29,7 @@ from app.purchasing.initialbuild import map_items, start_purchasing
 from app.purchasing.models import PoPackage, PurchasingItem, PurchasingWorkbook
 from app.rules.contracts import Marker
 from app.rules.status import BidStatus, PoStatus
-from app.rules.tracked import Tracked
+from app.rules.tracked import Tracked, TrackedDate
 from app.takeoff.detail import save_line as save_takeoff
 from app.takeoff.models import DetailLine
 
@@ -36,8 +37,19 @@ pytestmark = pytest.mark.django_db
 
 
 def _awarded(bid: Bid) -> Bid:
+    """AWARDED with an accepted SAMPLE award setup (G-14; the setup rules are B49a's)."""
     bid.status = BidStatus.AWARDED.value  # the 5.3 award itself is B25a's (tested there)
     bid.save()
+    version = BidVersion.objects.filter(bid=bid).order_by("-seq").first()
+    assert version is not None
+    now, by = timezone.now(), bid.created_by
+    setup = AwardSetup(bid=bid, version=version, award_doc_id="SAMPLE-AWARD", created_by=by,
+                       terms_accepted_by=by, terms_accepted_at=now, accepted_by=by,
+                       accepted_at=now)  # fmt: skip
+    for name in ("notice_to_proceed", "contract_start", "contract_completion"):
+        setattr(setup, name, TrackedDate.unknown("SAMPLE"))
+    setattr(setup, "ld_rate", Tracked.unknown("SAMPLE"))  # noqa: B010
+    setup.save()
     return bid
 
 

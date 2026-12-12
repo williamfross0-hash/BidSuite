@@ -115,7 +115,8 @@ def submit(bid: Bid, receipt_file_id: str, *, by: User) -> BidVersion:
 
 
 def record_outcome(bid: Bid, *, awarded: bool, notice_file_id: str, by: User) -> BidVersion:
-    """SUBMITTED → AWARDED or NOT AWARDED with the notice or tabulation (5.3)."""
+    """SUBMITTED → AWARDED or NOT AWARDED with the notice or tabulation (5.3); AWARDED
+    opens the award setup (7.12, B49a)."""
     if not BidTeamMember.objects.filter(bid=bid, user=by).exists():
         raise _refuse("only the bid team records the award result")
     version = _version(bid)
@@ -125,7 +126,12 @@ def record_outcome(bid: Bid, *, awarded: bool, notice_file_id: str, by: User) ->
     require_transition(Machine.BID, BidStatus(bid.status), target, evidence, DbRoleTable())
     if notice is None:
         raise _refuse(f"{target} needs an uploaded notice or tabulation file")
-    _move(bid, version, target, by, outcome_attachment_id=str(notice.file_id))
+    with transaction.atomic():
+        _move(bid, version, target, by, outcome_attachment_id=str(notice.file_id))
+        if awarded:  # 7.12: an AWARDED version gives the bid its award-setup record (B49a)
+            from app.estimating.award import open_setup  # noqa: PLC0415 (award imports this)
+
+            open_setup(bid, version, by=by)
     return version
 
 
