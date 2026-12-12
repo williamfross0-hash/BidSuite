@@ -1,5 +1,6 @@
-"""Prompt templates of the Purchasing extraction tasks PUR-01 (item requirements) and PUR-02
-(flowdown clauses) (design 9.1, 9.2a, 9.4, 10.2a; block B46a). The rules come from the 10.2
+"""Prompt templates of the Purchasing extraction tasks PUR-01 (item requirements), PUR-02
+(flowdown clauses), PUR-03 (submittals and deliverables) and PUR-04 (sources and
+exceptions) (design 9.1, 9.2a, 9.4, 9.6, 10.2a; blocks B46a, B46b). The rules come from the 10.2
 purchasing asset (Purchasing §2 apply the contract requirements, §3 extract the purchasing
 scope, §4 sourcing and submittals kept apart, §8 mandatory suppliers, §12 flowdowns) and the
 shared rules, plus each task's own rules below.
@@ -14,11 +15,15 @@ TODO(design): 10.2a gives no version for the PUR templates: 1.0.
 from app.ai.contracts import SlotSpec
 from app.ai.esttemplates import NO_STATUS, NO_TOTALS
 from app.ai.prompting import TaskTemplate
-from app.ai.schemas.purchasing import FlowdownOut, ItemReqOut
+from app.ai.schemas.purchasing import FlowdownOut, ItemReqOut, SourceFindingOut, SubmittalReqOut
+from app.purchasing.aiaccept import FINDING_KINDS
 from app.purchasing.contracts import RecipientType, SourceRestriction
+from app.purchasing.models import DeliverableType
 
 ITEM_ASSET = "purchasing@10.1:§2,§3,§4,§8"
 FLOWDOWN_ASSET = "purchasing@10.1:§2,§12"
+SUBMITTAL_ASSET = "purchasing@10.1:§2,§4,§11"
+SOURCES_ASSET = "purchasing@10.1:§2,§12"
 
 # The 9.1 note slots every purchasing extraction template carries.
 PURCHASING_SLOTS = (
@@ -30,6 +35,8 @@ PURCHASING_SLOTS = (
     SlotSpec("exceptions", "Open Exceptions", "purchasing_exception rows not Closed"),
     SlotSpec("flowdowns", "Flowdown clauses on record", "flowdown rows by package (9.2b)"),
 )
+
+PACKAGES = SlotSpec("packages", "Packages", "po_package rows (9.2b)")
 
 CITE_PAGES = (
     "Quote each requirement as the contract states it and cite its Doc ID and page; a "
@@ -83,7 +90,7 @@ PUR_02 = TaskTemplate(
     ),
     system_prompt_id=FLOWDOWN_ASSET,
     schema=FlowdownOut,
-    slots=(*PURCHASING_SLOTS, SlotSpec("packages", "Packages", "po_package rows (9.2b)")),
+    slots=(*PURCHASING_SLOTS, PACKAGES),
     gate_slots=frozenset({"contract"}),
     task_rules=(
         CITE_PAGES,
@@ -103,4 +110,80 @@ PUR_02 = TaskTemplate(
     ),
 )
 
-TEMPLATES = {PUR_01.template_id: PUR_01, PUR_02.template_id: PUR_02}
+PUR_03 = TaskTemplate(
+    template_id="TPL-PUR-03",
+    version="1.0",
+    role="Purchasing analyst listing an awarded contract's submittals and deliverables",
+    task=(
+        "List the submittals and deliverables the contract documents require for each "
+        "package, including CDRL items (DD 1423) and First Article Inspection (AS9102), "
+        "for the Submittals sheet, with the Item IDs or package each one covers."
+    ),
+    system_prompt_id=SUBMITTAL_ASSET,
+    schema=SubmittalReqOut,
+    slots=(
+        *PURCHASING_SLOTS,
+        PACKAGES,
+        SlotSpec("submittals", "Submittals on record", "current submittal rows (9.2b)"),
+    ),
+    gate_slots=frozenset({"contract"}),
+    task_rules=(
+        CITE_PAGES,
+        "Use only Item IDs in the Purchasing items, package IDs in Packages and Doc IDs in "
+        "the Document register; leave submittal_id blank for a new submittal, or give the ID "
+        "of a submittal on record that this row updates.",
+        "Deliverable type is one of: " + "; ".join(e.value for e in DeliverableType) + ".",
+        "A CDRL item is one row per data item, with the frequency and distribution its "
+        "DD 1423 states; an FAI row names the customer PO that requires it (9.6).",
+        "Never give a date, review status or approval: people record those (5.3).",
+        NOT_VERIFIED,
+        NO_STATUS,
+    ),
+    examples=(
+        'SAMPLE: {"deliverable_type": "CDRL item (DD 1423)", "title": "SAMPLE test report", '
+        '"cdrl_frequency": "SAMPLE once", "package_id": "PO-SAMPLE-1", "citations": '
+        '[{"document_id": "D-001", "page": 12}]}',
+    ),
+)
+
+PUR_04 = TaskTemplate(
+    template_id="TPL-PUR-04",
+    version="1.0",
+    role="Purchasing analyst tracing an awarded contract's requirements to their sources",
+    task=(
+        "Link each extracted requirement (item requirement, submittal or flowdown on "
+        "record) to its source document in Sources, and report each conflict between "
+        "documents, missing information and requirement that no item covers."
+    ),
+    system_prompt_id=SOURCES_ASSET,
+    schema=SourceFindingOut,
+    slots=(
+        *PURCHASING_SLOTS,
+        SlotSpec(
+            "requirements",
+            "Extracted requirements",
+            "item_requirement, current submittal and flowdown rows by ID",
+        ),
+        SlotSpec("sources", "Sources", "Sources rows: T2 and mapped Sheet Register (9.2a)"),
+    ),
+    gate_slots=frozenset({"contract"}),
+    task_rules=(
+        CITE_PAGES,
+        "Kind is one of: " + "; ".join(FINDING_KINDS) + ".",
+        "A Source link names one record of Extracted requirements (record_type Item, "
+        "Submittal or Flowdown and its ID) and cites its Document ID and PDF page, with the "
+        "printed page, spec paragraph or sheet/detail where the document shows one (9.2a).",
+        "A Conflict cites every document that disagrees; Missing information names what is "
+        "missing; Not covered quotes the requirement no Purchasing item covers.",
+        "Never resolve a conflict or choose between documents: a person decides (9.2a).",
+        NOT_VERIFIED,
+        NO_STATUS,
+    ),
+    examples=(
+        'SAMPLE: {"kind": "Conflict", "description": "SAMPLE spec and SAMPLE drawing name '
+        'different valve models", "affected": ["Item MP-0001"], "citations": '
+        '[{"document_id": "D-001", "page": 4}, {"document_id": "D-002", "page": 1}]}',
+    ),
+)
+
+TEMPLATES = {t.template_id: t for t in (PUR_01, PUR_02, PUR_03, PUR_04)}

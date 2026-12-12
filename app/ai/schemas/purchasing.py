@@ -1,5 +1,5 @@
-"""Response schemas of the Purchasing extraction tasks PUR-01 and PUR-02 (design 9.1, 9.2a,
-10.2a "Schemas"; block B46a).
+"""Response schemas of the Purchasing extraction tasks PUR-01 to PUR-04 (design 9.1, 9.2a,
+9.6, 10.2a "Schemas"; blocks B46a, B46b).
 
 PUR-01 rows carry the 9.2a Purchasing "Technical requirements" fields of one Item ID
 (ItemRequirement) plus the mandatory seller the contract names for it (9.2a Quotes,
@@ -7,6 +7,14 @@ PUR-01 rows carry the 9.2a Purchasing "Technical requirements" fields of one Ite
 Flowdowns fields the documents settle (9.2a §12: package, recipient type, clause number and
 title, source, trigger). No applicability, status, approval, price or reviewer field: people
 decide those (5.4, 9.2b flowdown.applies stays Not verified).
+
+PUR-03 rows carry the Submittals identity fields the documents settle (9.2a §11, 9.6: the
+deliverable type, CDRL frequency and distribution, the customer PO requiring FAI, the T1
+requirement) and the Item IDs or package it covers; no status, date or approval (5.3).
+PUR-04 rows either link an extracted requirement (an Item, Submittal or Flowdown record) to
+its source document in Sources, cited as Document ID plus PDF page and printed page, spec
+paragraph or sheet/detail (9.2a §12), or describe one Exception: a conflict, missing
+information or a requirement no item covers (9.1).
 
 TODO(design): 9.1 names "specialty-metals and counterfeit-parts restrictions" for PUR-01 but
 9.2a has no field for them: they go in domestic_content ("domestic-content and
@@ -54,3 +62,49 @@ class FlowdownRow(BaseModel):
 
 class FlowdownOut(TaskOutput):
     flowdowns: list[FlowdownRow]
+
+
+class SubmittalReqRow(BaseModel):
+    """One required submittal or deliverable for a package (9.2a §11, 9.6). submittal_id is
+    blank for a new one, or the ID of a current submittal on record that this one updates."""
+
+    submittal_id: str = ""
+    deliverable_type: str  # one of the 9.6 types (DeliverableType)
+    title: str
+    spec_section: str = ""
+    drawing_ref: str = ""
+    required_deliverable: str = ""
+    sd_designation: str = ""
+    government_approval: bool | None = None  # None = Unknown
+    cdrl_frequency: str = ""  # CDRL (DD 1423)
+    cdrl_distribution: str = ""
+    customer_po: str = ""  # FAI: the customer PO that requires it
+    customer_req_id: str = ""  # the T1 requirement row it answers
+    package_id: str = ""
+    item_ids: list[str] = Field(default_factory=list)
+    citations: list[CitationOut] = Field(default_factory=list)
+
+
+class SubmittalReqOut(TaskOutput):
+    submittals: list[SubmittalReqRow]
+
+
+class SourceFindingRow(BaseModel):
+    """One PUR-04 finding: a Source link, or a Conflict, Missing information or Not covered
+    Exception (9.1). record_type / record_id name the requirement (Item, Submittal or
+    Flowdown); affected lists further "<record type> <ID>" records an Exception concerns."""
+
+    kind: str  # Source link, Conflict, Missing information, Not covered
+    record_type: str = ""
+    record_id: str = ""
+    printed_page: str = ""
+    spec_paragraph: str = ""
+    sheet_detail: str = ""
+    description: str = ""
+    consequence: str = ""
+    affected: list[str] = Field(default_factory=list)
+    citations: list[CitationOut] = Field(default_factory=list)
+
+
+class SourceFindingOut(TaskOutput):
+    findings: list[SourceFindingRow]

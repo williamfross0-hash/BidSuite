@@ -1871,3 +1871,17 @@ TODO(design): 9.1 "Purchasing staff" is no designation: Estimator (User-role tea
 TODO(design): 9.1 "specialty-metals and counterfeit-parts restrictions" has no 9.2a field: domestic_content (prohibited-source determination). 9.5 silent on a Review-panel edit: treated as the person's value (user_owned). A different seller already in Quote 1 is superseded by reserve_mandatory unless kept.
 CUI marking guide: B46a makes no export or generated file (the workbook keeps B45c1's banner).
 Next: B46b (PUR-03 Submittals, PUR-04 Sources and Exceptions, full AT-P20).
+
+## B46b
+Built (second part of Step 65 B46; plan under the standing approval 2026-12-12). Design 9.1, 9.2a §11/§12, 9.2b, 9.5, 9.6, 10.2a. Done when = tests/test_b46b_pur_tasks.py::test_at_p20_purchasing_extraction_tasks (AT-P20, all four tasks), test_at_p20_pur03_submittals, test_at_p20_pur04_sources_and_exceptions, test_b46b_submittal_record_control, test_b46b_templates_pass_the_harness. No models, no migration.
+app/ai/schemas/purchasing.py: SubmittalReqOut.submittals (SubmittalReqRow: submittal_id blank = new, 9.6 deliverable_type, Submittals identity fields, CDRL frequency/distribution, FAI customer_po, T1 customer_req_id, package_id, item_ids), SourceFindingOut.findings (SourceFindingRow: kind, record_type/record_id, printed_page, spec_paragraph, sheet_detail, description, consequence, affected "<type> <ID>").
+app/ai/purtemplates.py: TPL-PUR-03 1.0 (PURCHASING_SLOTS + packages + submittals), TPL-PUR-04 1.0 (+ requirements = item_requirement/current submittal/flowdown rows, sources = Sources rows). TEMPLATES holds all four.
+app/ai/purtasks.py: TASK_PUR03/04, input_pur03/04, SPEC_PUR03/04 (acceptor Estimator, rows "submittals" / "findings"); load() registers all four with their writers.
+app/purchasing/aiaccept.py: accept_submittal (new SUB-<NNNN> via submittals.add_submittal, or the named current revision updated; items = item_ids + the package's items; Keep/Exclude items not mapped → proposed; submittal past Not started → proposed; person-owned header kept → proposed; baseline sheet "submittals" "<ID> rev <rev>"; citations record Submittal), accept_source_finding (Source link → source_citation on an Item/Submittal/Flowdown with page + printed page/spec paragraph/sheet detail; locked item → proposed; Conflict / Missing information / Not covered → Exception New, HOLD No, "<kind>: <description>", linked, cited, baseline Description/Evidence/Consequence), FINDING_KINDS. No pages.
+Size (non-blank): aiaccept +190, purtemplates +80, purtasks +50, schemas +50; tests 290.
+TODO(design): 9.2b fixes no Submittal ID form: SUB-<NNNN> for an AI-proposed submittal. 9.2a §11 does not say when a submittal is locked: any normalized status other than Not started.
+TODO(design): 9.2a Exceptions categories are sourcing categories only: a PUR-04 Exception has category, priority and action blank (kind leads the description), HOLD No, for a person to set.
+TODO(design): 9.2a "one row per package": Submittal has no package column; the package's items are mapped instead (item_submittal). A Source link is a citation, not a Sources row (Sources = T2 + Sheet Register, B42b).
+Same as B46a: no text extraction from contract files, so the contract gate slot stops PUR calls in production; no production post-processor registration.
+CUI marking guide: B46b makes no export or generated file (the workbook keeps B45c1's banner).
+Next: B46c (PUR-05 supplier research + ERP export).
