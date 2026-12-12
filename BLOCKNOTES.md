@@ -1920,3 +1920,17 @@ TODO(design): 4D.5 G-14 "except an approved at-risk package (9.1)": no at-risk p
 TODO(design): 7.12 names no designation for recording the setup (any bid-team member); no unit for the LD rate (ld_rate_basis text); changes after acceptance belong to 7.13.
 CUI marking guide: B49a makes no export or generated file (the B7 pack in B49c carries the banner).
 Next: B49b (EST-16 template, schema, task, offer on an uploaded award document, accepted rows → AwardDifference).
+
+## B49b
+Built (second part of Step 66 B49; plan under the standing approval 2026-12-12): AI task EST-16 Award comparison. Design 7.8, 7.12, 10.2a, 10.4. Contracts unchanged.
+app/ai/schemas/estimating.py: AwardCompareOut.differences (AwardDiffRow: area = the 7.12 list (AwardAreaOut), bid_line, submitted, awarded, price_differs, owner (blank; person ID on an edit), citations; extra fields forbidden, no approval fields).
+app/ai/awardtask.py: TPL-EST-16 1.0 (slots bid, award, award_text (gate), submission (7.4e snapshot of the awarded version, Unknown when none), bid_lines (T10 of the awarded version), differences); TASK_16; AWARD_TEXT["award"] (None until text extraction exists); input_16; write_16; offer_on_award; SPEC (step 10, acceptor Bid Manager); load().
+Offer: linking the award document (award.link_award_document) offers EST-16 once per document (post_save AwardSetup in apps.py, source award:<bid>:<doc_id>); no AI call until the Bid Manager runs it.
+Accept: write_16 → award.add_difference(source "EST-16", citations=row citations); the row must cite the linked award document; owner = the accepting Bid Manager unless the edit names a bid-team member. The difference is unapproved, so the setup stays open (G-14) until the Bid Manager (and Pricing Approver when the price differs) approve it. Rejected rows add nothing.
+Model: AwardDifference.citations JSON list (migration estimating 0044). award.add_difference(..., citations=).
+Tests: tests/test_b49b_est16.py (template harness, offer without a call, accepted rows → open differences, owner on the team). AT-A1 (test_b49a_award) still passes.
+TODO(design): 7.8 "an uploaded award document offers EST-16": no file marks itself an award; the offer is made when the document is linked to the award setup (7.12 "uploaded to T2 and linked").
+TODO(design): 7.12 "Each difference gets an owner": the model cannot know the team; blank owner = the accepting Bid Manager. 7.12 puts the setup on Bid Map step 11, which has no step definition: the task sits on step 10 (Bid Manager).
+TODO(design): no text extraction from award files (as EST-08): the award_text gate slot stops the call in production until a text-extraction block supplies AWARD_TEXT.
+CUI marking guide: B49b makes no export or generated file (the B7 pack in B49c carries the banner).
+Next: B49c (B7 award handoff pack + schedule of values, AT-RP13).

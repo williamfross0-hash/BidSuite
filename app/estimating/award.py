@@ -15,7 +15,8 @@ Build choices (B49a plan, standing approval 2026-12-12), each TODO(design):
 - 7.12 does not say whether bonds and insurance must be complete before acceptance: they
   are recorded and listed, not a condition of acceptance.
 - 7.12 "compared with the submission snapshot (7.4e)": the snapshot is not required; the
-  differences are what the bid team records (EST-16 proposes them in B49b).
+  differences are what the bid team records. B49b: EST-16 (app.ai.awardtask) proposes them
+  and an accepted row is added here with source "EST-16" and its citations.
 - 7.12 names no designation for recording: any bid-team member records; a difference's
   owner must be on the team. Changes after acceptance belong to 7.13 contract changes.
 - 4D.5 G-14 "except an approved at-risk package (9.1)": no at-risk package record exists.
@@ -181,8 +182,10 @@ def add_difference(
     price_differs: bool,
     bid_line: str = "",
     source: str = "Manual",
+    citations: list[dict[str, object]] | None = None,
 ) -> AwardDifference:
-    """Record one bid-to-award difference with its owner (unapproved)."""
+    """Record one bid-to-award difference with its owner (unapproved). citations: where
+    an EST-16 row found it (B49b); approvals are still needed as for any difference."""
     _open(bid, by)
     if area not in AwardArea.values:
         raise AwardRefused(f"area must be one of: {', '.join(AwardArea.values)}")
@@ -201,6 +204,7 @@ def add_difference(
         price_differs=price_differs or area == AwardArea.PRICE,
         owner=owner,
         source=source,
+        citations=list(citations or []),
         created_by=by,
     )
     _save(row, by)
