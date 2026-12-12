@@ -339,3 +339,35 @@ class RomLineRow(BaseModel):
 
 class RomDraftOut(TaskOutput):
     lines: list[RomLineRow]
+
+
+AwardAreaOut = Literal[
+    "Price",
+    "Quantity by bid line",
+    "Scope",
+    "Options exercised",
+    "Period of performance",
+    "Key terms",
+    "Change made at award",
+]  # the 7.12 comparison list (app.estimating.models.AwardArea values)
+
+
+class AwardDiffRow(BaseModel):
+    """One proposed bid-to-award difference (EST-16; 7.12, B49a award_difference): what it
+    is about, the bid line, the submitted and the awarded text, whether the price differs,
+    and its citations. owner is a person ID the Bid Manager may name when editing; the model
+    leaves it blank. No approval field: approvals are people's (7.12)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    area: AwardAreaOut
+    bid_line: str = ""
+    submitted: str
+    awarded: str
+    price_differs: bool = False
+    owner: str = ""
+    citations: list[CitationOut] = Field(default_factory=list)
+
+
+class AwardCompareOut(TaskOutput):
+    differences: list[AwardDiffRow]

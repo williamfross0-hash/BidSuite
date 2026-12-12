@@ -4282,7 +4282,9 @@ class AwardSetup(Stamped):
 class AwardDifference(Stamped):
     """7.12 one difference between the award and the submitted version, with its owner.
     Approved by the Bid Manager, and also by the Pricing Approver when the price differs.
-    source: "Manual" or the EST-16 review row that proposed it (B49b)."""
+    source: "Manual", or "EST-16" for a row the Bid Manager accepted from the AI comparison
+    (B49b). citations: the accepted row's citations (document ID, revision, page, record);
+    [] for a manual difference."""
 
     pk = models.CompositePrimaryKey("bid", "diff_no")
     bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
@@ -4294,6 +4296,7 @@ class AwardDifference(Stamped):
     price_differs = models.BooleanField()
     owner = models.ForeignKey("core.User", on_delete=models.PROTECT, related_name="+")
     source = models.TextField(default="Manual")
+    citations = models.JSONField(default=list, blank=True)
     manager_approved_by = models.ForeignKey(
         "core.User", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
     )
