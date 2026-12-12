@@ -1,6 +1,16 @@
 """AI tasks PUR-01 (item requirements), PUR-02 (flowdown clauses), PUR-03 (submittals and
-deliverables) and PUR-04 (sources and exceptions) of Purchasing Initial Build (design 9.1,
-9.2a, 9.4, 9.6, 10.2a; blocks B46a, B46b).
+deliverables) and PUR-04 (sources and exceptions) of Purchasing Initial Build, and PUR-05
+(supplier research) of Update and Source (design 9.1, 9.2a, 9.4, 9.6, 10.2a; blocks B46a,
+B46b, B46c1).
+
+PUR-05 (B46c1) is the only PUR task with web search (AiTask.allows_web_search, so the
+gateway refuses it on a bid whose categories are SearchRestricted, 5.5). It runs only under
+a valid Search_Mode (vendors.gate: blank or invalid B2 logs the Exception and nothing is
+searched, AT-P3), and sends only the open items (active, Research action not Keep or
+Exclude) that are not flagged SearchRestricted (item_requirement.search_restricted) and
+have a free Quote slot; when none is left it is refused. It sends no quote's supplier,
+price or quote number (5.5, 5.6: one supplier's quote never goes into a request about
+another supplier), only which slots are free.
 
 Each runs only through tasks.start_task (B28b) on a bid whose Purchasing workbook is
 started (B42a), through AiGateway with its own template (purtemplates). Its rows land in the
@@ -33,11 +43,17 @@ from typing import TYPE_CHECKING, Any
 from app.ai import tasks
 from app.ai.contracts import CATEGORY_ORDER, UNKNOWN_SLOT, AiInput, AiTask
 from app.ai.esttasks import _bid, _categories, _files, _register
-from app.ai.models import AiReviewRow, Decision
-from app.ai.purtemplates import ITEM_ASSET, PUR_01, PUR_02, PUR_03, PUR_04, TEMPLATES
-from app.ai.schemas.purchasing import FlowdownOut, ItemReqOut, SourceFindingOut, SubmittalReqOut
+from app.ai.models import CURRENT_START, AiReviewRow, AiTaskStart, Decision
+from app.ai.purtemplates import ITEM_ASSET, PUR_01, PUR_02, PUR_03, PUR_04, PUR_05, TEMPLATES
+from app.ai.schemas.purchasing import (
+    FlowdownOut,
+    ItemReqOut,
+    SourceFindingOut,
+    SubmittalReqOut,
+    SupplierOfferOut,
+)
 from app.estimating.steps import ESTIMATOR
-from app.purchasing import aiaccept, sources, submittals
+from app.purchasing import aiaccept, research, schedule, sources, submittals
 from app.purchasing.contracts import ExceptionStatus, PurchasingStartRefused
 from app.purchasing.models import (
     Flowdown,
@@ -48,7 +64,9 @@ from app.purchasing.models import (
     Submittal,
     Vendor,
 )
-from app.purchasing.vendors import workbook
+from app.purchasing.quoteprices import _required
+from app.purchasing.quotes import current
+from app.purchasing.vendors import INVALID_MODE, search_gate, workbook
 from app.purchasing.workbooksheets import text
 
 if TYPE_CHECKING:
@@ -62,7 +80,11 @@ TASK_PUR03 = AiTask("PUR-03", PUR_03.template_id, PUR_03.system_prompt_id, Submi
                     False, TOP)  # fmt: skip
 TASK_PUR04 = AiTask("PUR-04", PUR_04.template_id, PUR_04.system_prompt_id, SourceFindingOut,
                     False, TOP)  # fmt: skip
-__all__ = ["TEMPLATES", "TASK_PUR01", "TASK_PUR02", "TASK_PUR03", "TASK_PUR04", "load"]
+# PUR-05 is the only PUR task with web search (allows_web_search True).
+TASK_PUR05 = AiTask("PUR-05", PUR_05.template_id, PUR_05.system_prompt_id, SupplierOfferOut,
+                    True, TOP)  # fmt: skip
+__all__ = ["TEMPLATES", "TASK_PUR01", "TASK_PUR02", "TASK_PUR03", "TASK_PUR04", "TASK_PUR05",
+           "load"]  # fmt: skip
 
 # Text extracted from the award's contract documents; None = not available (Unknown).
 TEXT_SOURCES: dict[str, Callable[[Bid], object]] = {"contract": lambda bid: None}
@@ -161,6 +183,51 @@ def input_pur04(bid: Bid) -> AiInput:
     return _input(bid, _slots(bid) | {"requirements": found, "sources": rows})
 
 
+RESEARCHED = ("description", "spec_section", "equipment_tag", "base_unit")
+NO_RESEARCH = "No open item to research: every item is locked, SearchRestricted or has no free slot"
+
+
+def _research_items(bid: Bid) -> list[dict[str, object]]:
+    """The open items PUR-05 may research by web search, with their free slots (9.1)."""
+    reqs = {r.item_id: r for r in ItemRequirement.objects.filter(bid=bid)}
+    sent = []
+    items = PurchasingItem.objects.filter(bid=bid, active=True).order_by("item_id")
+    for item in items.exclude(research_action__in=aiaccept.LOCKING):
+        req = reqs.get(item.item_id)
+        if req is not None and req.search_restricted:
+            continue  # SearchRestricted: never in a web-search request (5.5)
+        free = [n for n in (1, 2, 3) if n not in current(bid, item.item_id)]
+        if not free:
+            continue
+        row = _rows([item], RESEARCHED)[0] | {
+            "item_id": item.item_id,
+            "quantity": _shown(_required(item)),
+            "latest_order_date": _shown(schedule.latest_order_date(bid.bid_id, item.item_id)),
+            "free_slots": free,
+        }
+        if req is not None:
+            row |= _rows([req], REQUIREMENT_TEXTS[1:])[0]
+        sent.append(row)
+    return sent
+
+
+def input_pur05(bid: Bid) -> AiInput:
+    """Update and Source research input (9.1): refused without a valid Search_Mode."""
+    start_id = CURRENT_START.get()
+    if start_id is None:
+        raise tasks.StartRefused("PUR-05 runs only when a person starts it (7.8)")
+    start = AiTaskStart.objects.get(pk=start_id)
+    if search_gate(bid.bid_id, by=str(start.user_id)) is None:  # logs the AT-P3 Exception
+        raise tasks.StartRefused(f"{INVALID_MODE}: no supplier search runs (9.2a)")
+    items = _research_items(bid)
+    if not items:
+        raise tasks.StartRefused(NO_RESEARCH)
+    base = _slots(bid)
+    slots = {k: base[k] for k in ("bid", "register", "search", "exceptions")} | {"items": items}
+    # No bid file is sent; the gateway adds the bid's own categories (5.5).
+    return AiInput(slots=slots, supplier=None, quote_suppliers=())
+
+
 def _person_edited(bid: Bid, task_id: str, user: User, row: Mapping[str, Any]) -> bool:
     """The row being written is the person's edit (Decision Edited) rather than the AI's."""
     last = AiReviewRow.objects.filter(bid=bid, task_id=task_id, decided_by=user).order_by(
@@ -191,12 +258,16 @@ SPEC_PUR03 = tasks.TaskSpec(TASK_PUR03, "Extract submittals and deliverables for
 SPEC_PUR04 = tasks.TaskSpec(TASK_PUR04, "Link requirements to sources and raise exceptions",
                             (), (ESTIMATOR,), "findings", input_pur04)  # fmt: skip
 
+SPEC_PUR05 = tasks.TaskSpec(TASK_PUR05, "Research supplier offers for open items", (),
+                            (ESTIMATOR,), "offers", input_pur05)  # fmt: skip
+
 
 def load() -> None:
-    """Called from apps.py: registers PUR-01 to PUR-04 and their record writers."""
+    """Called from apps.py: registers PUR-01 to PUR-05 and their record writers."""
     for spec, accept in ((SPEC_PUR01, aiaccept.accept_item_requirements),
                          (SPEC_PUR02, aiaccept.accept_flowdown),
                          (SPEC_PUR03, aiaccept.accept_submittal),
-                         (SPEC_PUR04, aiaccept.accept_source_finding)):  # fmt: skip
+                         (SPEC_PUR04, aiaccept.accept_source_finding),
+                         (SPEC_PUR05, research.accept_offer)):  # fmt: skip
         tasks.register(spec)
         tasks.WRITERS[spec.task.task_id] = _writer(spec.task.task_id, accept)

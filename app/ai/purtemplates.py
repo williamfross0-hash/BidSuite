@@ -1,6 +1,7 @@
 """Prompt templates of the Purchasing extraction tasks PUR-01 (item requirements), PUR-02
 (flowdown clauses), PUR-03 (submittals and deliverables) and PUR-04 (sources and
-exceptions) (design 9.1, 9.2a, 9.4, 9.6, 10.2a; blocks B46a, B46b). The rules come from the 10.2
+exceptions) of Initial Build, and PUR-05 (supplier research) of Update and Source (design
+9.1, 9.2a, 9.4, 9.6, 10.2a; blocks B46a, B46b, B46c1). The rules come from the 10.2
 purchasing asset (Purchasing §2 apply the contract requirements, §3 extract the purchasing
 scope, §4 sourcing and submittals kept apart, §8 mandatory suppliers, §12 flowdowns) and the
 shared rules, plus each task's own rules below.
@@ -15,15 +16,28 @@ TODO(design): 10.2a gives no version for the PUR templates: 1.0.
 from app.ai.contracts import SlotSpec
 from app.ai.esttemplates import NO_STATUS, NO_TOTALS
 from app.ai.prompting import TaskTemplate
-from app.ai.schemas.purchasing import FlowdownOut, ItemReqOut, SourceFindingOut, SubmittalReqOut
+from app.ai.schemas.purchasing import (
+    FlowdownOut,
+    ItemReqOut,
+    SourceFindingOut,
+    SubmittalReqOut,
+    SupplierOfferOut,
+)
 from app.purchasing.aiaccept import FINDING_KINDS
-from app.purchasing.contracts import RecipientType, SourceRestriction
+from app.purchasing.contracts import (
+    EvidenceType,
+    FallbackReason,
+    RecipientType,
+    SearchMode,
+    SourceRestriction,
+)
 from app.purchasing.models import DeliverableType
 
 ITEM_ASSET = "purchasing@10.1:§2,§3,§4,§8"
 FLOWDOWN_ASSET = "purchasing@10.1:§2,§12"
 SUBMITTAL_ASSET = "purchasing@10.1:§2,§4,§11"
 SOURCES_ASSET = "purchasing@10.1:§2,§12"
+RESEARCH_ASSET = "purchasing@10.1:§7,§8,§9,§10"
 
 # The 9.1 note slots every purchasing extraction template carries.
 PURCHASING_SLOTS = (
@@ -186,4 +200,59 @@ PUR_04 = TaskTemplate(
     ),
 )
 
-TEMPLATES = {t.template_id: t for t in (PUR_01, PUR_02, PUR_03, PUR_04)}
+PUR_05 = TaskTemplate(
+    template_id="TPL-PUR-05",
+    version="1.0",
+    role="Purchasing researcher finding public supplier offers for an awarded contract",
+    task=(
+        "For each open item, research up to three distinct legal selling entities under "
+        "the Search_Mode, rank their offers and draft a request for quotation (RFQ) to each "
+        "from public information only, for the Quotes sheet."
+    ),
+    system_prompt_id=RESEARCH_ASSET,
+    schema=SupplierOfferOut,
+    slots=(
+        SlotSpec("bid", "Bid record", "awarded bid (7.4 bid): bid type, routing Q1-Q4"),
+        SlotSpec("register", "Document register", "T2 rows: Doc ID, title, revision, precedence"),
+        SlotSpec(
+            "items",
+            "Open items to research",
+            "purchasing_item not Keep/Exclude, not "
+            "SearchRestricted: requirements, quantity, latest order date, free slots",
+        ),
+        SlotSpec("search", "Search_Mode and Vendors list", "Vendors!B2 and vendor rows (9.2a)"),
+        SlotSpec("exceptions", "Open Exceptions", "purchasing_exception rows not Closed"),
+    ),  # fmt: skip
+    task_rules=(
+        "Search only within the Search_Mode: " + "; ".join(m.value for m in SearchMode) + ". "
+        "Vendors list only never names a seller outside the list; Do not use sellers, their "
+        "aliases and marketplace listings are never offered (Purchasing §7).",
+        "Offer only Item IDs in Open items to research and only their free slots; never "
+        "replace a locked, reserved or closed slot.",
+        "Offers for one item are distinct legal selling entities; branches, websites or "
+        "listings of one seller count once (Purchasing §9).",
+        "Evidence type is one of: " + "; ".join(e.value for e in EvidenceType) + ". A "
+        "published price is not a formal quotation; give the product or supplier page as "
+        "source_url and leave any price the page does not show null (Unknown).",
+        "An outside-list offer under Prioritize gives a fallback reason, one of: "
+        + "; ".join(f.value for f in FallbackReason)
+        + ".",
+        "Rank by ability to meet the latest order date, then comparable delivered cost when "
+        "known, then reliability of availability and evidence; mark eligibility Conditional "
+        "where evidence is missing (Purchasing §9).",
+        "An RFQ draft uses only public information and the item's own requirements; it never "
+        "names another supplier or carries another supplier's price or quote number (5.6).",
+        NOT_VERIFIED,
+        NO_STATUS,
+        NO_TOTALS,
+    ),
+    examples=(
+        'SAMPLE: {"item_id": "MP-0001", "slot": 2, "rank": 1, "supplier_name": "SAMPLE '
+        'Supply Two", "evidence_type": "Publicly listed price", "fallback_reason": "Too few '
+        'suppliers", "unit_price": {"value": "11.75"}, "selling_unit": "EA", "source_url": '
+        '"https://sample.invalid/valve", "ranking_reason": "SAMPLE in stock", "rfq_draft": '
+        '"SAMPLE: please quote 4 EA SAMPLE-V100"}',
+    ),
+)
+
+TEMPLATES = {t.template_id: t for t in (PUR_01, PUR_02, PUR_03, PUR_04, PUR_05)}
