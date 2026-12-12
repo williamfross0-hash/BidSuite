@@ -9,7 +9,8 @@ offered by tasks.offer_on_change. B56: EST-15 (romtask.load) and its offer when 
 to a Subcontract, Supplier or Service quote package. B33b: SVC-01 (svctask.load), started from its
 button only. B41a: TKO-01 and TKO-02 (tkotasks.load) and the TKO-01 offer when a drawing file is
 registered. B41b: TKO-03 (tkocount.load), started from the viewer's symbol count button. B64b:
-TKO-04 (tkoscan.load), started from the AI page with a package chosen."""
+TKO-04 (tkoscan.load), started from the AI page with a package chosen. B46a: PUR-01 and PUR-02
+(purtasks.load), started from their buttons only."""
 
 from django.apps import AppConfig
 from django.db.models.signals import post_save
@@ -26,6 +27,7 @@ class AiConfig(AppConfig):
             latetasks,
             midtasks,
             packagetasks,
+            purtasks,
             romtask,
             steponetasks,
             svctask,
@@ -45,6 +47,7 @@ class AiConfig(AppConfig):
         tkotasks.load()
         tkocount.load()
         tkoscan.load()
+        purtasks.load()
         post_save.connect(
             tasks.offer_on_change, sender="estimating.ChangeEvent", dispatch_uid="ai_offer_est13"
         )

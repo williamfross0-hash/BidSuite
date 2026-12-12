@@ -48,6 +48,7 @@ from app.purchasing.initialbuild import _bid, _person
 from app.purchasing.models import (
     FieldBaseline,
     Flowdown,
+    ItemRequirement,
     ItemSchedule,
     PoPackage,
     PurchasingException,
@@ -190,9 +191,11 @@ class _Run:
              base: dict[tuple[str, str], FieldBaseline]) -> None:  # fmt: skip
         sched = (ItemSchedule.objects.filter(bid=self.bid, item_id=rid).first()
                  if spec.key == "purchasing" else None)  # fmt: skip
+        req = (ItemRequirement.objects.filter(bid=self.bid, item_id=rid).first()
+               if spec.key == "purchasing" else None)  # fmt: skip
 
         def current(f: Field) -> str:
-            target = sched if f.schedule else record
+            target = sched if f.schedule else req if f.requirement else record
             return "" if target is None else text(getattr(target, f.attr))
 
         edits: dict[str, tuple[Field, str, str]] = {}  # header → (field, BidSuite now, upload)
@@ -230,7 +233,10 @@ class _Run:
                 continue
             if f.schedule:
                 sched = sched or self._schedule(rid)
-            setattr(sched if f.schedule else record, f.attr, values[header])
+            if f.requirement:
+                req = req or ItemRequirement(bid=self.bid, item_id=rid, created_by=self.user)
+            setattr(sched if f.schedule else req if f.requirement else record, f.attr,
+                    values[header])  # fmt: skip
             self._own(spec.key, rid, header, upload, base.get((rid, header)))
             self.applied.append(Change(name, rid, header, now, upload))
         if (
@@ -246,7 +252,7 @@ class _Run:
                     "a Subcontractor item needs its package (9.2b)",
                 )
             )
-        for row in (record, sched):
+        for row in (record, sched, req):
             if row is not None:
                 row.updated_by = self.user
                 row.save()

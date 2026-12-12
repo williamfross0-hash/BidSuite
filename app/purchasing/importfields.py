@@ -18,10 +18,16 @@ from decimal import Decimal, InvalidOperation
 
 from django.utils import timezone
 
-from app.purchasing.contracts import ExceptionStatus, ResearchAction, Responsibility
+from app.purchasing.contracts import (
+    ExceptionStatus,
+    ResearchAction,
+    Responsibility,
+    SourceRestriction,
+)
 from app.purchasing.workbooksheets import (
     QUOTE_TEXT,
     RECOMMENDATION,
+    REQUIREMENT,
     SUBMITTAL_EDIT,
     USE,
     VENDOR_FIELDS,
@@ -40,6 +46,7 @@ class Field:
     choices: tuple[str, ...] = ()
     nullable: bool = False  # blank is stored as None (text, Yes/No) rather than ""/refused
     schedule: bool = False  # the item's ItemSchedule row, not purchasing_item
+    requirement: bool = False  # the item's ItemRequirement row (B46a)
     lock: bool = False  # the record's lock (Research action Keep/Exclude, Keep this quote)
 
 
@@ -77,6 +84,10 @@ PURCHASING = Spec("purchasing", ("Item ID",), {
     "Long-lead": Field("long_lead", BOOL, nullable=True, schedule=True),
     "Selected Quote ID": Field("selected_quote_id", nullable=True),
     "User notes": Field("notes"),
+    **{head: Field(name, requirement=True) for name, head in REQUIREMENT},
+    "Source restriction": Field("source_restriction", choices=tuple(
+        e.value for e in SourceRestriction), nullable=True, requirement=True),
+    "Search restricted": Field("search_restricted", BOOL, nullable=True, requirement=True),
 })  # fmt: skip
 VENDORS = Spec("vendors", ("Vendor ID",), {
     "Use": Field("use_flag", choices=USE, nullable=True),

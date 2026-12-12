@@ -32,9 +32,11 @@ from app.purchasing.contracts import (
     ExceptionStatus,
     ResearchAction,
     Responsibility,
+    SourceRestriction,
 )
 from app.purchasing.models import (
     ExceptionLink,
+    ItemRequirement,
     ItemSchedule,
     PurchasingException,
     PurchasingItem,
@@ -52,6 +54,22 @@ from app.rules.tracked import Tracked, TrackedDate
 YES_NO = ("Yes", "No")
 USE = ("Use", "Do not use")
 NOT_RECORDED = "Unknown – not recorded"
+CHOICES = {
+    "source_restriction": tuple(e.value for e in SourceRestriction),
+    "search_restricted": YES_NO,
+}
+# 9.2a Purchasing, Technical requirements group (ItemRequirement, B46a): attribute, header.
+REQUIREMENT = (
+    ("manufacturer", "Manufacturer"), ("model_number", "Exact model/part number"),
+    ("required_attributes", "Required size, capacity, material, finish, rating, voltage, "
+     "configuration, certifications, accessories"),
+    ("acceptable_manufacturers", "Acceptable-manufacturer list"),
+    ("source_restriction", "Source restriction"),
+    ("mandated_seller", "Mandated seller/channel"),
+    ("substitution_conditions", "Substitution conditions"),
+    ("domestic_content", "Domestic-content and prohibited-source determination"),
+    ("search_restricted", "Search restricted"), ("source_evidence", "Source evidence"),
+)  # fmt: skip
 
 
 @dataclass(frozen=True)
@@ -125,6 +143,7 @@ def purchasing(bid_id: uuid.UUID) -> Built:
     """1 Purchasing: one row per purchase item (9.2a §6)."""
     items = PurchasingItem.objects.filter(bid_id=bid_id).order_by("item_id")
     sched = {s.item_id: s for s in ItemSchedule.objects.filter(bid_id=bid_id)}
+    reqs = {r.item_id: r for r in ItemRequirement.objects.filter(bid_id=bid_id)}
     quotes = Quote.objects.filter(bid_id=bid_id, is_current=True)
     slot = {(q.item_id, q.slot): q for q in quotes}
     prices = {p.quote_id: p for p in QuotePrice.objects.filter(bid_id=bid_id)}
@@ -133,6 +152,9 @@ def purchasing(bid_id: uuid.UUID) -> Built:
 
     def s(name: str) -> Callable[[Any], str]:
         return lambda i: text(getattr(sched[i.item_id], name)) if i.item_id in sched else ""
+
+    def r(name: str) -> Callable[[Any], str]:
+        return lambda i: text(getattr(reqs[i.item_id], name)) if i.item_id in reqs else ""
 
     def q(n: int, read: Callable[[Quote], str]) -> Callable[[Any], str]:
         return lambda i: read(slot[(i.item_id, n)]) if (i.item_id, n) in slot else ""
@@ -155,6 +177,7 @@ def purchasing(bid_id: uuid.UUID) -> Built:
         a("package_id", "PO or subcontract package", True),
         a("include_in_estimate", "Include in estimate", True, YES_NO),
         a("include_reason", "Include in estimate reason", True),
+        *(Col(head, r(name), True, CHOICES.get(name, ())) for name, head in REQUIREMENT),
         a("documented_qty", "Documented quantity"), a("base_unit", "Base unit"),
         a("quantity_basis", "Basis"), a("confidence", "Confidence"),
         a("allowance_qty", "Allowance/spares", True),

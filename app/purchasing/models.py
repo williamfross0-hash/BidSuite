@@ -51,6 +51,7 @@ from app.purchasing.contracts import (
     ResearchAction,
     Responsibility,
     SearchMode,
+    SourceRestriction,
     SourcingCategory,
     SubmittalEventKind,
     SubmittalNormalized,
@@ -915,6 +916,46 @@ class ItemSchedule(Stamped):
 
     def __str__(self) -> str:
         return f"bid {self.bid_id} item {self.item_id} schedule"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class ItemRequirement(Stamped):
+    """9.2a Purchasing, Technical requirements group, one row per item (B46a), as a side
+    table so purchasing_item is not rebuilt (B42a note). Filled by an accepted PUR-01 row
+    (9.1) or by a person in the workbook; every text is as the contract documents state it,
+    blank = not stated. search_restricted None = Unknown (9.2a §0).
+    """
+
+    pk = models.CompositePrimaryKey("bid", "item_id")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    item_id = models.TextField()
+    item = _same_bid("purchasing.PurchasingItem", "item_id", "item_id")
+    manufacturer = models.TextField(blank=True, default="")
+    model_number = models.TextField(blank=True, default="")  # exact model/part number
+    required_attributes = models.TextField(blank=True, default="")  # size, rating, …
+    acceptable_manufacturers = models.TextField(blank=True, default="")
+    source_restriction = models.TextField(null=True, blank=True)  # noqa: DJ001 (None = not set)
+    mandated_seller = models.TextField(blank=True, default="")  # mandated seller/channel
+    substitution_conditions = models.TextField(blank=True, default="")
+    domestic_content = models.TextField(blank=True, default="")  # and prohibited sources
+    search_restricted = models.BooleanField(null=True, blank=True)
+    source_evidence = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "item_requirement"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(source_restriction__isnull=True)
+                | Q(source_restriction__in=_values(SourceRestriction)),
+                name="item_requirement_source_restriction",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} item {self.item_id} requirements"
 
     @property
     def audit_bid_ref(self) -> str:
