@@ -1,5 +1,6 @@
-"""AI tasks PUR-01 (item requirements) and PUR-02 (flowdown clauses) of Purchasing Initial
-Build (design 9.1, 9.2a, 9.4, 10.2a; block B46a).
+"""AI tasks PUR-01 (item requirements), PUR-02 (flowdown clauses), PUR-03 (submittals and
+deliverables) and PUR-04 (sources and exceptions) of Purchasing Initial Build (design 9.1,
+9.2a, 9.4, 9.6, 10.2a; blocks B46a, B46b).
 
 Each runs only through tasks.start_task (B28b) on a bid whose Purchasing workbook is
 started (B42a), through AiGateway with its own template (purtemplates). Its rows land in the
@@ -9,7 +10,8 @@ control included (9.5, 9.2a).
 
 Slots (9.1 note): the bid, the T2 register, the contract documents' text, the Purchasing
 items with their takeoff and estimate data by Item ID, Search_Mode and the Vendors list, open
-Exceptions and the flowdown clauses on record (PUR-02 adds the packages). Blank values are
+Exceptions and the flowdown clauses on record (PUR-02 adds the packages; PUR-03 the packages
+and current submittals; PUR-04 the extracted requirements and the Sources rows). Blank values are
 sent as Unknown (4D.7 2).
 
 TODO(design): 9.1 "until Purchasing staff accept it": no designation is "Purchasing staff".
@@ -25,18 +27,27 @@ PUR-02: they start from their buttons only.
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
+from dataclasses import asdict
 from typing import TYPE_CHECKING, Any
 
 from app.ai import tasks
 from app.ai.contracts import CATEGORY_ORDER, UNKNOWN_SLOT, AiInput, AiTask
 from app.ai.esttasks import _bid, _categories, _files, _register
 from app.ai.models import AiReviewRow, Decision
-from app.ai.purtemplates import ITEM_ASSET, PUR_01, PUR_02, TEMPLATES
-from app.ai.schemas.purchasing import FlowdownOut, ItemReqOut
+from app.ai.purtemplates import ITEM_ASSET, PUR_01, PUR_02, PUR_03, PUR_04, TEMPLATES
+from app.ai.schemas.purchasing import FlowdownOut, ItemReqOut, SourceFindingOut, SubmittalReqOut
 from app.estimating.steps import ESTIMATOR
-from app.purchasing import aiaccept
+from app.purchasing import aiaccept, sources, submittals
 from app.purchasing.contracts import ExceptionStatus, PurchasingStartRefused
-from app.purchasing.models import Flowdown, PoPackage, PurchasingException, PurchasingItem, Vendor
+from app.purchasing.models import (
+    Flowdown,
+    ItemRequirement,
+    PoPackage,
+    PurchasingException,
+    PurchasingItem,
+    Submittal,
+    Vendor,
+)
 from app.purchasing.vendors import workbook
 from app.purchasing.workbooksheets import text
 
@@ -47,7 +58,11 @@ if TYPE_CHECKING:
 TOP = CATEGORY_ORDER[-1]
 TASK_PUR01 = AiTask("PUR-01", PUR_01.template_id, ITEM_ASSET, ItemReqOut, False, TOP)
 TASK_PUR02 = AiTask("PUR-02", PUR_02.template_id, PUR_02.system_prompt_id, FlowdownOut, False, TOP)
-__all__ = ["TEMPLATES", "TASK_PUR01", "TASK_PUR02", "load"]
+TASK_PUR03 = AiTask("PUR-03", PUR_03.template_id, PUR_03.system_prompt_id, SubmittalReqOut,
+                    False, TOP)  # fmt: skip
+TASK_PUR04 = AiTask("PUR-04", PUR_04.template_id, PUR_04.system_prompt_id, SourceFindingOut,
+                    False, TOP)  # fmt: skip
+__all__ = ["TEMPLATES", "TASK_PUR01", "TASK_PUR02", "TASK_PUR03", "TASK_PUR04", "load"]
 
 # Text extracted from the award's contract documents; None = not available (Unknown).
 TEXT_SOURCES: dict[str, Callable[[Bid], object]] = {"contract": lambda bid: None}
@@ -107,9 +122,43 @@ def input_pur01(bid: Bid) -> AiInput:
 
 
 def input_pur02(bid: Bid) -> AiInput:
+    return _input(bid, _slots(bid) | {"packages": _packages(bid)})
+
+
+SUBMITTAL_TEXTS = ("submittal_id", "revision", "deliverable_type", "title", "spec_section",
+                   "sd_designation", "normalized_status")  # fmt: skip
+REQUIREMENT_TEXTS = ("item_id", "manufacturer", "model_number", "required_attributes",
+                     "source_restriction", "mandated_seller", "domestic_content")  # fmt: skip
+
+
+def _packages(bid: Bid) -> list[dict[str, object]]:
     packages = PoPackage.objects.filter(bid=bid).order_by("package_id")
-    rows = _rows(packages, ("package_id", "kind", "title", "recipient"))
-    return _input(bid, _slots(bid) | {"packages": rows})
+    return _rows(packages, ("package_id", "kind", "title", "recipient"))
+
+
+def _submittals(bid: Bid) -> list[dict[str, object]]:
+    current = Submittal.objects.filter(bid=bid, is_current=True).order_by("submittal_id")
+    return [r | {"item_ids": submittals.affected_items(bid.bid_id, s.submittal_id, s.revision)}
+            for s, r in zip(current, _rows(current, SUBMITTAL_TEXTS), strict=True)]  # fmt: skip
+
+
+def input_pur03(bid: Bid) -> AiInput:
+    extra = {"packages": _packages(bid), "submittals": _submittals(bid)}
+    return _input(bid, _slots(bid) | extra)
+
+
+def input_pur04(bid: Bid) -> AiInput:
+    reqs = ItemRequirement.objects.filter(bid=bid).order_by("item_id")
+    clauses = Flowdown.objects.filter(bid=bid).order_by("flowdown_id")
+    found = {
+        "items": _rows(reqs, REQUIREMENT_TEXTS),
+        "submittals": _submittals(bid),
+        "flowdowns": _rows(clauses, ("flowdown_id", "package_id", "clause_number",
+                                     "clause_title", "trigger")),
+    }  # fmt: skip
+    rows = [{k: _shown(v) for k, v in asdict(r).items() if k != "sheet_id"}
+            for r in sources.sources(bid.bid_id)]  # fmt: skip
+    return _input(bid, _slots(bid) | {"requirements": found, "sources": rows})
 
 
 def _person_edited(bid: Bid, task_id: str, user: User, row: Mapping[str, Any]) -> bool:
@@ -137,11 +186,17 @@ SPEC_PUR01 = tasks.TaskSpec(TASK_PUR01, "Extract item requirements from the cont
                             (ESTIMATOR,), "items", input_pur01)  # fmt: skip
 SPEC_PUR02 = tasks.TaskSpec(TASK_PUR02, "Extract flowdown clauses for each package", (),
                             (ESTIMATOR,), "flowdowns", input_pur02)  # fmt: skip
+SPEC_PUR03 = tasks.TaskSpec(TASK_PUR03, "Extract submittals and deliverables for each package",
+                            (), (ESTIMATOR,), "submittals", input_pur03)  # fmt: skip
+SPEC_PUR04 = tasks.TaskSpec(TASK_PUR04, "Link requirements to sources and raise exceptions",
+                            (), (ESTIMATOR,), "findings", input_pur04)  # fmt: skip
 
 
 def load() -> None:
-    """Called from apps.py: registers PUR-01 and PUR-02 and their record writers."""
+    """Called from apps.py: registers PUR-01 to PUR-04 and their record writers."""
     for spec, accept in ((SPEC_PUR01, aiaccept.accept_item_requirements),
-                         (SPEC_PUR02, aiaccept.accept_flowdown)):  # fmt: skip
+                         (SPEC_PUR02, aiaccept.accept_flowdown),
+                         (SPEC_PUR03, aiaccept.accept_submittal),
+                         (SPEC_PUR04, aiaccept.accept_source_finding)):  # fmt: skip
         tasks.register(spec)
         tasks.WRITERS[spec.task.task_id] = _writer(spec.task.task_id, accept)
