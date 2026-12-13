@@ -22,14 +22,20 @@ order basis fields, Delivery and terms, Recommendation), with the source URL it 
 from and a drafted RFQ built from public information only. No quote number, approval,
 selection or status: people decide those (5.3, 9.2a Decision).
 
+PUR-06 (B52c) rows carry the 9.8 award record fields a draft may propose for one package:
+the basis, the price-reasonableness method, the narrative and a sole-source justification,
+with citations of the package's quotes, items or ROM. No competing-quote list (the program
+takes it from the Quotes slots), approval, status or price: people decide those (9.8, 5.4).
+
 TODO(design): 9.1 names "specialty-metals and counterfeit-parts restrictions" for PUR-01 but
 9.2a has no field for them: they go in domestic_content ("domestic-content and
 prohibited-source determination").
 """
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.ai.schemas import CitationOut, TaskOutput, TrackedOut
+from app.purchasing.models import AwardBasis, PriceMethod
 
 
 class ItemReqRow(BaseModel):
@@ -154,3 +160,22 @@ class SupplierOfferRow(BaseModel):
 
 class SupplierOfferOut(TaskOutput):
     offers: list[SupplierOfferRow]
+
+
+class AwardDraftRow(BaseModel):
+    """One PUR-06 draft of a package's award record (9.8): basis and price-reasonableness
+    narrative with citations. Extra fields are refused: a draft cannot carry an approval,
+    a status or a price."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    package_id: str
+    basis: AwardBasis
+    price_method: PriceMethod
+    narrative: str
+    sole_source_justification: str = ""
+    citations: list[CitationOut] = Field(default_factory=list)
+
+
+class AwardDraftOut(TaskOutput):
+    drafts: list[AwardDraftRow]

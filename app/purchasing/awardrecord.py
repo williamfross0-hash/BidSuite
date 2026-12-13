@@ -3,7 +3,9 @@
 9.8: "Award record (one per PO or subcontract package): the basis ...; the competing quotes
 from the Quotes slots; the price-reasonableness method ...; and a sole-source justification
 when there are fewer valid quotes than the package's expected number. The buyer prepares it,
-and AI task PUR-06 may draft it." "Company threshold tiers (4D.3) include a kind 'PO or
+and AI task PUR-06 may draft it." (B52c: an accepted PUR-06 draft is written only through
+prepare(source="PUR-06", citations=...), app.ai.awarddraft; it is never approved by it.)
+"Company threshold tiers (4D.3) include a kind 'PO or
 subcontract release'. The approver must hold the designation for the tier that covers the
 package value. The buyer who prepared the award record cannot approve it."
 
@@ -138,8 +140,10 @@ def prepare(
     narrative: str = "",
     sole_source_justification: str = "",
     source: str = "Manual",
+    citations: list[dict[str, object]] | None = None,
 ) -> AwardRecord:
-    """Write (or rewrite, until approved) the package's award record as its buyer."""
+    """Write (or rewrite, until approved) the package's award record as its buyer.
+    citations: the accepted PUR-06 draft's citations (B52c); None for a person's record."""
     bid, user = _open(bid_id, by)
     with transaction.atomic(), audit_context(person=by, source=SOURCE):
         package = PoPackage.objects.filter(bid=bid, package_id=package_id).first()
@@ -159,6 +163,7 @@ def prepare(
         record.narrative = narrative.strip()
         record.sole_source_justification = sole_source_justification.strip()
         record.source = source
+        record.citations = citations
         record.competing_quotes = [q.quote_id for q in competing(bid.bid_id, package_id)]
         record.prepared_by = user
         record.updated_by = user
