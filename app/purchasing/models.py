@@ -1129,7 +1129,9 @@ class AwardRecord(Stamped):
     updated_by) prepares it; competing_quotes is the package's Current quote IDs when last
     prepared. Approval: approved_by holds the tier's designation for the package value and is
     never the person who prepared it (CHECK award_record_separation). An approved record is
-    not changed. source is "Manual" or "PUR-06" (the AI draft, B52c)."""
+    not changed. source is "Manual" or "PUR-06" (the AI draft, B52c). citations (B52c): the
+    accepted PUR-06 draft's citations (quotes, items or ROM of the package); NULL for a
+    record a person wrote."""
 
     pk = models.CompositePrimaryKey("bid", "package_id")
     bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
@@ -1141,6 +1143,7 @@ class AwardRecord(Stamped):
     narrative = models.TextField(blank=True, default="")
     sole_source_justification = models.TextField(blank=True, default="")
     source = models.TextField(default="Manual")
+    citations = models.JSONField(null=True, blank=True)  # B52c: PUR-06 draft citations
     prepared_by = models.ForeignKey("core.User", on_delete=models.PROTECT, related_name="+")
     approved_by = models.ForeignKey(
         "core.User", on_delete=models.PROTECT, null=True, blank=True, related_name="+"

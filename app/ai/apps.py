@@ -11,7 +11,8 @@ button only. B41a: TKO-01 and TKO-02 (tkotasks.load) and the TKO-01 offer when a
 registered. B41b: TKO-03 (tkocount.load), started from the viewer's symbol count button. B64b:
 TKO-04 (tkoscan.load), started from the AI page with a package chosen. B46a: PUR-01 and PUR-02
 (purtasks.load), started from their buttons only. B49b: EST-16 (awardtask.load) and its offer
-when an award document is linked to the award setup."""
+when an award document is linked to the award setup. B52c: PUR-06 (awarddraft.load), offered
+for one package by awarddraft.offer_draft, with its package scope in the gateway."""
 
 from django.apps import AppConfig
 from django.db.models.signals import post_save
@@ -24,6 +25,7 @@ class AiConfig(AppConfig):
 
     def ready(self) -> None:
         from app.ai import (
+            awarddraft,
             awardtask,
             esttasks,
             latetasks,
@@ -51,6 +53,7 @@ class AiConfig(AppConfig):
         tkoscan.load()
         purtasks.load()
         awardtask.load()
+        awarddraft.load()
         post_save.connect(
             tasks.offer_on_change, sender="estimating.ChangeEvent", dispatch_uid="ai_offer_est13"
         )
