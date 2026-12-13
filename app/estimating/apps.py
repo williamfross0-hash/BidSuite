@@ -44,6 +44,7 @@ class EstimatingConfig(AppConfig):
             scope,
             scopegrids,
             scopeterms,
+            setaside,
             statelocal,
             strategies,
             taxtreatment,
@@ -90,3 +91,4 @@ class EstimatingConfig(AppConfig):
         statelocal.load()  # 7.4h contract-terms hold on step 3 (B51a)
         participation.load()  # release check 18, automatic part (B51b)
         taxtreatment.load()  # 7.4h tax_treatment Missing Inputs entry (B51b)
+        setaside.load()  # gate G-17, release checks 19 and 20 automatic parts (B70a)
