@@ -13,7 +13,7 @@
     <fieldset><legend>Bid log and variance: bids due in which period? <small>A1, A6</small></legend>
       <label>From <input type="date" name="from"></label> <label>To <input type="date" name="to"></label>
     </fieldset>
-    <fieldset><legend>Workload calendar: how far ahead? <small>A3</small></legend>
+    <fieldset><legend>Workload calendar and expiring items: how far ahead? <small>A3, A5</small></legend>
     {% for w in windows %}<label><input type="radio" name="window" value="{{ w }}"> Next {{ w }} days</label> {% endfor %}
     </fieldset>
     <fieldset><legend>Cost history: one cost code, or blank for all <small>A7</small></legend>
@@ -23,6 +23,16 @@
     {% for code, label in formats.items %}<label><input type="radio" name="format" value="{{ code }}"> {{ label }}</label> {% endfor %}
     </fieldset>
     <button type="submit">Download the report</button>
+  </form>
+  <form method="post" id="backlog-form">{% csrf_token %}
+    <fieldset><legend>Backlog for bonding capacity use <small>A4</small></legend>
+    <p id="backlog-now">In effect: {% if backlog %}{{ backlog.amount_value }} as of {{ backlog.as_of }}{% else %}Unknown – no backlog entered{% endif %}</p>
+    {% if saved %}<p id="saved" role="status">{{ saved }}</p>{% endif %}
+    <label>Backlog amount (dollars) <input type="text" name="amount"></label>
+    <label>As of <input type="date" name="as_of"></label>
+    <label>Reason (needed for 0) <input type="text" name="reason"></label>
+    <button type="submit">Save the backlog</button>
+    </fieldset>
   </form>
   <section id="help" aria-label="Help for this page">
     <h2>Help for this page</h2>

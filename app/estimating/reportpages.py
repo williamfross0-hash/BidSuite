@@ -12,6 +12,7 @@ for anyone else, AT-RP1).
 """
 
 import uuid
+from datetime import date
 
 from django.core.exceptions import PermissionDenied
 from django.http import FileResponse, Http404, HttpRequest, HttpResponse
@@ -23,6 +24,8 @@ from app.core.models import User
 from app.estimating import (
     addendareport,
     bidreports,
+    bondingreport,
+    companyrecords,
     costhistory,
     coverage,
     handoff,
@@ -48,6 +51,7 @@ REGISTERS = (
     handoff,
     sov,
     costhistory,
+    bondingreport,  # B70c: A4 (A5 registers in PurchasingConfig.ready)
 )
 
 BID_REPORTS = (
@@ -62,17 +66,31 @@ BID_REPORTS = (
 )
 
 
-@require_http_methods(["GET"])
+@require_http_methods(["GET", "POST"])
 def reports_page(request: HttpRequest) -> HttpResponse:
-    """Reports (Home): choose A1 or A3, its filters and Excel or PDF, then Download."""
+    """Reports (Home): choose a report, its filters and Excel or PDF, then Download. B70c: a
+    POST enters the backlog figure with its as-of date (7.9b A4)."""
     user = _signed_in_user(request)
     if isinstance(user, HttpResponse):
         return user
     if not reports.is_bid_manager(user):
         raise PermissionDenied("Management reports are for the Bid Manager designation (4A)")
-    error = ""
+    error = saved = ""
     key = request.GET.get("report", "")
-    if key:
+    if request.method == "POST":
+        p = request.POST
+        try:
+            as_of = date.fromisoformat(p.get("as_of", "").strip())
+        except ValueError:
+            error = "Backlog as-of date: enter a date, for example 2027-01-31."
+        else:
+            try:
+                companyrecords.record_backlog(user, p.get("amount", ""), as_of, p.get("reason", ""))
+            except companyrecords.RecordRefused as refused:
+                error = str(refused)
+            else:
+                saved = "Backlog saved."
+    elif key:
         try:
             _, data, name = reports.run(user, key, request.GET.get("format", ""), request.GET)
         except reports.ReportRefused as refused:
@@ -88,6 +106,8 @@ def reports_page(request: HttpRequest) -> HttpResponse:
         "formats": reports.FORMATS,
         "error": error,
         "chosen": key,
+        "saved": saved,
+        "backlog": companyrecords.backlog(),
     }
     return render(request, "estimating/reports.html", context, status=400 if error else 200)
 
