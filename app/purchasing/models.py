@@ -15,7 +15,8 @@ Purchasing schedule durations (B45b, migration 0007), so quote and purchasing_it
 rebuilt. VendorQualification, PackageQualification and AwardRecord are the 9.7 qualification
 records, a package's needed kinds and the 9.8 award record (B52a, migration 0011).
 PoReleaseCheck and SubCmmc are the 9.8 release checklist marks and a sub's CMMC record (B52b,
-migration 0012).
+migration 0012). PoRelease (issuance evidence and releaser) and PlanGoal (9.4 subcontracting
+plan goals) are B53a's (migration 0014).
 Rows are stamped, never deleted
 (Stamped) and change-logged (B12).
 
@@ -1269,6 +1270,65 @@ class SubCmmc(Stamped):
 
     def __str__(self) -> str:
         return f"bid {self.bid_id} {self.cmmc_id} ({self.vendor_id})"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class PoRelease(Stamped):
+    """5.3 PO / subcontract RELEASED (B53a): the issuance evidence file and the person who
+    released the package (created_by, created_at), so a later receipt record can refuse the
+    releaser (9.8 separation). One row per released package; never edited or deleted."""
+
+    pk = models.CompositePrimaryKey("bid", "package_id")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    package_id = models.TextField()
+    package = _same_bid("purchasing.PoPackage", "package_id", "package_id")
+    evidence = models.ForeignKey("core.BidFile", on_delete=models.PROTECT, related_name="+")
+
+    class Meta:
+        db_table = "po_release"
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} package {self.package_id} released"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class GoalBasis(StrEnum):
+    """How the plan states a goal (B53a build choice; 9.4 names no form)."""
+
+    PERCENT = "Percent of subcontract dollars"
+    DOLLARS = "Dollars"
+
+
+class PlanGoal(Stamped):
+    """9.4 subcontracting plan goal (B53a): one per category as entered from the plan, the
+    goal a Tracked value read in its basis, and the plan reference it was entered from.
+    A bid with goals has a plan that applies. Changes are change-logged; never deleted."""
+
+    pk = models.CompositePrimaryKey("bid", "category")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    category = models.TextField()  # as the plan writes it, e.g. "Small business"
+    basis = models.TextField()
+    goal = TrackedField()
+    plan_ref = models.TextField()
+
+    class Meta:
+        db_table = "plan_goal"
+        constraints = [
+            models.CheckConstraint(condition=~Q(category=""), name="plan_goal_category_filled"),
+            models.CheckConstraint(condition=~Q(plan_ref=""), name="plan_goal_ref_filled"),
+            models.CheckConstraint(
+                condition=Q(basis__in=_values(GoalBasis)), name="plan_goal_basis"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} plan goal {self.category}"
 
     @property
     def audit_bid_ref(self) -> str:
