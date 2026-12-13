@@ -27,7 +27,7 @@ from zoneinfo import ZoneInfo
 
 from django.utils import timezone
 
-from app.estimating import evaluation
+from app.estimating import evaluation, teaming
 from app.estimating.contracts import BidType
 from app.estimating.markups import price_summary
 from app.estimating.models import Bid, BidVersion, RegulatoryCheck
@@ -130,7 +130,10 @@ def _teaming(bid: Bid) -> Line:
     parts = [f"Prime: {n}" for n in primes]
     if jv is not None:
         parts += [f"JV partner: {p.partner}" for p in jv.partners.order_by("partner")]
-    return field("Teaming agreements", "; ".join(parts), source="Bid parties (B17c1)")
+    agreements = teaming.raw_data_text(bid)  # 7.14 teaming_agreement records (B70b)
+    if agreements:
+        parts.append(agreements)
+    return field("Teaming agreements", "; ".join(parts), source="Bid parties (B17c1); 7.14")
 
 
 def _size(size: RegulatoryCheck | None) -> Line:

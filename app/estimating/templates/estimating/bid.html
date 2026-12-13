@@ -149,6 +149,12 @@
     managing partner {{ jv.managing_partner }}; signing partner {{ jv.signing_partner }}</p>
   <ul>{% for p in jv.partners.all %}<li>{{ p.partner }} – share {{ p.share_text }};
     work {{ p.work_split|default:"Unknown" }}; risk {{ p.risk_split|default:"Unknown" }}</li>{% endfor %}</ul>{% endif %}
+  {% if agreements %}<h2>Teaming and confidentiality agreements</h2>
+  {% for a in agreements_expired %}<p class="flag"><strong>Expired:</strong> {{ a.text }}</p>{% endfor %}
+  {% for a in agreements_expiry_unknown %}<p class="flag">{{ a }}: expiry date Unknown</p>{% endfor %}
+  <ul>{% for a in agreements %}<li>{{ a.agreement_type }} with {{ a.partner_name }} <small>{{ a.partner_role }}</small>;
+    exclusive {{ a.exclusive }}{% if a.exclusivity_scope %} ({{ a.exclusivity_scope }}){% endif %};
+    signatory {{ a.signatory|default:"Unknown" }}</li>{% endfor %}</ul>{% endif %}
   <h2>Bid team</h2>
   <ul>{% for m in team %}<li>{{ m.user.get_username }}{% if m.designation %} – {{ m.designation }}{% endif %}</li>{% endfor %}</ul>
   <h2>Company settings at bid start</h2>
