@@ -22,6 +22,7 @@ from app.core.access import DbRoleTable, can_open_bid, is_administrator, is_user
 from app.core.companysettings import work_type_enabled
 from app.core.contracts import Designation
 from app.core.models import BidFile, User, WorkType
+from app.estimating import teaming
 from app.estimating.bidrates import changed_rates
 from app.estimating.bids import DbBidTeam, confirm_bid_type
 from app.estimating.contracts import BidStartRefused, BidType, BidTypeRefused
@@ -215,6 +216,9 @@ def _bid_context(bid: Bid) -> dict[str, Any]:
         "categories": [c.category for c in bid.categories.order_by("category")],
         "primes": bid.primes.order_by("prime_name"),
         "jv": getattr(bid, "jv_detail", None),
+        "agreements": bid.teaming_agreements.order_by("partner_name", "created_at"),
+        "agreements_expired": teaming.expired(bid),  # 7.14 flag on the bid (B70b)
+        "agreements_expiry_unknown": teaming.expiry_unknown(bid),
         "snapshots": snapshot_rows(bid),
         "tiers": tier_lines(bid),
         "rates": rate_lines(bid),

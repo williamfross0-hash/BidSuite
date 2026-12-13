@@ -4408,3 +4408,82 @@ class HistoricalCost(Stamped):
     @property
     def audit_bid_ref(self) -> str:
         return str(self.source_bid_id or "")
+
+
+class PartnerRole(models.TextChoices):
+    """7.14 teaming_agreement partner role ("per partner (prime, subcontractor or supplier)")."""
+
+    PRIME = "Prime"
+    SUBCONTRACTOR = "Subcontractor"
+    SUPPLIER = "Supplier"
+
+
+class AgreementType(models.TextChoices):
+    """7.14 teaming_agreement type."""
+
+    TEAMING = "Teaming agreement"
+    NDA = "NDA"
+    PROPRIETARY = "Proprietary-information agreement"
+    EXCLUSIVITY = "Exclusivity letter"
+
+
+class Exclusivity(models.TextChoices):
+    """7.14 "exclusivity and its scope": Yes, No or Unknown (never assumed)."""
+
+    YES = "Yes"
+    NO = "No"
+    UNKNOWN = "Unknown"
+
+
+class TeamingAgreement(_BidRecord):
+    """7.14 teaming_agreement (block B70b): one agreement with a partner of the bid, with its
+    type, exclusivity and scope, workshare (Tracked fraction 0–1, Unknown kept), effective and
+    expiry dates, signatory and evidence file (a file of this bid). Links to bid_prime, a JV
+    partner and a Vendors row of the same bid (checked in app.estimating.teaming). Never
+    deleted.
+
+    TODO(design): 7.14 gives no keys for the links: jv_partner (key bid + partner) and the
+    Purchasing vendor (key bid + vendor_id) are kept as the partner name and the vendor ID,
+    checked against the same bid when recorded; Vendors is read only here (B43)."""
+
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="teaming_agreements")
+    partner_name = models.TextField()
+    partner_role = models.TextField(choices=PartnerRole.choices)
+    agreement_type = models.TextField(choices=AgreementType.choices)
+    exclusive = models.TextField(choices=Exclusivity.choices, default=Exclusivity.UNKNOWN)
+    exclusivity_scope = models.TextField(blank=True, default="")
+    workshare = TrackedField()
+    effective = TrackedDateField()
+    expiry = TrackedDateField()
+    signatory = models.TextField(blank=True, default="")
+    evidence = models.ForeignKey(
+        "core.BidFile", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    bid_prime = models.ForeignKey(
+        BidPrime, on_delete=models.PROTECT, null=True, blank=True, related_name="agreements"
+    )
+    jv_partner = models.TextField(blank=True, default="")
+    vendor_id = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "teaming_agreement"
+        constraints = [
+            models.CheckConstraint(condition=~Q(partner_name=""), name="teaming_partner_filled"),
+            models.CheckConstraint(
+                condition=Q(partner_role__in=sorted(PartnerRole.values)), name="teaming_role"
+            ),
+            models.CheckConstraint(
+                condition=Q(agreement_type__in=sorted(AgreementType.values)), name="teaming_type"
+            ),
+            models.CheckConstraint(
+                condition=Q(exclusive__in=sorted(Exclusivity.values)), name="teaming_exclusive"
+            ),
+            models.CheckConstraint(
+                condition=Q(workshare_value__isnull=True)
+                | (Q(workshare_value__gte=0) & Q(workshare_value__lte=1)),
+                name="teaming_workshare_range",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} {self.agreement_type} with {self.partner_name}"
