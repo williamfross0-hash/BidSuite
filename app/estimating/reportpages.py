@@ -23,6 +23,7 @@ from app.core.models import User
 from app.estimating import (
     addendareport,
     bidreports,
+    costhistory,
     coverage,
     handoff,
     laborreport,
@@ -37,7 +38,17 @@ from app.estimating.models import BidVersion, ReportSchedule
 from app.estimating.pages import _open_bid, _signed_in_user
 
 # B1, B2, A2 (B63c); B3, B8 (B63d1); B4, B5, B6 (B63d2); B7 and the schedule of values (B49c)
-REGISTERS = (bidreports, winloss, coverage, recordpack, addendareport, laborreport, handoff, sov)
+REGISTERS = (
+    bidreports,
+    winloss,
+    coverage,
+    recordpack,
+    addendareport,
+    laborreport,
+    handoff,
+    sov,
+    costhistory,
+)
 
 BID_REPORTS = (
     ("B1", "Bid summary"),
