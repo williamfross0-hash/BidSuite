@@ -14,6 +14,8 @@ QuotePrice and ItemSchedule are side tables for the 9.2a Quotes price/delivery g
 Purchasing schedule durations (B45b, migration 0007), so quote and purchasing_item are not
 rebuilt. VendorQualification, PackageQualification and AwardRecord are the 9.7 qualification
 records, a package's needed kinds and the 9.8 award record (B52a, migration 0011).
+PoReleaseCheck and SubCmmc are the 9.8 release checklist marks and a sub's CMMC record (B52b,
+migration 0012).
 Rows are stamped, never deleted
 (Stamped) and change-logged (B12).
 
@@ -1180,6 +1182,90 @@ class AwardRecord(Stamped):
 
     def __str__(self) -> str:
         return f"bid {self.bid_id} award record {self.package_id}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class CheckMark(StrEnum):
+    """A person's mark on a 9.8 release check (B52b): Not applicable with a reason, or
+    Confirmed (a check whose records are not built yet, confirmed against evidence)."""
+
+    NOT_APPLICABLE = "Not applicable"
+    CONFIRMED = "Confirmed"
+
+
+class PoReleaseCheck(Stamped):
+    """9.8 release checklist row, seeded per package (B52b): checks 1 to 15. The result is
+    worked out from the records each time (releasechecks.checklist); this row holds only the
+    person's mark, its reason, evidence file, who and when. Re-marking is change-logged."""
+
+    pk = models.CompositePrimaryKey("bid", "package_id", "check_no")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    package_id = models.TextField()
+    package = _same_bid("purchasing.PoPackage", "package_id", "package_id")
+    check_no = models.PositiveSmallIntegerField()
+    mark = models.TextField(blank=True, default="")
+    reason = models.TextField(blank=True, default="")
+    evidence = models.ForeignKey(
+        "core.BidFile", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    marked_by = models.ForeignKey(
+        "core.User", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    marked_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "po_release_check"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(check_no__gte=1, check_no__lte=15), name="po_release_check_no"
+            ),
+            models.CheckConstraint(
+                condition=Q(mark="") | Q(mark__in=_values(CheckMark)), name="po_release_check_mark"
+            ),
+            models.CheckConstraint(  # a mark always has its reason, person and time
+                condition=Q(mark="", marked_by__isnull=True, marked_at__isnull=True)
+                | (
+                    ~Q(mark="")
+                    & ~Q(reason="")
+                    & Q(marked_by__isnull=False, marked_at__isnull=False)
+                ),
+                name="po_release_check_marked",
+            ),  # fmt: skip
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} package {self.package_id} check {self.check_no}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class SubCmmc(Stamped):
+    """9.4 / 9.8 check 6: a subcontractor's recorded CMMC status and assessment evidence
+    (B52b). Records are never edited; the newest for a vendor decides (CMM-<NNNN>)."""
+
+    pk = models.CompositePrimaryKey("bid", "cmmc_id")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    cmmc_id = models.TextField()
+    vendor_id = models.TextField()
+    vendor = _same_bid("purchasing.Vendor", "vendor_id", "vendor_id")
+    status = models.TextField()  # as recorded, e.g. the level and assessment type
+    evidence = models.ForeignKey("core.BidFile", on_delete=models.PROTECT, related_name="+")
+
+    class Meta:
+        db_table = "sub_cmmc"
+        constraints = [
+            models.CheckConstraint(condition=~Q(cmmc_id=""), name="sub_cmmc_id_filled"),
+            models.CheckConstraint(condition=~Q(status=""), name="sub_cmmc_status_filled"),
+        ]
+        indexes = [models.Index(fields=["bid", "vendor_id"], name="sub_cmmc_vendor_idx")]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} {self.cmmc_id} ({self.vendor_id})"
 
     @property
     def audit_bid_ref(self) -> str:
