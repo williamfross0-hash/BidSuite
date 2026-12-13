@@ -10,11 +10,14 @@
     <fieldset><legend>Which report?</legend>
     {% for r in reports %}<label><input type="radio" name="report" value="{{ r.key }}"{% if r.key == chosen %} checked{% endif %}> {{ r.name }} <small>{{ r.key }}</small></label><br>{% endfor %}
     </fieldset>
-    <fieldset><legend>Bid log: bids due in which period? <small>A1</small></legend>
+    <fieldset><legend>Bid log and variance: bids due in which period? <small>A1, A6</small></legend>
       <label>From <input type="date" name="from"></label> <label>To <input type="date" name="to"></label>
     </fieldset>
     <fieldset><legend>Workload calendar: how far ahead? <small>A3</small></legend>
     {% for w in windows %}<label><input type="radio" name="window" value="{{ w }}"> Next {{ w }} days</label> {% endfor %}
+    </fieldset>
+    <fieldset><legend>Cost history: one cost code, or blank for all <small>A7</small></legend>
+      <label>Cost code <input type="text" name="cost_code"></label>
     </fieldset>
     <fieldset><legend>File type</legend>
     {% for code, label in formats.items %}<label><input type="radio" name="format" value="{{ code }}"> {{ label }}</label> {% endfor %}

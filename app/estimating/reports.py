@@ -19,13 +19,15 @@ bid.mode is always LIVE (no practice bids exist yet), so there is nothing to lea
 Bid-team reports (B63c: B1, B2 in BID_REPORTS) run through run_bid() for anyone who can open
 the bid (7.9b "for anyone who can see the bid"), carry the bid's marking banner (4C) and are
 logged the same way, with the bid in the filters.
+B53c: a management report's file carries marking_of() the bids it holds (restricted bids the
+person may not see are left out, so they add nothing to the banner).
 TODO(design): 7.9b "any report can be sent on a schedule" but only Bid Managers schedule:
 bid-team reports are not offered on the Schedules page (B62d question, kept open).
 """
 
 import hashlib
 import re
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from decimal import ROUND_HALF_UP, Decimal
@@ -144,6 +146,17 @@ def run_bid(
     return row, data, f"{key}_{bid.bid_no}_{now:%Y%m%d_%H%M}.{fmt}"
 
 
+def marking_of(bids: Iterable[Bid]) -> str:
+    """B53c: a report across several bids carries one banner covering every bid it holds: the
+    union of their banner categories, in the 4C order (CUI marking guide: the banner covers all
+    CUI in the file). "" when no bid needs a banner."""
+    from app.estimating.rawdata import BANNER_CATEGORIES
+
+    held = {c for bid in bids for c in BidCategory.objects.filter(bid=bid).values_list(
+        "category", flat=True)}  # fmt: skip
+    return " / ".join(c for c in BANNER_CATEGORIES if c in held)
+
+
 def is_bid_manager(user: User) -> bool:
     return DbRoleTable().holds(str(user.pk), Designation.BID_MANAGER.value)
 
@@ -253,6 +266,8 @@ def run_table(
         raise ReportRefused("Choose Excel or PDF.")
     now = now or timezone.now()
     table = build(user, key, filters, now)
+    if not table.marking:
+        table = replace(table, marking=marking_of(table.bids))
     data = to_xlsx(table, user, now) if fmt == "xlsx" else to_pdf(table, now)
     digest = hashlib.sha256(data).hexdigest()
     used = {k: filters.get(k, "") for k in REPORTS[key].filters}

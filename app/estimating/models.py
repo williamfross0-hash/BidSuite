@@ -4358,3 +4358,53 @@ class AwardObligation(Stamped):
     @property
     def audit_bid_ref(self) -> str:
         return str(self.bid_id)
+
+
+class HistoricalCostKind(models.TextChoices):
+    """7.4e historical_cost.source_kind."""
+
+    BID_ESTIMATE = "BidEstimate"
+    JOB_ACTUAL = "JobActual"
+    AWARD_TABULATION = "AwardTabulation"
+    LAWFUL_COMPETITOR_PRICING = "LawfulCompetitorPricing"
+
+
+class HistoricalCost(Stamped):
+    """7.4e historical_cost (block B53c): one cost-history record. Archiving a bid copies its
+    T5 estimate lines here as BidEstimate (app.estimating.costhistory); job actuals are
+    imported later. unit_cost is Tracked (Unknown kept). Never deleted."""
+
+    historical_cost_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    source_bid = models.ForeignKey(
+        Bid, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    source_kind = models.TextField(choices=HistoricalCostKind.choices)
+    business_unit = models.TextField(blank=True, default="")
+    cost_code = models.TextField(blank=True, default="")
+    description = models.TextField(blank=True, default="")
+    unit = models.TextField(blank=True, default="")
+    unit_cost = TrackedField()
+    location = models.TextField(blank=True, default="")
+    as_of = models.DateField()
+    lawful_source_note = models.TextField(null=True, blank=True)  # noqa: DJ001 (7.4e DDL)
+
+    class Meta:
+        db_table = "historical_cost"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(source_kind__in=sorted(HistoricalCostKind.values)),
+                name="historical_cost_source_kind",
+            ),
+            models.CheckConstraint(
+                condition=~Q(source_kind=HistoricalCostKind.LAWFUL_COMPETITOR_PRICING)
+                | Q(lawful_source_note__isnull=False),
+                name="historical_cost_lawful_source_note",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"historical cost {self.source_kind} {self.cost_code} {self.as_of}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.source_bid_id or "")
