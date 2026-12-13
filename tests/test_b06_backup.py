@@ -112,7 +112,9 @@ HOST_B = rf"""
 b=/opt/xfer/backup.tar.age
 dump > /opt/xfer/b-before.txt
 echo ---WRONGKEY; bidsuite restore "$b" --yes 2>&1; echo "rc=$?"
-cp "$b" /tmp/tampered; printf 'X' | dd of=/tmp/tampered bs=1 seek=4000 conv=notrunc 2>/dev/null
+cp "$b" /tmp/tampered; old=$(od -An -tu1 -j4000 -N1 /tmp/tampered | tr -d ' ')
+if [ "$old" = 88 ]; then new=Y; else new=X; fi  # always a different byte (was 'X' 1 time in 256)
+printf '%s' "$new" | dd of=/tmp/tampered bs=1 seek=4000 conv=notrunc 2>/dev/null
 echo ---TAMPERED; bidsuite restore /tmp/tampered --key /opt/xfer/key --yes 2>&1; echo "rc=$?"
 cp /etc/bidsuite/installed-release /tmp/rel; echo v9.9.9-sample > /etc/bidsuite/installed-release
 echo ---RELEASE; bidsuite restore "$b" --key /opt/xfer/key --yes 2>&1; echo "rc=$?"

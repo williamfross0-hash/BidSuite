@@ -1333,3 +1333,168 @@ class PlanGoal(Stamped):
     @property
     def audit_bid_ref(self) -> str:
         return str(self.bid_id)
+
+
+class ReceiptKind(StrEnum):
+    """9.9 receiving and inspection evidence per line (B53b1). ACCEPTANCE is the 9.6
+    acceptance evidence (WAWF receiving report or customer receiving record): it closes the
+    line. TODO(design): 9.9 names no kind list; built from its wording."""
+
+    RECEIVING = "Receiving record"
+    INSPECTION = "Inspection record"
+    ACCEPTANCE = "Acceptance evidence"
+
+
+class LineReceipt(Stamped):
+    """9.9 receiving / inspection evidence for one line of a released package (B53b1),
+    RCV-<NNNN>. The recorder is created_by; it is never the package's releaser (9.8).
+    Never edited or deleted; an Acceptance evidence row closes the line (9.6)."""
+
+    pk = models.CompositePrimaryKey("bid", "receipt_id")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    receipt_id = models.TextField()
+    package_id = models.TextField()
+    package = _same_bid("purchasing.PoPackage", "package_id", "package_id")
+    item_id = models.TextField()
+    item = _same_bid("purchasing.PurchasingItem", "item_id", "item_id")
+    kind = models.TextField()
+    evidence = models.ForeignKey("core.BidFile", on_delete=models.PROTECT, related_name="+")
+    note = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "line_receipt"
+        constraints = [
+            models.CheckConstraint(condition=~Q(receipt_id=""), name="line_receipt_id_filled"),
+            models.CheckConstraint(
+                condition=Q(kind__in=_values(ReceiptKind)), name="line_receipt_kind"
+            ),
+        ]
+        indexes = [models.Index(fields=["bid", "package_id"], name="line_receipt_package_idx")]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} {self.receipt_id} ({self.item_id})"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class NeedKind(StrEnum):
+    """What a package's closeout may need (9.9), settled per package by a person."""
+
+    WAIVER = "Final lien waiver or release"
+    PAYROLL = "Final certified payroll"
+
+
+class CloseoutNeed(Stamped):
+    """9.9 "where required": whether the contract or state law calls for lien waivers, or
+    the package is prevailing-wage work needing certified payrolls (B53b1). One row per
+    package and kind: required Yes/No with its basis (clause, statute or reason)."""
+
+    pk = models.CompositePrimaryKey("bid", "package_id", "need")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    package_id = models.TextField()
+    package = _same_bid("purchasing.PoPackage", "package_id", "package_id")
+    need = models.TextField()
+    required = models.BooleanField()
+    basis = models.TextField()
+
+    class Meta:
+        db_table = "closeout_need"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(need__in=_values(NeedKind)), name="closeout_need_kind"
+            ),
+            models.CheckConstraint(condition=~Q(basis=""), name="closeout_need_basis_filled"),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} package {self.package_id} {self.need}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class PayrollStatus(StrEnum):
+    """9.9 certified payroll status (B53b1). TODO(design): 9.9 names no status list; the
+    review (AT-E27) adds its own record later."""
+
+    EXPECTED = "Expected"
+    RECEIVED = "Received"
+
+
+class CertifiedPayroll(Stamped):
+    """9.9 a subcontractor's weekly certified payroll on prevailing-wage work (B53b1),
+    CPR-<NNNN>: record, file, owner and status. Received needs the file."""
+
+    pk = models.CompositePrimaryKey("bid", "payroll_id")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    payroll_id = models.TextField()
+    package_id = models.TextField()
+    package = _same_bid("purchasing.PoPackage", "package_id", "package_id")
+    week_ending = models.DateField()
+    final = models.BooleanField(default=False)
+    owner = models.ForeignKey("core.User", on_delete=models.PROTECT, related_name="+")
+    status = models.TextField(default=PayrollStatus.EXPECTED.value)
+    file = models.ForeignKey(
+        "core.BidFile", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+
+    class Meta:
+        db_table = "certified_payroll"
+        constraints = [
+            models.CheckConstraint(condition=~Q(payroll_id=""), name="certified_payroll_id_filled"),
+            models.CheckConstraint(
+                condition=Q(status=PayrollStatus.EXPECTED.value)
+                | Q(status=PayrollStatus.RECEIVED.value, file__isnull=False),
+                name="certified_payroll_received_file",
+            ),
+            models.UniqueConstraint(
+                fields=["bid", "package_id", "week_ending"], name="certified_payroll_one_week"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} {self.payroll_id} ({self.package_id})"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class WaiverKind(StrEnum):
+    """9.9 "lien waivers and releases"."""
+
+    WAIVER = "Lien waiver"
+    RELEASE = "Release"
+
+
+class LienWaiver(Stamped):
+    """9.9 a lien waiver or release on file for a package (B53b1), LWR-<NNNN>; final marks
+    the closing one. Never edited or deleted."""
+
+    pk = models.CompositePrimaryKey("bid", "waiver_id")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    waiver_id = models.TextField()
+    package_id = models.TextField()
+    package = _same_bid("purchasing.PoPackage", "package_id", "package_id")
+    kind = models.TextField()
+    final = models.BooleanField(default=False)
+    evidence = models.ForeignKey("core.BidFile", on_delete=models.PROTECT, related_name="+")
+
+    class Meta:
+        db_table = "lien_waiver"
+        constraints = [
+            models.CheckConstraint(condition=~Q(waiver_id=""), name="lien_waiver_id_filled"),
+            models.CheckConstraint(
+                condition=Q(kind__in=_values(WaiverKind)), name="lien_waiver_kind"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} {self.waiver_id} ({self.package_id})"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
