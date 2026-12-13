@@ -1498,3 +1498,98 @@ class LienWaiver(Stamped):
     @property
     def audit_bid_ref(self) -> str:
         return str(self.bid_id)
+
+
+class ChangeOrder(Stamped):
+    """9.9 PO or subcontract change order (B53b2), CO-<NNNN>: a new revision of a RELEASED
+    package (revision 1 is the first change order after the original release), its
+    change-order file, reason and value change (Tracked). The package stays RELEASED (5.3
+    has no RELEASED → HOLD arrow); the revision counts as re-released only once a
+    ChangeOrderRelease row exists. Never edited or deleted; changes show on the Changes sheet."""
+
+    pk = models.CompositePrimaryKey("bid", "change_order_id")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    change_order_id = models.TextField()
+    package_id = models.TextField()
+    package = _same_bid("purchasing.PoPackage", "package_id", "package_id")
+    revision = models.PositiveIntegerField()
+    reason = models.TextField()
+    document = models.ForeignKey("core.BidFile", on_delete=models.PROTECT, related_name="+")
+    value_change = TrackedField()
+
+    class Meta:
+        db_table = "change_order"
+        constraints = [
+            models.CheckConstraint(condition=~Q(change_order_id=""), name="change_order_id_filled"),
+            models.CheckConstraint(condition=~Q(reason=""), name="change_order_reason_filled"),
+            models.CheckConstraint(condition=Q(revision__gte=1), name="change_order_revision"),
+            models.UniqueConstraint(
+                fields=["bid", "package_id", "revision"], name="change_order_one_per_revision"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} {self.change_order_id} ({self.package_id} rev {self.revision})"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class ChangeOrderRelease(Stamped):
+    """9.9 a change order re-released through the 9.8 checklist (B53b2): the issuance
+    evidence file and the re-releaser (created_by), who may not record receipt (9.8).
+    One row per change order; never edited or deleted."""
+
+    pk = models.CompositePrimaryKey("bid", "change_order_id")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    change_order_id = models.TextField()
+    change_order = _same_bid("purchasing.ChangeOrder", "change_order_id", "change_order_id")
+    evidence = models.ForeignKey("core.BidFile", on_delete=models.PROTECT, related_name="+")
+
+    class Meta:
+        db_table = "change_order_release"
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} {self.change_order_id} re-released"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class RetainageKind(StrEnum):
+    """9.9 "retainage held and released per subcontract" (B53b2)."""
+
+    HELD = "Held"
+    RELEASED = "Released"
+
+
+class Retainage(Stamped):
+    """9.9 retainage held or released on a subcontract package (B53b2), RET-<NNNN>, the
+    amount a Tracked value. Never edited or deleted."""
+
+    pk = models.CompositePrimaryKey("bid", "retainage_id")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    retainage_id = models.TextField()
+    package_id = models.TextField()
+    package = _same_bid("purchasing.PoPackage", "package_id", "package_id")
+    kind = models.TextField()
+    amount = TrackedField()
+    note = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "retainage"
+        constraints = [
+            models.CheckConstraint(condition=~Q(retainage_id=""), name="retainage_id_filled"),
+            models.CheckConstraint(
+                condition=Q(kind__in=_values(RetainageKind)), name="retainage_kind"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} {self.retainage_id} ({self.package_id} {self.kind})"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)

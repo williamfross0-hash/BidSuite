@@ -18,7 +18,8 @@ releases a package cannot record receipt for it."
   Received (with its file), its owner and whether it is the final one.
 - add_waiver(): a lien waiver or release on file (LWR-<NNNN>), final or not.
 - lines(), problems(), close_package(): RELEASED → CLOSED through the 5.3 machine only when
-  problems() is empty.
+  problems() is empty. B53b2: problems() also lists each change order not yet re-released,
+  and releasers() also holds each change order's re-releaser (9.8 separation).
 
 TODO(design): 9.9 "where required" has no field: a person settles each need per package
 with a basis; an unsettled need blocks closeout (Unknown is never "not required").
@@ -51,6 +52,8 @@ from app.purchasing.flowdowns import _open
 from app.purchasing.initialbuild import _person
 from app.purchasing.models import (
     CertifiedPayroll,
+    ChangeOrder,
+    ChangeOrderRelease,
     CloseoutNeed,
     LienWaiver,
     LineReceipt,
@@ -114,9 +117,14 @@ def _file(bid: Bid, file_id: str | None) -> BidFile:
 
 
 def releasers(bid: Bid, package_id: str) -> set[int]:
-    """The people who released the package (B53a po_release)."""
+    """The people who released the package (B53a po_release) or re-released one of its
+    change orders (B53b2 change_order_release)."""
     rows = PoRelease.objects.filter(bid=bid, package_id=package_id)
-    return {r.created_by_id for r in rows}
+    orders = ChangeOrder.objects.filter(bid=bid, package_id=package_id)
+    again = ChangeOrderRelease.objects.filter(
+        bid=bid, change_order_id__in=list(orders.values_list("change_order_id", flat=True))
+    )
+    return {r.created_by_id for r in rows} | {r.created_by_id for r in again}
 
 
 def record_receipt(
@@ -283,6 +291,10 @@ def problems(bid_id: uuid.UUID, package_id: str) -> list[str]:
             reasons.append(f"{kind.value}: whether it is required is not settled")
         elif row.required and not met[kind]:
             reasons.append(f"{kind.value}: required ({row.basis}) and not on file")
+    done = ChangeOrderRelease.objects.filter(bid_id=bid_id).values_list("change_order_id")
+    orders = ChangeOrder.objects.filter(bid_id=bid_id, package_id=package_id)
+    reasons += [f"change order {o.change_order_id} (revision {o.revision}) is not re-released"
+                for o in orders.exclude(change_order_id__in=done).order_by("revision")]  # fmt: skip
     return reasons
 
 
