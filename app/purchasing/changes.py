@@ -38,6 +38,9 @@ RECORD_TYPES = {
     "purchasing.SubmittalEvent": "Submittal event",
     "purchasing.ItemSubmittal": "Item submittal",
     "purchasing.Flowdown": "Flowdown",
+    "purchasing.ChangeOrder": "Change order",
+    "purchasing.ChangeOrderRelease": "Change order release",
+    "purchasing.Retainage": "Retainage",
 }
 _UUID = re.compile(r"UUID\('[0-9a-f-]+'\)")
 
