@@ -21,6 +21,7 @@ from test_b20a_estimate import _calc, _item
 from app.core.models import BidFile
 from app.estimating import evaluation, grids, qualifications, release, releaseterms, steps
 from app.estimating.acceptance import Outcome
+from app.estimating.bids import set_routing_fact
 from app.estimating.contracts import ProcurementPhase
 from app.estimating.estimate import save_line
 from app.estimating.grids import GridInputError
@@ -75,9 +76,16 @@ def _through_step3(team: Team, bid: Bid) -> None:
         assert _accept(team, bid, number).ok
 
 
+def no_set_aside(bid: Bid, team: Team) -> None:
+    """B70a: no set-aside and no subcontracting plan (gate G-17, T12 checks 19 and 20)."""
+    for name, value in (("set_aside_type", "None"), ("subcontracting_plan_required", "No")):
+        set_routing_fact(bid, name, value, by=str(team.lead.pk), source_ref="SAMPLE routing")
+
+
 def _ready_bid(team: Team, bid_no: str) -> tuple[Bid, BidFile]:
     """AT-Q1's walk: steps 0–3, the qualifications review, step 8 and T12 (5 and 6 N/A)."""
     bid = _prequal(team, bid_no)
+    no_set_aside(bid, team)
     evidence = _file(bid, "SAMPLE-qualification-evidence.pdf", team.estimator)
     _through_step3(team, bid)
     _item(bid, team, "MP-EST-0001")  # a draft estimate line with an Unknown quantity
