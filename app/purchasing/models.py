@@ -12,7 +12,8 @@ submittal_event and item_submittal (the Submittals sheet with the 9.6 deliverabl
 migration 0004). Flowdown is 9.2b flowdown (the Flowdowns sheet; B44b, migration 0005).
 QuotePrice and ItemSchedule are side tables for the 9.2a Quotes price/delivery groups and the
 Purchasing schedule durations (B45b, migration 0007), so quote and purchasing_item are not
-rebuilt.
+rebuilt. VendorQualification, PackageQualification and AwardRecord are the 9.7 qualification
+records, a package's needed kinds and the 9.8 award record (B52a, migration 0011).
 Rows are stamped, never deleted
 (Stamped) and change-logged (B12).
 
@@ -1018,3 +1019,168 @@ class ErpTemplate(Stamped):
 
     def __str__(self) -> str:
         return f"ERP template v{self.version} {self.file_name}"
+
+
+class QualificationKind(StrEnum):
+    """9.7 qualification record kinds, from its list (B52a). SAM.gov registration and
+    exclusion stay the Vendor fields (9.2a), not a record kind."""
+
+    INSURANCE = "Insurance certificate or endorsement"
+    LICENCE = "Contractor licence"
+    SAFETY = "Safety record"
+    BOND = "Bond"  # sub bid, performance or payment bond
+    FINANCIAL = "Financial capacity"
+    QUALITY = "Quality approval"
+    AFFIDAVIT = "Affidavit"
+
+
+class VendorQualification(Stamped):
+    """9.7 one qualification record of a vendor or subcontractor (B52a): kind, what it
+    covers (trade and state, bond type, affidavit), evidence file, issue and expiry dates and
+    checked_by. Records are never edited or deleted: a renewal is a new record, and the
+    newest record of a kind decides (qualification.state)."""
+
+    pk = models.CompositePrimaryKey("bid", "qualification_id")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    qualification_id = models.TextField()
+    vendor_id = models.TextField()
+    vendor = _same_bid("purchasing.Vendor", "vendor_id", "vendor_id")
+    kind = models.TextField()
+    covers = models.TextField(blank=True, default="")
+    evidence = models.ForeignKey(
+        "core.BidFile", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    issued = TrackedDateField()
+    expires = TrackedDateField()
+    checked_by = models.TextField(blank=True, default="")  # person's user ID ("" = unchecked)
+
+    class Meta:
+        db_table = "vendor_qualification"
+        constraints = [
+            models.CheckConstraint(condition=~Q(qualification_id=""), name="vqual_id_filled"),
+            models.CheckConstraint(
+                condition=Q(kind__in=_values(QualificationKind)), name="vqual_kind"
+            ),
+        ]
+        indexes = [models.Index(fields=["bid", "vendor_id"], name="vqual_vendor_idx")]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} {self.qualification_id} ({self.kind})"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class PackageQualification(Stamped):
+    """9.7 "Which records a package needs": one needed kind per package, with where the need
+    comes from (a T1 row, source_req_id, or the company setting, B52a)."""
+
+    pk = models.CompositePrimaryKey("bid", "package_id", "kind")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    package_id = models.TextField()
+    package = _same_bid("purchasing.PoPackage", "package_id", "package_id")
+    kind = models.TextField()
+    source_req_id = models.TextField(null=True, blank=True)  # noqa: DJ001 (FK compliance_req)
+    source_req = _same_bid("estimating.ComplianceReq", "source_req_id", "req_id")
+    basis = models.TextField()  # "T1 <req>" or "Company setting …"
+
+    class Meta:
+        db_table = "package_qualification"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(kind__in=_values(QualificationKind)), name="pqual_kind"
+            ),
+            models.CheckConstraint(condition=~Q(basis=""), name="pqual_basis"),
+        ]
+        indexes = [models.Index(fields=["bid", "source_req_id"], name="pqual_req_idx")]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} package {self.package_id} needs {self.kind}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class AwardBasis(StrEnum):
+    """9.8 award record basis."""
+
+    LOWEST = "Lowest evaluated price"
+    BEST_VALUE = "Best value"
+    DELIVERY = "Delivery"
+    MANDATORY = "Mandatory seller"
+    SOLE_SOURCE = "Sole source"
+
+
+class PriceMethod(StrEnum):
+    """9.8 price-reasonableness method."""
+
+    COMPETITION = "Competition"
+    ROM = "Comparison with the ROM"
+    ESTIMATE = "Estimate basis or history"
+    COST_ANALYSIS = "Cost analysis"
+
+
+class AwardRecord(Stamped):
+    """9.8 award record, one per PO or subcontract package (B52a). The buyer (created_by /
+    updated_by) prepares it; competing_quotes is the package's Current quote IDs when last
+    prepared. Approval: approved_by holds the tier's designation for the package value and is
+    never the person who prepared it (CHECK award_record_separation). An approved record is
+    not changed. source is "Manual" or "PUR-06" (the AI draft, B52c)."""
+
+    pk = models.CompositePrimaryKey("bid", "package_id")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    package_id = models.TextField()
+    package = _same_bid("purchasing.PoPackage", "package_id", "package_id")
+    basis = models.TextField()
+    competing_quotes = models.JSONField(default=list)
+    price_method = models.TextField()
+    narrative = models.TextField(blank=True, default="")
+    sole_source_justification = models.TextField(blank=True, default="")
+    source = models.TextField(default="Manual")
+    prepared_by = models.ForeignKey("core.User", on_delete=models.PROTECT, related_name="+")
+    approved_by = models.ForeignKey(
+        "core.User", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    approved_at = models.DateTimeField(null=True, blank=True)
+    approver_designation = models.TextField(blank=True, default="")
+    approved_value = models.DecimalField(max_digits=18, decimal_places=4, null=True, blank=True)
+
+    class Meta:
+        db_table = "award_record"
+        constraints = [
+            models.CheckConstraint(condition=Q(basis__in=_values(AwardBasis)), name="award_basis"),
+            models.CheckConstraint(
+                condition=Q(price_method__in=_values(PriceMethod)), name="award_price_method"
+            ),
+            models.CheckConstraint(
+                condition=Q(source__in=["Manual", "PUR-06"]), name="award_record_source"
+            ),
+            models.CheckConstraint(  # approval fields together
+                condition=Q(
+                    approved_by__isnull=True,
+                    approved_at__isnull=True,
+                    approver_designation="",
+                    approved_value__isnull=True,
+                )
+                | Q(
+                    approved_by__isnull=False,
+                    approved_at__isnull=False,
+                    approved_value__isnull=False,
+                )
+                & ~Q(approver_designation=""),
+                name="award_record_approval",
+            ),  # fmt: skip
+            models.CheckConstraint(  # 9.8 separation of duties
+                condition=Q(approved_by__isnull=True) | ~Q(approved_by=models.F("prepared_by")),
+                name="award_record_separation",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} award record {self.package_id}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
