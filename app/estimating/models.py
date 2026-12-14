@@ -4655,3 +4655,135 @@ class LosPerformer(Stamped):
     @property
     def audit_bid_ref(self) -> str:
         return str(self.bid_id)
+
+
+class PastPerformance(Stamped):
+    """7.14 past_performance (block B72a): a company record per contract with customer,
+    contract number, value, period, scope, point of contact and the date the contact agreed to
+    be named, any rating the customer issued with its evidence, and relevance tags. Ratings are
+    entered from evidence, never estimated (CHECK). Never edited or deleted: a correction is a
+    new row and the old one is marked superseded (superseded_by).
+
+    TODO(design): 7.14 names no evidence store for a company record (no bid): rating_evidence is
+    a document reference as text, like company_credential's Document ID (B70c)."""
+
+    record_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    customer = models.TextField()
+    contract_number = models.TextField()
+    value = TrackedField()
+    period_start = TrackedDateField()
+    period_end = TrackedDateField()
+    scope = models.TextField(blank=True, default="")
+    poc_name = models.TextField(blank=True, default="")
+    poc_contact = models.TextField(blank=True, default="")
+    poc_agreed = TrackedDateField()  # date the contact agreed to be named
+    rating = models.TextField(blank=True, default="")
+    rating_evidence = models.TextField(blank=True, default="")
+    relevance_tags = models.JSONField(default=list)
+    superseded_by = models.ForeignKey(
+        "self", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+
+    class Meta:
+        db_table = "past_performance"
+        constraints = [
+            models.CheckConstraint(condition=~Q(customer=""), name="past_perf_customer"),
+            models.CheckConstraint(condition=~Q(contract_number=""), name="past_perf_contract"),
+            models.CheckConstraint(  # 7.14 "Ratings are entered from evidence"
+                condition=Q(rating="") | ~Q(rating_evidence=""), name="past_perf_rating_evidence"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"past performance {self.customer} {self.contract_number}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return ""
+
+
+class PastPerformanceCitation(Stamped):
+    """7.14 "A bid links the records it cites; T11 can list them as a reference volume"
+    (block B72a): the citation and the T11 package_item made for it on the version cited."""
+
+    citation_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="past_performance")
+    record = models.ForeignKey(PastPerformance, on_delete=models.PROTECT, related_name="+")
+    version = models.ForeignKey(BidVersion, on_delete=models.PROTECT, related_name="+")
+    pkg_item_id = models.TextField()
+
+    class Meta:
+        db_table = "past_performance_citation"
+        constraints = [
+            models.UniqueConstraint(fields=["bid", "record"], name="past_perf_cited_once"),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} cites {self.record_id}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+REVIEW_STAGE_STEPS = (7, 8)  # 7.14 "sits before step 7 or step 8"
+
+
+class ReviewStage(Stamped):
+    """7.14 review stages (block B72a): the company's named proposal reviews (none by
+    default), each before step 7 or step 8. Never deleted: a stage is retired (retired_at).
+
+    TODO(design): 7.14 calls this "an optional company setting"; the 4D.3 Defaults page
+    (app/core) has no such setting, so the list is kept here, changed by an Administrator."""
+
+    stage_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    name = models.TextField()
+    before_step = models.PositiveSmallIntegerField()
+    retired_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "proposal_review_stage"
+        constraints = [
+            models.CheckConstraint(condition=~Q(name=""), name="review_stage_named"),
+            models.CheckConstraint(
+                condition=Q(before_step__in=REVIEW_STAGE_STEPS), name="review_stage_step"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"review stage {self.name} before step {self.before_step}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return ""
+
+
+class ProposalReview(Stamped):
+    """7.14 "Each stage ... is an approval record by someone other than the preparer; its
+    findings go to T8 or T9" (block B72a): one stage's approval on one bid version, with the
+    T8 RFI and T9 risk IDs where the findings were entered. Never edited or deleted; not
+    copied to a new version (G-11: approvals are never copied)."""
+
+    review_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    version = models.ForeignKey(BidVersion, on_delete=models.PROTECT, related_name="+")
+    stage = models.ForeignKey(ReviewStage, on_delete=models.PROTECT, related_name="+")
+    reviewer = models.ForeignKey("core.User", on_delete=models.PROTECT, related_name="+")
+    designation = models.TextField(blank=True, default="")
+    on = models.DateField()
+    findings = models.TextField(blank=True, default="")
+    rfi_ids = models.JSONField(default=list)
+    risk_ids = models.JSONField(default=list)
+    evidence = models.ForeignKey(
+        "core.BidFile", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+
+    class Meta:
+        db_table = "proposal_review"
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} review {self.stage_id} by {self.reviewer_id}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
