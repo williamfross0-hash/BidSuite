@@ -4990,3 +4990,53 @@ class BidAwardDate(Stamped):
     @property
     def audit_bid_ref(self) -> str:
         return str(self.bid_id)
+
+
+FASCSA_NONE, FASCSA_FOUND = "No FASCSA order found", "FASCSA order found"
+FASCSA_RESULTS = (FASCSA_NONE, FASCSA_FOUND)
+
+
+class FascsaSearch(Stamped):
+    """9.4 "Each search is recorded with date, who searched and the result" (block B73c):
+    one SAM.gov search for "FASCSA order". package_id "" = the bid's search before release
+    (T12 check 21); a Purchasing package ID = that package's re-check (9.8 check 15).
+
+    TODO(design): 4D.6 names no table, ID form or result list: fascsa_search, FS-<NNNN> per
+    bid, two results (an order found names it). Rows are never edited or deleted; the newest
+    row of a bid or package decides. package_id is text, checked by Purchasing on save."""
+
+    search_pk = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    search_id = models.TextField()
+    package_id = models.TextField(blank=True, default="")
+    searched_on = models.DateField()
+    searched_by = models.ForeignKey("core.User", on_delete=models.PROTECT, related_name="+")
+    result = models.TextField()
+    order_ref = models.TextField(blank=True, default="")
+    evidence = models.ForeignKey(
+        "core.BidFile",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        db_column="evidence_file",
+        related_name="+",
+    )
+    note = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "fascsa_search"
+        constraints = [
+            models.CheckConstraint(condition=Q(result__in=FASCSA_RESULTS), name="fascsa_result"),
+            models.CheckConstraint(
+                condition=~Q(result=FASCSA_FOUND) | ~Q(order_ref=""), name="fascsa_order_named"
+            ),
+            models.UniqueConstraint(fields=["bid", "search_id"], name="fascsa_search_unique"),
+        ]
+        indexes = [models.Index(fields=["bid", "package_id"], name="fascsa_search_package_idx")]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} FASCSA search {self.search_id}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)

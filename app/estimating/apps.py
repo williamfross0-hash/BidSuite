@@ -19,6 +19,7 @@ class EstimatingConfig(AppConfig):
             estimate,
             estimategrid,
             ethics,
+            fascsa,
             latechange,
             los,
             markupgrid,
@@ -98,3 +99,4 @@ class EstimatingConfig(AppConfig):
         setaside.load()  # gate G-17, release checks 19 and 20 automatic parts (B70a)
         los.load()  # gate G-18 limitations on subcontracting and its step 6 hold (B71a)
         reviewstages.load()  # 7.14 proposal review stages: holds on steps 7 and 8 (B72a)
+        fascsa.load()  # release check 21, FASCSA representation and search (B73c, AT-P22)
