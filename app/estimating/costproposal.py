@@ -15,8 +15,11 @@ sole-source buy, or a prime's request for cost data": sole-source and a prime's 
 are not recorded, so the path is selected by Q4 = "Cost proposal" only.
 TODO(design): 7.5b "after price agreement": price agreement with the buyer is not
 recorded; the certificate is accepted at any time once the date is recorded.
-TODO(design): 7.5b G-16's CAS, accounting-system and threshold checks (AT-CP3) belong to
-B72 (needs B58's regulation_baseline and B73's threshold table): Not verified until then.
+B72b (AT-CP3 first half): on cost-type work, CAS applicability and accounting-system
+adequacy (costcompliance.py) are G-16 inputs: while either is Unknown they hold step 6 and
+price approval like a missing element. TODO(design): the third check, the certified-data
+threshold row picked by the bid's regulation_baseline and expected award date (4D.4 D),
+needs B73's threshold table and an award date: G-16 stays Not verified naming B73.
 TODO(design): 7.5b names no owner for entering elements and rates or for the data
 decision; any caller may write them (pages come later); the certificate is the bid's
 Authorized Official's (5.4).
@@ -34,7 +37,7 @@ from django.utils import timezone
 from app.core.audit import audit_context
 from app.core.contracts import Designation
 from app.core.models import User
-from app.estimating import acceptance, evaluation
+from app.estimating import acceptance, costcompliance, evaluation
 from app.estimating.acceptance import TestResult
 from app.estimating.grids import GridInputError
 from app.estimating.models import (
@@ -64,6 +67,10 @@ from app.rules.tracked import Tracked
 
 PAYMENT_TYPE = CostProposalStrategy.payment_type
 GATE_ID = "G-16"
+THRESHOLD_LINE = (
+    "Certified-data threshold row for the bid's baseline and expected award date (AT-CP3)"
+    " Not verified: the threshold table is built in B73"
+)
 HELD_STEPS = (6, 7)  # step 6 acceptance and price approval (4D.5 G-16)
 CERTIFIED = "Certified"
 
@@ -263,13 +270,16 @@ def _context(bid: Bid) -> PricingContext:
 
 def input_problems(bid: Bid) -> list[str]:
     """G-16's missing inputs (element, rate, rate source, data decision, data-currency
-    date): they hold step 6 acceptance and price approval. Empty off the path."""
+    date; on cost-type work also CAS applicability and accounting-system adequacy, B72b):
+    they hold step 6 acceptance and price approval. Empty off the path."""
     if not applies(bid):
         return []
-    if proposal(bid) is None:
+    header = proposal(bid)
+    if header is None:
         return ["Cost proposal not started for this bid version"]
     found = CostProposalStrategy().validate(_context(bid))
-    return [f.message for f in found if f.kind is FindingKind.HOLD]
+    held = [f.message for f in found if f.kind is FindingKind.HOLD]
+    return held + (costcompliance.problems(header) if header.cost_type_work else [])
 
 
 def certificate_problems(bid: Bid) -> list[str]:
@@ -284,15 +294,13 @@ def certificate_problems(bid: Bid) -> list[str]:
 
 def gate(bid: Bid) -> TestResult:
     """Gate G-16 (4D.5, 7.5b): Failed while an input or the certificate is missing;
-    Not verified while the AT-CP3 checks are not built; Passed off the path."""
+    Not verified while the AT-CP3 threshold row is not built (B73); Passed off the path."""
     if not applies(bid):
         return TestResult.passed()
     reasons = input_problems(bid) + certificate_problems(bid)
     if reasons:
         return TestResult.failed(reasons)
-    return TestResult.not_verified(
-        "CAS, accounting system and certified-data threshold (AT-CP3) Not verified"
-    )
+    return TestResult.not_verified(THRESHOLD_LINE)
 
 
 def load() -> None:
