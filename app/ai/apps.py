@@ -27,6 +27,7 @@ class AiConfig(AppConfig):
         from app.ai import (
             awarddraft,
             awardtask,
+            changetask,
             esttasks,
             latetasks,
             midtasks,
@@ -54,6 +55,7 @@ class AiConfig(AppConfig):
         purtasks.load()
         awardtask.load()
         awarddraft.load()
+        changetask.load()
         post_save.connect(
             tasks.offer_on_change, sender="estimating.ChangeEvent", dispatch_uid="ai_offer_est13"
         )
@@ -73,4 +75,9 @@ class AiConfig(AppConfig):
         )
         post_save.connect(
             awardtask.offer_on_award, sender="estimating.AwardSetup", dispatch_uid="ai_offer_est16"
+        )
+        post_save.connect(
+            changetask.offer_on_change,
+            sender="estimating.ContractChange",
+            dispatch_uid="ai_offer_est17",
         )

@@ -371,3 +371,25 @@ class AwardDiffRow(BaseModel):
 
 class AwardCompareOut(TaskOutput):
     differences: list[AwardDiffRow]
+
+
+EffectKindOut = Literal["T1 row", "Item ID", "Package", "Clause", "Schedule"]  # EFFECT_KINDS
+
+
+class ChangeEffectRow(BaseModel):
+    """One proposed effect of one contract change (EST-17; 7.13 contract_change_effect):
+    change_no is the CC-<NNNN> the Change slot names; kind and ref say what is affected (a
+    T1 row ID, Item ID, package ID, the T1 row of an altered clause, or schedule text); and
+    its citations. No status, approval or price field: the Contracts Lead accepts (7.13)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    change_no: str
+    kind: EffectKindOut
+    ref: str
+    description: str = ""
+    citations: list[CitationOut] = Field(default_factory=list)
+
+
+class ChangeImpactOut(TaskOutput):
+    effects: list[ChangeEffectRow]

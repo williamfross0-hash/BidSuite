@@ -5114,6 +5114,43 @@ class ContractChange(Stamped):
         return str(self.bid_id)
 
 
+EFFECT_KINDS = ("T1 row", "Item ID", "Package", "Clause", "Schedule")
+
+
+class ContractChangeEffect(Stamped):
+    """7.13 effects of a contract change: an affected T1 row, Item ID, package, clause or
+    schedule item, proposed by AI task EST-17 (source "EST-17", with its citations) or
+    entered by the Contracts Lead, and accepted by the Contracts Lead (created_by). Only
+    accepted effects are rows. A "Clause" effect means the change alters that clause (9.9
+    flowdown re-review). Never edited or deleted."""
+
+    change = models.ForeignKey(ContractChange, on_delete=models.PROTECT, related_name="effects")
+    kind = models.TextField()
+    ref = models.TextField()
+    description = models.TextField(blank=True, default="")
+    source = models.TextField(default="Manual")
+    citations = models.JSONField(null=True, blank=True)
+
+    class Meta:
+        db_table = "contract_change_effect"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(kind__in=EFFECT_KINDS), name="contract_change_effect_kind"
+            ),
+            models.CheckConstraint(condition=~Q(ref=""), name="contract_change_effect_ref"),
+            models.UniqueConstraint(
+                fields=["change", "kind", "ref"], name="contract_change_effect_one"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.change_id} {self.kind} {self.ref}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.change.bid_id)
+
+
 class PrimeCloseout(Stamped):
     """7.12a closeout of the prime contract, one per bid. The final payment date, with its
     evidence file, starts the retention clock (11.6). approved_* is the Contracts Lead's

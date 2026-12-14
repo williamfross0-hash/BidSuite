@@ -1558,6 +1558,97 @@ class ChangeOrderRelease(Stamped):
         return str(self.bid_id)
 
 
+class ChangeOrderSource(Stamped):
+    """7.13 / 9.9: where a change order's revision comes from: the contract_change it names,
+    or company-initiated (exactly one). One row per change order, written with it by
+    changeorders.add_change_order; never edited or deleted. A change order with no row (made
+    before B74b) has no named source: it is read as company-initiated."""
+
+    pk = models.CompositePrimaryKey("bid", "change_order_id")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    change_order_id = models.TextField()
+    change_order = _same_bid("purchasing.ChangeOrder", "change_order_id", "change_order_id")
+    contract_change = models.ForeignKey(
+        "estimating.ContractChange", on_delete=models.PROTECT, null=True, related_name="+"
+    )
+    company_initiated = models.BooleanField()
+
+    class Meta:
+        db_table = "change_order_source"
+        constraints = [
+            models.CheckConstraint(
+                condition=(Q(company_initiated=True) & Q(contract_change__isnull=True))
+                | (Q(company_initiated=False) & Q(contract_change__isnull=False)),
+                name="change_order_source_named",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} {self.change_order_id} source"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class ChangeAtRisk(Stamped):
+    """7.13 / 9.1: the Authorized Official's approval to re-release a change order's
+    revision at risk, before its contract change is Executed, with an amount cap (a Tracked
+    value, known and above zero). Approval fields as 5.4: person (created_by), designation,
+    date (created_at), evidence file. One per change order; never edited or deleted.
+
+    TODO(design): 5.4's approval_record table is not built: the fields are kept here."""
+
+    pk = models.CompositePrimaryKey("bid", "change_order_id")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    change_order_id = models.TextField()
+    change_order = _same_bid("purchasing.ChangeOrder", "change_order_id", "change_order_id")
+    amount_cap = TrackedField()
+    reason = models.TextField()
+    designation = models.TextField()
+    evidence = models.ForeignKey("core.BidFile", on_delete=models.PROTECT, related_name="+")
+
+    class Meta:
+        db_table = "change_at_risk"
+        constraints = [
+            models.CheckConstraint(condition=~Q(reason=""), name="change_at_risk_reason"),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} {self.change_order_id} at risk"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class FlowdownReview(Stamped):
+    """9.9 / 7.13: the Flowdowns sheet of one package re-reviewed after a contract change
+    altered a clause (reviewer = created_by). One per change and package; never edited or
+    deleted. Release check 5 fails for the package until every due review is on file."""
+
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    change = models.ForeignKey(
+        "estimating.ContractChange", on_delete=models.PROTECT, related_name="+"
+    )
+    package_id = models.TextField()
+    package = _same_bid("purchasing.PoPackage", "package_id", "package_id")
+    note = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "flowdown_review"
+        constraints = [
+            models.UniqueConstraint(fields=["change", "package_id"], name="flowdown_review_one")
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} {self.change_id} {self.package_id} flowdowns reviewed"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
 class RetainageKind(StrEnum):
     """9.9 "retainage held and released per subcontract" (B53b2)."""
 
