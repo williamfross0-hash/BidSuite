@@ -4,6 +4,8 @@ verified against a SAMPLE baseline, not a reading of the regulation.
 """
 
 from datetime import datetime, timedelta
+from pathlib import Path
+from typing import Any
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -36,6 +38,12 @@ from app.rules.status import PoStatus
 pytestmark = pytest.mark.django_db
 TODAY = timezone.localdate()
 PAID = TODAY - timedelta(days=400)
+
+
+@pytest.fixture(autouse=True)
+def _files_root(settings: Any, tmp_path: Path) -> None:
+    """Stored SAMPLE files go under a temporary files root (CI cannot write /srv)."""
+    settings.BIDSUITE_FILES_ROOT = str(tmp_path)
 
 
 def _stored(bid: Bid, name: str, people: Team) -> BidFile:
