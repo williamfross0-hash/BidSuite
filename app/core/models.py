@@ -2135,3 +2135,74 @@ class IntakeDefaultVersion(SettingVersion):
 
     def __str__(self) -> str:
         return f"takeoff intake defaults v{self.version}"
+
+
+# --- B74a: retention clock and legal hold (11.6 Retention and purge) ---
+
+CLOCK_KINDS = ("FinalPayment", "Archive")  # 11.6: final payment (7.12a) or archive (no contract)
+
+
+class RetentionClock(models.Model):
+    """11.6: the retention clock of one bid (bid_ref as BidFile). The clock starts on the
+    final-payment date (kind FinalPayment) or at archive for a bid with no contract (kind
+    Archive). regulatory_years is the period recorded as a regulatory_check against the
+    contract's regulation baseline; NULL = Unknown (never guessed). Never deleted."""
+
+    bid_ref = models.CharField(max_length=64, primary_key=True)
+    kind = models.CharField(max_length=20)
+    starts_on = models.DateField()
+    regulatory_years = models.PositiveIntegerField(null=True, blank=True)
+    regulatory_check = models.CharField(max_length=64, blank=True, default="")
+    set_by = models.CharField(max_length=20)
+    set_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=Q(kind__in=CLOCK_KINDS), name="core_retclock_kind"),
+            models.CheckConstraint(
+                condition=Q(kind="FinalPayment") | Q(regulatory_years__isnull=True),
+                name="core_retclock_archive_no_period",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_ref} retention clock from {self.starts_on}"
+
+    def delete(self, *args: object, **kwargs: object) -> NoReturn:
+        raise ValueError("a retention clock is never deleted")
+
+
+class LegalHold(models.Model):
+    """11.6: a protest, claim, dispute, audit, investigation or a Contracts Lead hold stops
+    every clock of the bid until released with a reason. Kept after release, never deleted."""
+
+    hold_id = models.BigAutoField(primary_key=True)
+    bid_ref = models.CharField(max_length=64, db_index=True)
+    reason = models.TextField()
+    source = models.CharField(max_length=80, blank=True, default="")  # e.g. contract_change:CC-0001
+    set_by = models.CharField(max_length=20)
+    set_at = models.DateTimeField(default=timezone.now)
+    released_by = models.CharField(max_length=20, blank=True, default="")
+    released_at = models.DateTimeField(null=True, blank=True)
+    release_reason = models.TextField(blank=True, default="")
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=~Q(reason=""), name="core_legalhold_reason"),
+            models.CheckConstraint(
+                condition=(Q(released_at__isnull=True) & Q(released_by="") & Q(release_reason=""))
+                | (Q(released_at__isnull=False) & ~Q(released_by="") & ~Q(release_reason="")),
+                name="core_legalhold_release",
+            ),
+            models.UniqueConstraint(
+                fields=["bid_ref", "source"],
+                condition=Q(released_at__isnull=True) & ~Q(source=""),
+                name="core_legalhold_one_open_per_source",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_ref} legal hold {self.hold_id}"
+
+    def delete(self, *args: object, **kwargs: object) -> NoReturn:
+        raise ValueError("a legal hold is never deleted")

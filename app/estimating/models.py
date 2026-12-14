@@ -5040,3 +5040,158 @@ class FascsaSearch(Stamped):
     @property
     def audit_bid_ref(self) -> str:
         return str(self.bid_id)
+
+
+# --- B74a: contract changes after award (7.13) and prime closeout (7.12a) ---
+
+CHANGE_SOURCES = (
+    "Modification",
+    "Change order or directive",
+    "Differing site condition",
+    "Company-identified",
+    "Prime change to subcontract",
+)
+CHANGE_STATUSES = (
+    "Identified",
+    "Notice sent",
+    "Pricing",
+    "Proposal or REA submitted",
+    "Negotiating",
+    "Executed",
+    "Disputed or claim",
+    "Withdrawn",
+    "Closed",
+)
+CLOSEOUT_RESULTS = ("Open", "Passed", "Not applicable")
+
+
+class ContractChange(Stamped):
+    """7.13 contract_change: one change to an awarded contract. clause_req_id names the T1
+    row of the clause ("" = Unknown). notice_due is the notice deadline the clause states,
+    from notice_check (a regulatory_check); Unknown (notice_due_m) when the clause states
+    none. Never deleted."""
+
+    change_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="contract_changes")
+    change_no = models.TextField()  # CC-<NNNN>
+    source = models.TextField()
+    description = models.TextField()
+    clause_req_id = models.TextField(blank=True, default="")
+    notice_check = models.ForeignKey(
+        RegulatoryCheck, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    notice_due = models.DateTimeField(null=True, blank=True)
+    notice_due_m = models.TextField(blank=True, default="")
+    owner = models.ForeignKey("core.User", on_delete=models.PROTECT, related_name="+")
+    status = models.TextField(default="Identified")
+    status_reason = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "contract_change"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(source__in=CHANGE_SOURCES), name="contract_change_source"
+            ),
+            models.CheckConstraint(
+                condition=Q(status__in=CHANGE_STATUSES), name="contract_change_status"
+            ),
+            models.CheckConstraint(
+                condition=~Q(description="") & ~Q(change_no=""), name="contract_change_filled"
+            ),
+            models.CheckConstraint(
+                condition=(Q(notice_due__isnull=False) & Q(notice_due_m=""))
+                | (Q(notice_due__isnull=True) & Q(notice_due_m=Marker.UNKNOWN.value)),
+                name="contract_change_due_marker",
+            ),
+            models.UniqueConstraint(fields=["bid", "change_no"], name="contract_change_no"),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} {self.change_no} {self.status}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class PrimeCloseout(Stamped):
+    """7.12a closeout of the prime contract, one per bid. The final payment date, with its
+    evidence file, starts the retention clock (11.6). approved_* is the Contracts Lead's
+    approval (5.4 fields: person, designation, date, evidence = the final payment evidence).
+
+    TODO(design): 5.4's approval_record table is not built (as bid_approval): the approval
+    fields are kept on this row."""
+
+    closeout_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    bid = models.OneToOneField(Bid, on_delete=models.PROTECT, related_name="prime_closeout")
+    final_payment_date = models.DateField(null=True, blank=True)
+    final_payment_evidence = models.ForeignKey(
+        "core.BidFile", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    approved_by = models.ForeignKey(
+        "core.User", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    approved_designation = models.TextField(blank=True, default="")
+    approved_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "prime_closeout"
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    Q(final_payment_date__isnull=True) & Q(final_payment_evidence__isnull=True)
+                )
+                | (Q(final_payment_date__isnull=False) & Q(final_payment_evidence__isnull=False)),
+                name="prime_closeout_payment_evidence",
+            ),
+            models.CheckConstraint(
+                condition=Q(approved_at__isnull=True)
+                | (
+                    Q(approved_by__isnull=False)
+                    & ~Q(approved_designation="")
+                    & Q(final_payment_date__isnull=False)
+                ),
+                name="prime_closeout_approved",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} prime closeout"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class PrimeCloseoutRow(Stamped):
+    """7.12a one checklist row, seeded from a T1 row (source_req_id) or added by the
+    Contracts Lead; Passed, or Not applicable with a reason."""
+
+    row_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    closeout = models.ForeignKey(PrimeCloseout, on_delete=models.PROTECT, related_name="rows")
+    row_no = models.PositiveIntegerField()
+    label = models.TextField()
+    source_req_id = models.TextField(blank=True, default="")
+    result = models.TextField(default="Open")
+    reason = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "prime_closeout_row"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(result__in=CLOSEOUT_RESULTS), name="prime_closeout_row_result"
+            ),
+            models.CheckConstraint(
+                condition=~Q(result="Not applicable") | ~Q(reason=""),
+                name="prime_closeout_row_na_reason",
+            ),
+            models.CheckConstraint(condition=~Q(label=""), name="prime_closeout_row_label"),
+            models.UniqueConstraint(fields=["closeout", "row_no"], name="prime_closeout_row_no"),
+        ]
+
+    def __str__(self) -> str:
+        return f"closeout row {self.row_no}: {self.result}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.closeout.bid_id)
