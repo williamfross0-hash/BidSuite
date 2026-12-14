@@ -2153,3 +2153,12 @@ TODO(design): "where the solicitation includes the provision" read from the veri
 TODO(design): 9.4 gives no age for the pre-release search (any search with no order passes check 21); what follows an order found (exclusion, waiver) is not stated; "each package's items are screened": one search per package, recorded by any bid-team member.
 CUI marking guide: no new report or export file; designation block and ITAR/EAR notice stay TODO(design).
 Next: B74 (contract changes, prime closeout, EST-17, retention).
+
+## CI fix (2026-12-14, not a design block)
+Why: main and block PRs were green only after a re-run. Since 2026-12-03 about 25 ci runs failed their first try and passed on the second (one cancelled). Causes found in the failed logs: (1) Docker Hub refused pulls (504 from auth.docker.io) for registry:2, python:3.14-slim-trixie and postgres:18; (2) Ubuntu mirror syncs inside the installer containers ("File has unexpected size ... Mirror sync in progress?", 404 on new security packages), apt-get exit 100 in B04, B05a, B05b, B06 and B06b tests; (3) AT-G5 sign-ins (B11a, B11b) failed when the authenticator code was made in the last moment of its 30-second period (allauth TOTP_TOLERANCE 0); (4) AT-I4's tampered backup sometimes unchanged (already fixed by B53a, c755d81).
+Changed (tests and CI only; no application code):
+- .github/workflows/ci.yml: a step pulls every container test image before pytest, each tried up to 5 times (fails the job with a clear error after that).
+- tests/b04/stubs/apt-get: SAMPLE wrapper mounted into the installer test containers with the other stubs; on failure it refreshes the package lists and retries up to 3 more times (30, 60, 90 s).
+- tests/test_b11a_signin.py: _code waits for the next period when fewer than 5 seconds remain.
+TODO(design): 4.2 does not say whether install.sh retries a failed apt-get on a real host (a mirror sync stops the install today). Recommended: a later installer block decides (second reviewer).
+Not verified: whether BuildKit on the CI runner uses the pre-pulled base images for docker build without asking Docker Hub.
