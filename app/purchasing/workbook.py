@@ -42,7 +42,7 @@ from app.estimating.rawdata import banner
 from app.exports.contracts import Sheet, WorkbookMeta
 from app.exports.live import LiveBook, LiveSheet
 from app.exports.xlsx import write_live_workbook
-from app.purchasing import buyout, subplan
+from app.purchasing import buyout, losrelease, subplan
 from app.purchasing.contracts import ExceptionStatus, SearchMode, SubmittalNormalized
 from app.purchasing.initialbuild import _bid, _person
 from app.purchasing.models import (
@@ -131,7 +131,8 @@ def _control(book: PurchasingWorkbook, day: str) -> tuple[tuple[str, ...], ...]:
         ("Summary (calculated)",), *_summary(bid.bid_id),
         ("Current mode", book.mode), ("Search_Mode in force", book.search_mode),
         ("Packages done and remaining", NOT_RECORDED),
-        ("Subcontracting plan", subplan.control_text(bid.bid_id)), ("",),
+        ("Subcontracting plan", subplan.control_text(bid.bid_id)),
+        ("Limitations on subcontracting", losrelease.control_text(bid.bid_id)), ("",),
     ]  # fmt: skip
     return tuple(rows)
 

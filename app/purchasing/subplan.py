@@ -69,6 +69,7 @@ class CommitLine:
     supplier: str
     status: str  # the vendor's size and socioeconomic status, "" when not recorded
     amount: Tracked
+    vendor_id: str = ""
 
 
 @dataclass(frozen=True)
@@ -113,22 +114,29 @@ def committed(bid_id: uuid.UUID) -> list[CommitLine]:
     packages = PoPackage.objects.filter(
         bid_id=bid_id, kind=PackageKind.SUBCONTRACT.value, status__in=COMMITTED
     ).values_list("package_id", flat=True)
+    return package_lines(bid_id, list(packages))
+
+
+def package_lines(bid_id: uuid.UUID, package_ids: list[str]) -> list[CommitLine]:
+    """One line per item of the named packages: Selected quote, supplier, vendor status.
+    CommitLine.vendor_id is the Selected quote's Vendors row ("" when none is linked)."""
     status = {v.vendor_id: v.size_status.strip() for v in Vendor.objects.filter(bid_id=bid_id)}
     lines = []
-    items = PurchasingItem.objects.filter(bid_id=bid_id, package_id__in=list(packages))
+    items = PurchasingItem.objects.filter(bid_id=bid_id, package_id__in=package_ids)
     for item in items.order_by("package_id", "item_id"):
         quote = None
         if item.selected_quote_id is not None:
             quote = Quote.objects.filter(bid_id=bid_id, quote_id=item.selected_quote_id).first()
         if quote is None:
             amount = Tracked.unknown(f"{item.item_id} has no Selected quote")
-            lines.append(CommitLine(str(item.package_id), item.item_id, "", "", amount))
+            lines.append(CommitLine(str(item.package_id), item.item_id, "", "", amount, ""))
             continue
         amount = quote_cost(bid_id, quote.quote_id).delivered
         found = status.get(quote.vendor_id or "", "")
         lines.append(
-            CommitLine(str(item.package_id), item.item_id, quote.supplier_name, found, amount)
-        )
+            CommitLine(str(item.package_id), item.item_id, quote.supplier_name, found, amount,
+                       quote.vendor_id or "")
+        )  # fmt: skip
     return lines
 
 
