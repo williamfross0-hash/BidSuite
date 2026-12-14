@@ -35,7 +35,7 @@ from typing import Any
 from django.db import models
 from django.db.models import Q
 
-from app.estimating.models import Bid, Stamped
+from app.estimating.models import Bid, ItemLink, Stamped
 from app.purchasing.contracts import (
     DEFAULT_SEARCH_MODE,
     SLOT_NOT_APPLICABLE,
@@ -1616,6 +1616,109 @@ class ChangeAtRisk(Stamped):
 
     def __str__(self) -> str:
         return f"bid {self.bid_id} {self.change_order_id} at risk"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class AtRiskStatus(StrEnum):
+    """9.1 at-risk purchase request states (Approved = the provisional package exists)."""
+
+    REQUESTED = "Requested"
+    APPROVED = "Approved"
+    CONVERTED = "Converted"
+    CLOSED = "Closed"
+
+
+class AtRiskRequest(Stamped):
+    """9.1 "Two kinds of early purchase": a request to buy before the award setup (7.12) is
+    accepted: items (AtRiskItem), an amount cap, the reason, the cancellation and restocking
+    exposure, and a T9 risk row (risk_id). Approved by the Authorized Official, and the
+    Pricing Approver when the cap is above the company tier (AtRiskApproval); the last
+    approval creates the provisional package (package_id), the only exception to gate G-14.
+    cancellation_cost is recorded when the award does not come (status Closed)."""
+
+    pk = models.CompositePrimaryKey("bid", "request_id")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    request_id = models.TextField()
+    package_kind = models.TextField()
+    title = models.TextField(blank=True, default="")
+    reason = models.TextField()
+    amount_cap = TrackedField()
+    cancellation_exposure = TrackedField()
+    restocking_exposure = TrackedField()
+    risk_id = models.TextField()
+    risk = _same_bid("estimating.Risk", "risk_id", "risk_id")
+    package_id = models.TextField(null=True, blank=True)  # noqa: DJ001 (FK po_package)
+    package = _same_bid("purchasing.PoPackage", "package_id", "package_id")
+    status = models.TextField(default=AtRiskStatus.REQUESTED.value)
+    cancellation_cost = TrackedField()
+    closed_reason = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "at_risk_request"
+        constraints = [
+            models.CheckConstraint(condition=~Q(request_id=""), name="at_risk_request_id"),
+            models.CheckConstraint(condition=~Q(reason=""), name="at_risk_request_reason"),
+            models.CheckConstraint(
+                condition=Q(package_kind__in=_values(PackageKind)), name="at_risk_request_kind"
+            ),
+            models.CheckConstraint(
+                condition=Q(status__in=_values(AtRiskStatus)), name="at_risk_request_status"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} {self.request_id} at risk"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class AtRiskItem(ItemLink):
+    """9.1: an Item ID the at-risk request covers."""
+
+    pk = models.CompositePrimaryKey("bid", "request_id", "item_id")
+    request_id = models.TextField()
+    request = models.ForeignObject(
+        AtRiskRequest,
+        on_delete=models.PROTECT,
+        related_name="item_links",
+        from_fields=("bid", "request_id"),
+        to_fields=("bid", "request_id"),
+    )
+
+    class Meta:
+        db_table = "at_risk_item"
+
+
+class AtRiskApproval(Stamped):
+    """9.1 / 5.4: one approval of an at-risk request: person (created_by), designation
+    (Authorized Official or Pricing Approver), date (created_at) and evidence file. One per
+    designation; never edited or deleted.
+
+    TODO(design): 5.4's approval_record table is not built: the fields are kept here."""
+
+    pk = models.CompositePrimaryKey("bid", "request_id", "designation")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    request_id = models.TextField()
+    request = models.ForeignObject(
+        AtRiskRequest,
+        on_delete=models.PROTECT,
+        related_name="approvals",
+        from_fields=("bid", "request_id"),
+        to_fields=("bid", "request_id"),
+    )
+    designation = models.TextField()
+    evidence = models.ForeignKey("core.BidFile", on_delete=models.PROTECT, related_name="+")
+
+    class Meta:
+        db_table = "at_risk_approval"
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} {self.request_id} approved by {self.designation}"
 
     @property
     def audit_bid_ref(self) -> str:
