@@ -18,7 +18,8 @@ the package's PoReleaseCheck row:
 Sources: check 2 awardrecord.problems(); check 3 core.timing.check3_setting() and each
 supplier's vendor.sam_checked_date / sam_exclusion_status; check 4 qualification.current();
 check 5 flowdowns.flowdowns(); check 6 SubCmmc records; check 7 submittals.release_blockers();
-check 11 the award record's approval against the package's current value and tier.
+check 11 the award record's approval against the package's current value and tier;
+check 13 losrelease.check13() (7.4f committed share against the cap, B71b).
 
 TODO(design): 9.8 check 1 "Scope matches the award setup (7.12) and the scope assignment
 (7.4f)" names no comparison: it fails while the award setup is not accepted, otherwise it is
@@ -26,9 +27,11 @@ Not verified until a person confirms the match.
 TODO(design): 9.8 check 8: Appendix B / 4D.3 have no buyout variance threshold and there is
 no variance-approval record: Not verified until a Pricing Approver confirms the review.
 TODO(design): checks 9 (bonds and insurance received), 10 (cost or pricing data, 7.5b),
-12 (consent to subcontract, PUR-02 clause), 13 (limitations on subcontracting, G-18),
-14 (package terms, 9.8a; the Contracts Lead confirms) and 15 (FASCSA search, 9.4) have no
-records yet: Not verified until a person confirms with evidence (9, 12) or marks Not applicable.
+12 (consent to subcontract, PUR-02 clause), 14 (package terms, 9.8a; the Contracts Lead
+confirms) and 15 (FASCSA search, 9.4) have no records yet: Not verified until a person confirms
+with evidence (9, 12) or marks Not applicable.
+Check 13 (B71b) is worked out from the limitations-on-subcontracting record (losrelease.check13:
+Pass when no clause applies); 9.8 does not say it may be marked, so no mark changes it.
 TODO(design): 9.4 / 9.8 check 6 "a sub that will receive CUI or FCI" is not a package field:
 it applies to a Subcontract package of a bid recorded as holding CUI or FCI (5.5 categories);
 a person marks Not applicable when the sub will receive none. The CMMC level the contract
@@ -57,7 +60,7 @@ from app.core.models import User
 from app.core.timing import check3_setting
 from app.estimating.models import AwardSetup, Bid, BidCategory
 from app.estimating.transitions import file_of
-from app.purchasing import awardrecord, qualification
+from app.purchasing import awardrecord, losrelease, qualification
 from app.purchasing.contracts import FlowdownApplies, PackageKind
 from app.purchasing.flowdowns import _open, flowdowns
 from app.purchasing.models import (
@@ -93,7 +96,8 @@ TITLES: dict[int, str] = {
     14: "Package terms reviewed",
     15: "FASCSA search made within the interval, where it applies",
 }
-CONFIRMABLE = frozenset({1, 8, 9, 10, 12, 13, 14, 15})  # records not built yet
+CONFIRMABLE = frozenset({1, 8, 9, 10, 12, 14, 15})  # records not built yet
+COMPUTED_ONLY = frozenset({13})  # B71b: no person's mark (TODO(design), see losrelease)
 EVIDENCE_NEEDED = frozenset({9, 12})  # "received" / "the consent letter or notice"
 CONFIRMER = {8: Designation.PRICING_APPROVER.value, 14: Designation.CONTRACTS_LEAD.value}
 ALWAYS_APPLIES = frozenset({2, 3, 11})
@@ -254,6 +258,9 @@ def _compute(bid: Bid, package: PoPackage, no: int, today: date) -> Computed:
             return _check7(bid, pid)
         case 11:
             return _check11(bid, pid)
+        case 13:
+            outcome, why = losrelease.check13(bid, package)
+            return Result(outcome), why
     return Result.NOT_VERIFIED, [NOT_BUILT]
 
 
@@ -286,7 +293,12 @@ def checklist(bid_id: uuid.UUID, package_id: str, today: date | None = None) -> 
         result, reasons = _compute(bid, package, no, day)
         row = marks.get(no)
         mark = row.mark if row else ""
-        if result is not Result.FAIL and result is not Result.PASS and mark:
+        if (
+            result is not Result.FAIL
+            and result is not Result.PASS
+            and mark
+            and no not in COMPUTED_ONLY
+        ):
             result = Result.PASS if mark == CheckMark.CONFIRMED.value else Result.NOT_APPLICABLE
             reasons = [f"{mark}: {row.reason}"] if row else reasons
         rows.append(CheckRow(no, title, result, tuple(reasons), mark,
@@ -328,6 +340,10 @@ def mark(
         raise ReleaseCheckRefused("release checks are numbered 1 to 15")
     if not reason.strip():
         raise ReleaseCheckRefused("give the reason for the mark")
+    if check_no in COMPUTED_ONLY:
+        raise ReleaseCheckRefused(
+            f"check {check_no} is worked out from the limitations-on-subcontracting record (7.4f)"
+        )
     if how is CheckMark.NOT_APPLICABLE and check_no in ALWAYS_APPLIES:
         raise ReleaseCheckRefused(f"check {check_no} applies to every package")
     if how is CheckMark.CONFIRMED and check_no not in CONFIRMABLE:
