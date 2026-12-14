@@ -1912,3 +1912,170 @@ class Retainage(Stamped):
     @property
     def audit_bid_ref(self) -> str:
         return str(self.bid_id)
+
+
+class TermsForm(StrEnum):
+    """9.8a package_terms "Form used"."""
+
+    COMPANY_PO = "Company PO terms"
+    COMPANY_SUBCONTRACT = "Company subcontract form"
+    SUPPLIER_OWN = "Supplier's own terms"
+    CUSTOMER_FORM = "Form the customer requires"
+
+
+class TermsResult(StrEnum):
+    """9.8a back-to-back checklist result."""
+
+    MATCH = "Match"
+    DIFFERENT = "Different"
+    NOT_APPLICABLE = "Not applicable"
+    UNKNOWN = "Unknown"
+
+
+class TermsDecision(StrEnum):
+    ACCEPTED = "Accepted"
+    REJECTED = "Rejected"
+
+
+class PackageTerms(Stamped):
+    """9.8a package_terms: one record per package (B75c): the form used and the package's
+    payment terms (payment_days, retainage_pct, retainage_release) beside the prime's
+    payment clause (prime_req_id = its T1 row; prime_payment_days = the most days the prime
+    allows for paying a sub; prime_retainage_pct = the most retainage it allows). Money and
+    durations are Tracked values: Unknown stays Unknown (5.1)."""
+
+    pk = models.CompositePrimaryKey("bid", "package_id")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    package_id = models.TextField()
+    package = _same_bid("purchasing.PoPackage", "package_id", "package_id")
+    form_used = models.TextField()
+    payment_days = TrackedField()
+    retainage_pct = TrackedField()
+    retainage_release = models.TextField(blank=True, default="")
+    prime_req_id = models.TextField(null=True, blank=True)  # noqa: DJ001 (FK compliance_req)
+    prime_req = _same_bid("estimating.ComplianceReq", "prime_req_id", "req_id")
+    prime_payment_days = TrackedField()
+    prime_retainage_pct = TrackedField()
+
+    class Meta:
+        db_table = "package_terms"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(form_used__in=_values(TermsForm)), name="package_terms_form"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} package terms of {self.package_id}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class TermsItem(Stamped):
+    """9.8a back-to-back checklist row: the prime's value, the package's value and a result
+    (Match, Different, Not applicable, Unknown); Not applicable keeps its reason. material is
+    Y, N or Unknown (7.4h). source is Manual or PUR-07 (B75d)."""
+
+    pk = models.CompositePrimaryKey("bid", "package_id", "seq")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    package_id = models.TextField()
+    package = _same_bid("purchasing.PoPackage", "package_id", "package_id")
+    seq = models.PositiveSmallIntegerField()
+    item = models.TextField()
+    prime_value = models.TextField(blank=True, default="")
+    prime_source = models.TextField(blank=True, default="")
+    package_value = models.TextField(blank=True, default="")
+    package_source = models.TextField(blank=True, default="")
+    result = models.TextField(default=TermsResult.UNKNOWN.value)
+    reason = models.TextField(blank=True, default="")
+    material = models.TextField(default="Unknown")
+    source = models.TextField(default="Manual")
+
+    class Meta:
+        db_table = "terms_item"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(result__in=_values(TermsResult)), name="terms_item_result"
+            ),
+            models.CheckConstraint(
+                condition=Q(material__in=["N", "Unknown", "Y"]), name="terms_item_material"
+            ),
+            models.CheckConstraint(
+                condition=~Q(result="Not applicable") | ~Q(reason=""), name="terms_item_na_reason"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} {self.package_id} terms item {self.seq}: {self.item}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class TermsException(Stamped):
+    """9.8a supplier exception: clause, summary, decision and who decided
+    (decided_by = created_by); EXC-<NNNN>. Never edited."""
+
+    pk = models.CompositePrimaryKey("bid", "exception_id")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    exception_id = models.TextField()
+    package_id = models.TextField()
+    package = _same_bid("purchasing.PoPackage", "package_id", "package_id")
+    clause = models.TextField()
+    summary = models.TextField()
+    decision = models.TextField()
+
+    class Meta:
+        db_table = "terms_exception"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(decision__in=_values(TermsDecision)), name="terms_exception_decision"
+            ),
+            models.CheckConstraint(
+                condition=~Q(clause="") & ~Q(summary=""), name="terms_exception_filled"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} {self.exception_id} ({self.package_id})"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class TermsApproval(Stamped):
+    """9.8a Contracts Lead approval of one Different or Unknown item: reason, the T9 risk row
+    (risk_id), designation, and an optional evidence file. Never edited; it holds only while
+    the item has not been changed since (created_at after the item's updated_at)."""
+
+    pk = models.CompositePrimaryKey("bid", "approval_id")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    approval_id = models.TextField()
+    package_id = models.TextField()
+    package = _same_bid("purchasing.PoPackage", "package_id", "package_id")
+    seq = models.PositiveSmallIntegerField()
+    reason = models.TextField()
+    risk_id = models.TextField()
+    risk = _same_bid("estimating.Risk", "risk_id", "risk_id")
+    designation = models.TextField()
+    evidence = models.ForeignKey(
+        "core.BidFile", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+
+    class Meta:
+        db_table = "terms_approval"
+        constraints = [
+            models.CheckConstraint(condition=~Q(reason=""), name="terms_approval_reason"),
+            models.CheckConstraint(condition=~Q(risk_id=""), name="terms_approval_risk"),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} {self.approval_id} ({self.package_id} item {self.seq})"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)

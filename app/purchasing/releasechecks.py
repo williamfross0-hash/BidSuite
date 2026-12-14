@@ -40,11 +40,15 @@ marked, check 11 passes on the request's approvals, and gate G-15 also lists the
 Check 12 (B75a) is worked out from consent.result(); gate G-15 also lists each Open Ethics
 concern naming the package (ethicsconcern.blocking, 5.6, AT-P25).
 
-TODO(design): checks 9 (bonds and insurance received), 10 (cost or pricing data, 7.5b) and 14
-(package terms, 9.8a; the Contracts Lead confirms) have no records yet: Not verified until a
-person confirms with evidence (9) or marks Not applicable. A person may still mark check 12
-Not applicable while it is Not verified (as check 15). Check 15 (B73c) passes only from its
-records; a person may still mark it Not applicable while it is Not verified.
+Check 14 (B75c) is worked out from packageterms.check14 (9.8a): no package_terms record is Not
+verified (a person may still mark it Not applicable), a Different or Unknown material row or a
+payment-terms conflict without the Contracts Lead's approval is Fail (no mark hides it).
+
+TODO(design): checks 9 (bonds and insurance received) and 10 (cost or pricing data, 7.5b) have
+no records yet: Not verified until a person confirms with evidence (9) or marks Not applicable.
+A person may still mark check 12 Not applicable while it is Not verified (as check 15).
+Check 15 (B73c) passes only from its records; a person may still mark it Not applicable
+while it is Not verified.
 TODO(design): 9.4 "each package's items are screened in Purchasing": one search record per
 package (not per item); who records it is not stated (any bid-team member, as other checks).
 Check 13 (B71b) is worked out from the limitations-on-subcontracting record (losrelease.check13:
@@ -85,6 +89,7 @@ from app.purchasing import (
     consent,
     ethicsconcern,
     losrelease,
+    packageterms,
     qualification,
 )
 from app.purchasing.contracts import FlowdownApplies, PackageKind
@@ -123,10 +128,10 @@ TITLES: dict[int, str] = {
     14: "Package terms reviewed",
     15: "FASCSA search made within the interval, where it applies",
 }
-CONFIRMABLE = frozenset({1, 8, 9, 10, 14})  # records not built yet
+CONFIRMABLE = frozenset({1, 8, 9, 10})  # records not built yet
 COMPUTED_ONLY = frozenset({13})  # B71b: no person's mark (TODO(design), see losrelease)
 EVIDENCE_NEEDED = frozenset({9})  # "received"
-CONFIRMER = {8: Designation.PRICING_APPROVER.value, 14: Designation.CONTRACTS_LEAD.value}
+CONFIRMER = {8: Designation.PRICING_APPROVER.value}
 ALWAYS_APPLIES = frozenset({2, 3, 11})
 NOT_BUILT = "no record for this check yet: a person confirms it or marks it Not applicable"
 
@@ -322,6 +327,9 @@ def _compute(bid: Bid, package: PoPackage, no: int, today: date) -> Computed:
         case 13:
             outcome, why = losrelease.check13(bid, package)
             return Result(outcome), why
+        case 14:
+            answer, reasons = packageterms.check14(bid.bid_id, pid)  # B75c, 9.8a
+            return Result(answer), reasons
         case 15:
             return _check15(bid, pid, today)
     return Result.NOT_VERIFIED, [NOT_BUILT]

@@ -85,7 +85,7 @@ def _ready_package(people: Team, no: str) -> tuple[Bid, str, str]:
         (9, CheckMark.CONFIRMED, by, str(bond.file_id)),
         (10, CheckMark.NOT_APPLICABLE, by, None),
         (12, CheckMark.NOT_APPLICABLE, by, None),
-        (14, CheckMark.CONFIRMED, str(people.lead.pk), None),
+        (14, CheckMark.NOT_APPLICABLE, by, None),
         (15, CheckMark.NOT_APPLICABLE, by, None),
     ]
     for no_, how, who, evidence in marks:
