@@ -37,6 +37,7 @@ class EstimatingConfig(AppConfig):
             release,
             releasegrid,
             releaseterms,
+            reviewstages,
             revision,
             riskgrid,
             romestimate,
@@ -94,3 +95,4 @@ class EstimatingConfig(AppConfig):
         taxtreatment.load()  # 7.4h tax_treatment Missing Inputs entry (B51b)
         setaside.load()  # gate G-17, release checks 19 and 20 automatic parts (B70a)
         los.load()  # gate G-18 limitations on subcontracting and its step 6 hold (B71a)
+        reviewstages.load()  # 7.14 proposal review stages: holds on steps 7 and 8 (B72a)
