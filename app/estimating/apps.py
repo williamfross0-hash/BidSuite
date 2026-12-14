@@ -13,6 +13,7 @@ class EstimatingConfig(AppConfig):
     def ready(self) -> None:
         from app.estimating import (
             bidformgrid,
+            bidguarantee,
             capturegates,
             costproposal,
             estimate,
@@ -81,6 +82,7 @@ class EstimatingConfig(AppConfig):
         latechange.load()  # 7.3 late-addendum escalation after record_change (B57c)
         regulatory.load()  # gate G-6 and release check 3's automatic part (B58a)
         releaseterms.load()  # gate G-7, release checks 6, 8, 9 and 12 automatic parts (B58b)
+        bidguarantee.load()  # release check 6 against the bid-guarantee rule (B73b, AT-F2)
         pricingterms.load()  # gate G-4, its step 6/7 guards and Missing Inputs (B59a)
         wagedecisions.load()  # gate G-5, its step 3/6/7 guards and T5 wage rates (B59b)
         versions.load()  # gate G-11 and the copy-forward copiers (B59c1)

@@ -3030,6 +3030,13 @@ class ReleaseTerms(Stamped):
     cmmc_required = models.TextField(blank=True, default="")
     flowdowns_confirmed = models.TextField(blank=True, default="")
     sprs_assessment_date = models.DateField(null=True, blank=True)
+    # B73b (Appendix A check 6, 7.10, AT-F2): the solicitation's bid-guarantee rule and the
+    # T1 row that records it. TODO(design): 4D.6 has no columns for the rule; extensions.
+    guarantee_req_id = models.TextField(blank=True, default="")
+    guarantee_rule = models.TextField(blank=True, default="")  # "" = Unknown
+    guarantee_pct = TrackedField()  # a fraction of the final offer
+    guarantee_sum = TrackedField()  # the fixed sum
+    guarantee_cap = TrackedField()  # the cap on a capped percentage
 
     class Meta:
         db_table = "release_terms"
@@ -3045,6 +3052,12 @@ class ReleaseTerms(Stamped):
             models.CheckConstraint(
                 condition=Q(deadline__isnull=True) | ~Q(deadline_tz=""),
                 name="release_terms_deadline_tz",  # 4D.4 E "Time zone mandatory"
+            ),
+            models.CheckConstraint(
+                condition=Q(
+                    guarantee_rule__in=["", "Percentage", "Fixed sum", "Capped percentage"]
+                ),
+                name="release_terms_guarantee_rule",
             ),
         ]
 

@@ -25,6 +25,7 @@ from zoneinfo import ZoneInfo
 from django.utils import timezone
 
 from app.core.contracts import Designation
+from app.estimating import bidguarantee, releaseterms
 from app.estimating.contracts import BidType
 from app.estimating.markups import price_summary
 from app.estimating.models import Bid, BidformLine
@@ -185,14 +186,38 @@ def _sf1442(bid: Bid) -> list[Line]:
     ]
 
 
+def _guarantee(bid: Bid) -> list[Line]:
+    """SF 24 amount of bid = the final offer, and the bid guarantee against the solicitation's
+    rule (B73b, AT-F2: "SF 24 principal and bid data match the final offer")."""
+    offer = bidguarantee.final_offer(bid)
+    row = releaseterms.terms(bid)
+    lines = [tracked("Amount of bid (final offer, T10)", offer)]
+    if row is None or row.security_required != "Yes":
+        why = "the solicitation's bid-security requirement is " + (
+            "No" if row is not None and row.security_required == "No" else "Unknown"
+        )
+        return [*lines, field("Penal sum", "", why), field("Surety", "", why)]
+    amount, reasons = bidguarantee.required(bid, row, offer)
+    rule = f"{row.guarantee_rule} rule, T1 {row.guarantee_req_id}" if row.guarantee_rule else ""
+    return [
+        *lines,
+        tracked("Penal sum", bidguarantee.offered(row, offer), source="release inputs (4D.4 E)"),
+        field(
+            "Bid guarantee the rule requires",
+            bidguarantee.money(amount) if not reasons else "",
+            "; ".join(reasons),
+            rule,
+        ),  # fmt: skip
+        field("Surety", row.surety, source="release inputs (4D.4 E)"),
+    ]
+
+
 def _sf24(bid: Bid) -> list[Line]:
     return [
         _legal_name(bid),
         field("Bid identification", f"{bid.bid_no} {bid.project_id}".strip(), source="Bid"),
         _bid_date(bid),
-        tracked("Amount of bid (offer total)", price_summary(bid).price),
-        field("Penal sum", "", "no bid bond record yet; checked against the final offer"),
-        field("Surety", ""),
+        *_guarantee(bid),
         left_blank("Principal signature and seal"),
         left_blank("Surety bond execution (signature and seal)"),
     ]

@@ -8,8 +8,10 @@ import pytest
 from test_b18a_steps import Team, _bid
 from test_b19a_grids import _file
 from test_b21a_markups import team as team  # noqa: PLC0414
+from test_b26a_workbook import _req
 from test_b58a_regulatory import _baseline, _verify
 
+from app.core import cmmc
 from app.estimating import evaluation, grids, regulatory, release, releaseterms
 from app.estimating.acceptance import Outcome
 from app.estimating.contracts import BidType, FundingSource, RoutingAnswers
@@ -81,6 +83,20 @@ def test_at_c7_release_inputs(team: Team) -> None:
     assert "CMMC required level Level 2 (C3PAO) Not verified" in " ".join(_gate(bid).reasons)
     _cmmc_check(bid, team)
     assert _gate(bid).outcome == Outcome.PASSED
+    # B73b: check 6 also compares the guarantee with the solicitation's rule (AT-F2) and
+    # check 9 the business unit's CMMC detail (AT-CY1).
+    _req(bid, team, "R-BG", obligation="SAMPLE bid guarantee (SF 24)")
+    money = Tracked(Decimal(100000), Marker.NONE, source_ref="SAMPLE solicitation L.9")
+    releaseterms.record_terms(bid, by=team.estimator, guarantee_req_id="R-BG",
+                              guarantee_rule="Fixed sum", guarantee_sum=money,
+                              penal_sum=money)  # fmt: skip
+    today = date.today()
+    cmmc.save_cmmc(
+        team.admin, bid.business_unit_id, today, "Final", LEVEL, "SAMPLE-CMMC-UID-1",
+        (today - timedelta(days=30)).isoformat(), (today + timedelta(days=300)).isoformat(),
+        (today - timedelta(days=10)).isoformat(), "", "SAMPLE setup",
+        interval="365", interval_citation="SAMPLE affirmation citation", applies="Yes",
+    )  # fmt: skip
     for check_id in PRE_LOADED:
         release.record_check(bid, check_id, result="Pass", by=team.estimator, evidence=evidence)
         assert _line(bid, check_id).outcome == Outcome.PASSED
