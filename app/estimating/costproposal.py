@@ -17,9 +17,12 @@ TODO(design): 7.5b "after price agreement": price agreement with the buyer is no
 recorded; the certificate is accepted at any time once the date is recorded.
 B72b (AT-CP3 first half): on cost-type work, CAS applicability and accounting-system
 adequacy (costcompliance.py) are G-16 inputs: while either is Unknown they hold step 6 and
-price approval like a missing element. TODO(design): the third check, the certified-data
-threshold row picked by the bid's regulation_baseline and expected award date (4D.4 D),
-needs B73's threshold table and an award date: G-16 stays Not verified naming B73.
+price approval like a missing element. B73a (AT-CP3 second half): the data decision
+records the certified-data threshold row the bid picks (thresholds.pick: its
+regulation_baseline and expected award date, 4D.4 D); G-16 stays Not verified while no row
+was recorded, the row was not checked, or the bid would pick another row now (decide again).
+TODO(design): 7.5b does not say whether the decision is refused when no row can be picked;
+it is recorded with no row and G-16 stays Not verified.
 TODO(design): 7.5b names no owner for entering elements and rates or for the data
 decision; any caller may write them (pages come later); the certificate is the bid's
 Authorized Official's (5.4).
@@ -37,7 +40,7 @@ from django.utils import timezone
 from app.core.audit import audit_context
 from app.core.contracts import Designation
 from app.core.models import User
-from app.estimating import acceptance, costcompliance, evaluation
+from app.estimating import acceptance, costcompliance, evaluation, thresholds
 from app.estimating.acceptance import TestResult
 from app.estimating.grids import GridInputError
 from app.estimating.models import (
@@ -68,8 +71,12 @@ from app.rules.tracked import Tracked
 PAYMENT_TYPE = CostProposalStrategy.payment_type
 GATE_ID = "G-16"
 THRESHOLD_LINE = (
-    "Certified-data threshold row for the bid's baseline and expected award date (AT-CP3)"
-    " Not verified: the threshold table is built in B73"
+    "Certified-data threshold row (AT-CP3) Not verified: the data decision records no"
+    " threshold row for the bid's regulation baseline and expected award date (4D.4 D)"
+)
+THRESHOLD_MOVED = (
+    "The bid now picks another certified-data threshold row (baseline or expected award"
+    " date changed): record the data decision again (AT-CP3)"
 )
 HELD_STEPS = (6, 7)  # step 6 acceptance and price approval (4D.5 G-16)
 CERTIFIED = "Certified"
@@ -172,7 +179,8 @@ def add_indirect_rate(
 
 def decide_data_requirement(bid: Bid, decision: str, check_id: str, *, by: User) -> CostProposal:
     """7.5b: whether certified data, other data or no data is required, from a
-    regulatory_check of this bid. Certified needs the check to say it applies (Yes)."""
+    regulatory_check of this bid. Certified needs the check to say it applies (Yes). The
+    decision records the certified-data threshold row the bid picks now (B73a, AT-CP3)."""
     header = _header(bid)
     try:
         check = RegulatoryCheck.objects.filter(bid=bid, check_id=uuid.UUID(check_id)).first()
@@ -186,6 +194,7 @@ def decide_data_requirement(bid: Bid, decision: str, check_id: str, *, by: User)
         raise _refuse(data_check="the regulatory_check does not say certified data applies")
     with transaction.atomic(), audit_context(person=str(by.pk), source="user"):
         header.data_requirement, header.data_check, header.updated_by = decision, check, by
+        header.data_threshold = thresholds.pick(bid, thresholds.CERTIFIED_DATA).row
         header.save()
     return header
 
@@ -292,15 +301,29 @@ def certificate_problems(bid: Bid) -> list[str]:
     return [] if signed else ["Certificate of current cost or pricing data not recorded"]
 
 
+def threshold_problems(bid: Bid) -> list[str]:
+    """AT-CP3 second half: the threshold row the data decision recorded, still the one the
+    bid picks and checked (thresholds.state)."""
+    header = proposal(bid)
+    if header is None or header.data_threshold is None:
+        return [THRESHOLD_LINE]
+    now = thresholds.pick(bid, thresholds.CERTIFIED_DATA)
+    if now.row is None or now.row.pk != header.data_threshold_id:
+        return [THRESHOLD_MOVED]
+    return [f"Certified-data threshold row Not verified: {r}" for r in now.reasons]
+
+
 def gate(bid: Bid) -> TestResult:
     """Gate G-16 (4D.5, 7.5b): Failed while an input or the certificate is missing;
-    Not verified while the AT-CP3 threshold row is not built (B73); Passed off the path."""
+    Not verified while the AT-CP3 threshold row is not settled; Passed off the path or
+    once it is."""
     if not applies(bid):
         return TestResult.passed()
     reasons = input_problems(bid) + certificate_problems(bid)
     if reasons:
         return TestResult.failed(reasons)
-    return TestResult.not_verified(THRESHOLD_LINE)
+    open_ = threshold_problems(bid)
+    return TestResult.not_verified("; ".join(open_)) if open_ else TestResult.passed()
 
 
 def load() -> None:
