@@ -2193,6 +2193,15 @@ TODO(design): 5.6 says an Exceptions-sheet category "Ethics concern"; the Except
 CUI marking guide: B75a makes no export or generated file.
 Next: B75b (at-risk purchases, 9.1, AT-P27).
 
+## B75b
+Built (second part of B75, standing approval 2026-12-14; size 360 lines in atrisk.py, +105 models, ~35 in two edited files, migration 0019, no split). Design 9.1 "Two kinds of early purchase", 4D.5 G-14, 9.8, 7.12, 5.3. Contracts unchanged; no estimating file changed (Risk and award.state only read/used). Done when = tests/test_b75b_at_risk.py::test_at_p27_at_risk_purchase (+ test_b75b_release_only_within_the_cap, test_b75b_without_the_award_it_closes_with_the_cost); B52a/b/c, B53a/b, B74b, B75a, B49a, B42a, B43 tests pass. changeimpact.approve_at_risk (7.13 change orders) is a separate rule and unchanged.
+Models (migration purchasing 0019, new tables): AtRiskRequest (at_risk_request, ARP-<NNNN>: package kind, reason, amount_cap, cancellation/restocking exposure, cancellation_cost Tracked, risk_id, package_id, status Requested/Approved/Converted/Closed), AtRiskItem, AtRiskApproval (one per designation: person, date, evidence file). Same-bid keys to risk, po_package, item, request.
+app/purchasing/atrisk.py: request (team member; bid SUBMITTED/AWARDED, setup not accepted; known cap above 0, known exposures; opens T9 row R-ARP-<NNNN>, high = exposures, rest Unknown), approve (AO; also Pricing Approver when above_company_tier; each with evidence; the last creates package PKG-ARP-<NNNN>, opens the workbook, maps only its items via initialbuild._map(only=)), provisional, blocking (G-15 line: value Unknown or above cap), convert, close (AO; bid NOT AWARDED/WITHDRAWN; known cancellation cost; package WITHDRAWN with AO record, or CLOSED if RELEASED).
+releasechecks: provisional package = checks 1 and 2 "Not applicable - at risk" (not markable), check 11 passes on approvals, G-15 adds the cap line. After the setup is accepted checks 1, 2 run at once. initialbuild.map_items now refuses before the setup (G-14 for the rest of the items). No pages.
+TODO(design): 9.1 "above the company tier": read as cap at or above tier 1's upper bound (no tiers = required); Pricing Approver = role-table holder, a second record not a second person. No bid status, requester, converter or closer is named (see atrisk.py); T9 row gets no low/likely/carried/treatment/Material. Check 11 has no award record to read for a provisional package. close() of a RELEASED package (CLOSED) is not exercised by a test; a request is never declined or withdrawn (not in 9.1).
+CUI marking guide: B75b makes no export or generated file.
+Next: B75c (package and payment terms, PUR-07, check 14, ERP payment obligations; AT-P23, AT-P24).
+
 ## B74c
 Built (contract-change follow-ups; this chain took over from the parallel chain on Bill's word, 2026-12-14; B74a #154 and B74b #155 are in main). Design 7.13, 11.6 (Deadline notifications; Retention and purge). Contracts unchanged. AT-CC1 (test_b74a) and AT-CC2 (test_b74b) still pass.
 Models: core 0025 PurgeRecord (purge_record: one per BidFile, purged_by, purged_at, reason; CHECK reason not empty; never changed or deleted). Carried over from PR #153 (closed) onto main's retention API.
@@ -2203,4 +2212,4 @@ Tests: tests/test_b74c_followups.py (test_b74c_record_pack_shows_the_retention_e
 TODO(design): 11.6 names no purge action (only stored files are purged here; rows keep their triggers); the register has no kind marking 11.6's retained records, so every bid file is held to the clock; one clock per bid, so every file and the records share one end date.
 Not built (7.13 Pricing): the bid version of kind Change priced through 7.5 / 7.5b with steps 6 and 7 approvals; no 12.4 test names it. Listed in the handoff as open.
 CUI marking guide: B74c makes no new export or generated file (B8 keeps its marking).
-Next: B75c (B75b is PR #157).
+Next: B75c (B75b, PR #157, is merged).

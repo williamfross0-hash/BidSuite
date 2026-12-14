@@ -9,14 +9,11 @@ so the next session can start from the repository alone.
 - **One chain only from now on (Bill, 2026-12-14):** two chains ran in parallel today. Bill
   stopped the other one ("Nine Django apps with contracts") and this chain took over. Its
   duplicate B74a, PR #153, is closed.
-- **Last block merged into main:** B75a (PR #156, merge commit cf79658). B74a (#154) and
-  B74b (#155) are in main too.
-- **Built and waiting to merge:**
-  - B74c (this note's branch, `claude/bidsuite-block-b74b-s81apj`): contract-change
-    follow-ups: B8 retention end date, change notices in the daily deadline command, file
-    purge (carried over from #153). BLOCKNOTES entry "B74c".
-  - B75b, PR #157 (`block/B75b`, from the other chain): at-risk purchases (9.1, AT-P27,
-    G-14 exception). Its check was running at 22:50 UTC.
+- **Last block merged into main:** B75b (PR #157, merge commit 068cf29). B74a (#154), B74b
+  (#155) and B75a (#156) are in main too.
+- **Built and waiting to merge:** B74c, PR #158 (branch `claude/bidsuite-block-b74b-s81apj`): contract-change
+  follow-ups: B8 retention end date, change notices in the daily deadline command, file
+  purge (carried over from #153). BLOCKNOTES entry "B74c".
 - **Next block:** B75c, package and payment terms, PUR-07 and check 14 (AT-P23, AT-P24). Its
   full prompt is at the end of this note. After B75: B76 (12.4).
 - **Open, not yet a block:** 7.13 Pricing, the bid version of kind Change priced through 7.5 /
@@ -78,7 +75,7 @@ You are coding block B75c – Package terms and payment terms – of BidSuite We
 
 Start:
 1. Read CLAUDE.md and claude/BidSuite_Handoff.md and the BLOCKNOTES entries B75b, B75a, B74c, B52b (release checks; check 14 is person-confirmed until built), B53b2 (change orders and ERP payment fields), B74b, B15c5b/B73c as needed.
-2. Merge, each once its lint-and-test check is green and with a merge commit titled "Merge <branch> (PR #<n>): <PR title>": first B74c (branch claude/bidsuite-block-b74b-s81apj), then B75b (PR #157, branch block/B75b). If BLOCKNOTES.md or this note conflicts, keep both BLOCKNOTES entries in order and keep this note's newer "Where the build stands". If a check failed, fix it on that branch first. If a run did not start or failed because of a GitHub spending limit or billing, stop: update this note, push, and report that the budget was reached.
+2. Merge B74c (PR #158, branch claude/bidsuite-block-b74b-s81apj) into main once its lint-and-test check is green, with a merge commit titled "Merge claude/bidsuite-block-b74b-s81apj (PR #158): <PR title>". If BLOCKNOTES.md or this note conflicts, keep both BLOCKNOTES entries in order and keep this note's newer "Where the build stands". If a check failed, fix it on that branch first. If a run did not start or failed because of a GitHub spending limit or billing, stop: update this note, push, and report that the budget was reached.
 3. Create branch block/B75c from main (or use the branch your session is given, and name it in the PR).
 
 Goal (9.8a, release check 14, AT-P23, AT-P24; AI task PUR-07 per 7.8, 10.2a): package terms are compared with the prime's terms; each material difference (for example indemnity, liquidated damages) needs the Contracts Lead's approval with a reason and a T9 risk row, and check 14 fails until then. Sub payment terms that conflict with the prime's payment clauses are flagged. The payment obligations reach the ERP export (4B) with package and line IDs. PUR-07 Terms comparison proposes the differences with citations; a person (the Contracts Lead) accepts; the model never sets a status, approval or price.
