@@ -29,6 +29,7 @@ class EstimatingConfig(AppConfig):
             partyoutputs,
             phases,
             pricingterms,
+            primeclose,
             qualifications,
             quotegrid,
             quotes,
@@ -100,3 +101,4 @@ class EstimatingConfig(AppConfig):
         los.load()  # gate G-18 limitations on subcontracting and its step 6 hold (B71a)
         reviewstages.load()  # 7.14 proposal review stages: holds on steps 7 and 8 (B72a)
         fascsa.load()  # release check 21, FASCSA representation and search (B73c, AT-P22)
+        primeclose.load()  # 11.6 retention hooks: retained files, contract period (B74a)

@@ -2135,3 +2135,152 @@ class IntakeDefaultVersion(SettingVersion):
 
     def __str__(self) -> str:
         return f"takeoff intake defaults v{self.version}"
+
+
+# --- B74a: retention clock, legal hold and purge (11.6 Retention and purge) ---
+
+
+class RetentionRefused(Exception):
+    """B74a: a retention-clock, legal-hold or purge rule refused the action (11.6)."""
+
+
+class HoldKind(models.TextChoices):
+    """11.6: "A protest, claim, dispute, audit, investigation or a hold set by the Contracts
+    Lead puts a legal hold on the bid"."""
+
+    PROTEST = "Protest", "Protest"
+    CLAIM = "Claim", "Claim"
+    DISPUTE = "Dispute", "Dispute"
+    AUDIT = "Audit", "Audit"
+    INVESTIGATION = "Investigation", "Investigation"
+    CONTRACTS_LEAD = "Contracts Lead hold", "Contracts Lead hold"
+
+
+class LegalHold(models.Model):
+    """11.6 legal hold on one bid: stops every retention clock of the bid until released
+    with a reason. Rows are never deleted; the only change is the one release."""
+
+    hold_id = models.BigAutoField(primary_key=True)
+    bid_ref = models.CharField(max_length=64)
+    kind = models.TextField(choices=HoldKind.choices)
+    reason = models.TextField()
+    source = models.TextField(blank=True, default="")  # e.g. a contract change (7.13)
+    set_by = models.ForeignKey(User, on_delete=models.PROTECT, related_name="+")
+    set_at = models.DateTimeField(default=timezone.now)
+    released_by = models.ForeignKey(
+        User, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    released_at = models.DateTimeField(null=True, blank=True)
+    release_reason = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "legal_hold"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(kind__in=HoldKind.values), name="legal_hold_kind_valid"
+            ),
+            models.CheckConstraint(condition=~Q(reason=""), name="legal_hold_reason"),
+            models.CheckConstraint(
+                condition=Q(released_by__isnull=True, released_at__isnull=True, release_reason="")
+                | Q(released_by__isnull=False, released_at__isnull=False) & ~Q(release_reason=""),
+                name="legal_hold_release_with_reason",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"legal hold {self.hold_id} on {self.bid_ref} ({self.kind})"
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if not self._state.adding:
+            old = LegalHold.objects.get(pk=self.pk)
+            kept = ("bid_ref", "kind", "reason", "source", "set_by_id", "set_at")
+            if old.released_at is not None or any(
+                getattr(old, f) != getattr(self, f) for f in kept
+            ):
+                raise RetentionRefused("a legal hold is only ever released once, never edited")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args: Any, **kwargs: Any) -> NoReturn:
+        raise RetentionRefused("legal holds are released with a reason, never deleted")
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return self.bid_ref
+
+
+class ClockBasis(models.TextChoices):
+    """11.6: the clock starts on the final-payment date recorded at prime closeout (7.12a),
+    or at archive for a bid with no contract."""
+
+    FINAL_PAYMENT = "Final payment", "Final payment"
+    ARCHIVE = "Archive", "Archive"
+
+
+class RetentionClock(models.Model):
+    """11.6 retention clock of one bid, started once and never changed or deleted."""
+
+    bid_ref = models.CharField(max_length=64, primary_key=True)
+    basis = models.TextField(choices=ClockBasis.choices)
+    started_on = models.DateField()
+    evidence = models.ForeignKey(
+        BidFile, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    started_by = models.ForeignKey(User, on_delete=models.PROTECT, related_name="+")
+    started_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        db_table = "retention_clock"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(basis__in=ClockBasis.values), name="retention_clock_basis"
+            ),
+            models.CheckConstraint(
+                condition=~Q(basis=ClockBasis.FINAL_PAYMENT) | Q(evidence__isnull=False),
+                name="retention_clock_payment_evidence",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"retention clock of {self.bid_ref} from {self.started_on} ({self.basis})"
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if not self._state.adding:
+            raise RetentionRefused("a retention clock is started once and never changed")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args: Any, **kwargs: Any) -> NoReturn:
+        raise RetentionRefused("a retention clock is never deleted")
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return self.bid_ref
+
+
+class PurgeRecord(models.Model):
+    """11.6 purge of one stored file: "an Administrator action, a reason and an audit
+    entry". The register row (BidFile) stays; the stored bytes are removed."""
+
+    purge_id = models.BigAutoField(primary_key=True)
+    file = models.OneToOneField(BidFile, on_delete=models.PROTECT, related_name="+")
+    purged_by = models.ForeignKey(User, on_delete=models.PROTECT, related_name="+")
+    purged_at = models.DateTimeField(default=timezone.now)
+    reason = models.TextField()
+
+    class Meta:
+        db_table = "purge_record"
+        constraints = [models.CheckConstraint(condition=~Q(reason=""), name="purge_reason")]
+
+    def __str__(self) -> str:
+        return f"purge of file {self.file_id}"
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if not self._state.adding:
+            raise RetentionRefused("a purge record is never changed")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args: Any, **kwargs: Any) -> NoReturn:
+        raise RetentionRefused("a purge record is never deleted")
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return self.file.bid_ref

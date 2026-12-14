@@ -5040,3 +5040,98 @@ class FascsaSearch(Stamped):
     @property
     def audit_bid_ref(self) -> str:
         return str(self.bid_id)
+
+
+# --- B74a: prime contract closeout (7.12a) ---
+
+CLOSEOUT_RESULTS = ("Open", "Pass", "Not applicable")  # 7.12a: "passes, or ... Not applicable"
+
+
+class PrimeCloseout(Stamped):
+    """7.12a prime contract closeout of one awarded bid: the final payment date with its
+    evidence (starts the 11.6 retention clock) and the Contracts Lead's approval."""
+
+    bid = models.OneToOneField(Bid, on_delete=models.PROTECT, primary_key=True, related_name="+")
+    final_payment_date = models.DateField(null=True, blank=True)
+    final_payment_evidence = models.ForeignKey(
+        "core.BidFile", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    final_payment_by = models.ForeignKey(
+        "core.User", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    approved_by = models.ForeignKey(
+        "core.User", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    approved_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "prime_closeout"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(
+                    final_payment_date__isnull=True,
+                    final_payment_evidence__isnull=True,
+                    final_payment_by__isnull=True,
+                )
+                | Q(
+                    final_payment_date__isnull=False,
+                    final_payment_evidence__isnull=False,
+                    final_payment_by__isnull=False,
+                ),
+                name="prime_closeout_payment_evidence",
+            ),
+            models.CheckConstraint(
+                condition=Q(approved_by__isnull=True, approved_at__isnull=True)
+                | Q(approved_by__isnull=False, approved_at__isnull=False)
+                & Q(final_payment_date__isnull=False),
+                name="prime_closeout_approval",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} prime closeout"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class PrimeCloseoutRow(Stamped):
+    """7.12a closeout checklist row, seeded from a T1 row (req_id) or built in ("" = the
+    9.9 every-package-closed row). Not applicable needs a reason; a decision who and when."""
+
+    pk = models.CompositePrimaryKey("bid", "row_no")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    row_no = models.PositiveIntegerField()
+    item = models.TextField()
+    req_id = models.TextField(blank=True, default="")
+    result = models.TextField(default="Open")
+    reason = models.TextField(blank=True, default="")
+    decided_by = models.ForeignKey(
+        "core.User", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    decided_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "prime_closeout_row"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(result__in=CLOSEOUT_RESULTS), name="prime_closeout_row_result"
+            ),
+            models.CheckConstraint(
+                condition=~Q(result="Not applicable") | ~Q(reason=""),
+                name="prime_closeout_row_na_reason",
+            ),
+            models.CheckConstraint(
+                condition=Q(result="Open", decided_by__isnull=True, decided_at__isnull=True)
+                | ~Q(result="Open") & Q(decided_by__isnull=False, decided_at__isnull=False),
+                name="prime_closeout_row_decided",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} closeout row {self.row_no}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
