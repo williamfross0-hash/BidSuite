@@ -31,5 +31,22 @@ jobs:
         run: uv run ruff format --check .
       - name: Type check (mypy + django-stubs)
         run: uv run mypy app tests manage.py deploy/release_manifest.py
+      # CI fix 2026-12-14: Docker Hub refused single pulls during test runs (504 from
+      # auth.docker.io), failing the container tests until a re-run. The images the tests
+      # start or build from are pulled here first, each tried up to 5 times.
+      - name: Pull the container test images (with retries)
+        run: |
+          for image in registry:2 ubuntu:26.04 ubuntu:24.04 debian:trixie-slim \
+                       python:3.14-slim-trixie postgres:18 caddy:2.11 clamav/clamav:stable \
+                       ghcr.io/astral-sh/uv:0.11.32; do
+            for attempt in 1 2 3 4 5; do
+              docker pull -q "$image" && break
+              if [ "$attempt" = 5 ]; then
+                echo "::error::could not pull $image after 5 tries"
+                exit 1
+              fi
+              sleep $((attempt * 20))
+            done
+          done
       - name: Tests
         run: uv run pytest
