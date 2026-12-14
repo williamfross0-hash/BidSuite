@@ -42,15 +42,34 @@ def test_b53b2_change_order_rerelease(team: Team) -> None:  # noqa: F811
     doc = _evidence(bid, team, "SAMPLE-change-order-1.pdf")
 
     with pytest.raises(ChangeOrderRefused, match="needs its reason"):
-        changeorders.add_change_order(bid.bid_id, PKG, by=by, document_file_id=doc,
-                                      reason=" ", value_change=_money("250.00"))  # fmt: skip
+        changeorders.add_change_order(
+            bid.bid_id,
+            PKG,
+            by=by,
+            document_file_id=doc,
+            reason=" ",
+            value_change=_money("250.00"),
+            company_initiated=True,
+        )
     with pytest.raises(ChangeOrderRefused, match="current file of this bid"):
-        changeorders.add_change_order(bid.bid_id, PKG, by=by, document_file_id="999999",
-                                      reason="SAMPLE", value_change=_money("250.00"))  # fmt: skip
+        changeorders.add_change_order(
+            bid.bid_id,
+            PKG,
+            by=by,
+            document_file_id="999999",
+            reason="SAMPLE",
+            value_change=_money("250.00"),
+            company_initiated=True,
+        )
     order = changeorders.add_change_order(
-        bid.bid_id, PKG, by=by, document_file_id=doc,
-        reason="SAMPLE added 2 EA valves", value_change=_money("250.00"),
-    )  # fmt: skip
+        bid.bid_id,
+        PKG,
+        by=by,
+        document_file_id=doc,
+        reason="SAMPLE added 2 EA valves",
+        value_change=_money("250.00"),
+        company_initiated=True,
+    )
     assert (order.change_order_id, order.revision) == ("CO-0001", 1)
     value: Tracked = getattr(order, "value_change")  # noqa: B009
     assert value.value == Decimal("250.0000")
@@ -102,9 +121,14 @@ def test_b53b2_change_order_rerelease(team: Team) -> None:  # noqa: F811
 
     # A second change order is revision 2; an Unknown value change stays Unknown.
     second = changeorders.add_change_order(
-        bid.bid_id, PKG, by=by, document_file_id=doc, reason="SAMPLE schedule change",
+        bid.bid_id,
+        PKG,
+        by=by,
+        document_file_id=doc,
+        reason="SAMPLE schedule change",
         value_change=Tracked.unknown("SAMPLE not priced yet"),
-    )  # fmt: skip
+        company_initiated=True,
+    )
     assert (second.change_order_id, second.revision) == ("CO-0002", 2)
     stored = ChangeOrder.objects.get(bid=bid, change_order_id="CO-0002")
     unknown: Tracked = getattr(stored, "value_change")  # noqa: B009
@@ -117,9 +141,15 @@ def test_b53b2_change_order_needs_released_package(team: Team) -> None:  # noqa:
     bid, _by = _ready(team, "SAMPLE-B53B2-READY")
     doc = _evidence(bid, team, "SAMPLE-change-order.pdf")
     with pytest.raises(ChangeOrderRefused, match="records are kept while RELEASED"):
-        changeorders.add_change_order(bid.bid_id, PKG, by=str(team.manager.pk),
-                                      document_file_id=doc, reason="SAMPLE",
-                                      value_change=_money("1.00"))  # fmt: skip
+        changeorders.add_change_order(
+            bid.bid_id,
+            PKG,
+            by=str(team.manager.pk),
+            document_file_id=doc,
+            reason="SAMPLE",
+            value_change=_money("1.00"),
+            company_initiated=True,
+        )
 
 
 def test_b53b2_retainage(team: Team) -> None:  # noqa: F811
@@ -183,8 +213,15 @@ def test_b53b2_rerelease_file_must_be_of_bid(team: Team) -> None:  # noqa: F811
     other, _o, _i = _released(team, "SAMPLE-B53B2-OTHER")
     by = str(team.manager.pk)
     doc = _evidence(bid, team, "SAMPLE-co.pdf")
-    changeorders.add_change_order(bid.bid_id, PKG, by=by, document_file_id=doc,
-                                  reason="SAMPLE", value_change=_money("5.00"))  # fmt: skip
+    changeorders.add_change_order(
+        bid.bid_id,
+        PKG,
+        by=by,
+        document_file_id=doc,
+        reason="SAMPLE",
+        value_change=_money("5.00"),
+        company_initiated=True,
+    )
     foreign = str(_file(other, "SAMPLE-other-issued.pdf", team.manager).file_id)
     with pytest.raises(ChangeOrderRefused, match="current file of this bid"):
         changeorders.rerelease(bid.bid_id, "CO-0001", by=by, evidence_file_id=foreign,

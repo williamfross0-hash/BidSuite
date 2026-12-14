@@ -69,7 +69,7 @@ from app.core.timing import check3_setting
 from app.estimating import fascsa
 from app.estimating.models import FASCSA_FOUND, AwardSetup, Bid, BidCategory, FascsaSearch
 from app.estimating.transitions import file_of
-from app.purchasing import awardrecord, losrelease, qualification
+from app.purchasing import awardrecord, changeimpact, losrelease, qualification
 from app.purchasing.contracts import FlowdownApplies, PackageKind
 from app.purchasing.flowdowns import _open, flowdowns
 from app.purchasing.models import (
@@ -188,6 +188,9 @@ def _check4(bid: Bid, package_id: str, today: date) -> Computed:
 
 
 def _check5(bid: Bid, package_id: str) -> Computed:
+    due = changeimpact.due_text(bid.bid_id, package_id)  # 7.13: a change altered a clause
+    if due:
+        return Result.FAIL, due
     rows = flowdowns(bid.bid_id, package_id)
     if not rows:
         return Result.NOT_VERIFIED, ["no flowdowns listed for the package"]

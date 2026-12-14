@@ -9,6 +9,9 @@ subcontract, as Tracked values".
   The 5.3 PO machine has no RELEASED → HOLD arrow, so the package stays RELEASED; the
   revision waits to be re-released and, until then, keeps the package from closing
   (closeout.problems).
+  7.13: it names the contract_change it comes from (contract_change_no) or states it is
+  company-initiated; a revision caused by a change is re-released only once the change is
+  Executed or the Authorized Official approved it at risk (changeimpact, B74b).
 - rerelease(): the revision is re-released only while the 9.8 checklist passes again
   (gate G-15, releasechecks.failed, worked out at this moment) and with an issuance
   evidence file of the bid. The re-releaser is kept in change_order_release, so the 9.8
@@ -39,13 +42,15 @@ from datetime import date
 from django.db import transaction
 
 from app.core.audit import audit_context
-from app.estimating.models import Bid
+from app.estimating.models import Bid, ContractChange
+from app.purchasing import changeimpact
 from app.purchasing.closeout import _file, _next_id, _package
 from app.purchasing.contracts import PackageKind
 from app.purchasing.flowdowns import _open
 from app.purchasing.models import (
     ChangeOrder,
     ChangeOrderRelease,
+    ChangeOrderSource,
     PoPackage,
     Retainage,
     RetainageKind,
@@ -89,9 +94,22 @@ def add_change_order(
     document_file_id: str,
     reason: str,
     value_change: Tracked,
+    contract_change_no: str = "",
+    company_initiated: bool = False,
 ) -> ChangeOrder:
-    """A new revision of a RELEASED package; it waits to be re-released (9.9)."""
+    """A new revision of a RELEASED package; it waits to be re-released (9.9). It names the
+    contract change it comes from, or states it is company-initiated (7.13), not both."""
     bid, user = _open(bid_id, by)
+    if bool(contract_change_no) == company_initiated:
+        raise ChangeOrderRefused(
+            "a change order names the contract change it comes from, or states that it is "
+            "company-initiated (7.13)"
+        )
+    change = None
+    if contract_change_no:
+        change = ContractChange.objects.filter(bid=bid, change_no=contract_change_no).first()
+        if change is None:
+            raise ChangeOrderRefused(f"{contract_change_no} is not a contract change of this bid")
     if not reason.strip():
         raise ChangeOrderRefused("a change order needs its reason")
     try:
@@ -114,6 +132,13 @@ def add_change_order(
         )
         setattr(row, "value_change", value_change)  # noqa: B010
         row.save()
+        ChangeOrderSource.objects.create(
+            bid=bid,
+            change_order_id=row.change_order_id,
+            contract_change=change,
+            company_initiated=company_initiated,
+            created_by=user,
+        )
         return row
 
 
@@ -141,6 +166,9 @@ def rerelease(
         package = PoPackage.objects.select_for_update().get(bid=bid, package_id=order.package_id)
         if package.status != PoStatus.RELEASED.value:  # moved since the check above
             raise ChangeOrderRefused(f"{package.package_id} is {package.status}")
+        caused = changeimpact.blockers(order)  # 7.13: the change is Executed or at risk
+        if caused:
+            raise ChangeOrderRefused(caused[0], caused)
         checks = failed(bid.bid_id, order.package_id, today)
         if checks:
             raise ChangeOrderRefused(

@@ -6,12 +6,12 @@ so the next session can start from the repository alone.
 
 ## Where the build stands (2026-12-14)
 
-- **Last block merged into main:** B73c (PR #151, merge commit d7f3997).
-- **Built and waiting to merge:** B74a, PR #154 (`block/B74`): contract
-  change records, prime closeout, retention clock and legal hold (AT-CC1, AT-A3, AT-RET1). Its
-  BLOCKNOTES entry "B74" ends "Next: B74b".
-- **Next block:** B74b, EST-17 and the package-release rule (AT-CC2). Its full prompt is at the
-  end of this note.
+- **Last block merged into main:** B74a (PR #154, merge commit 7349a8e).
+- **Built and waiting to merge:** B74b (`block/B74b`): EST-17 Change impact, contract-change
+  effects, the change-order link and release rule, at-risk approval and flowdown re-review
+  (AT-CC2). Its BLOCKNOTES entry "B74b" ends "Next: B75".
+- **Next block:** B75, purchasing release additions (AT-P21, AT-P23 to AT-P27). Expect a
+  split before coding. Its full prompt is at the end of this note.
 - **Other open PR:** #109 (`link/bid-takeoff-page`), a two-file follow-up to B39c that
   links the bid page to its Takeoff page. Its check passed on 2026-12-10 and it merges
   cleanly into main as of 2026-12-14. It is not a block; Bill decides when to merge it.
@@ -64,23 +64,22 @@ so the next session can start from the repository alone.
 ## Next block prompt
 
 ```
-You are coding block B74b – EST-17 Change impact and the contract-change release rule – of BidSuite Web (repository williamfross0-hash/bidsuite). It is the second part of B74 (B74a built the records, closeout, retention clock and legal hold).
+You are coding block B75 – Purchasing release additions – of BidSuite Web (repository williamfross0-hash/bidsuite). B75 is large: size it first and, if it exceeds about 6 files or 400 lines of new application code, split before coding (B75a, B75b ...), build the first part and write the prompt for the rest.
 
 Start:
 1. Read CLAUDE.md and claude/BidSuite_Handoff.md.
-2. The orchestrating session merges each block PR after its lint-and-test check is green; do not merge anything. If B74a's PR is not yet in main, branch from block/B74 instead and say so.
-3. Create branch block/B74b from main (the branch name is explicitly authorised).
+2. B74b's PR is merged into main by the orchestrating session after its lint-and-test check is green; do not merge anything. If it is not yet in main, branch from block/B74b instead and say so.
+3. Create branch block/B75 from main (the branch name is explicitly authorised; use block/B75a for a first part).
 
-Goal: AI task EST-17 Change impact with its prompt template and schema (accepted rows by the Contracts Lead become the change's effects); a PO or subcontract revision (change order, 9.9) that names the contract_change it comes from or states it is company-initiated; a revision caused by a change cannot reach READY FOR AUTHORIZED RELEASE (re-release, 9.8) until the change is Executed or the Authorized Official approves the release at risk with an amount cap (9.1); when a change alters a clause, the Flowdowns sheet is re-reviewed for every affected package.
-Done when: AT-CC2 passes (one named test) and the B74a tests still pass.
-Depends on: B74a, B49b, B28, B53b2, B44b.
-Allowed folders: app/estimating (effects record), app/ai (EST-17 template and schema), app/purchasing (change-order link, release rule, flowdown re-review: needed for AT-CC2, outside the B74 list, named here on purpose), tests, plus BLOCKNOTES.md and claude/BidSuite_Handoff.md. Name in the plan any other file you change.
-Design text: read only these files in docs/design/sections/: 7.13.md, 7.8.md (row EST-17), 10.2a.md, 9.9.md, 9.1.md, 9.8.md (release checks), 11.3_AT-CC.md. Use INDEX.md for others. Never open SDD_v10.1.md.
+Goal (docs/design/sections/12.4.md row B75): consent to subcontract and advance notification (release check 12), package and payment terms with PUR-07 Terms comparison (9.8a; release check 14), the Ethics concern route (5.6), the SAM.gov re-check setting (4D.3; check 3 already says "company setting missing" until set), at-risk purchases (9.1: items, amount cap, reason, cancellation and restocking exposure, a T9 risk row, approved by the Authorized Official and the Pricing Approver when the cap is above the company tier; the provisional package is the only exception to gate G-14 and passes the 9.8 checklist with checks 1 and 2 "Not applicable - at risk"), and FASCSA search record (check 15, 9.4). Checks 12, 14 and 15 are person-confirmed in B52b until these records exist; B75 replaces that with computed results. B74b's changeimpact.approve_at_risk (change-order release at risk) is a separate rule and stays.
+Done when: AT-P21 and AT-P23 to AT-P27 pass, and the B52b, B53b2 and B74b tests still pass.
+Depends on: B52, B28, B60, B73 (and B74b).
+Allowed folders: app/purchasing, app/ai (PUR-07 template and schema), app/core only where the design names a company setting (4D.3), tests, plus BLOCKNOTES.md and claude/BidSuite_Handoff.md. Name in the plan any other file you change.
+Design text: read only these files in docs/design/sections/: 9.1.md, 9.8.md, 9.8a.md, 5.6.md, 4D.3.md (the SAM.gov setting and tiers), 7.8.md (row PUR-07), 10.2a.md, 11.3_AT-P.md (the named tests). Use INDEX.md for others. Never open SDD_v10.1.md.
 Contracts you must use unchanged: app/estimating/contracts.py, app/core/contracts.py, app/ai/contracts.py, app/purchasing/contracts.py.
-Notes from earlier blocks: BLOCKNOTES entries B74, B49b (template, schema, task and offer pattern for EST-16), B28a, B28b, B53b2, B44b, B52b.
-Limits: about 6 files and 400 lines of new code. If it needs more, split (B74b1 EST-17, B74b2 the purchasing rule) and write the prompt for the rest.
+Notes from earlier blocks: BLOCKNOTES entries B52a, B52b, B52c, B53b2, B46c2, B49b (template, schema, task and offer pattern), B74b.
 Questions: do not stop to ask. Where the design is silent, take the smallest option that fits, mark TODO(design), list it in BLOCKNOTES and the PR.
 Deliver: new files in full, migrations if models change, pytest tests, ruff check, ruff format and mypy clean as in .github/workflows/ci.yml, and a BLOCKNOTES entry of 15 lines or fewer ending "Next: <block>".
-Finish: update claude/BidSuite_Handoff.md, push, open a PR into main (gh api REST), wait for lint-and-test (35 to 50 minutes). End your report with the next block's full prompt in a code block.
+Finish: update claude/BidSuite_Handoff.md, push, open a PR into main (gh api REST; GraphQL and gh pr are refused here), wait for lint-and-test (35 to 50 minutes; read the job log if it fails and fix on the branch; re-run once only for network refusals). End your report with the next block's full prompt in a code block, and state the PR number, head SHA and CI result.
 Use synthetic SAMPLE data only. Mark anything you cannot confirm from the design as Unknown or Not verified.
 ```
