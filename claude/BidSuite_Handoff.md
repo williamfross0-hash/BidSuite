@@ -7,7 +7,7 @@ so the next session can start from the repository alone.
 ## Where the build stands (2026-12-14)
 
 - **Last block merged into main:** B73c (PR #151, merge commit d7f3997).
-- **Built and waiting to merge:** B74a, PR from `block/B74` (see the PR for its number): contract
+- **Built and waiting to merge:** B74a, PR #154 (`block/B74`): contract
   change records, prime closeout, retention clock and legal hold (AT-CC1, AT-A3, AT-RET1). Its
   BLOCKNOTES entry "B74" ends "Next: B74b".
 - **Next block:** B74b, EST-17 and the package-release rule (AT-CC2). Its full prompt is at the
