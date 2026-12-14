@@ -124,7 +124,7 @@ def test_at_p13_release_checklist(team: Team) -> None:  # noqa: F811
 
 def test_b52b_marks_are_guarded(team: Team) -> None:  # noqa: F811
     bid, _item, by = _package(team, "SAMPLE-B52B-MK")
-    assert _row(bid, 12) == (Result.NOT_VERIFIED, (NOT_BUILT,))
+    assert _row(bid, 9) == (Result.NOT_VERIFIED, (NOT_BUILT,))  # 12 is a record since B75a
     with pytest.raises(ReleaseCheckRefused, match="applies to every package"):
         mark(bid.bid_id, PKG, 2, CheckMark.NOT_APPLICABLE, by=by, reason="SAMPLE")
     with pytest.raises(ReleaseCheckRefused, match="passes only from its records"):
@@ -132,6 +132,8 @@ def test_b52b_marks_are_guarded(team: Team) -> None:  # noqa: F811
     with pytest.raises(ReleaseCheckRefused, match="confirmed by a Pricing Approver"):
         mark(bid.bid_id, PKG, 8, CheckMark.CONFIRMED, by=by, reason="SAMPLE")
     with pytest.raises(ReleaseCheckRefused, match="confirmed with its evidence file"):
+        mark(bid.bid_id, PKG, 9, CheckMark.CONFIRMED, by=by, reason="SAMPLE")
+    with pytest.raises(ReleaseCheckRefused, match="passes only from its records"):
         mark(bid.bid_id, PKG, 12, CheckMark.CONFIRMED, by=by, reason="SAMPLE")
     with pytest.raises(ReleaseCheckRefused, match="give the reason"):
         mark(bid.bid_id, PKG, 15, CheckMark.NOT_APPLICABLE, by=by, reason=" ")
