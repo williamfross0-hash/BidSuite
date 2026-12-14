@@ -18,8 +18,8 @@ Build choices (B58b plan, standing approval 2026-12-02), each TODO(design):
 - Check 9 applies to Federal and Defense bids, DFARS bids and any bid whose cmmc_required is
   a level (7.4c). A level is "Not verified until a regulatory_check exists" (4D.4 E): a
   verified CMMCLevel regulatory_check of the latest version whose verified value is that
-  level. The unit's recorded CMMC status against it (cmmc.cmmc_status, lapses) is AT-CY1's
-  block: the bid has no CMMC snapshot yet (4D.6 versioning rule).
+  level. B73b (AT-CY1): check 9 (not G-7) also compares the bid unit's CMMC detail in
+  effect on the day the check is read (cmmc.cmmc_status) with that level, lapses included.
 - 9.4 sprs_assessment_date is stored only: no rule says how old an assessment may be or how
   "the solicitation requires a NIST SP 800-171 assessment" is recorded.
 - Who records release inputs is not stated: the bid team, on the latest version.
@@ -46,6 +46,7 @@ from app.estimating.models import (
     Bid,
     BidRouting,
     BidVersion,
+    ComplianceReq,
     RegulatoryCheck,
     ReleaseTerms,
 )
@@ -54,7 +55,14 @@ from app.rules.tracked import Tracked
 
 GATE_ID = "G-7"
 SECURITY, REPS_CERTS, CMMC, DELIVERY = "06", "08", "09", "12"
-TRACKED = ("penal_sum", "penal_pct", "bid_validity_days")
+TRACKED = (
+    "penal_sum",
+    "penal_pct",
+    "bid_validity_days",
+    "guarantee_pct",
+    "guarantee_sum",
+    "guarantee_cap",
+)
 TEXT = (
     "security_required",
     "bid_security_type",
@@ -65,11 +73,15 @@ TEXT = (
     "reps_certs_current",
     "cmmc_required",
     "flowdowns_confirmed",
+    "guarantee_req_id",
+    "guarantee_rule",
 )
 DATES = ("reps_certs_checked_date", "sprs_assessment_date")
 FIELDS = (*TRACKED, *TEXT, *DATES, "deadline")
 NOT_RECORDED = "not recorded (4D.4 E)"
 FEDERAL_TYPES = frozenset({BidType.FEDERAL.value, BidType.DEFENSE.value})
+# Appendix A check 6: the bid-guarantee rule recorded with its T1 row (B73b, AT-F2).
+GUARANTEE_RULES = ("Percentage", "Fixed sum", "Capped percentage")
 
 
 def latest_version(bid: Bid) -> BidVersion | None:
@@ -103,6 +115,9 @@ def _refusals(values: dict[str, object]) -> dict[str, str]:
     required = values.get("cmmc_required", "")
     if required and required not in cmmc.REQUIRED_CHOICES:
         errors["cmmc_required"] = ", ".join(cmmc.REQUIRED_CHOICES)
+    rule = values.get("guarantee_rule", "")
+    if rule and rule not in GUARANTEE_RULES:
+        errors["guarantee_rule"] = ", ".join(GUARANTEE_RULES)
     tz = values.get("deadline_tz", "")
     if tz and not (isinstance(tz, str) and _valid_zone(tz)):
         errors["deadline_tz"] = "not a time zone name (for example America/New_York)"
@@ -136,6 +151,9 @@ def record_terms(bid: Bid, *, by: User, **values: object) -> ReleaseTerms:
     deadline = values.get("deadline", row.deadline if row else None)
     if deadline is not None and not tz:
         errors["deadline_tz"] = "Time zone mandatory (4D.4 E)"
+    req_id = values.get("guarantee_req_id", "")
+    if req_id and not ComplianceReq.objects.filter(bid=bid, req_id=req_id).exists():
+        errors["guarantee_req_id"] = "not a T1 row of this bid"
     if errors:
         raise GridInputError(errors)
     with transaction.atomic(), audit_context(person=str(by.pk), source="user"):
@@ -249,6 +267,18 @@ def cmmc_missing(bid: Bid, row: ReleaseTerms | None) -> list[str]:
     return reasons
 
 
+def unit_cmmc_problems(bid: Bid, row: ReleaseTerms | None) -> list[str]:
+    """T12 check 9, AT-CY1: the bid's business unit's CMMC detail in effect today (4D.3,
+    B15c5b) against the solicitation's required level: a type below it, a lapsed status or
+    affirmation, or any Unknown part fails (4D.4 E). Only when a level is required; "None",
+    Unknown and Not verified are cmmc_missing's."""
+    required = "" if row is None else row.cmmc_required
+    if required not in {lv.value for lv in cmmc.LEVEL_ORDER}:
+        return []
+    unit = cmmc.cmmc_status(bid.business_unit_id)
+    return [f"business unit {unit.unit} CMMC: {r}" for r in unit.check9_failures(required)]
+
+
 def problems(bid: Bid) -> list[str]:
     """G-7 reasons on the latest version (empty = none)."""
     row = terms(bid)
@@ -279,7 +309,7 @@ def _part(missing: Callable[[Bid, ReleaseTerms | None], list[str]]) -> release.A
 AUTOMATIC: dict[str, release.Automatic] = {
     SECURITY: _part(lambda _bid, row: security_missing(row)),
     REPS_CERTS: _part(reps_certs_missing),
-    CMMC: _part(cmmc_missing),
+    CMMC: _part(lambda bid, row: [*cmmc_missing(bid, row), *unit_cmmc_problems(bid, row)]),
     DELIVERY: _part(lambda _bid, row: delivery_missing(row)),
 }
 
