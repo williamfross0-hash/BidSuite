@@ -28,7 +28,7 @@ from app.estimating.release import latest_version
 from app.rules.contracts import Marker
 from app.rules.tracked import Tracked
 
-AT_CP3 = "CAS, accounting system and certified-data threshold (AT-CP3) Not verified"
+AT_CP3 = costproposal.THRESHOLD_LINE  # B72b: only the threshold row (B73) is left
 
 
 def _money(amount: str, source: str | None = None) -> Tracked:

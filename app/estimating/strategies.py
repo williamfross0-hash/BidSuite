@@ -18,8 +18,9 @@ B59a (7.5a): required_inputs are the 4D.4 B capture_field keys (pricingterms.SPE
 price above its ceiling is routed to the Pricing Approver; an EPA formula with no source
 holds; IdiqStrategy added.
 TODO(design): 7.5b names no payment-type label for CostProposal: "Cost proposal". G-16's
-CAS, accounting-system and threshold checks (AT-CP3, B72) are not built: a Not verified
-finding. An Unknown indirect rate is a HOLD (7.5b "A missing rate is Unknown", B50).
+certified-data threshold row (AT-CP3, B73) is not built: a Not verified finding; CAS and
+accounting-system checks are G-16 inputs read from the database (costcompliance, B72b).
+An Unknown indirect rate is a HOLD (7.5b "A missing rate is Unknown", B50).
 """
 
 from __future__ import annotations
@@ -370,7 +371,8 @@ class CostProposalStrategy:
             ]
         f.append(
             Finding.not_verified(
-                "CAS, accounting system and certified-data threshold (AT-CP3) Not verified"
+                "Certified-data threshold row (AT-CP3) Not verified: the threshold table"
+                " is built in B73"
             )
         )
         return f

@@ -4787,3 +4787,98 @@ class ProposalReview(Stamped):
     @property
     def audit_bid_ref(self) -> str:
         return str(self.bid_id)
+
+
+# 7.14 discussion log; 7.5b CAS and accounting-system checks (B72b) ----------------------
+DISCUSSION_KINDS = ("Evaluation notice", "Clarification request", "Discussion item")  # 7.14
+
+
+class DiscussionItem(Stamped):
+    """7.14 "Discussion log" (block B72b): on a NegotiatedRevision version, one evaluation
+    notice, clarification request or discussion item with its received date, due date
+    (notified at the 11.6 intervals), response and the T1, T5 and T10 rows it touches.
+
+    TODO(design): 7.14 names no table, ID form or owner: item_id DL-<NNN> per bid, owner a
+    bid-team member. Kept on the version it arrived on (not copied by G-11); the response is
+    written once (never edited). due_at blank = Unknown (no notice)."""
+
+    discussion_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    version = models.ForeignKey(BidVersion, on_delete=models.PROTECT, related_name="+")
+    item_id = models.TextField()
+    kind = models.TextField()
+    subject = models.TextField()
+    received_date = models.DateField()
+    due_at = models.DateTimeField(null=True, blank=True)
+    due_tz = models.TextField()
+    owner = models.ForeignKey(
+        "core.User", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    req_ids = models.JSONField(default=list)  # T1
+    item_ids = models.JSONField(default=list)  # T5
+    bid_lines = models.JSONField(default=list)  # T10 (this version)
+    response = models.TextField(blank=True, default="")
+    responded_at = models.DateTimeField(null=True, blank=True)
+    responded_by = models.ForeignKey(
+        "core.User", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+
+    class Meta:
+        db_table = "discussion_item"
+        constraints = [
+            models.CheckConstraint(condition=Q(kind__in=DISCUSSION_KINDS), name="discussion_kind"),
+            models.CheckConstraint(
+                condition=~Q(item_id="") & ~Q(subject="") & ~Q(due_tz=""),
+                name="discussion_filled",
+            ),
+            models.CheckConstraint(
+                condition=(Q(responded_at__isnull=True) & Q(response=""))
+                | (Q(responded_at__isnull=False) & ~Q(response="")),
+                name="discussion_response_dated",
+            ),
+            models.UniqueConstraint(fields=["bid", "item_id"], name="discussion_item_unique"),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} discussion {self.item_id}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class CostProposalCompliance(Stamped):
+    """7.5b G-16 "three regulatory_checks on a cost proposal" (block B72b), the first two:
+    whether Cost Accounting Standards apply (and if so the coverage and the
+    disclosure-statement status), and whether the contract type needs an adequate
+    accounting system (and the evidence the company holds). One per cost proposal (bid
+    version), copied forward with it (G-11). The third (certified-data threshold row) is
+    B73's.
+
+    TODO(design): 7.5b names these fields but no table, and no value lists for coverage or
+    disclosure-statement status (free text); the evidence is a document reference (text),
+    as B72a's rating evidence (no company document store)."""
+
+    proposal = models.OneToOneField(
+        CostProposal, on_delete=models.PROTECT, primary_key=True, related_name="compliance"
+    )
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    cas_check = models.ForeignKey(
+        RegulatoryCheck, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    cas_coverage = models.TextField(blank=True, default="")
+    disclosure_status = models.TextField(blank=True, default="")
+    accounting_check = models.ForeignKey(
+        RegulatoryCheck, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    accounting_evidence = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "cost_proposal_compliance"
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} cost proposal compliance"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)

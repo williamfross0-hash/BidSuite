@@ -10,8 +10,9 @@ inside versions.new_version()'s transaction.
 Copied: regulation_baseline and regulatory_check (new IDs; a check keeps its verification
 against the copied baseline; the bid-start size standard is such a check), release_terms,
 bidform_line (T10), package_item (T11), trade_package, scope_assignment, qualification,
-package_revision, rom_estimate, rom_line, rom_plug, cost_proposal, cost_element and
-cost_indirect_rate. Approvals cleared: bidform_line explanation_approval (with its
+package_revision, rom_estimate, rom_line, rom_plug, cost_proposal, cost_element,
+cost_indirect_rate and (B72b) cost_proposal_compliance. Approvals cleared: bidform_line
+explanation_approval (with its
 difference_category, which the bidform_line_explained CHECK ties to it),
 trade_package make_or_buy_approval_id, rom_estimate approval_id (an Accepted Plug ROM is
 Draft again, 7.4g CHECK "purpose <> 'Plug' OR approval_id IS NOT NULL OR status =
@@ -32,7 +33,7 @@ from __future__ import annotations
 import uuid
 
 from app.core.models import User
-from app.estimating import versions
+from app.estimating import costcompliance, versions
 from app.estimating.models import (
     BidformLine,
     BidVersion,
@@ -156,6 +157,7 @@ COPIES = (
     ("scope", _scope),
     ("rom_estimate", _rom),
     ("cost_proposal", _cost_proposal),
+    ("cost_proposal_compliance", costcompliance.copy_forward),  # B72b, after its header
 )
 
 
