@@ -60,8 +60,13 @@ def _account(
 
 def _code(secret: str) -> str:
     """The current authenticator code. allauth refuses a code already used, so the
-    used-code cache is cleared first (each test sign-in is a fresh SAMPLE sign-in)."""
+    used-code cache is cleared first (each test sign-in is a fresh SAMPLE sign-in).
+    allauth accepts only the current 30-second period (TOTP_TOLERANCE 0), so a code made
+    in the last seconds of a period can expire before the server checks it; CI saw this
+    (AT-G5, 2026-12-12 and 2026-12-13). Near the end of a period, wait for the next one."""
     cache.clear()
+    if 30 - time.time() % 30 < 5:
+        time.sleep(30 - time.time() % 30 + 0.1)
     return str(format_hotp_value(hotp_value(secret, int(time.time()) // 30)))
 
 
