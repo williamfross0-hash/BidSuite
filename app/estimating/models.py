@@ -4487,3 +4487,77 @@ class TeamingAgreement(_BidRecord):
 
     def __str__(self) -> str:
         return f"bid {self.bid_id} {self.agreement_type} with {self.partner_name}"
+
+
+class BacklogEntry(Stamped):
+    """7.9b backlog_entry (block B70c): the backlog figure a Bid Manager enters for A4, with
+    its as-of date (amount, as-of date, entered by = created_by). The newest as-of date is in
+    effect. Never edited or deleted: a new figure is a new row."""
+
+    entry_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    amount = TrackedField()
+    as_of = models.DateField()
+
+    class Meta:
+        db_table = "backlog_entry"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(amount_value__isnull=True) | Q(amount_value__gte=0),
+                name="backlog_amount_not_negative",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"backlog as of {self.as_of}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return ""
+
+
+class CredentialKind(models.TextChoices):
+    """7.9b company_credential kinds for the A5 records no 4D.3 setting holds. Licences, SAM.gov
+    registration, size status and certifications stay in their 4D.3 company settings."""
+
+    INSURANCE = "Insurance certificate"
+    SURETY_LETTER = "Surety letter"
+    QUALITY = "Quality certificate"
+    VR = "VR certificate"
+    OTHER = "Other"
+
+
+class CompanyCredential(Stamped):
+    """7.9b company_credential (block B70c): kind, holder, issuer, number, issue date, expiry or
+    re-check date, Document ID, owner. Blank text, a null owner and an Unknown date are
+    Unknown. Never edited or deleted: a renewal is a new row and the old one is marked
+    superseded (superseded_by)."""
+
+    credential_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    kind = models.TextField(choices=CredentialKind.choices)
+    holder = models.TextField(blank=True, default="")
+    issuer = models.TextField(blank=True, default="")
+    number = models.TextField(blank=True, default="")
+    issued = TrackedDateField()
+    expires = TrackedDateField()  # expiry or re-check date
+    document_id = models.TextField(blank=True, default="")
+    owner = models.ForeignKey(
+        "core.User", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    superseded_by = models.ForeignKey(
+        "self", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+
+    class Meta:
+        db_table = "company_credential"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(kind__in=sorted(CredentialKind.values)), name="credential_kind"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.kind} {self.holder or 'holder Unknown'}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return ""
