@@ -27,7 +27,7 @@ from zoneinfo import ZoneInfo
 
 from django.utils import timezone
 
-from app.estimating import evaluation, teaming
+from app.estimating import evaluation, los, teaming
 from app.estimating.contracts import BidType
 from app.estimating.markups import price_summary
 from app.estimating.models import Bid, BidVersion, RegulatoryCheck
@@ -194,7 +194,11 @@ def _header(bid: Bid, ev: evaluation.BidEvaluation, version: BidVersion | None) 
             r.subcontracting_plan_required,
             source="Routing (4D.4 A)",
         ),
-        field("Limitations-on-subcontracting category and cap", ""),
+        field(
+            "Limitations-on-subcontracting category and cap",
+            los.raw_data_text(bid),
+            source="7.4f LOS record (B71a)",
+        ),
         _teaming(bid),
         field("Pricing inputs (4D.4 B)", ""),
         field("Due date and time", due.strftime("%Y-%m-%d %H:%M"), source=bid.due_tz),

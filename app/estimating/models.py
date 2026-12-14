@@ -4561,3 +4561,97 @@ class CompanyCredential(Stamped):
     @property
     def audit_bid_ref(self) -> str:
         return ""
+
+
+# ---- 7.4f limitations on subcontracting (block B71a) ----
+
+
+class LosCategory(models.TextChoices):
+    """7.4f los_category ("applied as the clause states")."""
+
+    SERVICES = "Services"
+    SUPPLIES = "Supplies"
+    GENERAL_CONSTRUCTION = "General construction"
+    SPECIAL_TRADE = "Construction by special trade contractors"
+    MIXED = "Mixed"
+
+
+class SimilarlySituated(models.TextChoices):
+    """7.4f performer similarly_situated: Yes, No or Unknown (never assumed)."""
+
+    YES = "Yes"
+    NO = "No"
+    UNKNOWN = "Unknown"
+
+
+class LosRecord(Stamped):
+    """7.4f: the bid's limitations-on-subcontracting record (block B71a): los_category, the T1
+    row (req_id) that holds the clause, and the cap as a regulatory_check (verified_value =
+    the cap as a fraction; Not verified until checked on the bid). One per bid; changes are
+    logged by the audit trail.
+
+    TODO(design): 7.4f names no table for los_category; kept beside the bid (one row)."""
+
+    bid = models.OneToOneField(
+        Bid, on_delete=models.PROTECT, primary_key=True, related_name="los_record"
+    )
+    los_category = models.TextField(choices=LosCategory.choices)
+    req_id = models.TextField()  # the T1 compliance_req row naming the clause (same bid)
+    cap_check = models.ForeignKey(RegulatoryCheck, on_delete=models.PROTECT, related_name="+")
+
+    class Meta:
+        db_table = "los_record"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(los_category__in=sorted(LosCategory.values)), name="los_category"
+            ),
+            models.CheckConstraint(condition=~Q(req_id=""), name="los_req_filled"),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} LOS {self.los_category}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class LosPerformer(Stamped):
+    """7.4f: a performer's similarly_situated status with its evidence (block B71a), key (bid,
+    performer = the T7 bidder or teaming partner name). Yes and No need an evidence file of
+    the bid.
+
+    TODO(design): 7.4f reads the status "from the Vendors table", but Vendors rows exist only
+    once Purchasing starts after award (B43); at bid time the status is kept here, by name."""
+
+    pk = models.CompositePrimaryKey("bid", "performer")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="los_performers")
+    performer = models.TextField()
+    similarly_situated = models.TextField(
+        choices=SimilarlySituated.choices, default=SimilarlySituated.UNKNOWN
+    )
+    evidence = models.ForeignKey(
+        "core.BidFile", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    basis = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "los_performer"
+        constraints = [
+            models.CheckConstraint(condition=~Q(performer=""), name="los_performer_filled"),
+            models.CheckConstraint(
+                condition=Q(similarly_situated__in=sorted(SimilarlySituated.values)),
+                name="los_performer_status",
+            ),
+            models.CheckConstraint(
+                condition=Q(similarly_situated="Unknown") | Q(evidence__isnull=False),
+                name="los_performer_evidence",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} {self.performer}: similarly situated {self.similarly_situated}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)

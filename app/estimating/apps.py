@@ -19,6 +19,7 @@ class EstimatingConfig(AppConfig):
             estimategrid,
             ethics,
             latechange,
+            los,
             markupgrid,
             markups,
             packagegrid,
@@ -92,3 +93,4 @@ class EstimatingConfig(AppConfig):
         participation.load()  # release check 18, automatic part (B51b)
         taxtreatment.load()  # 7.4h tax_treatment Missing Inputs entry (B51b)
         setaside.load()  # gate G-17, release checks 19 and 20 automatic parts (B70a)
+        los.load()  # gate G-18 limitations on subcontracting and its step 6 hold (B71a)
