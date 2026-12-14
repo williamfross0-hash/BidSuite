@@ -2192,3 +2192,15 @@ app/purchasing/ethicsconcern.py: raise_concern (any active User), visible (raise
 TODO(design): 5.6 says an Exceptions-sheet category "Ethics concern"; the Exceptions sheet shows to all buyers and the frozen SourcingCategory lacks it, so concerns are their own table. A vendor concern blocks every package where the vendor holds a Current quote. Who records the 9.8 consent requirement/letter is not stated (any bid-team member); no "requires consent" field on a flowdown row, so the requirement is its own record.
 CUI marking guide: B75a makes no export or generated file.
 Next: B75b (at-risk purchases, 9.1, AT-P27).
+
+## B74c
+Built (contract-change follow-ups; this chain took over from the parallel chain on Bill's word, 2026-12-14; B74a #154 and B74b #155 are in main). Design 7.13, 11.6 (Deadline notifications; Retention and purge). Contracts unchanged. AT-CC1 (test_b74a) and AT-CC2 (test_b74b) still pass.
+Models: core 0025 PurgeRecord (purge_record: one per BidFile, purged_by, purged_at, reason; CHECK reason not empty; never changed or deleted). Carried over from PR #153 (closed) onto main's retention API.
+app/core/retention.py (outside the B74 folders, named on purpose): purge_file(file_id, by, reason, today) refuses an already purged file, then authorize_purge (Administrator, reason, clock ended, no hold; refusals audited), then writes purge_record, an audit event (detail purged) and removes the stored bytes; the register row stays, so a download reads "stored file missing" (B13b).
+app/estimating/recordpack.py: B8 retention end date = retention.end_date (retention_text: the date, or "Unknown – <why> (11.6)"); RETENTION_UNKNOWN removed.
+send_deadline_notifications (B62b command) now also runs contractchange.run (7.13 change notices at 24 h and 1 h).
+Tests: tests/test_b74c_followups.py (test_b74c_record_pack_shows_the_retention_end_date, test_b74c_daily_command_sends_contract_change_notices, test_b74c_purge_file_after_the_clock_ends); test_b63d1 AT-RP14 reads the new Unknown text.
+TODO(design): 11.6 names no purge action (only stored files are purged here; rows keep their triggers); the register has no kind marking 11.6's retained records, so every bid file is held to the clock; one clock per bid, so every file and the records share one end date.
+Not built (7.13 Pricing): the bid version of kind Change priced through 7.5 / 7.5b with steps 6 and 7 approvals; no 12.4 test names it. Listed in the handoff as open.
+CUI marking guide: B74c makes no new export or generated file (B8 keeps its marking).
+Next: B75c (B75b is PR #157).
