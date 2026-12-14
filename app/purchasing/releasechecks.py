@@ -19,7 +19,12 @@ Sources: check 2 awardrecord.problems(); check 3 core.timing.check3_setting() an
 supplier's vendor.sam_checked_date / sam_exclusion_status; check 4 qualification.current();
 check 5 flowdowns.flowdowns(); check 6 SubCmmc records; check 7 submittals.release_blockers();
 check 11 the award record's approval against the package's current value and tier;
-check 13 losrelease.check13() (7.4f committed share against the cap, B71b).
+check 13 losrelease.check13() (7.4f committed share against the cap, B71b);
+check 15 the bid's FASCSA checks and the package's newest FASCSA search (estimating fascsa,
+B73c): Not applicable when no FASCSA clause applies, Not verified while applicability or the
+review interval is not verified, Fail with no search, an order found, or a search older than
+the interval. record_fascsa_search() records a package's re-check; fascsa_due() lists the open
+packages (not CLOSED or WITHDRAWN) whose check 15 fails, like the SAM.gov re-check.
 
 TODO(design): 9.8 check 1 "Scope matches the award setup (7.12) and the scope assignment
 (7.4f)" names no comparison: it fails while the award setup is not accepted, otherwise it is
@@ -27,9 +32,12 @@ Not verified until a person confirms the match.
 TODO(design): 9.8 check 8: Appendix B / 4D.3 have no buyout variance threshold and there is
 no variance-approval record: Not verified until a Pricing Approver confirms the review.
 TODO(design): checks 9 (bonds and insurance received), 10 (cost or pricing data, 7.5b),
-12 (consent to subcontract, PUR-02 clause), 14 (package terms, 9.8a; the Contracts Lead
-confirms) and 15 (FASCSA search, 9.4) have no records yet: Not verified until a person confirms
-with evidence (9, 12) or marks Not applicable.
+12 (consent to subcontract, PUR-02 clause) and 14 (package terms, 9.8a; the Contracts Lead
+confirms) have no records yet: Not verified until a person confirms with evidence (9, 12) or
+marks Not applicable. Check 15 (B73c) passes only from its records; a person may still mark
+it Not applicable while it is Not verified.
+TODO(design): 9.4 "each package's items are screened in Purchasing": one search record per
+package (not per item); who records it is not stated (any bid-team member, as other checks).
 Check 13 (B71b) is worked out from the limitations-on-subcontracting record (losrelease.check13:
 Pass when no clause applies); 9.8 does not say it may be marked, so no mark changes it.
 TODO(design): 9.4 / 9.8 check 6 "a sub that will receive CUI or FCI" is not a package field:
@@ -58,7 +66,8 @@ from app.core.audit import audit_context
 from app.core.contracts import Designation
 from app.core.models import User
 from app.core.timing import check3_setting
-from app.estimating.models import AwardSetup, Bid, BidCategory
+from app.estimating import fascsa
+from app.estimating.models import FASCSA_FOUND, AwardSetup, Bid, BidCategory, FascsaSearch
 from app.estimating.transitions import file_of
 from app.purchasing import awardrecord, losrelease, qualification
 from app.purchasing.contracts import FlowdownApplies, PackageKind
@@ -75,6 +84,7 @@ from app.purchasing.models import (
 from app.purchasing.submittals import release_blockers
 from app.purchasing.vendors import SAM_EXCLUDED
 from app.rules.categories import InformationCategory
+from app.rules.status import PoStatus
 
 SOURCE = "Release checklist"  # change_log source (6.1)
 CMMC_PREFIX = "CMM-"
@@ -96,7 +106,7 @@ TITLES: dict[int, str] = {
     14: "Package terms reviewed",
     15: "FASCSA search made within the interval, where it applies",
 }
-CONFIRMABLE = frozenset({1, 8, 9, 10, 12, 14, 15})  # records not built yet
+CONFIRMABLE = frozenset({1, 8, 9, 10, 12, 14})  # records not built yet
 COMPUTED_ONLY = frozenset({13})  # B71b: no person's mark (TODO(design), see losrelease)
 EVIDENCE_NEEDED = frozenset({9, 12})  # "received" / "the consent letter or notice"
 CONFIRMER = {8: Designation.PRICING_APPROVER.value, 14: Designation.CONTRACTS_LEAD.value}
@@ -239,6 +249,28 @@ def _check11(bid: Bid, package_id: str) -> Computed:
     return Result.PASS, []
 
 
+def _check15(bid: Bid, package_id: str, today: date) -> Computed:
+    answer, why = fascsa.applies(bid)
+    if answer == "No":
+        return Result.NOT_APPLICABLE, ["no FASCSA provision or clause applies (9.4)"]
+    if answer != "Yes":
+        return Result.NOT_VERIFIED, why
+    days, reason = fascsa.interval_days(bid)
+    if days is None:
+        return Result.NOT_VERIFIED, [reason]
+    search = fascsa.latest_search(bid, package_id)
+    if search is None:
+        return Result.FAIL, ["no FASCSA search recorded for the package"]
+    if search.result == FASCSA_FOUND:
+        return Result.FAIL, [f"{search.search_id} found FASCSA order {search.order_ref}"]
+    if (today - search.searched_on).days > days:
+        return Result.FAIL, [
+            f"FASCSA search {search.searched_on.isoformat()}, older than the {days}-day "
+            "interval the clause states"
+        ]
+    return Result.PASS, []
+
+
 def _compute(bid: Bid, package: PoPackage, no: int, today: date) -> Computed:
     pid = package.package_id
     match no:
@@ -261,6 +293,8 @@ def _compute(bid: Bid, package: PoPackage, no: int, today: date) -> Computed:
         case 13:
             outcome, why = losrelease.check13(bid, package)
             return Result(outcome), why
+        case 15:
+            return _check15(bid, pid, today)
     return Result.NOT_VERIFIED, [NOT_BUILT]
 
 
@@ -390,3 +424,38 @@ def record_cmmc(
             bid=bid, cmmc_id=f"{CMMC_PREFIX}{max(numbers, default=0) + 1:04d}",
             vendor_id=vendor_id, status=status.strip(), evidence=evidence, created_by=user,
         )  # fmt: skip
+
+
+def record_fascsa_search(
+    bid_id: uuid.UUID,
+    package_id: str,
+    *,
+    by: str,
+    searched_on: date,
+    result: str,
+    order_ref: str = "",
+    evidence_file_id: str | None = None,
+    note: str = "",
+) -> FascsaSearch:
+    """Record a package's SAM.gov "FASCSA order" search (9.4 re-check, check 15)."""
+    bid, user = _open(bid_id, by)
+    _package(bid, package_id)
+    return fascsa.save_search(
+        bid, user, searched_on=searched_on, result=result, order_ref=order_ref,
+        evidence_file_id=evidence_file_id, note=note, package_id=package_id,
+    )  # fmt: skip
+
+
+def fascsa_due(bid_id: uuid.UUID, today: date | None = None) -> list[tuple[str, list[str]]]:
+    """Open packages (not CLOSED or WITHDRAWN) whose FASCSA re-check fails check 15 (9.4)."""
+    bid = Bid.objects.get(bid_id=bid_id)
+    day = timezone.localdate() if today is None else today
+    closed = (PoStatus.CLOSED.value, PoStatus.WITHDRAWN.value)
+    out = []
+    for package in (
+        PoPackage.objects.filter(bid=bid).exclude(status__in=closed).order_by("package_id")
+    ):
+        result, reasons = _check15(bid, package.package_id, day)
+        if result is Result.FAIL:
+            out.append((package.package_id, reasons))
+    return out
