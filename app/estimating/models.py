@@ -2200,6 +2200,11 @@ class CostProposal(Stamped):
     data_currency_date = models.DateField(null=True, blank=True)
     fccm_claimed = models.BooleanField(default=False)
     cost_type_work = models.BooleanField(default=False)
+    # B73a (7.5b, AT-CP3): "The data-requirement decision records which threshold row it
+    # used"; null = no row could be picked when the decision was recorded.
+    data_threshold = models.ForeignKey(
+        "RegulatoryThreshold", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
 
     class Meta:
         db_table = "cost_proposal"
@@ -4878,6 +4883,96 @@ class CostProposalCompliance(Stamped):
 
     def __str__(self) -> str:
         return f"bid {self.bid_id} cost proposal compliance"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+# ---- 4D.4 D threshold table and the bid's expected award date (block B73a) ----
+
+THRESHOLD_DATE_RULES = ("Solicitations issued on or after", "Contracts awarded on or after")
+
+
+class RegulatoryThreshold(Stamped):
+    """4D.4 D "A regulatory_threshold row holds the threshold key ..., the amount, the
+    regulation_baseline it belongs to, the date rule (applies to solicitations issued, or
+    contracts awarded, on or after a date), the citation, the source URL, and who checked
+    it and when." Company-wide rows (not per bid); seeded as suggested and Not verified.
+    Never deleted; the amount is never edited (a changed threshold is a new row).
+
+    TODO(design): 4D.6 has no regulatory_threshold DDL and 4D.3 no Company page for it:
+    kept here, written by an Administrator (app.estimating.thresholds). The baseline a row
+    "belongs to" is stored as the 4D.4 D basis plus the deviation name (blank for the
+    codified FAR and DFARS), matched to the bid's current regulation_baseline. A blank
+    date rule or effective date = Unknown (the row is never picked).
+    """
+
+    threshold_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    # Overrides Stamped: null only on the rows the install seeds (suggested, no person).
+    created_by = models.ForeignKey(  # type: ignore[assignment]
+        "core.User", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    key = models.TextField()
+    amount = TrackedField()
+    baseline_basis = models.TextField()
+    deviation = models.TextField(blank=True, default="")
+    date_rule = models.TextField(blank=True, default="")
+    effective_from = models.DateField(null=True, blank=True)
+    citation = models.TextField(blank=True, default="")
+    official_source = models.TextField(blank=True, default="")
+    url = models.TextField(blank=True, default="")
+    alternate_reason = models.TextField(blank=True, default="")
+    checked_by = models.TextField(blank=True, default="")
+    checked_date = models.DateField(null=True, blank=True)
+    suggested = models.BooleanField(default=False)  # 4D.4 D "seeded as suggested"
+
+    class Meta:
+        db_table = "regulatory_threshold"
+        constraints = [
+            models.CheckConstraint(condition=~Q(key=""), name="regulatory_threshold_key"),
+            models.CheckConstraint(
+                condition=Q(created_by__isnull=False) | Q(suggested=True),
+                name="regulatory_threshold_seeded_or_added",
+            ),
+            models.CheckConstraint(
+                condition=Q(baseline_basis__in=BASELINE_BASES), name="regulatory_threshold_basis"
+            ),
+            models.CheckConstraint(
+                condition=(Q(baseline_basis="Codified FAR and DFARS") & Q(deviation=""))
+                | (Q(baseline_basis="Agency class deviation") & ~Q(deviation="")),
+                name="regulatory_threshold_deviation",
+            ),
+            models.CheckConstraint(
+                condition=Q(date_rule="") | Q(date_rule__in=THRESHOLD_DATE_RULES),
+                name="regulatory_threshold_date_rule",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"threshold {self.key} ({self.baseline_basis} {self.deviation})".strip()
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return ""
+
+
+class BidAwardDate(Stamped):
+    """4D.4 D "A bid picks each threshold by its own regulation_baseline and its expected
+    award date". TODO(design): no field holds the expected award date; smallest option: one
+    row per bid (not per version, so G-11 has nothing to copy), a TrackedDate, Unknown
+    until the bid team records it with its source."""
+
+    bid = models.OneToOneField(
+        Bid, on_delete=models.PROTECT, primary_key=True, related_name="award_date"
+    )
+    expected_award_date = TrackedDateField()
+
+    class Meta:
+        db_table = "bid_award_date"
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} expected award date"
 
     @property
     def audit_bid_ref(self) -> str:

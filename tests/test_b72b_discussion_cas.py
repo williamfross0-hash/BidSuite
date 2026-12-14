@@ -159,7 +159,7 @@ def test_at_cp3_cas_and_accounting_system(team: Team) -> None:
     )
     done = _gate(bid)
     assert (done.outcome, done.reasons) == (Outcome.NOT_VERIFIED, (costproposal.THRESHOLD_LINE,))
-    assert "B73" in costproposal.THRESHOLD_LINE
+    assert "AT-CP3" in costproposal.THRESHOLD_LINE  # B73a: the row is now recorded
     assert _step_reasons(bid, 6) == [] and _step_reasons(bid, 7) == []
 
     # A new version copies the record with its checks (G-11); G-16 stays clear.
