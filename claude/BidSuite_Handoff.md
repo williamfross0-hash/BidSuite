@@ -6,14 +6,13 @@ so the next session can start from the repository alone.
 
 ## Where the build stands (2026-12-14)
 
-- **Last block merged into main:** B74b (PR #155, merge commit f5a7c27).
-- **Built and waiting to merge:** B75a (`block/B75a`): consent to subcontract (release check 12),
-  the Ethics concern route (5.6) and the AT-P26 gate test. Its BLOCKNOTES entry "B75a" ends
-  "Next: B75b".
-- **B75 is split:** B75a (this), B75b at-risk purchases (9.1, AT-P27, G-14 exception), B75c
-  package and payment terms with PUR-07 and check 14 (9.8a, AT-P23, AT-P24). The SAM.gov
-  re-check setting and the FASCSA search record (check 15) were already built (B15c6a, B73c).
-- **Next block:** B75b. Its full prompt is at the end of this note.
+- **Last block merged into main:** B75a (PR #156, merge commit cf79658).
+- **Built and waiting to merge:** B75b (`block/B75b`): at-risk purchases (9.1, G-14 exception,
+  AT-P27). Its BLOCKNOTES entry "B75b" ends "Next: B75c".
+- **B75 is split:** B75a (done), B75b at-risk purchases (this), B75c package and payment
+  terms with PUR-07 and check 14 (9.8a, AT-P23, AT-P24). The SAM.gov re-check setting and the
+  FASCSA search record (check 15) were already built (B15c6a, B73c).
+- **Next block:** B75c. Its full prompt is at the end of this note.
 - **Other open PR:** #109 (`link/bid-takeoff-page`), a two-file follow-up to B39c. Not a block;
   Bill decides when to merge it.
 - **Old `block/*` branches** from B01a to B84c show as unmerged only because main's early
@@ -64,19 +63,19 @@ so the next session can start from the repository alone.
 ## Next block prompt
 
 ```
-You are coding block B75b – At-risk purchases – of BidSuite Web (repository williamfross0-hash/bidsuite). Size it first; split if it exceeds about 6 files or 400 lines of new application code.
+You are coding block B75c – Package terms and payment terms – of BidSuite Web (repository williamfross0-hash/bidsuite). Size it first; split if it exceeds about 6 files or 400 lines of new application code.
 
 Start:
-1. Read CLAUDE.md and claude/BidSuite_Handoff.md and the BLOCKNOTES entries B75a, B74b (changeimpact.approve_at_risk is a separate rule and stays), B52b, B53a, B52a.
-2. B75a's PR is merged into main by the orchestrating session after its lint-and-test check is green; do not merge anything. If it is not yet in main, branch from block/B75a and say so.
-3. Create branch block/B75b from main (the name is explicitly authorised).
+1. Read CLAUDE.md and claude/BidSuite_Handoff.md and the BLOCKNOTES entries B75b, B75a, B52b (release checks; check 14 is person-confirmed until built), B53b2 (change orders and ERP payment fields), B74b, B15c5b/B73c as needed.
+2. B75b's PR is merged into main by the orchestrating session after its lint-and-test check is green; do not merge anything. If it is not yet in main, branch from block/B75b and say so.
+3. Create branch block/B75c from main (the name is explicitly authorised).
 
-Goal (9.1 "Two kinds of early purchase", gate G-14, AT-P27): an at-risk purchase request before the award setup is accepted: items, an amount cap, the reason, the cancellation and restocking exposure, and a T9 risk row; approved by the Authorized Official (and the Pricing Approver when the cap is above the company tier). An approved request creates a provisional package, the only exception to gate G-14; it passes the 9.8 checklist with checks 1 and 2 "Not applicable - at risk" and releases only within its cap. When the award setup is accepted the package converts to a normal one and check 1 is run; if the award does not come, it is closed with the cancellation cost recorded.
-Done when: AT-P27 passes; B52b, B53a, B53b2, B74b and B75a tests still pass.
-Allowed folders: app/purchasing, app/estimating only where G-14 / the T9 risk row must be read (name any such file in the plan), tests, plus BLOCKNOTES.md and claude/BidSuite_Handoff.md.
-Design text: read only docs/design/sections/9.1.md, 9.8.md, 4D.5.md (G-14), 7.12.md (award setup), 5.3.md (PO row), 11.3_AT-P.md (AT-P27). Use INDEX.md for others. Never open SDD_v10.1.md.
+Goal (9.8a, release check 14, AT-P23, AT-P24; AI task PUR-07 per 7.8, 10.2a): package terms are compared with the prime's terms; each material difference (for example indemnity, liquidated damages) needs the Contracts Lead's approval with a reason and a T9 risk row, and check 14 fails until then. Sub payment terms that conflict with the prime's payment clauses are flagged. The payment obligations reach the ERP export (4B) with package and line IDs. PUR-07 Terms comparison proposes the differences with citations; a person (the Contracts Lead) accepts; the model never sets a status, approval or price.
+Done when: AT-P23 and AT-P24 pass; B52b, B75a, B75b, B53b2 and B74b tests still pass (test_b52b_release changes only where check 14 is no longer person-confirmed).
+Allowed folders: app/purchasing, app/ai only for the PUR-07 template and task (follow B74b's EST-17 pattern: app/ai/changetask.py), app/estimating only where the prime's payment clauses or the T9 risk row must be read (name any such file in the plan), tests, plus BLOCKNOTES.md and claude/BidSuite_Handoff.md.
+Design text: read only docs/design/sections/9.8a.md, 9.8.md (check 14), 7.8.md (PUR-07), 10.2a.md (template rules), 4B.md only for the ERP export fields, 11.3_AT-P.md (AT-P23, AT-P24). Use INDEX.md for others. Never open SDD_v10.1.md.
 Contracts unchanged: app/estimating/contracts.py, app/core/contracts.py, app/ai/contracts.py, app/purchasing/contracts.py.
-Questions: do not stop to ask. Where the design is silent take the smallest option that fits, mark TODO(design), list it in BLOCKNOTES and the PR.
-Deliver, finish and report as in B75a: ruff check, ruff format, mypy as in .github/workflows/ci.yml, BLOCKNOTES entry of 15 lines or fewer ending "Next: B75c"; update claude/BidSuite_Handoff.md; push; open a PR into main with gh api REST; wait for lint-and-test; end with the next block's full prompt (B75c: package terms and payment terms, PUR-07, check 14, ERP payment obligations; AT-P23, AT-P24) in a code block, with PR number, head SHA and CI result.
+Questions: do not stop to ask. Where the design is silent take the smallest option that fits, mark TODO(design), list it in BLOCKNOTES and the PR. The project owner has delegated approval authority for this build; do not wait for plan approval.
+Deliver, finish and report as in B75b: ruff check, ruff format, mypy as in .github/workflows/ci.yml, BLOCKNOTES entry of 15 lines or fewer ending "Next: <next block>"; update claude/BidSuite_Handoff.md; push; open a PR into main with gh api REST (GraphQL and gh pr are refused here); wait for lint-and-test (35 to 50 minutes; read the job log if it fails and fix on the branch; re-run once only for network refusals); end with the next block's full prompt in a code block, with PR number, head SHA and CI result. The next block after B75 is B76 per docs/design/sections/12.4.md (supplier quality and ratings; Quality Reviewer; certified payroll review): confirm against INDEX.md.
 Use synthetic SAMPLE data only. Mark anything you cannot confirm from the design as Unknown or Not verified.
 ```

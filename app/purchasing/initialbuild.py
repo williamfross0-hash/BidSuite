@@ -14,9 +14,10 @@ quantity, the method as the quantity basis, confidence. Carried from the estimat
 (7.4 T5): Total Direct Cost as the basis-of-estimate amount, bid item, work package, and
 the estimate quantity when there is no takeoff line. Missing values stay Unknown.
 
-G-14 (B49a): start_purchasing is refused until the award setup (7.12) is accepted
-(app.estimating.award.state). TODO(design): 4D.5 G-14 "except an approved at-risk package
-(9.1)": no at-risk package record exists yet, so there is no exception.
+G-14 (B49a): start_purchasing and map_items are refused until the award setup (7.12) is
+accepted (app.estimating.award.state). The one exception (4D.5 G-14, "an approved at-risk
+package (9.1)", B75b) is atrisk._provision, which opens the workbook and maps only the
+request's items through _map(only=).
 TODO(design): 9.1 / 4A name no role that may start Purchasing; built: the bid's creator
 or a bid team member (as every bid page, 4A).
 TODO(design): 9.2a "Takeoff waste and rounding used as delivered and never applied twice":
@@ -107,6 +108,12 @@ def map_items(bid_id: uuid.UUID, *, by: str) -> InitialBuildResult:
     user = _person(bid, by)
     if not PurchasingWorkbook.objects.filter(bid=bid).exists():
         raise PurchasingStartRefused("Purchasing has not been started on this bid")
+    setup = award_state(bid)  # 4D.5 G-14 holds for the rest of the items too (9.1, B75b)
+    if not setup.accepted:
+        raise PurchasingStartRefused(
+            "G-14 Award setup: only an approved at-risk package may map items before the award "
+            "setup (7.12) is accepted; " + "; ".join(setup.reasons)
+        )
     with transaction.atomic(), audit_context(person=by, source=SOURCE):
         return _map(bid, user)
 
@@ -166,7 +173,7 @@ def _mapped(row: PurchasingItem, line: bool, est: bool) -> MappedItem:
     )
 
 
-def _map(bid: Bid, user: User) -> InitialBuildResult:
+def _map(bid: Bid, user: User, only: set[str] | None = None) -> InitialBuildResult:
     superseded = SupersededLine.objects.filter(line__bid=bid).values("line_id")
     lines = {
         ln.item_id: ln
@@ -174,8 +181,9 @@ def _map(bid: Bid, user: User) -> InitialBuildResult:
     }
     estimates = {e.item_id: e for e in EstimateLine.objects.filter(bid=bid)}
     done = set(PurchasingItem.objects.filter(bid=bid).values_list("item_id", flat=True))
+    wanted = set(lines) | set(estimates)
     items = Item.objects.filter(
-        bid=bid, status=ItemStatus.ACTIVE, item_id__in=set(lines) | set(estimates)
+        bid=bid, status=ItemStatus.ACTIVE, item_id__in=wanted if only is None else wanted & only
     ).order_by("item_id")
     added: list[MappedItem] = []
     already: list[str] = []

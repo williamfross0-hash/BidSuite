@@ -32,6 +32,11 @@ Not verified until a person confirms the match.
 TODO(design): 9.8 check 8: Appendix B / 4D.3 have no buyout variance threshold and there is
 no variance-approval record: Not verified until a Pricing Approver confirms the review.
 
+B75b (9.1, AT-P27): while a package is provisional (an approved at-risk request, award setup not
+yet accepted: atrisk.provisional) checks 1 and 2 are Not applicable - at risk and cannot be
+marked, check 11 passes on the request's approvals, and gate G-15 also lists the at-risk cap
+(atrisk.blocking). Once the award setup is accepted, checks 1 and 2 run as for any package.
+
 Check 12 (B75a) is worked out from consent.result(); gate G-15 also lists each Open Ethics
 concern naming the package (ethicsconcern.blocking, 5.6, AT-P25).
 
@@ -74,6 +79,7 @@ from app.estimating import fascsa
 from app.estimating.models import FASCSA_FOUND, AwardSetup, Bid, BidCategory, FascsaSearch
 from app.estimating.transitions import file_of
 from app.purchasing import (
+    atrisk,
     awardrecord,
     changeimpact,
     consent,
@@ -161,6 +167,8 @@ def _verdict(reasons: list[str]) -> Computed:
 
 
 def _check1(bid: Bid, package_id: str) -> Computed:
+    if atrisk.provisional(bid.bid_id, package_id):
+        return Result.NOT_APPLICABLE, [atrisk.NA_AT_RISK]
     setup = AwardSetup.objects.filter(bid=bid).first()
     if setup is None or setup.accepted_by_id is None:
         return Result.FAIL, ["the award setup (7.12) is not accepted"]
@@ -243,6 +251,8 @@ def _check7(bid: Bid, package_id: str) -> Computed:
 
 
 def _check11(bid: Bid, package_id: str) -> Computed:
+    if atrisk.provisional(bid.bid_id, package_id):  # 9.1: the approvals are the authority
+        return Result.PASS, []
     record = AwardRecord.objects.filter(bid=bid, package_id=package_id).first()
     if record is None or record.approved_by_id is None:
         return Result.FAIL, ["award record not approved"]
@@ -291,6 +301,8 @@ def _compute(bid: Bid, package: PoPackage, no: int, today: date) -> Computed:
         case 1:
             return _check1(bid, pid)
         case 2:
+            if atrisk.provisional(bid.bid_id, pid):
+                return Result.NOT_APPLICABLE, [atrisk.NA_AT_RISK]
             return _verdict(awardrecord.problems(bid.bid_id, pid))
         case 3:
             return _check3(bid, pid, today)
@@ -366,6 +378,7 @@ def failed(bid_id: uuid.UUID, package_id: str, today: date | None = None) -> lis
             why = f" ({'; '.join(r.reasons)})" if r.reasons else ""
             out.append(f"Check {r.check_no} {r.title}: {r.result}{why}")
     out.extend(ethicsconcern.blocking(bid_id, package_id))  # 5.6 (B75a, AT-P25)
+    out.extend(atrisk.blocking(bid_id, package_id))  # 9.1 (B75b, AT-P27)
     return out
 
 
@@ -396,6 +409,8 @@ def mark(
         raise ReleaseCheckRefused(
             f"check {check_no} is worked out from the limitations-on-subcontracting record (7.4f)"
         )
+    if check_no in (1, 2) and atrisk.provisional(bid_id, package_id):
+        raise ReleaseCheckRefused(f"check {check_no} is Not applicable - at risk (9.1): not marked")
     if how is CheckMark.NOT_APPLICABLE and check_no in ALWAYS_APPLIES:
         raise ReleaseCheckRefused(f"check {check_no} applies to every package")
     if how is CheckMark.CONFIRMED and check_no not in CONFIRMABLE:
