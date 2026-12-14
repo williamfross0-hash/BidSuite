@@ -1649,6 +1649,131 @@ class FlowdownReview(Stamped):
         return str(self.bid_id)
 
 
+class ConsentKind(StrEnum):
+    """9.8 check 12: what the prime contract's subcontracts clause asks for (B75a)."""
+
+    CONSENT = "Consent to subcontract"
+    ADVANCE = "Advance notification"
+
+
+class SubConsent(Stamped):
+    """9.8 check 12: whether the prime contract's subcontracts clause requires consent or
+    advance notification for a package (required, kind, basis: the clause PUR-02 extracted,
+    optionally its T1 row), and the consent letter or notice once obtained (evidence file and
+    date). Rows are never edited: the newest row of the package decides (B75a)."""
+
+    pk = models.CompositePrimaryKey("bid", "consent_id")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    consent_id = models.TextField()
+    package_id = models.TextField()
+    package = _same_bid("purchasing.PoPackage", "package_id", "package_id")
+    required = models.BooleanField()
+    kind = models.TextField(blank=True, default="")
+    basis = models.TextField()
+    source_req_id = models.TextField(null=True, blank=True)  # noqa: DJ001 (FK compliance_req)
+    source_req = _same_bid("estimating.ComplianceReq", "source_req_id", "req_id")
+    evidence = models.ForeignKey(
+        "core.BidFile", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    obtained_on = models.DateField(null=True, blank=True)
+
+    class Meta:
+        db_table = "sub_consent"
+        constraints = [
+            models.CheckConstraint(condition=~Q(consent_id=""), name="sub_consent_id"),
+            models.CheckConstraint(condition=~Q(basis=""), name="sub_consent_basis"),
+            models.CheckConstraint(
+                condition=Q(kind__in=["", *_values(ConsentKind)]), name="sub_consent_kind"
+            ),
+            models.CheckConstraint(  # a requirement names its kind; none requires no letter
+                condition=Q(required=True, kind__in=_values(ConsentKind))
+                | Q(required=False, kind="", evidence__isnull=True, obtained_on__isnull=True),
+                name="sub_consent_required_kind",
+            ),
+            models.CheckConstraint(  # the letter and its date come together
+                condition=Q(evidence__isnull=True, obtained_on__isnull=True)
+                | Q(evidence__isnull=False, obtained_on__isnull=False),
+                name="sub_consent_letter",
+            ),
+        ]
+        indexes = [models.Index(fields=["bid", "package_id"], name="sub_consent_package_idx")]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} {self.consent_id} ({self.package_id})"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class ConcernKind(StrEnum):
+    """5.6 Ethics concern kinds."""
+
+    KICKBACK = "Possible kickback or gratuity"
+    CONFLICT = "Conflict of interest"
+    IMPROPER = "Improperly received information"
+
+
+class ConcernTarget(StrEnum):
+    VENDOR = "Vendor"
+    QUOTE = "Quote"
+    PACKAGE = "Package"
+
+
+class ConcernStatus(StrEnum):
+    OPEN = "Open"
+    DECIDED = "Decided"
+
+
+class EthicsConcern(Stamped):
+    """5.6: a purchasing Ethics concern on a vendor, quote or package (B75a). Raised by any
+    User (raiser = created_by); visible only to the raiser, the Ethics Reviewer and the audit
+    log. While Open it blocks every package it names (gate G-15). The Ethics Reviewer records
+    the decision with a reason; the row stays."""
+
+    pk = models.CompositePrimaryKey("bid", "concern_id")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    concern_id = models.TextField()
+    kind = models.TextField()
+    target_kind = models.TextField()
+    target_id = models.TextField()
+    description = models.TextField()
+    status = models.TextField(default=ConcernStatus.OPEN.value)
+    decision = models.TextField(blank=True, default="")
+    decided_by = models.ForeignKey(
+        "core.User", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    decided_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "ethics_concern"
+        constraints = [
+            models.CheckConstraint(condition=~Q(concern_id=""), name="ethics_concern_id"),
+            models.CheckConstraint(condition=~Q(description=""), name="ethics_concern_text"),
+            models.CheckConstraint(
+                condition=Q(kind__in=_values(ConcernKind)), name="ethics_concern_kind"
+            ),
+            models.CheckConstraint(
+                condition=Q(target_kind__in=_values(ConcernTarget)), name="ethics_concern_target"
+            ),
+            models.CheckConstraint(
+                condition=Q(status=ConcernStatus.OPEN.value, decided_by__isnull=True)
+                | (
+                    Q(status=ConcernStatus.DECIDED.value, decided_by__isnull=False)
+                    & ~Q(decision="")
+                ),
+                name="ethics_concern_decided",
+            ),  # fmt: skip
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} {self.concern_id}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
 class RetainageKind(StrEnum):
     """9.9 "retainage held and released per subcontract" (B53b2)."""
 

@@ -31,11 +31,15 @@ TODO(design): 9.8 check 1 "Scope matches the award setup (7.12) and the scope as
 Not verified until a person confirms the match.
 TODO(design): 9.8 check 8: Appendix B / 4D.3 have no buyout variance threshold and there is
 no variance-approval record: Not verified until a Pricing Approver confirms the review.
-TODO(design): checks 9 (bonds and insurance received), 10 (cost or pricing data, 7.5b),
-12 (consent to subcontract, PUR-02 clause) and 14 (package terms, 9.8a; the Contracts Lead
-confirms) have no records yet: Not verified until a person confirms with evidence (9, 12) or
-marks Not applicable. Check 15 (B73c) passes only from its records; a person may still mark
-it Not applicable while it is Not verified.
+
+Check 12 (B75a) is worked out from consent.result(); gate G-15 also lists each Open Ethics
+concern naming the package (ethicsconcern.blocking, 5.6, AT-P25).
+
+TODO(design): checks 9 (bonds and insurance received), 10 (cost or pricing data, 7.5b) and 14
+(package terms, 9.8a; the Contracts Lead confirms) have no records yet: Not verified until a
+person confirms with evidence (9) or marks Not applicable. A person may still mark check 12
+Not applicable while it is Not verified (as check 15). Check 15 (B73c) passes only from its
+records; a person may still mark it Not applicable while it is Not verified.
 TODO(design): 9.4 "each package's items are screened in Purchasing": one search record per
 package (not per item); who records it is not stated (any bid-team member, as other checks).
 Check 13 (B71b) is worked out from the limitations-on-subcontracting record (losrelease.check13:
@@ -69,7 +73,14 @@ from app.core.timing import check3_setting
 from app.estimating import fascsa
 from app.estimating.models import FASCSA_FOUND, AwardSetup, Bid, BidCategory, FascsaSearch
 from app.estimating.transitions import file_of
-from app.purchasing import awardrecord, changeimpact, losrelease, qualification
+from app.purchasing import (
+    awardrecord,
+    changeimpact,
+    consent,
+    ethicsconcern,
+    losrelease,
+    qualification,
+)
 from app.purchasing.contracts import FlowdownApplies, PackageKind
 from app.purchasing.flowdowns import _open, flowdowns
 from app.purchasing.models import (
@@ -106,9 +117,9 @@ TITLES: dict[int, str] = {
     14: "Package terms reviewed",
     15: "FASCSA search made within the interval, where it applies",
 }
-CONFIRMABLE = frozenset({1, 8, 9, 10, 12, 14})  # records not built yet
+CONFIRMABLE = frozenset({1, 8, 9, 10, 14})  # records not built yet
 COMPUTED_ONLY = frozenset({13})  # B71b: no person's mark (TODO(design), see losrelease)
-EVIDENCE_NEEDED = frozenset({9, 12})  # "received" / "the consent letter or notice"
+EVIDENCE_NEEDED = frozenset({9})  # "received"
 CONFIRMER = {8: Designation.PRICING_APPROVER.value, 14: Designation.CONTRACTS_LEAD.value}
 ALWAYS_APPLIES = frozenset({2, 3, 11})
 NOT_BUILT = "no record for this check yet: a person confirms it or marks it Not applicable"
@@ -293,6 +304,9 @@ def _compute(bid: Bid, package: PoPackage, no: int, today: date) -> Computed:
             return _check7(bid, pid)
         case 11:
             return _check11(bid, pid)
+        case 12:
+            answer, reasons = consent.result(bid.bid_id, pid)  # B75a
+            return Result(answer), reasons
         case 13:
             outcome, why = losrelease.check13(bid, package)
             return Result(outcome), why
@@ -351,6 +365,7 @@ def failed(bid_id: uuid.UUID, package_id: str, today: date | None = None) -> lis
         if not r.ok:
             why = f" ({'; '.join(r.reasons)})" if r.reasons else ""
             out.append(f"Check {r.check_no} {r.title}: {r.result}{why}")
+    out.extend(ethicsconcern.blocking(bid_id, package_id))  # 5.6 (B75a, AT-P25)
     return out
 
 
