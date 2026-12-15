@@ -4,7 +4,7 @@ This note lives in the repository (moved here from the Bids project's files on 2
 by Bill's decision). Every block session reads it first and updates it on its block branch,
 so the next session can start from the repository alone.
 
-## Where the build stands (2026-12-15, late afternoon)
+## Where the build stands (2026-12-15, evening)
 
 - **One chain only (Bill, 2026-12-14 and 2026-12-15):** Bill stopped the other chain ("Nine
   Django apps with contracts") on 2026-12-15 ("Stop the old chain"). This chain took over its
@@ -16,13 +16,13 @@ so the next session can start from the repository alone.
   codes, EST-22 qualifications draft, EST-24 debrief summary; AT-E34, AT-E35, AT-E38; PR #166, main 619a85e,
   merged after the budget reset on 2026-12-15; Bill raised the Actions budget to $100).
 - **B79 is split:** B79a (bid_message records, 5.6 content checks, Send, scheduled reminders,
-  FCI allowance; AT-E36, AT-E37; PR #167, main da5496f). B79b is split again: B79b1 (Supplier
-  messages tab of the Quotes page and the Sent messages page) is on branch
-  `claude/project-thread-youqyu`, merged into main once lint-and-test is green (Bill's standing
-  approval 2026-12-14); B79b2 = transfer method record and document list line,
-  send_supplier_reminders command, B8 record pack messages; B79c = EST-23 draft task.
-- **Next block:** B79b2. Its full prompt is at the end of this note. After it: B79c (EST-23
-  draft task), then B80 (specification register TKO-05, revised-sheet change lists TKO-06;
+  FCI allowance; AT-E36, AT-E37; PR #167, main da5496f). B79b1 (Supplier messages tab of the
+  Quotes page and the Sent messages page; PR #168, main 8b21022). B79b2 (transfer method record
+  and "Add document list" line, send_supplier_reminders command, B8 record pack
+  records/messages.csv) is on branch `claude/project-thread-io3rtv`, merged into main once
+  lint-and-test is green (Bill's standing approval 2026-12-14). B79c = EST-23 draft task.
+- **Next block:** B79c (EST-23 Supplier message draft). Its full prompt is at the end of this
+  note. After it: B80 (specification register TKO-05, revised-sheet change lists TKO-06;
   AT-T19, AT-T28, AT-T29).
 - **Open, not yet a block:** 7.13 Pricing, the bid version of kind Change priced through 7.5 /
   7.5b with steps 6 and 7 approvals. No 12.4 test names it; fit it into a later block.
@@ -42,6 +42,10 @@ so the next session can start from the repository alone.
   competitor names flagged on the message, not refused; scheduling refused without SMTP).
   B79b1 follow-ups (TODO(design)): messages are the Quotes page's third tab, chosen by package
   name; "Send at" is read in the bid's time zone; one Send button schedules when Send at is set.
+  B79b2 follow-ups (TODO(design)): the transfer method is free text with a reason; the
+  estimator ticks which documents to list; B8 leaves out messages.csv when a bid has no
+  messages; the worker schedule for send_supplier_reminders (and send_deadline_notifications)
+  in deploy/ is not built.
 - **GitHub budget (Bill, 2026-12-14):** stop when the GitHub Actions budget is reached. If a
   run does not start or fails for a spending limit or billing, stop, push, update this note
   and report; do not retry.
@@ -101,19 +105,19 @@ so the next session can start from the repository alone.
 ## Next block prompt
 
 ```
-You are coding block B79b2 – Document transfer method, the "available by" document list, the send_supplier_reminders command and the B8 record pack's messages – of BidSuite Web (repository williamfross0-hash/bidsuite). B79a (bid_message, app/estimating/suppliermail.py) and B79b1 (app/estimating/messagepages.py: the Supplier messages tab of the Quotes page and the Sent messages page) are merged or waiting.
+You are coding block B79c – AI task EST-23 Supplier message draft – of BidSuite Web (repository williamfross0-hash/bidsuite). B79a (bid_message, app/estimating/suppliermail.py), B79b1 (app/estimating/messagepages.py: Supplier messages tab and Sent messages page) and B79b2 (transfer method, "Add document list", send_supplier_reminders, B8 messages.csv) are merged or waiting.
 
 Start:
-1. Read CLAUDE.md and claude/BidSuite_Handoff.md and the BLOCKNOTES entries B79a, B79b1, B62b (send_deadline_notifications command, deadlines._backend), B15d2 (email_settings, "No email"), B63d1 and B74c (B8 record pack: app/estimating/recordpack.py says "Sent messages (7.9c): none held (sending is not built)"), B13a/B13b (bid files, categories, marking banner), and search BLOCKNOTES for "transfer" and "SQLite triggers".
-2. If the B79b1 PR is not yet in main, merge it once its lint-and-test check is green, with a merge commit titled "Merge <branch> (PR #<n>): <PR title>". If BLOCKNOTES.md or this note conflicts, keep both BLOCKNOTES entries in order and keep this note's newer "Where the build stands". If a check failed, fix it on that branch first. If a run did not start or failed because of a GitHub spending limit or billing, stop: update this note with a resume prompt, push, and report that the budget was reached. Leave PR #109 alone.
-3. Create branch block/B79b2 from main (or use the branch your session is given, and name it in the PR).
+1. Read CLAUDE.md and claude/BidSuite_Handoff.md and the BLOCKNOTES entries B79a, B79b1, B79b2, B78a and B78b (the AI task pattern: app/ai/drafttasks.py, app/ai/notestask.py), B28a/B28b (prompt assets, task templates, the template harness, AiTaskStart/AiOffer/AiReviewRow, the Review panel), B27b (budget guard) and B26/B27 (AiGateway, data gate), and search BLOCKNOTES for "EST-22" and "offer".
+2. If the B79b2 PR (branch claude/project-thread-io3rtv) is not yet in main, merge it once its lint-and-test check is green, with a merge commit titled "Merge <branch> (PR #<n>): <PR title>". If BLOCKNOTES.md or this note conflicts, keep both BLOCKNOTES entries in order and keep this note's newer "Where the build stands". If a check failed, fix it on that branch first. If a run did not start or failed because of a GitHub spending limit or billing, stop: update this note with a resume prompt, push, and report that the budget was reached. Leave PR #109 alone.
+3. Create branch block/B79c from main (or use the branch your session is given, and name it in the PR).
 
-Goal (12.4 B79; design 7.9c, 7.9b B8, 11.2a): (a) the Contracts Lead records the bid's document transfer method (7.9c: "available by the transfer method recorded for the bid, which is Unknown until the Contracts Lead records it"): a new side table (for example bid_transfer_method: bid, method text, reason, created_by/at; latest row wins; rows never changed or deleted; never a column on bid, because SQLite triggers refer to bid tables), a service in suppliermail (transfer_method(bid) -> text or "Unknown"; record_transfer_method(bid, method, *, by) refused 403 for anyone but the bid's Contracts Lead, steps._may_act), and a form on the Supplier messages tab showing the method (or Unknown); (b) on each compose form a secondary button "Add document list" that re-shows the form with a line appended to the text listing the chosen current documents not attached and saying they are available by the recorded method (or "by a transfer method not yet recorded (Unknown)"), so the estimator still reviews the exact text before Send (one main action stays Send); (c) a management command send_supplier_reminders running suppliermail.send_due (the worker runs it, as send_deadline_notifications), printing how many reminders were sent, cancelled or left waiting; (d) the B8 record pack holds the bid's messages: records/messages.csv with every bid_message row (message ID, package, supplier, invitation, kind, recipient, subject, exact body, attachments with Document ID and SHA-256, drafted by AI with call ID, approved by/at, scheduled, sent by/at, cancelled with reason, server response, bounce), listed in MANIFEST.csv with its SHA-256, and the head line "Sent messages (7.9c): <n> held in records/messages.csv".
-Done when: tests show the transfer method Unknown until recorded and refused for a non-Contracts-Lead, the document list line naming the method (and Unknown before it), the command sends a due reminder and cancels one whose invitation is Declined (locmem outbox), the B8 pack lists the messages; test_at_e36_supplier_message_sending, test_at_e37_supplier_message_content, and the B79b1, B62b, B63d1 (test_at_rp14_bid_record_pack) tests still pass.
-Allowed folders: app/estimating (models, migrations, suppliermail, recordpack, pages, templates, management commands), tests, plus BLOCKNOTES.md and claude/BidSuite_Handoff.md. Read app/core but do not change it; if a change there is needed, stop that part and mark TODO(design). Worker scheduling in deploy/ is outside the block: mark TODO(design) as B62b did.
-Design text: read only docs/design/sections/7.9c.md, 7.9b.md (B8), 11.2a.md as needed (use INDEX.md). Never open SDD_v10.1.md.
+Goal (12.4 B79; design 7.8 row EST-23 and the offers paragraph, 7.9c, 10.2a, 10.4, 5.5, 5.6): EST-23 "Supplier message draft | 5 | One package's scope, inclusions, exclusions and due date; the invitation record (7.9c) | Draft invitation or reminder email to one supplier | Estimator, who alone can send it (7.9c)". Follow the B78b task pattern: a task template (10.2a slots: the package's scope, inclusions, exclusions and due date, the invitation record, the message kind Invitation or Reminder; Unknown slots stay Unknown) that passes the B28 template harness; a JSON schema answer (subject, body) through AiGateway only (data gate, the bid's connector, ai_call_log); offered on a package's Supplier messages tab (7.8 "a package's Quotes page offers EST-23") as a secondary button per invitation, never Send. The accepted draft only fills that invitation's compose form (Draft.ai_call_id set, so bid_message.drafted_by_ai is Yes with the call ID); AI never sends, schedules, sets a status or a price. The 5.6 rule holds for the request too: the request for one supplier carries no other supplier's price, quote number or name (check the filled slots with ethics.foreign_supplier_content and refuse before the call). No connector, no data-approval record, or a CUI/Export-controlled bid without a CUI/ITAR connector: the button is disabled with the reason in words (manual writing still works).
+Done when: tests show the offer on the tab, the template passing the harness, a fake provider's answer accepted into the compose form with the call ID and then sent by the estimator (drafted by AI Yes on Sent messages and in the B8 messages.csv), the 5.6 request check refusing another supplier's name, and AI disabled without a connector or data approval; test_at_e36_supplier_message_sending, test_at_e37_supplier_message_content, and the B79b1, B79b2, B78b tests still pass.
+Allowed folders: app/ai (task template, schema, task module), app/estimating (messagepages, suppliermail, templates), tests, plus BLOCKNOTES.md and claude/BidSuite_Handoff.md. Read app/core but do not change it; if a change there is needed, stop that part and mark TODO(design).
+Design text: read only docs/design/sections/7.8.md, 7.9c.md, 10.2a.md, 10.4.md as needed (use INDEX.md). Never open SDD_v10.1.md.
 Contracts unchanged: app/estimating/contracts.py, app/core/contracts.py, app/ai/contracts.py.
-Questions: do not stop to ask. Where the design is silent, take the smallest option that fits, mark TODO(design), list it in BLOCKNOTES and the PR (Bill's standing decision, 2026-12-14). Never send real email in tests (Django's locmem backend).
-Deliver: ruff check, ruff format, mypy as in .github/workflows/ci.yml; makemigrations --check (DJANGO_SETTINGS_MODULE=app.config.settings.test); BLOCKNOTES entry of 15 lines or fewer ending "Next: <block>"; update claude/BidSuite_Handoff.md (where the build stands, open PRs, the next full prompt: B79c = EST-23 Supplier message draft, 7.8 row EST-23 and 10.2a, following the B78b AI task pattern in app/ai/drafttasks.py, offered on a package's Supplier messages tab, drafting one Invitation or Reminder for one supplier from the package's scope, inclusions, exclusions and due date and the invitation record, accepted into the compose form only (Draft.ai_call_id set), never sent by AI; it must pass the B28 template harness); push; open a PR into main with gh api REST (GraphQL and gh pr are refused); wait for lint-and-test (35 to 50 minutes) in the same turn, never ending the turn on a wait; merge it when green (Bill's standing approval); read the job log if it fails and fix on the branch; re-run once only for network refusals or the known midnight-UTC test pattern. Report the PR number, head SHA, CI result, every TODO(design) choice, and the next full prompt in a code block.
+Questions: do not stop to ask. Where the design is silent, take the smallest option that fits, mark TODO(design), list it in BLOCKNOTES and the PR (Bill's standing decision, 2026-12-14). Never send real email or call a real AI service in tests (Django's locmem backend, a fake provider).
+Deliver: ruff check, ruff format, mypy as in .github/workflows/ci.yml; makemigrations --check (DJANGO_SETTINGS_MODULE=app.config.settings.test); BLOCKNOTES entry of 15 lines or fewer ending "Next: <block>"; update claude/BidSuite_Handoff.md (where the build stands, open PRs, the next full prompt: B80 = specification register TKO-05 and revised-sheet change lists TKO-06; AT-T19, AT-T28, AT-T29; read 12.4 row B80 for its sections); push; open a PR into main with gh api REST (GraphQL and gh pr are refused); wait for lint-and-test (runs take 45 to 70 minutes) in the same turn, never ending the turn on a wait; merge it when green (Bill's standing approval); read the job log if it fails and fix on the branch; re-run once only for network refusals or the known midnight-UTC test pattern. Report the PR number, head SHA, CI result, every TODO(design) choice, and the next full prompt in a code block.
 Use synthetic SAMPLE data only. Mark anything you cannot confirm from the design as Unknown or Not verified.
 ```

@@ -5348,3 +5348,42 @@ class FciAllowance(Stamped):
     @property
     def audit_bid_ref(self) -> str:
         return str(self.bid_id)
+
+
+class TransferChangeRefused(Exception):
+    """7.9c: a recorded transfer method is never changed or deleted; record a new one."""
+
+
+class BidTransferMethod(Stamped):
+    """7.9c: the bid's document transfer method, recorded by the Contracts Lead (B79b2).
+
+    The latest row is the method in force; until a row exists the method is Unknown. Rows are
+    never changed or deleted (save() here, triggers in 0058). A side table, never a column
+    on bid, because SQLite triggers refer to bid tables (a rebuild would drop them).
+    TODO(design): 7.9c names no table, columns or method list; the method is free text and
+    a reason is required (as the FCI allowance).
+    """
+
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="transfer_methods")
+    method = models.TextField()
+    reason = models.TextField()
+
+    class Meta:
+        db_table = "bid_transfer_method"
+        constraints = [
+            models.CheckConstraint(
+                condition=~Q(method="") & ~Q(reason=""), name="bid_transfer_method_filled"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} documents available by {self.method}"
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if not self._state.adding:
+            raise TransferChangeRefused("a recorded transfer method is never changed")
+        super().save(*args, **kwargs)
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)

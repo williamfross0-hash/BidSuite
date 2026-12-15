@@ -33,11 +33,14 @@
           <label>Text <textarea name="body" rows="8" cols="72">{{ f.body }}</textarea></label>
           <fieldset><legend>Attachments from the bid's documents</legend>
             {% for file, never in files %}
-            <label><input type="checkbox" name="attach" value="{{ file.file_id }}"{% if never %} disabled{% endif %}{% if file.file_id|stringformat:"d" in f.attach %} checked{% endif %}> {{ file.name }} <small>{{ file.categories|join:", "|default:"no category" }}{% if never %} – never attached{% endif %}</small></label>
+            <p>{{ file.name }} <small>{{ file.categories|join:", "|default:"no category" }}{% if never %} – never attached{% endif %}</small>
+              <label><input type="checkbox" name="attach" value="{{ file.file_id }}"{% if never %} disabled{% endif %}{% if file.file_id|stringformat:"d" in f.attach %} checked{% endif %}> Attach</label>
+              <label><input type="checkbox" name="list" value="{{ file.file_id }}"{% if file.file_id|stringformat:"d" in f.list %} checked{% endif %}> List in the text</label></p>
             {% empty %}<p>No documents on this bid.</p>{% endfor %}
           </fieldset>
           {% if restricted %}<label><input type="checkbox" name="no_cui" value="yes"> The text holds no CUI or export-controlled information</label>{% endif %}
           <label>Send at, for a Reminder ({{ bid.due_tz }}; blank = send now) <input type="datetime-local" name="send_at" value="{{ f.send_at }}"></label>
+          <button type="submit" name="action" value="doclist" class="secondary">Add document list</button> <small>adds a line naming the documents ticked "List in the text" and how they are available ({{ transfer }}); nothing is sent</small>
           <button type="submit"{% if not email_on or not may_send %} disabled{% endif %}>Send</button>
         </fieldset>
       </form>
@@ -58,9 +61,18 @@
   </section>
   {% endif %}
 
+  <section id="transfer" aria-label="Document transfer method">
+    <h2>Document transfer method</h2>
+    <p>Documents not attached are available by: <strong>{{ transfer }}</strong>{% if transfer == "Unknown" %} <small>(not yet recorded by the Contracts Lead)</small>{% endif %}</p>
+    {% if errors.transfer %}<p class="refused" role="alert">{{ errors.transfer }}</p>{% endif %}
+    <form method="post" action="{% if package %}?package={{ package|urlencode }}{% endif %}">{% csrf_token %}<input type="hidden" name="form" value="transfer">
+      <label>Transfer method <input name="method"></label> <label>Reason <input name="reason"></label> <button type="submit">Record the transfer method (Contracts Lead)</button>
+    </form>
+  </section>
+
   <section id="help" aria-label="Help for this page">
     <h2>Help for this page</h2>
-    <p>Write one message per supplier and press Send. Nothing leaves BidSuite until you do. Each message goes to one address, from the company's outbound address, with you as reply-to. Give a "Send at" time to schedule a Reminder instead; it is cancelled if the invitation is marked Quoted or Declined. A message naming another supplier, or another supplier's price or quote number, is refused. CUI and Export-controlled files are never attached; FCI files only after the Contracts Lead allows them. Without an email server, Send is disabled and you can copy the text. BidSuite does not read replies: record each response on Quote invitations. <small>Design 7.9c, 5.6</small></p>
+    <p>Write one message per supplier and press Send. Nothing leaves BidSuite until you do. Each message goes to one address, from the company's outbound address, with you as reply-to. Give a "Send at" time to schedule a Reminder instead; it is cancelled if the invitation is marked Quoted or Declined. A message naming another supplier, or another supplier's price or quote number, is refused. CUI and Export-controlled files are never attached; FCI files only after the Contracts Lead allows them. Tick "List in the text" for documents you do not attach and press "Add document list": a line naming them and how they are available (the transfer method the Contracts Lead records, Unknown until then) is added to the text for you to review before Send. Without an email server, Send is disabled and you can copy the text. BidSuite does not read replies: record each response on Quote invitations. <small>Design 7.9c, 5.6</small></p>
   </section>
 </main>
 </body>
