@@ -12,7 +12,7 @@ from test_b52b_release import TODAY
 from test_b53a_release_plan import _ready
 
 from app.estimating.models import Bid
-from app.purchasing import closeout
+from app.purchasing import closeout, payrollreview
 from app.purchasing.closeout import CloseoutRefused
 from app.purchasing.models import (
     LineReceipt,
@@ -21,6 +21,7 @@ from app.purchasing.models import (
     PoPackage,
     PurchasingItem,
     ReceiptKind,
+    Signed,
     WaiverKind,
 )
 from app.purchasing.release import release
@@ -195,6 +196,13 @@ def test_b53b_package_closeout(team: Team) -> None:  # noqa: F811
         by=other,
         file_id=_evidence(bid, team, "SAMPLE-CPR-final.pdf"),
     )
+    # B76c (9.9, AT-E27): the final payroll is also reviewed (no covered work that week)
+    assert closeout.problems(bid.bid_id, PKG) == [
+        f"Final certified payroll: {final_pay.payroll_id} received but not reviewed"
+    ]
+    signature = _evidence(bid, team, "SAMPLE-sig.pdf")
+    payrollreview.review_payroll(bid.bid_id, final_pay.payroll_id, by=other, lines=[],
+                                 signed=Signed.YES, signed_evidence_file_id=signature)  # fmt: skip
     assert closeout.problems(bid.bid_id, PKG) == []
 
     done = closeout.close_package(bid.bid_id, PKG, by=releaser)

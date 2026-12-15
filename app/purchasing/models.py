@@ -2395,3 +2395,135 @@ class SupplierRating(Stamped):
     @property
     def audit_bid_ref(self) -> str:
         return str(self.bid_id)
+
+
+class Signed(StrEnum):
+    """9.9 "the payroll signed": a fact the reviewer records from the payroll (B76c)."""
+
+    YES = "Yes"
+    NO = "No"
+
+
+class LineResult(StrEnum):
+    """The outcome of one payroll line's review (B76c). TODO(design): 9.9 names no list."""
+
+    PASSED = "Passed"
+    FAILED = "Failed"
+    NOT_VERIFIED = "Not verified"
+
+
+class PayrollReview(Stamped):
+    """9.9 / AT-E27 the review record of one Received certified payroll (B76c), PRV-<NNNN>.
+    Never edited: a later review of the same payroll is a new row and the newest counts.
+    signed records whether the payroll is signed, with its evidence (BidSuite never signs);
+    due is the date a failed review asks the subcontractor to correct by; issue_id is the
+    Exception raised when the payroll is not signed. The reviewer is created_by."""
+
+    pk = models.CompositePrimaryKey("bid", "review_id")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    review_id = models.TextField()
+    payroll_id = models.TextField()
+    payroll = _same_bid("purchasing.CertifiedPayroll", "payroll_id", "payroll_id")
+    signed = models.TextField()
+    signed_evidence = models.ForeignKey(
+        "core.BidFile", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    due = models.DateField(null=True, blank=True)
+    issue_id = models.TextField(null=True, blank=True)  # noqa: DJ001 (composite FK)
+    exception = _same_bid("purchasing.PurchasingException", "issue_id", "issue_id")
+
+    class Meta:
+        db_table = "payroll_review"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(signed=Signed.NO.value)
+                | Q(signed=Signed.YES.value, signed_evidence__isnull=False),
+                name="payroll_review_signed_evidence",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} {self.review_id} of {self.payroll_id}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class PayrollReviewLine(Stamped):
+    """One worker line of a payroll review (B76c): classification mapped to the governing
+    wage decision (7.4d), the rate and fringe paid (Tracked), an apprentice or trainee entry
+    with its program-evidence regulatory_check, the result with its reasons, and the
+    Exception raised to the subcontractor when the line failed. Never edited."""
+
+    pk = models.CompositePrimaryKey("bid", "review_id", "line_no")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    review_id = models.TextField()
+    review = _same_bid("purchasing.PayrollReview", "review_id", "review_id")
+    line_no = models.PositiveIntegerField()
+    worker = models.TextField()
+    classification = models.TextField()
+    decision = models.ForeignKey(
+        "estimating.WageDecision", on_delete=models.PROTECT, null=True, related_name="+"
+    )
+    rate = TrackedField()
+    fringe = TrackedField()
+    apprentice = models.BooleanField(default=False)
+    program_check = models.ForeignKey(
+        "estimating.RegulatoryCheck", on_delete=models.PROTECT, null=True, related_name="+"
+    )
+    result = models.TextField()
+    reasons = models.TextField(blank=True, default="")
+    issue_id = models.TextField(null=True, blank=True)  # noqa: DJ001 (composite FK)
+    exception = _same_bid("purchasing.PurchasingException", "issue_id", "issue_id")
+
+    class Meta:
+        db_table = "payroll_review_line"
+        constraints = [
+            models.CheckConstraint(condition=~Q(worker=""), name="payroll_line_worker_filled"),
+            models.CheckConstraint(
+                condition=Q(result__in=_values(LineResult)), name="payroll_line_result"
+            ),
+            models.CheckConstraint(  # a failed line raises its Exception (9.9)
+                condition=~Q(result=LineResult.FAILED.value) | Q(issue_id__isnull=False),
+                name="payroll_line_failed_exception",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} {self.review_id} line {self.line_no}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class PayrollWithholding(Stamped):
+    """9.9 "the Contracts Lead records whether payment is withheld" for a failed review
+    (B76c), WHP-<NNNN>: withheld Yes/No with the reason. Never edited; the newest counts.
+    The Contracts Lead is created_by."""
+
+    pk = models.CompositePrimaryKey("bid", "withholding_id")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    withholding_id = models.TextField()
+    review_id = models.TextField()
+    review = _same_bid("purchasing.PayrollReview", "review_id", "review_id")
+    withheld = models.BooleanField()
+    reason = models.TextField()
+    designation = models.TextField(default="Contracts Lead")
+
+    class Meta:
+        db_table = "payroll_withholding"
+        constraints = [
+            models.CheckConstraint(condition=~Q(reason=""), name="payroll_withholding_reason"),
+            models.CheckConstraint(
+                condition=Q(designation="Contracts Lead"), name="payroll_withholding_lead"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} {self.withholding_id} ({self.review_id})"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
