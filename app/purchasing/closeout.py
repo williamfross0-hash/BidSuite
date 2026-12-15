@@ -20,7 +20,8 @@ releases a package cannot record receipt for it."
 - lines(), problems(), close_package(): RELEASED → CLOSED through the 5.3 machine only when
   problems() is empty. B53b2: problems() also lists each change order not yet re-released,
   and releasers() also holds each change order's re-releaser (9.8 separation). B76b: closing
-  calculates each supplier's rating (supplierquality.rate_package, 9.10).
+  calculates each supplier's rating (supplierquality.rate_package, 9.10). B76c: a required
+  final certified payroll must also be reviewed (payrollreview.reviewed, AT-E27).
 
 TODO(design): 9.9 "where required" has no field: a person settles each need per package
 with a basis; an unsettled need blocks closeout (Unknown is never "not required").
@@ -33,7 +34,7 @@ TODO(design): 9.9 / 9.6 give no line status column for CLOSED: purchasing_item.p
 is left as it is (its HOLD → CLOSED is not a 5.3 move); a line is closed by its Acceptance
 evidence row. A package with no lines has every line closed (literal reading).
 TODO(design): 9.9 gives no ID forms (RCV-, CPR-, LWR-<NNNN>) and no payroll status list
-(Expected, Received; the AT-E27 review is a later block).
+(Expected, Received; the AT-E27 review is payrollreview.py, B76c).
 """
 
 import re
@@ -286,12 +287,18 @@ def problems(bid_id: uuid.UUID, package_id: str) -> list[str]:
         bid_id=bid_id, package_id=package_id, final=True, status=PayrollStatus.RECEIVED.value
     )
     met = {NeedKind.WAIVER: waivers.exists(), NeedKind.PAYROLL: payrolls.exists()}
+    from app.purchasing.payrollreview import reviewed  # B76c; imports closeout
+
     for kind in NeedKind:
         row = needs.get(kind.value)
         if row is None:
             reasons.append(f"{kind.value}: whether it is required is not settled")
         elif row.required and not met[kind]:
             reasons.append(f"{kind.value}: required ({row.basis}) and not on file")
+        elif row.required and kind is NeedKind.PAYROLL:  # 9.9 / AT-E27: received and reviewed
+            final = list(payrolls.order_by("payroll_id").values_list("payroll_id", flat=True))
+            if not any(reviewed(bid_id, p) for p in final):
+                reasons.append(f"{kind.value}: {', '.join(final)} received but not reviewed")
     done = ChangeOrderRelease.objects.filter(bid_id=bid_id).values_list("change_order_id")
     orders = ChangeOrder.objects.filter(bid_id=bid_id, package_id=package_id)
     reasons += [f"change order {o.change_order_id} (revision {o.revision}) is not re-released"
