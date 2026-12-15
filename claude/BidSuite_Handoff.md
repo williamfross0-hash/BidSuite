@@ -12,9 +12,9 @@ so the next session can start from the repository alone.
   - B78b code is complete on branch `claude/project-thread-8q16ma`, PR #166 into main
     ("B78b: AI tasks EST-21, EST-22, EST-24"), not merged.
   - First CI run (head 0a6be2f) failed only on mypy: one missing annotation in
-    tests/test_b78b_assist_tasks.py. Fixed in cbc28dd. The run on cbc28dd started 08:00 UTC
-    and was still in progress at the stop; its result is Not verified. This note's commit is
-    the PR's newest head, and its run will not have run (budget).
+    tests/test_b78b_assist_tasks.py. Fixed in cbc28dd. The run on cbc28dd (all B78b code)
+    finished green at 08:58 UTC. The newer commits change only this note; their runs did not
+    start (budget), so the PR's head check is red for billing only.
   - Locally: ruff check, ruff format, full mypy and makemigrations --check pass; the four new
     B78b tests and the B28a/b, B30a/b/c, B59b, B74b, B75d, B78a and other AI-offer tests pass.
     The Postgres docker test (test_b12a_audit) could not start a container locally; CI runs it.
