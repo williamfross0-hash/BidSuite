@@ -1102,11 +1102,94 @@ class Document(Stamped):
         return f"bid {self.bid_id} document {self.doc_id}"
 
     def save(self, *args: object, **kwargs: object) -> None:
-        """The attachment must be a file of the same bid; sha256 is copied from it."""
+        """The attachment must be a file of the same bid; sha256 is copied from it. B81a
+        (7.8a): an identical file (same SHA-256) is never registered twice on one bid."""
         if self.attachment.bid_ref != str(self.bid_id):
             raise ValueError("the attached file belongs to another bid")
         self.sha256 = self.attachment.sha256
+        twin = (
+            Document.objects.filter(bid_id=self.bid_id, sha256=self.sha256)
+            .exclude(doc_id=self.doc_id)
+            .values_list("doc_id", flat=True)
+            .first()
+        )
+        if twin is not None:
+            raise ValueError(f"an identical file is already registered as Doc ID {twin}")
         super().save(*args, **kwargs)  # type: ignore[arg-type]
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+UPLOAD_KINDS = ("Duplicate", "Addendum", "Revision")  # 7.8a (B81a)
+UPLOAD_STATUSES = ("Duplicate", "Proposed", "Confirmed", "Dismissed")
+
+
+class UploadCheck(models.Model):
+    """7.8a "Addendum and duplicate detection" (block B81a): what the program found on one
+    upload of a bid file. kind Duplicate (status Duplicate: shown, never registered) or a
+    proposed Addendum / Revision in the document register (T2), which the Bid Coordinator
+    confirms (registered_doc_id = the new T2 row) or dismisses. doc_id is the registered
+    document it duplicates or revises ("" when none). Made by the program on upload (no
+    created_by). Never deleted; a decision is made once.
+    """
+
+    check_id = models.BigAutoField(primary_key=True)
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    file = models.OneToOneField("core.BidFile", on_delete=models.PROTECT, related_name="+")
+    kind = models.TextField()
+    doc_id = models.TextField(blank=True, default="")
+    found = models.TextField()  # what the program saw, in words
+    status = models.TextField()
+    registered_doc_id = models.TextField(blank=True, default="")
+    decided_by = models.ForeignKey(
+        "core.User", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    decided_at = models.DateTimeField(null=True, blank=True)
+    reason = models.TextField(blank=True, default="")  # why it was dismissed
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        db_table = "upload_check"
+        constraints = [
+            models.CheckConstraint(condition=Q(kind__in=UPLOAD_KINDS), name="upload_check_kind"),
+            models.CheckConstraint(
+                condition=Q(status__in=UPLOAD_STATUSES), name="upload_check_status"
+            ),
+            models.CheckConstraint(  # a duplicate is only shown; a proposal is decided
+                condition=Q(kind="Duplicate", status="Duplicate")
+                | (~Q(kind="Duplicate") & ~Q(status="Duplicate")),
+                name="upload_check_kind_status",
+            ),
+            models.CheckConstraint(condition=~Q(found=""), name="upload_check_found"),
+            models.CheckConstraint(
+                condition=Q(
+                    status__in=("Duplicate", "Proposed"),
+                    decided_by__isnull=True,
+                    decided_at__isnull=True,
+                )
+                | (
+                    Q(status__in=("Confirmed", "Dismissed"))
+                    & Q(decided_by__isnull=False)
+                    & Q(decided_at__isnull=False)
+                ),
+                name="upload_check_decided",
+            ),  # fmt: skip
+            models.CheckConstraint(
+                condition=~Q(status="Confirmed") | ~Q(registered_doc_id=""),
+                name="upload_check_confirmed_doc",
+            ),
+            models.CheckConstraint(
+                condition=~Q(status="Dismissed") | ~Q(reason=""), name="upload_check_reason"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} upload check {self.check_id}: {self.kind}"
+
+    def delete(self, *args: object, **kwargs: object) -> NoReturn:
+        raise BidDeleteRefused("bid records are never deleted")
 
     @property
     def audit_bid_ref(self) -> str:

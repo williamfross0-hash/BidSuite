@@ -239,7 +239,14 @@ def test_b19a_database_rules(team: Team) -> None:
     ]
     for i, case in enumerate(cases):
         with pytest.raises(IntegrityError), transaction.atomic():
-            _doc(bid, f"D-1{i}", f, team.estimator, **case)
+            # B81a: a fresh file per case, since a second row for an identical file is refused
+            _doc(
+                bid,
+                f"D-1{i}",
+                _file(bid, f"SAMPLE-case-{i}.pdf", team.estimator),
+                team.estimator,
+                **case,
+            )
     bads: list[dict[str, Any]] = [
         {"lead_days": Tracked(Decimal("1.5"), Marker.NONE)},
         {"event": "Protest"},

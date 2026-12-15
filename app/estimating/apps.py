@@ -1,9 +1,11 @@
 """App configuration for app.estimating (B18b: connects the bid revision counter; B19b:
 registers the T8 and T1 grids; B20a: registers the T5 direct-cost total; B20b: the T5
 grid; B21a: the T6 grid, totals and 7.6 checks; B21b: the T9 grid; B22: the T7 grids,
-the B3 invitation log and the 7.6 quote place; B24a: AT-S6; B25b: the T11 grid)."""
+the B3 invitation log and the 7.6 quote place; B24a: AT-S6; B25b: the T11 grid; B81a: the
+7.8a upload checks and quote validity)."""
 
 from django.apps import AppConfig
+from django.db.models.signals import post_save
 
 
 class EstimatingConfig(AppConfig):
@@ -32,6 +34,7 @@ class EstimatingConfig(AppConfig):
             qualifications,
             quotegrid,
             quotes,
+            quotevalidity,
             reconcile,
             refresh,
             registers,
@@ -52,6 +55,7 @@ class EstimatingConfig(AppConfig):
             statelocal,
             strategies,
             taxtreatment,
+            uploadchecks,
             versioncopy,
             versions,
             wagedecisions,
@@ -100,3 +104,7 @@ class EstimatingConfig(AppConfig):
         los.load()  # gate G-18 limitations on subcontracting and its step 6 hold (B71a)
         reviewstages.load()  # 7.14 proposal review stages: holds on steps 7 and 8 (B72a)
         fascsa.load()  # release check 21, FASCSA representation and search (B73c, AT-P22)
+        quotevalidity.load()  # 7.8a flagged quotes among the open items (B81a, AT-E40)
+        post_save.connect(  # 7.8a addendum and duplicate detection on upload (B81a, AT-E39)
+            uploadchecks.on_upload, sender="core.BidFile", dispatch_uid="estimating_upload_check"
+        )

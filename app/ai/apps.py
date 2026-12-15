@@ -86,6 +86,11 @@ class AiConfig(AppConfig):
         post_save.connect(
             tasks.offer_on_change, sender="estimating.ChangeEvent", dispatch_uid="ai_offer_est13"
         )
+        post_save.connect(  # B81a (7.8a): a proposed addendum or revision on upload
+            tasks.offer_on_upload,
+            sender="estimating.UploadCheck",
+            dispatch_uid="ai_offer_est13_upload",
+        )
         post_save.connect(
             midtasks.offer_on_quote, sender="estimating.Document", dispatch_uid="ai_offer_est08"
         )
