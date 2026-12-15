@@ -200,8 +200,10 @@ def set_item(
     package_source: str | None = None,
     material: str | None = None,
     reason: str = "",
+    source: str = "Manual",
 ) -> TermsItem:
-    """A person sets one checklist row (rows 5 and 6 also by record_terms); voids its approval."""
+    """A person sets one checklist row (rows 5 and 6 also by record_terms); voids its approval.
+    source is Manual, or PUR-07 for a row the Contracts Lead accepted from the AI (B75d)."""
     bid, user = _open(bid_id, by)
     if terms(bid_id, package_id) is None:
         raise TermsRefused(NO_RECORD)
@@ -220,7 +222,7 @@ def set_item(
             if value is not None:
                 setattr(item, name, value)
         item.result, item.reason, item.source, item.updated_by = (
-            outcome.value, reason.strip(), "Manual", user)  # fmt: skip
+            outcome.value, reason.strip(), source, user)  # fmt: skip
         item.save()
     return item
 
