@@ -18,7 +18,7 @@ reviewer and review date, which a person enters).
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.ai.schemas import CitationOut, TaskOutput, TrackedOut
 from app.rules.contracts import Marker
@@ -393,3 +393,129 @@ class ChangeEffectRow(BaseModel):
 
 class ChangeImpactOut(TaskOutput):
     effects: list[ChangeEffectRow]
+
+
+# --- B78a: EST-18 Wage determination read, EST-19 RFI draft, EST-20 Meeting notes ---------
+
+
+class WageRateRow(BaseModel):
+    """One classification read from a wage determination or state rate sheet (EST-18; 4D.6
+    wage_decision header fields + one wage_rate row). Base rate and fringe are copied as
+    printed, each citing its page; no total, burden, status or approval field (7.8: the
+    program computes totals and gate G-5 decides which determination governs)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    source_doc_id: str  # the T2 Doc ID of the determination read
+    issuing_authority: Literal["Federal", "State", "Local"] = "Federal"  # 7.4h
+    identifier: str
+    modification_no: str
+    locality: str = ""
+    construction_type: str = ""
+    published_date: str = ""  # ISO date, "" = Unknown
+    classification: str
+    base_rate: TrackedOut = Field(default_factory=_unknown)
+    fringe: TrackedOut = Field(default_factory=_unknown)
+    citations: list[CitationOut] = Field(default_factory=list)
+
+
+class WageReadOut(TaskOutput):
+    model_config = ConfigDict(extra="forbid")
+
+    rates: list[WageRateRow]
+
+
+class RfiDraftRow(BaseModel):
+    """One draft T8 RFI for one recorded missing or Unknown input (EST-19): subject is the
+    Missing Inputs panel field_key it answers. No owner, date, status or response field: a
+    person fills those once the RFI is created."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    subject: str
+    rfi_id: str
+    doc_id: str = ""
+    location: str = ""
+    question: str
+    conflict_between: str = ""
+    impact_quantity: str = ""
+    suggested_resolution: str = ""
+    citations: list[CitationOut] = Field(default_factory=list)
+
+
+class RfiDraftOut(TaskOutput):
+    model_config = ConfigDict(extra="forbid")
+
+    rfis: list[RfiDraftRow]
+
+
+class NoteAssumption(BaseModel):
+    """A 7.4f qualification of kind Assumption proposed from the notes."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    qual_id: str
+    text: str
+    applies_to: str = ""
+
+
+class NoteEvent(BaseModel):
+    """A T3 calendar event proposed from the notes (event is one of the eight T3 values)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    event_id: str
+    event: str
+    controlling_source: str = ""
+    due_date: str = ""  # ISO date, "" = Unknown
+    due_time: str = ""  # HH:MM, "" = Unknown
+
+
+class NoteRequirement(BaseModel):
+    """A T1 compliance row proposed from the notes; written Not verified (as EST-05)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    req_id: str
+    obligation: str
+    section_page_clause: str = ""
+    responsible_role: str = ""
+    due_date: str = ""
+    due_time: str = ""
+    proof_required: str = ""
+
+
+NoteKind = Literal["RFI", "Assumption", "Calendar event", "Compliance row"]
+_NOTE_PART = {
+    "RFI": "rfi",
+    "Assumption": "assumption",
+    "Calendar event": "event",
+    "Compliance row": "requirement",
+}
+
+
+class NoteRow(BaseModel):
+    """One proposal from meeting or site-visit notes (EST-20): kind names the one part that
+    is filled. Citations must name the notes document (checked when it is accepted)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: NoteKind
+    rfi: ConflictRfi | None = None
+    assumption: NoteAssumption | None = None
+    event: NoteEvent | None = None
+    requirement: NoteRequirement | None = None
+    citations: list[CitationOut] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _one_part(self) -> NoteRow:
+        filled = [p for p in _NOTE_PART.values() if getattr(self, p) is not None]
+        if filled != [_NOTE_PART[self.kind]]:
+            raise ValueError(f"kind {self.kind} fills {_NOTE_PART[self.kind]} and nothing else")
+        return self
+
+
+class NotesOut(TaskOutput):
+    model_config = ConfigDict(extra="forbid")
+
+    proposals: list[NoteRow]

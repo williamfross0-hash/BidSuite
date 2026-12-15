@@ -13,7 +13,10 @@ TKO-04 (tkoscan.load), started from the AI page with a package chosen. B46a: PUR
 (purtasks.load), started from their buttons only. B49b: EST-16 (awardtask.load) and its offer
 when an award document is linked to the award setup. B52c: PUR-06 (awarddraft.load), offered
 for one package by awarddraft.offer_draft, with its package scope in the gateway. B75d: PUR-07
-(termstask.load) and its offer when a package's terms are first recorded."""
+(termstask.load) and its offer when a package's terms are first recorded. B78a: EST-18
+(wagetask.load) and its offer when a T2 wage determination or state rate sheet is added; EST-19
+and EST-20 (notestask.load), EST-19 started from Draft RFI beside a Missing Inputs line and
+EST-20 offered when T2 meeting or site-visit notes are added."""
 
 from django.apps import AppConfig
 from django.db.models.signals import post_save
@@ -32,6 +35,7 @@ class AiConfig(AppConfig):
             esttasks,
             latetasks,
             midtasks,
+            notestask,
             packagetasks,
             purtasks,
             romtask,
@@ -42,6 +46,7 @@ class AiConfig(AppConfig):
             tkocount,
             tkoscan,
             tkotasks,
+            wagetask,
         )
 
         esttasks.load()
@@ -59,6 +64,8 @@ class AiConfig(AppConfig):
         awarddraft.load()
         changetask.load()
         termstask.load()
+        wagetask.load()
+        notestask.load()
         post_save.connect(
             tasks.offer_on_change, sender="estimating.ChangeEvent", dispatch_uid="ai_offer_est13"
         )
@@ -88,4 +95,10 @@ class AiConfig(AppConfig):
             termstask.offer_on_terms,
             sender="purchasing.PackageTerms",
             dispatch_uid="ai_offer_pur07",
+        )
+        post_save.connect(
+            wagetask.offer_on_document, sender="estimating.Document", dispatch_uid="ai_offer_est18"
+        )
+        post_save.connect(
+            notestask.offer_on_notes, sender="estimating.Document", dispatch_uid="ai_offer_est20"
         )
