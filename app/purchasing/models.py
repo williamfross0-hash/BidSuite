@@ -2079,3 +2079,178 @@ class TermsApproval(Stamped):
     @property
     def audit_bid_ref(self) -> str:
         return str(self.bid_id)
+
+
+class FoundAt(StrEnum):
+    """9.10 NCR "where it was found"."""
+
+    RECEIVING = "Receiving"
+    IN_PROCESS = "In process"
+    AT_CUSTOMER = "At the customer"
+
+
+class Disposition(StrEnum):
+    """9.10 NCR dispositions, decided by a material review with a Quality Reviewer approval."""
+
+    USE_AS_IS = "Use as is"
+    REWORK = "Rework"
+    REPAIR = "Repair"
+    RETURN = "Return to supplier"
+    SCRAP = "Scrap"
+
+
+class MoveKind(StrEnum):
+    """9.10 "quarantined material cannot be issued or returned until it is dispositioned"
+    (B76a). TODO(design): 9.10 names no issue/return record; this is the smallest one."""
+
+    ISSUE = "Issued"
+    RETURN = "Returned to supplier"
+
+
+class Quarantine(Stamped):
+    """9.10 a receiving line marked Quarantined (B76a), one per line_receipt row. It holds
+    until an NCR on that receipt has a disposition. suspect_counterfeit is 9.10 "suspect
+    counterfeit parts: quarantined, never returned to the supplier until decided": its two
+    regulatory_check rows (the contract's counterfeit-part clauses, the company's AS9100
+    system) are clause_check and as9100_check."""
+
+    pk = models.CompositePrimaryKey("bid", "receipt_id")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    receipt_id = models.TextField()
+    receipt = _same_bid("purchasing.LineReceipt", "receipt_id", "receipt_id")
+    package_id = models.TextField()
+    item_id = models.TextField()
+    reason = models.TextField()
+    suspect_counterfeit = models.BooleanField(default=False)
+    clause_check = models.ForeignKey(
+        "estimating.RegulatoryCheck", on_delete=models.PROTECT, null=True, related_name="+"
+    )
+    as9100_check = models.ForeignKey(
+        "estimating.RegulatoryCheck", on_delete=models.PROTECT, null=True, related_name="+"
+    )
+
+    class Meta:
+        db_table = "quarantine"
+        constraints = [
+            models.CheckConstraint(condition=~Q(reason=""), name="quarantine_reason_filled"),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} quarantine of {self.receipt_id}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class Ncr(Stamped):
+    """9.10 nonconformance report (B76a), NCR-<NNNN>: package, line (receipt_id, optional),
+    Item ID, supplier (vendor_id), description, quantity, where found and evidence.
+    customer_approval is whether the contract requires the customer's or Government's
+    approval of Use as is / Repair: "Required" with its T1 row (customer_req_id), "Not
+    required" with a basis, or "" (not settled; blocks those dispositions)."""
+
+    pk = models.CompositePrimaryKey("bid", "ncr_id")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    ncr_id = models.TextField()
+    package_id = models.TextField()
+    package = _same_bid("purchasing.PoPackage", "package_id", "package_id")
+    item_id = models.TextField()
+    item = _same_bid("purchasing.PurchasingItem", "item_id", "item_id")
+    receipt_id = models.TextField(null=True, blank=True)  # noqa: DJ001 (FK line_receipt)
+    receipt = _same_bid("purchasing.LineReceipt", "receipt_id", "receipt_id")
+    vendor_id = models.TextField()
+    vendor = _same_bid("purchasing.Vendor", "vendor_id", "vendor_id")
+    description = models.TextField()
+    quantity = TrackedField()
+    found_at = models.TextField()
+    evidence = models.ForeignKey("core.BidFile", on_delete=models.PROTECT, related_name="+")
+    customer_approval = models.TextField(blank=True, default="")
+    customer_req_id = models.TextField(null=True, blank=True)  # noqa: DJ001 (FK compliance_req)
+    customer_req = _same_bid("estimating.ComplianceReq", "customer_req_id", "req_id")
+    customer_basis = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "ncr"
+        constraints = [
+            models.CheckConstraint(condition=~Q(ncr_id=""), name="ncr_id_filled"),
+            models.CheckConstraint(condition=~Q(description=""), name="ncr_description"),
+            models.CheckConstraint(condition=Q(found_at__in=_values(FoundAt)), name="ncr_found"),
+            models.CheckConstraint(
+                condition=Q(customer_approval="")
+                | Q(customer_approval="Required", customer_req_id__isnull=False)
+                | (Q(customer_approval="Not required") & ~Q(customer_basis="")),
+                name="ncr_customer_approval",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} {self.ncr_id} ({self.item_id})"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class NcrDisposition(Stamped):
+    """9.10 the material review's disposition of one NCR with the Quality Reviewer's
+    approval (B76a; 5.4 approval fields: action = disposition, person = created_by,
+    designation, date = created_at, evidence = the material review record).
+    customer_evidence is the customer's or Government's approval, needed for Use as is and
+    Repair when the NCR's contract requires it. One per NCR; never edited or deleted."""
+
+    pk = models.CompositePrimaryKey("bid", "ncr_id")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    ncr_id = models.TextField()
+    ncr = _same_bid("purchasing.Ncr", "ncr_id", "ncr_id")
+    disposition = models.TextField()
+    reason = models.TextField()
+    designation = models.TextField()
+    evidence = models.ForeignKey("core.BidFile", on_delete=models.PROTECT, related_name="+")
+    customer_evidence = models.ForeignKey(
+        "core.BidFile", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+
+    class Meta:
+        db_table = "ncr_disposition"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(disposition__in=_values(Disposition)), name="ncr_disposition_kind"
+            ),
+            models.CheckConstraint(condition=~Q(reason=""), name="ncr_disposition_reason"),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} {self.ncr_id}: {self.disposition}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class MaterialMove(Stamped):
+    """9.10 material issued or returned to the supplier from a receiving line (B76a),
+    MOV-<NNNN>; refused while the line is quarantined and not dispositioned."""
+
+    pk = models.CompositePrimaryKey("bid", "move_id")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    move_id = models.TextField()
+    receipt_id = models.TextField()
+    receipt = _same_bid("purchasing.LineReceipt", "receipt_id", "receipt_id")
+    kind = models.TextField()
+    note = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "material_move"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(kind__in=_values(MoveKind)), name="material_move_kind"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} {self.move_id} ({self.receipt_id})"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
