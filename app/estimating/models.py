@@ -5232,3 +5232,119 @@ class PrimeCloseoutRow(Stamped):
     @property
     def audit_bid_ref(self) -> str:
         return str(self.closeout.bid_id)
+
+
+MESSAGE_KINDS = ("Invitation", "Reminder", "Other")
+# 7.9c: content columns of a stored message; once saved they never change.
+MESSAGE_CONTENT = ("package", "vendor", "invitation_id", "kind", "recipient", "subject", "body",
+                   "attachments", "drafted_by_ai", "ai_call_id", "no_cui_ticked")  # fmt: skip
+
+
+class MessageFrozen(Exception):
+    """7.9c: a sent message is never edited or deleted; sending again makes a new record."""
+
+
+class BidMessage(Stamped):
+    """7.9c bid_message: one supplier message, sent or scheduled, kept with its bid.
+
+    attachments = [{"file_id", "name", "sha256"}] (Document ID and SHA-256). A scheduled
+    Reminder has scheduled_at and no sent_at until it goes; cancelled_at/cancel_reason
+    record that it stopped (invitation responded or declined). Triggers (0057) refuse
+    DELETE, any change after the message went or was cancelled, and any content change.
+    TODO(design): 7.9c names the columns but no key or types; competitor_flags (5.6 flag)
+    and cancelled_at/cancel_reason are B79a extensions.
+    """
+
+    message_id = models.BigAutoField(primary_key=True)
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="messages")
+    package = models.TextField()
+    vendor = models.TextField()
+    invitation_id = models.TextField()
+    invitation = models.ForeignObject(
+        SubInvitation,
+        on_delete=models.PROTECT,
+        related_name="messages",
+        from_fields=("bid", "invitation_id"),
+        to_fields=("bid", "invitation_id"),
+    )
+    kind = models.TextField(choices=[(k, k) for k in MESSAGE_KINDS])
+    recipient = models.TextField()
+    subject = models.TextField()
+    body = models.TextField()
+    attachments = models.JSONField(default=list, blank=True)
+    drafted_by_ai = models.BooleanField(default=False)
+    ai_call_id = models.TextField(blank=True, default="")
+    no_cui_ticked = models.BooleanField(default=False)
+    competitor_flags = models.JSONField(default=list, blank=True)
+    approved_by = models.ForeignKey("core.User", on_delete=models.PROTECT, related_name="+")
+    approved_at = models.DateTimeField()
+    sent_by = models.ForeignKey(
+        "core.User", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    scheduled_at = models.DateTimeField(null=True, blank=True)
+    sent_at = models.DateTimeField(null=True, blank=True)
+    server_response = models.TextField(blank=True, default="")
+    bounce = models.TextField(blank=True, default="")
+    cancelled_at = models.DateTimeField(null=True, blank=True)
+    cancel_reason = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "bid_message"
+        constraints = [
+            models.CheckConstraint(condition=Q(kind__in=MESSAGE_KINDS), name="bid_message_kind"),
+            models.CheckConstraint(
+                condition=~Q(recipient="") & ~Q(subject="") & ~Q(body=""),
+                name="bid_message_filled",
+            ),
+            models.CheckConstraint(
+                condition=Q(sent_at__isnull=True) | Q(cancelled_at__isnull=True),
+                name="bid_message_sent_or_cancelled",
+            ),
+            models.CheckConstraint(
+                condition=Q(cancelled_at__isnull=True) | ~Q(cancel_reason=""),
+                name="bid_message_cancel_reason",
+            ),
+            models.CheckConstraint(
+                condition=Q(drafted_by_ai=False) | ~Q(ai_call_id=""),
+                name="bid_message_ai_call",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} message {self.message_id} ({self.kind})"
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if not self._state.adding:
+            old = BidMessage.objects.get(pk=self.pk)
+            if old.sent_at is not None or old.cancelled_at is not None:
+                raise MessageFrozen("a sent or cancelled message is never changed")
+            if any(getattr(old, c) != getattr(self, c) for c in MESSAGE_CONTENT):
+                raise MessageFrozen("a stored message's text and recipient never change")
+        super().save(*args, **kwargs)
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class FciAllowance(Stamped):
+    """7.9c: the Contracts Lead allows files marked FCI to be attached for one package.
+    TODO(design): no table named; one row per (bid, package), never deleted (B79a)."""
+
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="fci_allowances")
+    package = models.TextField()
+    reason = models.TextField()
+
+    class Meta:
+        db_table = "fci_allowance"
+        constraints = [
+            models.CheckConstraint(condition=~Q(package="") & ~Q(reason=""), name="fci_filled"),
+            models.UniqueConstraint(fields=["bid", "package"], name="fci_allowance_unique"),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} FCI allowed for {self.package}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
