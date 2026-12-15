@@ -10,6 +10,9 @@ design 7.9c, 5.6, 4B email settings).
   Attachments are current files of the bid only; CUI and Export-controlled files never go;
   an FCI file goes only after the Contracts Lead allows FCI for the package (allow_fci). On
   a bid marked CUI or Export-controlled, the no-CUI tick is required.
+- B79b2: the Contracts Lead records the bid's document transfer method (a new
+  bid_transfer_method row each time; the latest wins; Unknown until recorded), and
+  document_list() writes the line naming documents not attached and how they are available.
 - Every sent or scheduled message is a bid_message row (never edited or deleted); a send
   updates the invitation's date, method and contact. send_due() sends reminders whose time
   came and cancels those whose invitation is marked Quoted or Declined.
@@ -49,6 +52,7 @@ from app.estimating.models import (
     Bid,
     BidCompetitor,
     BidMessage,
+    BidTransferMethod,
     FciAllowance,
     SubInvitation,
 )
@@ -56,6 +60,8 @@ from app.rules.categories import RESTRICTED, InformationCategory
 
 log = logging.getLogger(__name__)
 RESPONDED = ("Quoted", "Declined")
+UNKNOWN = "Unknown"
+UNKNOWN_METHOD = "a transfer method not yet recorded (Unknown)"
 NO_EMAIL = "Send is disabled: no email server is set (Administration → Email). Copy the text."
 
 
@@ -100,6 +106,40 @@ def allow_fci(bid: Bid, package: str, *, by: User, reason: str) -> FciAllowance:
         return found or FciAllowance.objects.create(
             bid=bid, package=package, reason=reason.strip(), created_by=by
         )
+
+
+def transfer_method(bid: Bid) -> str:
+    """7.9c: the bid's document transfer method, the latest recorded, or "Unknown"."""
+    latest = bid.transfer_methods.order_by("-created_at", "-pk").first()
+    return latest.method if latest else UNKNOWN
+
+
+def record_transfer_method(bid: Bid, method: str, *, by: User, reason: str) -> BidTransferMethod:
+    """B79b2: the Contracts Lead records how documents not attached are made available.
+    A new row each time (the latest wins); earlier rows stay unchanged."""
+    if not steps._may_act(bid, str(by.pk), Designation.CONTRACTS_LEAD.value):
+        raise MessageRefused("only the bid's Contracts Lead records the transfer method", 403)
+    if not method.strip() or not reason.strip():
+        raise MessageRefused("give the transfer method and a reason")
+    with transaction.atomic(), audit_context(person=str(by.pk), source="user", reason=reason):
+        return BidTransferMethod.objects.create(
+            bid=bid, method=method.strip(), reason=reason.strip(), created_by=by
+        )
+
+
+def document_list(bid: Bid, listed: tuple[int, ...], attached: tuple[int, ...] = ()) -> str:
+    """7.9c: the line naming chosen current documents that are not attached and saying they
+    are available by the recorded transfer method (Unknown until recorded). The estimator
+    reviews it in the text before Send; nothing is sent here."""
+    rows = BidFile.objects.filter(
+        bid_ref=str(bid.bid_id), superseded=False, file_id__in=set(listed) - set(attached)
+    ).order_by("name")
+    names = [f"{r.name} (revision {r.revision})" for r in rows]
+    if not names:
+        raise MessageRefused("tick the current documents to list that are not attached")
+    method = transfer_method(bid)
+    how = UNKNOWN_METHOD if method == UNKNOWN else method
+    return f"These documents are not attached and are available by {how}: {'; '.join(names)}."
 
 
 def _attachments(bid: Bid, package: str, ids: tuple[int, ...]) -> list[tuple[BidFile, bytes]]:

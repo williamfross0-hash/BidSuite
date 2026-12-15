@@ -11,6 +11,13 @@ form to copy (suppliermail.NO_EMAIL). A refusal is shown beside its form in word
 403 when the person may not send). The Contracts Lead allows FCI files for the package
 (form=fci, suppliermail.allow_fci).
 
+B79b2: the Contracts Lead records the bid's document transfer method on this tab
+(form=transfer, suppliermail.record_transfer_method; shown as Unknown until recorded). Each
+compose form has a secondary button "Add document list" (action=doclist): it sends nothing
+and shows the form again with suppliermail.document_list appended to the text, naming the
+documents ticked "List" that are not attached and the recorded method, so the estimator
+reviews the exact text before Send.
+
 /bids/<uuid>/sent-messages/ (bid_sent_messages): every bid_message row by package and
 supplier with its exact text, attachments with SHA-256, kind, approved and sent by and when,
 a scheduled reminder until it goes, a cancelled reminder with its reason, the server
@@ -74,19 +81,35 @@ def _post_message(bid: Bid, user: User, package: str, post: Any) -> str:
     return f"Reminder to {kept.recipient} scheduled; it is listed on Sent messages until it goes."
 
 
-def _forms(invitations: list[SubInvitation], post: Any, failed: str) -> list[dict[str, Any]]:
-    """One compose form per invitation; the failed form keeps what was typed."""
+def _with_list(bid: Bid, post: Any) -> str:
+    """The posted text with the document list line appended (nothing is sent)."""
+    try:
+        listed = tuple(int(i) for i in post.getlist("list"))
+        attached = tuple(int(i) for i in post.getlist("attach"))
+    except ValueError as exc:
+        raise MessageRefused("choose documents from the bid's documents") from exc
+    line = suppliermail.document_list(bid, listed, attached)
+    body = post.get("body", "").rstrip()
+    return f"{body}\n\n{line}" if body else line
+
+
+def _forms(
+    invitations: list[SubInvitation], post: Any, kept: str, body: str | None = None
+) -> list[dict[str, Any]]:
+    """One compose form per invitation; the kept form shows what was typed (body replaces
+    the typed text after "Add document list")."""
     forms = []
     for inv in invitations:
-        mine = post is not None and inv.invitation_id == failed
+        mine = post is not None and inv.invitation_id == kept
         forms.append({
             "inv": inv,
             "kind": post.get("kind", "") if mine else "Invitation",
             "to": post.get("to", "") if mine else (inv.contact if "@" in inv.contact else ""),
             "subject": post.get("subject", "") if mine else "",
-            "body": post.get("body", "") if mine else "",
+            "body": (post.get("body", "") if body is None else body) if mine else "",
             "send_at": post.get("send_at", "") if mine else "",
             "attach": set(post.getlist("attach")) if mine else set(),
+            "list": set(post.getlist("list")) if mine else set(),
         })  # fmt: skip
     return forms
 
@@ -102,16 +125,26 @@ def supplier_messages_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpRespo
     if package and package not in packages:
         raise Http404
     errors: dict[str, str] = {}
-    done, status, failed = "", 200, ""
-    if request.method == "POST" and package:
+    done, status, failed, body = "", 200, "", None
+    form = request.POST.get("form", "")
+    if request.method == "POST" and (package or form == "transfer"):
         try:
-            if request.POST.get("form") == "fci":
+            if form == "transfer":
+                reason = request.POST.get("reason", "")
+                kept = suppliermail.record_transfer_method(
+                    bid, request.POST.get("method", ""), by=user, reason=reason
+                )
+                done = f"Documents not attached are now available by {kept.method}."
+            elif form == "fci":
                 suppliermail.allow_fci(bid, package, by=user, reason=request.POST.get("reason", ""))
                 done = f"FCI files may now be attached for package {package}."
+            elif request.POST.get("action") == "doclist":
+                failed, body = request.POST.get("invitation", ""), _with_list(bid, request.POST)
+                done = "Document list added to the text. Review it, then press Send."
             else:
                 done = _post_message(bid, user, package, request.POST)
         except MessageRefused as refused:
-            failed = request.POST.get("invitation", "") or request.POST.get("form", "")
+            failed = request.POST.get("invitation", "") or form
             errors[failed], status = refused.reason, refused.status
     invitations = list(
         SubInvitation.objects.filter(bid=bid, package=package).order_by("invitation_id")
@@ -121,13 +154,14 @@ def supplier_messages_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpRespo
         "bid": bid,
         "package": package,
         "packages": packages,
-        "forms": _forms(invitations, request.POST if failed else None, failed),
+        "forms": _forms(invitations, request.POST if failed else None, failed, body),
         "files": [(f, bool(set(f.categories or []) & NEVER)) for f in files],
         "kinds": MESSAGE_KINDS,
         "restricted": suppliermail.restricted_bid(bid),
         "email_on": email_settings().enabled,
         "no_email": suppliermail.NO_EMAIL,
         "fci": FciAllowance.objects.filter(bid=bid, package=package).first(),
+        "transfer": suppliermail.transfer_method(bid),
         "may_send": suppliermail.may_send(bid, user),
         "errors": errors,
         "done": done,

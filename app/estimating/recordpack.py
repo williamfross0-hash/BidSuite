@@ -17,8 +17,10 @@ B74c: the retention end date is the bid's retention clock (app.core.retention.en
 the date, or "Unknown – <why>" while the clock has not started, the bid is on legal hold or
 a period is Unknown. The company period (Q33) is shown as read from the Defaults page.
 TODO(design): 11.6 gives one clock per bid; every file and the records share its end date.
-TODO(design): 7.9b B8 "every record of the bid": the Bid Raw Data workbook (7.9a); sent
-messages (7.9c bid_message) are not built, so none are held.
+TODO(design): 7.9b B8 "every record of the bid": the Bid Raw Data workbook (7.9a) and, B79b2,
+records/messages.csv with every 7.9c bid_message row (sent, scheduled, cancelled and
+refused by the mail server), text kept exactly as sent (no spreadsheet escaping), times in
+the bid's time zone. With no messages the CSV is left out and the head line says none.
 TODO(design): 7.9b B8 "CUI files keep their marking banner": files stay unchanged (4C); the
 banner is in MARKING.txt, on the manifest's first line and in each file's Marking column.
 """
@@ -30,7 +32,9 @@ import re
 import tempfile
 import zipfile
 from collections.abc import Mapping
+from datetime import datetime
 from typing import IO
+from zoneinfo import ZoneInfo
 
 from django.utils import timezone
 
@@ -39,7 +43,7 @@ from app.core.audit import record_download
 from app.core.files import files_root
 from app.core.models import BidFile, User
 from app.estimating import rawdata
-from app.estimating.models import Bid, BidOutput, ReportRun
+from app.estimating.models import Bid, BidMessage, BidOutput, ReportRun
 from app.estimating.reports import BidReport, ReportRefused, ReportTable, register_bid
 
 KEY = "B8"
@@ -55,6 +59,13 @@ MANIFEST_HEADERS = (
     "Retention end date",
 )
 CHUNK = 1024 * 1024
+MESSAGES_NAME = "records/messages.csv"
+MESSAGE_HEADERS = (
+    "Message ID", "Package", "Supplier", "Invitation ID", "Kind", "Recipient", "Subject",
+    "Body (exact text)", "Attachments (Document ID | name | SHA-256)", "Drafted by AI (EST-23)",
+    "AI call ID", "Approved by", "Approved at", "Scheduled at", "Sent by", "Sent at",
+    "Cancelled at", "Cancel reason", "Mail-server response", "Bounce", "Competitor flags (5.6)",
+)  # fmt: skip
 
 
 def _safe(name: str) -> str:
@@ -119,6 +130,32 @@ def manifest_rows(bid: Bid, rows: list[BidFile]) -> list[tuple[str, ...]]:
     ]
 
 
+def messages_csv(bid: Bid) -> tuple[bytes, int]:
+    """B79b2: every bid_message row of the bid (7.9c), oldest first, and how many."""
+    zone = ZoneInfo(bid.due_tz)
+
+    def when(at: datetime | None) -> str:
+        return at.astimezone(zone).isoformat(timespec="seconds") if at else ""
+
+    rows = BidMessage.objects.filter(bid=bid).select_related("approved_by", "sent_by")
+    out = io.StringIO()
+    writer = csv.writer(out, lineterminator="\r\n")
+    writer.writerow(MESSAGE_HEADERS)
+    count = 0
+    for m in rows.order_by("created_at", "message_id"):
+        files = "; ".join(f"{a['file_id']} | {a['name']} | {a['sha256']}" for a in m.attachments)
+        writer.writerow((
+            m.message_id, m.package, m.vendor, m.invitation_id, m.kind, m.recipient, m.subject,
+            m.body, files, "Yes" if m.drafted_by_ai else "No", m.ai_call_id,
+            m.approved_by.get_username(), when(m.approved_at), when(m.scheduled_at),
+            m.sent_by.get_username() if m.sent_by else "", when(m.sent_at),
+            when(m.cancelled_at), m.cancel_reason, m.server_response, m.bounce,
+            ", ".join(m.competitor_flags),
+        ))  # fmt: skip
+        count += 1
+    return out.getvalue().encode("utf-8"), count
+
+
 def _manifest_csv(lines: list[tuple[str, ...]], head: list[str]) -> bytes:
     out = io.StringIO()
     writer = csv.writer(out, lineterminator="\r\n")
@@ -154,6 +191,20 @@ def run_pack(user: User, bid: Bid) -> tuple[ReportRun, IO[bytes], str]:
             retention_text(bid),
         )
     )
+    messages, held = messages_csv(bid)
+    if held:
+        lines.append(
+            (
+                MESSAGES_NAME,
+                "Sent messages (bid_message, 7.9c)",
+                f"made {timezone.localtime(now).isoformat(timespec='seconds')}, {held} message(s)",
+                hashlib.sha256(messages).hexdigest(),
+                str(len(messages)),
+                ", ".join(sorted(c.category for c in bid.categories.all())) or "None",
+                marking,
+                retention_text(bid),
+            )
+        )
     head = [f"Bid record pack – {bid.bid_no} – {bid.name}"]
     if marking:
         head.insert(0, f"Marking: {marking}")
@@ -162,7 +213,9 @@ def run_pack(user: User, bid: Bid) -> tuple[ReportRun, IO[bytes], str]:
         f"Made {timezone.localtime(now).isoformat(timespec='seconds')} by {user.get_username()}",
         f"Company retention period (Q33): {period}; the longer of it and the contract's "
         "regulatory period applies from the clock start (11.6)",
-        "Sent messages (7.9c): none held (sending is not built)",
+        f"Sent messages (7.9c): {held} held in {MESSAGES_NAME}"
+        if held
+        else "Sent messages (7.9c): none held",
     ]
     spool = tempfile.TemporaryFile()
     with zipfile.ZipFile(spool, "w") as archive:
@@ -175,6 +228,8 @@ def run_pack(user: User, bid: Bid) -> tuple[ReportRun, IO[bytes], str]:
             if not _copy(archive, r, line[0])
         ]
         archive.writestr(records_name, records)
+        if held:
+            archive.writestr(MESSAGES_NAME, messages)
     files = [{"file_id": r.file_id, "name": r.name, "sha256": r.sha256} for r in rows]
     if bad:
         spool.close()
