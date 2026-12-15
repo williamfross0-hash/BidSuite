@@ -23,7 +23,7 @@ from test_b41b_tko03 import BOXES, _plan
 from test_b65_clients import FakeNet
 from test_b68b_checks import _count, _row
 
-from app.ai import spectask, tasks, tkocount, tkoscan, tkotasks, tkotemplates
+from app.ai import spectask, tasks, tkochecks, tkocount, tkoscan, tkotasks, tkotemplates
 from app.ai.clients import provider_clients
 from app.ai.contracts import UNKNOWN_SLOT, Connector, MissingGateInputs
 from app.ai.gateway import Gateway
@@ -184,6 +184,7 @@ def test_at_t28_specification_sections(team: Team, ai: FakeNet) -> None:  # noqa
     rows = _rows("TKO-05")
     assert [r.decision for r in rows] == [Decision.PENDING] * 3
     assert not SpecSection.objects.filter(bid=bid).exists()  # proposals change nothing
+    assert tkochecks.check(rows[0]) == tkochecks.Checked()  # 8.4b is for drawing pages
 
     with pytest.raises(tasks.DecisionRefused, match="accept the section first"):
         tasks.decide(rows[2], team.estimator, Decision.ACCEPTED)
