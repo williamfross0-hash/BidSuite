@@ -1,5 +1,6 @@
-"""Response schemas of the takeoff AI tasks TKO-01, TKO-02, TKO-03 and TKO-04 (design 8.1
-steps 3, 5 and 6, 8.4a.3 rule 5, 10.2a "Schemas"; blocks B41a, B41b and B64b).
+"""Response schemas of the takeoff AI tasks TKO-01, TKO-02, TKO-03, TKO-04 and TKO-05
+(design 8.1 steps 3, 5 and 6, 8.4a.3 rule 5, 8.3c, 10.2a "Schemas"; blocks B41a, B41b, B64b
+and B80a).
 
 TKO-01 rows carry the sheet register columns TKO-01 reads from a title block (8.1 step 3:
 sheet number, title, discipline, revision, date); TKO-02 rows carry the legends table
@@ -112,3 +113,37 @@ class EasyCandidate(BaseModel):
 
 class EasyScanOut(TaskOutput):
     candidates: list[EasyCandidate] = Field(default_factory=list)
+
+
+class SpecPageText(BaseModel):
+    """A product or material a section names, or (with kind) a testing, inspection or
+    submittal requirement, with the page it is on (8.3c "each with its page")."""
+
+    text: str
+    page: int
+
+
+class SpecRequirement(SpecPageText):
+    kind: Literal["Testing", "Inspection", "Submittal"]
+
+
+class SpecSectionRow(BaseModel):
+    """TKO-05 (B80a, 8.3c). kind Section: one specification section for the register
+    (spec_section columns: section number, title, products, requirements; its pages are the
+    page citations). kind Line: the section for a takeoff line whose Material/Spec Ref is
+    blank (item_id), citing the section text.
+
+    TODO(design): 8.3c names the spec_section columns, not the TKO-05 field names; kind tells
+    the two proposals apart (one schema per task, 10.2a)."""
+
+    kind: Literal["Section", "Line"] = "Section"
+    section_number: str
+    title: str = ""
+    products: list[SpecPageText] = Field(default_factory=list)
+    requirements: list[SpecRequirement] = Field(default_factory=list)
+    item_id: str = ""
+    citations: list[CitationOut] = Field(default_factory=list)
+
+
+class SpecOut(TaskOutput):
+    sections: list[SpecSectionRow] = Field(default_factory=list)

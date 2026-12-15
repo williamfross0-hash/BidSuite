@@ -1,7 +1,7 @@
 """Prompt templates of the takeoff AI tasks TKO-01 (read title blocks), TKO-02 (read
 notes, legends and schedules, template 1.1), TKO-03 (count one legend symbol, template
-1.1) and TKO-04 (easy-to-miss scan) (design 8.1 steps 3, 5 and 6, 8.4a.3 rule 5, 8.4b,
-10.2a; blocks B41a, B41b and B64b). The rules come from
+1.1), TKO-04 (easy-to-miss scan) and TKO-05 (specification sections) (design 8.1 steps
+3, 5 and 6, 8.4a.3 rule 5, 8.4b, 8.3c, 10.2a; blocks B41a, B41b, B64b and B80a). The rules come from
 the 10.2 takeoff asset (Takeoff §2 read and register the set, §3 perform the takeoff for
 TKO-03, §7 working rules) and the shared rules, plus each task's own rules below.
 
@@ -10,12 +10,15 @@ the register entry, scale and scale-check result, governing specification sectio
 addenda and revisions that affect it, the intake answers and the open takeoff RFIs (10.2a).
 
 TODO(design): 10.2a sets TKO-02 and TKO-03 at template version 1.1 and gives no version for
-TKO-01: 1.0. It gives none for TKO-04 either: 1.0 (B64b).
+TKO-01: 1.0. It gives none for TKO-04 either: 1.0 (B64b), nor for TKO-05: 1.0 (B80a).
+TODO(design): 8.3c "TKO-05 reads them": the specification pages go as their text layer, one
+entry per page with its page number; a page with no text layer goes as Unknown (no OCR step
+is built), never guessed.
 """
 
 from app.ai.contracts import SlotSpec
 from app.ai.prompting import TaskTemplate
-from app.ai.schemas.takeoff import CountOut, EasyScanOut, LegendOut, SheetReadOut
+from app.ai.schemas.takeoff import CountOut, EasyScanOut, LegendOut, SheetReadOut, SpecOut
 
 ASSET = "takeoff@10.1:§2,§7"
 COUNT_ASSET = "takeoff@10.1:§3,§7"
@@ -227,5 +230,62 @@ TKO_04 = TaskTemplate(
         'AT RATED WALL (KEYNOTE 4)", "method": "Counted", "unit": "EA", "quantity": '
         '{"value": "3", "marker": "Not verified"}, "rfi": null, "citations": '
         '[{"document_id": "SAMPLE-DOC", "page": 1}]}',
+    ),
+)
+
+TKO_05 = TaskTemplate(
+    template_id="TPL-TKO-05",
+    version="1.0",
+    role="Takeoff estimator reading the project specifications before the takeoff",
+    task=(
+        "Read the supplied specification document and propose one Section row per section: "
+        "section number, title, the products and materials it names, and its testing, "
+        "inspection and submittal requirements, each with its page. For each takeoff line in "
+        "Lines with no specification reference whose section the register or the document "
+        "settles, propose a Line row with the line's Item ID and the section number, citing "
+        "the section text. The estimator accepts each row."
+    ),
+    system_prompt_id=ASSET,
+    schema=SpecOut,
+    slots=(
+        SlotSpec("bid", "Bid record", "bid record (7.4 bid) and routing Q1-Q4 (7.4 bid_routing)"),
+        SlotSpec(
+            "document",
+            "Specification document",
+            "T2 document register row: Document ID, title, revision, file ID",
+        ),  # fmt: skip
+        SlotSpec(
+            "pages",
+            "Specification pages",
+            "the document's text layer, one entry per page with its page number",
+        ),  # fmt: skip
+        SlotSpec(
+            "register",
+            "Specification register so far",
+            "spec_section rows already accepted on this bid (8.3c)",
+        ),  # fmt: skip
+        SlotSpec(
+            "lines",
+            "Lines with no specification reference",
+            "current Takeoff Detail lines whose Material/Spec Ref is blank: Item ID, package, "
+            "description, system, size",
+        ),  # fmt: skip
+    ),
+    gate_slots=frozenset({"pages"}),
+    task_rules=(
+        "Propose only sections printed in Specification pages; give the section number and "
+        "title as printed and cite the document ID and every page the section is on.",
+        "List each product or material, and each testing, inspection or submittal "
+        "requirement, with the page it is printed on; leave out what the section does not "
+        "say.",
+        "Do not return a section already in Specification register so far.",
+        "Propose a Line row only for an Item ID in Lines with no specification reference, "
+        "only when the section text names that kind of work, and cite the page of that text.",
+    ),
+    examples=(
+        'SAMPLE: {"kind": "Section", "section_number": "SAMPLE 23 05 23", "title": "SAMPLE '
+        'VALVES", "products": [{"text": "SAMPLE bronze ball valve", "page": 2}], '
+        '"requirements": [{"kind": "Submittal", "text": "SAMPLE product data", "page": 2}], '
+        '"citations": [{"document_id": "SAMPLE-DOC", "page": 2}]}',
     ),
 )

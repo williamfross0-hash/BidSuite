@@ -161,8 +161,9 @@ def _positions(sheet: Sheet, row: Mapping[str, Any]) -> Checked:
 
 
 def check(row: AiReviewRow) -> Checked:
-    """The 8.4b flags and notes for one TKO row (empty for other tasks or no bid)."""
-    if row.bid is None or not row.task_id.startswith("TKO-"):
+    """The 8.4b flags and notes for one TKO row (empty for other tasks or no bid). TKO-05
+    reads specifications, not drawing sheets, so 8.4b does not apply to it (B80a)."""
+    if row.bid is None or not row.task_id.startswith("TKO-") or row.task_id == "TKO-05":
         return Checked()
     proposed: Mapping[str, Any] = row.proposed if isinstance(row.proposed, Mapping) else {}
     flags = _repeats(row.bid, proposed) if row.task_id == "TKO-02" else []

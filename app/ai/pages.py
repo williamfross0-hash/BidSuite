@@ -21,9 +21,10 @@ from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods
 
-from app.ai import tasks, tkochecks, tkocount, tkoscan, tkotasks
+from app.ai import spectask, tasks, tkochecks, tkocount, tkoscan, tkotasks
 from app.ai.contracts import DataGateError, MissingGateInputs, TaskFailed
 from app.ai.models import AiOffer, AiReviewRow, Decision
+from app.estimating.models import Document
 from app.estimating.pages import _open_bid
 from app.takeoff.models import Sheet
 from app.takeoff.pages import CHOOSE, package_choices
@@ -76,6 +77,11 @@ def _post(request: HttpRequest, bid: Any, user: Any) -> str | None:
             tkocount.start_count(sheet, request.POST.get("tag", ""), user)
         else:
             tkotasks.start_on_sheet(request.POST.get("task", ""), sheet, user)
+    elif action == "run" and request.POST.get("task") == spectask.TASK_TKO05.task_id:  # B80a
+        doc = Document.objects.filter(bid=bid, doc_id=request.POST.get("document", "")).first()
+        if doc is None:
+            return "Choose the specification document to read"
+        spectask.start_on_document(doc, user)
     elif action == "run" and request.POST.get("task") == tkoscan.TASK_TKO04.task_id:  # B64b
         tkoscan.start_scan(bid, request.POST.get("package", ""), user)
     elif action == "run":
@@ -145,5 +151,6 @@ def bid_ai(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
         "packages": package_choices(bid),  # 8.1 step 6: blank unless one package (B41b)
         "choose": CHOOSE,
         "accept_as": tkoscan.ACCEPT_AS,  # B64b: TKO-04 rows
+        "documents": Document.objects.filter(bid=bid).order_by("doc_id"),  # B80a: TKO-05
     }
     return render(request, "ai/review.html", context, status=400 if error else 200)

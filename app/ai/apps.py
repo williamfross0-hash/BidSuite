@@ -20,7 +20,8 @@ EST-20 offered when T2 meeting or site-visit notes are added. B78b: EST-21 (cost
 offered when a T5 line is saved with no cost code; EST-22 and EST-24 (drafttasks.load), EST-22
 offered when the Package step starts, EST-24 when a closed bid's closeout record holds a
 debrief or its award setup links an award document. B79c: EST-23 (messagetask.load), started
-from the Supplier messages tab's draft button per invitation (its hooks are registered there)."""
+from the Supplier messages tab's draft button per invitation (its hooks are registered there).
+B80a: TKO-05 (spectask.load), started from the AI page on a chosen T2 document."""
 
 from django.apps import AppConfig
 from django.db.models.signals import post_save
@@ -46,6 +47,7 @@ class AiConfig(AppConfig):
             packagetasks,
             purtasks,
             romtask,
+            spectask,
             steponetasks,
             svctask,
             tasks,
@@ -76,6 +78,7 @@ class AiConfig(AppConfig):
         costtask.load()
         drafttasks.load()
         messagetask.load()
+        spectask.load()
         post_save.connect(
             tasks.offer_on_change, sender="estimating.ChangeEvent", dispatch_uid="ai_offer_est13"
         )
