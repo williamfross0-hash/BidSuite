@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Supplier messages{% if package %} – {{ package }}{% endif %} – {{ bid.name }} – BidSuite</title></head>
+<body>
+<main>
+  <h1>Supplier messages{% if package %} – {{ package }}{% endif %} <small>7.9c</small></h1>
+  <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small></p>
+  <nav id="quote-tabs" aria-label="Quotes page"><a href="{% url 'bid_grid' bid.bid_id 'quotes' %}">Quote leveling</a> · <a href="{% url 'bid_rom' bid.bid_id %}">ROM estimates per package</a> <small>7.4g, internal</small> · <strong>Supplier messages</strong> · <a href="{% url 'bid_sent_messages' bid.bid_id %}">Sent messages</a></nav>
+  {% if done %}<p id="done" role="status">{{ done }}</p>{% endif %}
+
+  {% if not package %}
+  <section id="main-action" aria-label="Choose a package">
+    <h2>Choose a package</h2>
+    <ul>{% for p in packages %}<li><a href="?package={{ p|urlencode }}">{{ p }}</a></li>{% empty %}<li>No invitations yet. Add them on <a href="{% url 'bid_grid' bid.bid_id 'invitations' %}">Quote invitations</a> <small>B3</small>.</li>{% endfor %}</ul>
+  </section>
+  {% else %}
+  {% if not email_on %}<p id="no-email" role="note"><strong>{{ no_email }}</strong></p>{% endif %}
+  {% if restricted %}<p id="cui-bid"><strong>This bid is marked CUI or Export-controlled.</strong> Tick that each message holds no CUI or export-controlled information before Send.</p>{% endif %}
+  {% if not may_send %}<p id="not-estimator">Only an estimator on the bid team sends supplier messages.</p>{% endif %}
+
+  <section id="invitations" aria-label="Invitations">
+    {% for f in forms %}
+    <article id="inv-{{ f.inv.invitation_id }}">
+      <h2>{{ f.inv.vendor }} <small>{{ f.inv.invitation_id }}</small></h2>
+      <p>Invited {{ f.inv.invited_on }}{% if f.inv.method %} by {{ f.inv.method }}{% endif %}{% if f.inv.contact %} – {{ f.inv.contact }}{% endif %}. Response: {{ f.inv.response|default:"Unknown (no response recorded)" }}{% if f.inv.decline_reason %} ({{ f.inv.decline_reason }}){% endif %}</p>
+      {% for key, reason in errors.items %}{% if key == f.inv.invitation_id %}<p class="refused" role="alert">Not sent: {{ reason }}</p>{% endif %}{% endfor %}
+      <form method="post" action="?package={{ package|urlencode }}">{% csrf_token %}
+        <input type="hidden" name="invitation" value="{{ f.inv.invitation_id }}">
+        <fieldset><legend>Message to {{ f.inv.vendor }}</legend>
+          <label>Kind <select name="kind">{% for k in kinds %}<option{% if k == f.kind %} selected{% endif %}>{{ k }}</option>{% endfor %}</select></label>
+          <label>To (one address) <input type="email" name="to" value="{{ f.to }}"></label>
+          <label>Subject <input name="subject" value="{{ f.subject }}"></label>
+          <label>Text <textarea name="body" rows="8" cols="72">{{ f.body }}</textarea></label>
+          <fieldset><legend>Attachments from the bid's documents</legend>
+            {% for file, never in files %}
+            <label><input type="checkbox" name="attach" value="{{ file.file_id }}"{% if never %} disabled{% endif %}{% if file.file_id|stringformat:"d" in f.attach %} checked{% endif %}> {{ file.name }} <small>{{ file.categories|join:", "|default:"no category" }}{% if never %} – never attached{% endif %}</small></label>
+            {% empty %}<p>No documents on this bid.</p>{% endfor %}
+          </fieldset>
+          {% if restricted %}<label><input type="checkbox" name="no_cui" value="yes"> The text holds no CUI or export-controlled information</label>{% endif %}
+          <label>Send at, for a Reminder ({{ bid.due_tz }}; blank = send now) <input type="datetime-local" name="send_at" value="{{ f.send_at }}"></label>
+          <button type="submit"{% if not email_on or not may_send %} disabled{% endif %}>Send</button>
+        </fieldset>
+      </form>
+    </article>
+    {% endfor %}
+  </section>
+
+  <section id="fci" aria-label="FCI files">
+    <h2>FCI files for this package</h2>
+    {% if fci %}<p>Allowed by {{ fci.created_by.username }}: {{ fci.reason }}</p>
+    {% else %}
+    <p>Files marked FCI are not attached until the Contracts Lead allows them for this package.</p>
+    {% if errors.fci %}<p class="refused" role="alert">{{ errors.fci }}</p>{% endif %}
+    <form method="post" action="?package={{ package|urlencode }}">{% csrf_token %}<input type="hidden" name="form" value="fci">
+      <label>Reason <input name="reason"></label> <button type="submit">Allow FCI files (Contracts Lead)</button>
+    </form>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  <section id="help" aria-label="Help for this page">
+    <h2>Help for this page</h2>
+    <p>Write one message per supplier and press Send. Nothing leaves BidSuite until you do. Each message goes to one address, from the company's outbound address, with you as reply-to. Give a "Send at" time to schedule a Reminder instead; it is cancelled if the invitation is marked Quoted or Declined. A message naming another supplier, or another supplier's price or quote number, is refused. CUI and Export-controlled files are never attached; FCI files only after the Contracts Lead allows them. Without an email server, Send is disabled and you can copy the text. BidSuite does not read replies: record each response on Quote invitations. <small>Design 7.9c, 5.6</small></p>
+  </section>
+</main>
+</body>
+</html>
