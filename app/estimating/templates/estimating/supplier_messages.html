@@ -41,9 +41,23 @@
           {% if restricted %}<label><input type="checkbox" name="no_cui" value="yes"> The text holds no CUI or export-controlled information</label>{% endif %}
           <label>Send at, for a Reminder ({{ bid.due_tz }}; blank = send now) <input type="datetime-local" name="send_at" value="{{ f.send_at }}"></label>
           <button type="submit" name="action" value="doclist" class="secondary">Add document list</button> <small>adds a line naming the documents ticked "List in the text" and how they are available ({{ transfer }}); nothing is sent</small>
+          <input type="hidden" name="ai_row" value="{{ f.ai_row }}">
+          {% if f.ai_row %}<p class="ai-used">Drafted by AI <small>EST-23</small>: review the exact text before Send. The message is kept as drafted by AI with its call ID.</p>{% endif %}
+          <button type="submit" name="action" value="aidraft" class="secondary"{% if no_ai %} disabled{% endif %}>Draft with AI</button> <small>{% if no_ai %}{{ no_ai }}{% else %}drafts the chosen kind of message to this supplier for you to review <small>EST-23</small>; nothing is sent{% endif %}</small>
           <button type="submit"{% if not email_on or not may_send %} disabled{% endif %}>Send</button>
         </fieldset>
       </form>
+      {% if f.pending %}
+      <section class="ai-draft" aria-label="AI draft for {{ f.inv.vendor }}">
+        <h3>AI draft, Not verified <small>EST-23 {{ f.pending.kind }}, call {{ f.pending.call }}</small></h3>
+        <p>Subject: {{ f.pending.subject }}</p>
+        <pre>{{ f.pending.body }}</pre>
+        <form method="post" action="?package={{ package|urlencode }}">{% csrf_token %}
+          <input type="hidden" name="invitation" value="{{ f.inv.invitation_id }}"><input type="hidden" name="action" value="aidecide"><input type="hidden" name="row" value="{{ f.pending.row }}">
+          <button type="submit" name="decision" value="accept" class="secondary">Use this draft</button> <button type="submit" name="decision" value="reject" class="secondary">Reject</button> <small>using it only fills the form above; you still press Send</small>
+        </form>
+      </section>
+      {% endif %}
     </article>
     {% endfor %}
   </section>
@@ -72,7 +86,7 @@
 
   <section id="help" aria-label="Help for this page">
     <h2>Help for this page</h2>
-    <p>Write one message per supplier and press Send. Nothing leaves BidSuite until you do. Each message goes to one address, from the company's outbound address, with you as reply-to. Give a "Send at" time to schedule a Reminder instead; it is cancelled if the invitation is marked Quoted or Declined. A message naming another supplier, or another supplier's price or quote number, is refused. CUI and Export-controlled files are never attached; FCI files only after the Contracts Lead allows them. Tick "List in the text" for documents you do not attach and press "Add document list": a line naming them and how they are available (the transfer method the Contracts Lead records, Unknown until then) is added to the text for you to review before Send. Without an email server, Send is disabled and you can copy the text. BidSuite does not read replies: record each response on Quote invitations. <small>Design 7.9c, 5.6</small></p>
+    <p>Write one message per supplier and press Send. Nothing leaves BidSuite until you do. Each message goes to one address, from the company's outbound address, with you as reply-to. Give a "Send at" time to schedule a Reminder instead; it is cancelled if the invitation is marked Quoted or Declined. A message naming another supplier, or another supplier's price or quote number, is refused. CUI and Export-controlled files are never attached; FCI files only after the Contracts Lead allows them. Tick "List in the text" for documents you do not attach and press "Add document list": a line naming them and how they are available (the transfer method the Contracts Lead records, Unknown until then) is added to the text for you to review before Send. "Draft with AI" asks the bid's AI connector to draft the chosen kind of message to that one supplier from the package's scope, inclusions, exclusions and due date; the draft is Not verified until you use it, it only fills the form, and the message is kept as drafted by AI. The button is disabled, with the reason, when the bid has no AI connector or data approval. Without an email server, Send is disabled and you can copy the text. BidSuite does not read replies: record each response on Quote invitations. <small>Design 7.9c, 5.6, 7.8 EST-23</small></p>
   </section>
 </main>
 </body>
