@@ -4,15 +4,24 @@ This note lives in the repository (moved here from the Bids project's files on 2
 by Bill's decision). Every block session reads it first and updates it on its block branch,
 so the next session can start from the repository alone.
 
-## Where the build stands (2026-12-14)
+## Where the build stands (2026-12-15)
 
-- **Last block merged into main:** B75b (PR #157, merge commit 068cf29).
-- **Built and waiting to merge:** B75c (`block/B75c`): package terms and payment terms,
-  release check 14, ERP payment obligations (9.8a, AT-P23, AT-P24). Its BLOCKNOTES entry
-  "B75c" ends "Next: B75d".
-- **B75 is split:** B75a, B75b (done), B75c records + check 14 + payment terms + ERP (this),
-  B75d AI task PUR-07 Terms comparison (next).
-- **Next block:** B75d. Its full prompt is at the end of this note. B76 follows (12.4).
+- **One chain only from now on (Bill, 2026-12-14):** two chains ran in parallel today. Bill
+  stopped the other one ("Nine Django apps with contracts") and this chain took over. Its
+  duplicate B74a, PR #153, is closed.
+- **Last block merged into main:** B75b (PR #157, merge commit 068cf29). B74a (#154), B74b
+  (#155) and B75a (#156) are in main too.
+- **Built and waiting to merge, in this order:** B74c, PR #158 (branch
+  `claude/bidsuite-block-b74b-s81apj`: retention end date, change notices, file purge), then
+  B75c, PR #159 (`block/B75c`: package terms, check 14, ERP payment obligations; built by the
+  stopped chain, taken over on Bill's word 2026-12-15; B74c is merged into this branch).
+- **Next block:** B75d, AI task PUR-07 Terms comparison. Its full prompt is at the end of this
+  note. B76 follows (12.4).
+- **Open, not yet a block:** 7.13 Pricing, the bid version of kind Change priced through 7.5 /
+  7.5b with steps 6 and 7 approvals. No 12.4 test names it; fit it into a later block.
+- **GitHub budget (Bill, 2026-12-14):** stop when the GitHub Actions budget is reached. If a
+  run does not start or fails for a spending limit or billing, stop, push, update this note
+  and report; do not retry.
 - **Other open PR:** #109 (`link/bid-takeoff-page`), a two-file follow-up to B39c. Not a block;
   Bill decides when to merge it.
 - **Old `block/*` branches** from B01a to B84c show as unmerged only because main's early
@@ -23,6 +32,12 @@ so the next session can start from the repository alone.
 - Main is green. From 2026-12-03 to 2026-12-13 about 25 runs failed on the first try and
   passed when re-run. The causes and the fix are in the BLOCKNOTES entry
   "CI fix (2026-12-14, not a design block)".
+- Known hazard (found 2026-12-15 on PR #158): a run whose tests cross midnight UTC fails about
+  20 release tests. tests/test_b52b_release.py and tests/test_b73a_thresholds.py take TODAY
+  once at import, while saved settings and checks are stamped with the date at write time,
+  so after midnight the SAM.gov window "is not yet in effect" (check 3: company setting
+  missing) and threshold checks lose checked_date. Not caused by a block's code: push again
+  (or re-run once) after midnight. A lasting fix (TODAY per test) is an open follow-up.
 - A full run takes about 35 to 50 minutes (container tests build and install SAMPLE hosts).
 - If a run still fails, read the job log before re-running. Re-run once only when the
   failure is a network refusal (Docker Hub, Ubuntu mirror, ghcr.io); otherwise fix it.

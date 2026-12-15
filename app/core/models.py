@@ -2206,3 +2206,36 @@ class LegalHold(models.Model):
 
     def delete(self, *args: object, **kwargs: object) -> NoReturn:
         raise ValueError("a legal hold is never deleted")
+
+
+class PurgeRecord(models.Model):
+    """11.6 purge of one stored file (block B74c, carried over from PR #153): "an
+    Administrator action, a reason and an audit entry". The register row (BidFile) stays and
+    its download is then refused as "stored file missing" (B13b); the stored bytes are
+    removed. Never changed, never deleted."""
+
+    purge_id = models.BigAutoField(primary_key=True)
+    file = models.OneToOneField(BidFile, on_delete=models.PROTECT, related_name="+")
+    purged_by = models.CharField(max_length=20)
+    purged_at = models.DateTimeField(default=timezone.now)
+    reason = models.TextField()
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=~Q(reason=""), name="core_purgerecord_reason"),
+        ]
+
+    def __str__(self) -> str:
+        return f"purge of file {self.file_id}"
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if not self._state.adding:
+            raise ValueError("a purge record is never changed")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args: object, **kwargs: object) -> NoReturn:
+        raise ValueError("a purge record is never deleted")
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return self.file.bid_ref

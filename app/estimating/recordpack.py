@@ -13,10 +13,10 @@ The pack follows the 4C download rules: B13b's access check (signed out, Adminis
 not on the bid team), a refusal is logged, and a run is one report_run row (format zip, the
 zip's hash) plus one download-log row "report:B8:<run_id>" listing every file.
 
-TODO(design): 11.6 "retention end date": the clock starts at the final-payment date recorded
-at prime closeout (7.12a), or at archive for a bid with no contract, and stops under a legal
-hold. None of these records exists yet, so every end date is Unknown with that reason; the
-company period (Q33) is shown as read from the Defaults page.
+B74c: the retention end date is the bid's retention clock (app.core.retention.end_date, B74a):
+the date, or "Unknown – <why>" while the clock has not started, the bid is on legal hold or
+a period is Unknown. The company period (Q33) is shown as read from the Defaults page.
+TODO(design): 11.6 gives one clock per bid; every file and the records share its end date.
 TODO(design): 7.9b B8 "every record of the bid": the Bid Raw Data workbook (7.9a); sent
 messages (7.9c bid_message) are not built, so none are held.
 TODO(design): 7.9b B8 "CUI files keep their marking banner": files stay unchanged (4C); the
@@ -34,7 +34,7 @@ from typing import IO
 
 from django.utils import timezone
 
-from app.core import defaults, downloads
+from app.core import defaults, downloads, retention
 from app.core.audit import record_download
 from app.core.files import files_root
 from app.core.models import BidFile, User
@@ -44,10 +44,6 @@ from app.estimating.reports import BidReport, ReportRefused, ReportTable, regist
 
 KEY = "B8"
 RETENTION_KEY = "Q33"
-RETENTION_UNKNOWN = (
-    "Unknown – the retention clock has not started: no final-payment date (7.12a) or archive "
-    "date is recorded for this bid (11.6)"
-)
 MANIFEST_HEADERS = (
     "File",
     "Kind",
@@ -93,8 +89,17 @@ def _version(row: BidFile, outputs: dict[int, str]) -> str:
     return f"revision {row.revision} ({state}){made}"
 
 
+def retention_text(bid: Bid) -> str:
+    """The bid's retention end date (11.6), or Unknown with the reason; never guessed."""
+    ends = retention.end_date(str(bid.bid_id))
+    if ends.ends_on is None:
+        return f"Unknown – {ends.why} (11.6)"
+    return ends.ends_on.isoformat()
+
+
 def manifest_rows(bid: Bid, rows: list[BidFile]) -> list[tuple[str, ...]]:
     """One manifest row per stored file revision of the bid (member name first)."""
+    ends = retention_text(bid)
     outputs = {
         o.file_id: f"v{o.version.seq}"
         for o in BidOutput.objects.filter(bid=bid).select_related("version")
@@ -108,7 +113,7 @@ def manifest_rows(bid: Bid, rows: list[BidFile]) -> list[tuple[str, ...]]:
             str(row.size),
             ", ".join(row.categories) or "None",
             _marking(row.categories),
-            RETENTION_UNKNOWN,
+            ends,
         )
         for row in rows
     ]
@@ -146,7 +151,7 @@ def run_pack(user: User, bid: Bid) -> tuple[ReportRun, IO[bytes], str]:
             str(len(records)),
             ", ".join(sorted(c.category for c in bid.categories.all())) or "None",
             marking,
-            RETENTION_UNKNOWN,
+            retention_text(bid),
         )
     )
     head = [f"Bid record pack – {bid.bid_no} – {bid.name}"]

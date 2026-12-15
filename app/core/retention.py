@@ -10,9 +10,13 @@ purge", AT-RET1; 7.12a starts the clock).
 - authorize_purge(): Administrator, with a reason, only after the end date; a refusal is
   written to the audit log (11.6 "Purge of anything else needs an Administrator action, a
   reason and an audit entry").
+- purge_file() (B74c, carried over from PR #153): the purge action for one stored file. It
+  passes authorize_purge() first, then removes the stored bytes and writes a purge_record;
+  the register row stays, so its download is refused as "stored file missing" (B13b).
 
-TODO(design): 11.6 names no purge action in the program: authorize_purge() decides and logs;
-nothing is deleted here (records are protected by their own triggers).
+TODO(design): 11.6 names no purge action in the program: only stored files are purged
+(database rows are protected by their own triggers). The register has no kind telling which
+files are among 11.6's retained records, so every file of a bid is held to the clock.
 TODO(design): 11.6 "the longer of that period and the company period": an Unknown regulatory
 period (no regulatory_check recorded) or an unreadable Q33 text gives no end date (purge
 refused); the company period is read as "<n> year(s)" (Q33 is text on the Defaults page).
@@ -32,7 +36,8 @@ from app.core import defaults
 from app.core.access import DbRoleTable
 from app.core.audit import audit_context, record_event
 from app.core.contracts import Designation, Role
-from app.core.models import AuditKind, LegalHold, Outcome, RetentionClock
+from app.core.files import files_root
+from app.core.models import AuditKind, BidFile, LegalHold, Outcome, PurgeRecord, RetentionClock
 
 SOURCE = "Retention"
 COMPANY_KEY = "Q33"
@@ -183,3 +188,36 @@ def authorize_purge(
         raise RetentionRefused(f"{record} cannot be purged: {problem}")
     record_event(AuditKind.ADMIN_ACTION, "purge allowed", person=by, detail=detail)
     return ends
+
+
+def purge_file(file_id: int, *, by: str, reason: str, today: date | None = None) -> PurgeRecord:
+    """Purge one stored file (Administrator, reason, after the bid's clock ends, no hold).
+    Every attempt is an audit entry; the register row and the purge record are kept."""
+    row = BidFile.objects.get(pk=file_id)
+    record = f"file {row.file_id} ({row.name}, revision {row.revision})"
+    if PurgeRecord.objects.filter(file=row).exists():
+        record_event(
+            AuditKind.ADMIN_ACTION,
+            "purge refused: already purged",
+            person=by,
+            outcome=Outcome.REFUSED,
+            detail={"bid_ref": row.bid_ref, "record": record, "why": "already purged"},
+            warning=True,
+        )
+        raise RetentionRefused(f"{record} is already purged")
+    authorize_purge(row.bid_ref, record, by=by, reason=reason, today=today)
+    with transaction.atomic(), audit_context(person=by, source=SOURCE, reason=reason):
+        purged = PurgeRecord.objects.create(file=row, purged_by=by, reason=reason.strip())
+        record_event(
+            AuditKind.ADMIN_ACTION,
+            "file purged (11.6)",
+            person=by,
+            detail={
+                "bid_ref": row.bid_ref,
+                "record": record,
+                "reason": reason.strip(),
+                "purged": True,
+            },  # fmt: skip
+        )
+        (files_root() / row.path).unlink(missing_ok=True)
+    return purged
