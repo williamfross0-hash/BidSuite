@@ -6,6 +6,20 @@ so the next session can start from the repository alone.
 
 ## Where the build stands (2026-12-15)
 
+- **STOPPED FOR THE GITHUB BUDGET (2026-12-15, 3:31 AM ET):** GitHub emailed that 100% of
+  Bill's $50 Actions budget for December is used; it resets on 2027-01-01. Nothing was merged
+  after that. State at the stop:
+  - B78b code is complete on branch `claude/project-thread-8q16ma`, PR #166 into main
+    ("B78b: AI tasks EST-21, EST-22, EST-24"), not merged.
+  - First CI run (head 0a6be2f) failed only on mypy: one missing annotation in
+    tests/test_b78b_assist_tasks.py. Fixed in cbc28dd. The run on cbc28dd started 08:00 UTC
+    and was still in progress at the stop; its result is Not verified. This note's commit is
+    the PR's newest head, and its run will not have run (budget).
+  - Locally: ruff check, ruff format, full mypy and makemigrations --check pass; the four new
+    B78b tests and the B28a/b, B30a/b/c, B59b, B74b, B75d, B78a and other AI-offer tests pass.
+    The Postgres docker test (test_b12a_audit) could not start a container locally; CI runs it.
+  - Resume: run "Resume prompt (budget stop)" below, then the B79 prompt at the end.
+
 - **One chain only (Bill, 2026-12-14 and 2026-12-15):** Bill stopped the other chain ("Nine
   Django apps with contracts") on 2026-12-15 ("Stop the old chain"). This chain took over its
   PR #159 (B75c) and merged it.
@@ -88,6 +102,17 @@ so the next session can start from the repository alone.
   BLOCKNOTES entry and the PR.
 - Every block ends in a PR that a person reviews. The installer, sign-in and rules-engine
   blocks need a second reviewer.
+
+## Resume prompt (budget stop)
+
+```
+You are resuming the BidSuite block chain (repository williamfross0-hash/bidsuite) after the GitHub Actions budget stop of 2026-12-15. Bill's standing approvals (2026-12-14): merge each block's PR once its checks pass; stop and leave a handoff if the budget is reached again.
+
+1. Read CLAUDE.md and claude/BidSuite_Handoff.md (this note), "Where the build stands" first.
+2. Confirm the Actions budget has reset: list the newest runs (gh api repos/williamfross0-hash/bidsuite/actions/runs?per_page=5). If a new run fails or does not start for a spending limit or billing, stop again, update this note and report.
+3. Finish B78b, PR #166 (branch claude/project-thread-8q16ma): read the lint-and-test check on the PR's current head. If it never ran or failed for the budget, re-run it with gh api -X POST repos/williamfross0-hash/bidsuite/actions/runs/<run_id>/rerun-failed-jobs (do not push an empty commit). Wait for it in the same turn (35 to 50 minutes). If it fails for a real reason, read the job log and fix on the branch. When green, merge with a merge commit titled "Merge claude/project-thread-8q16ma (PR #166): B78b: AI tasks EST-21, EST-22, EST-24". If main moved and the PR conflicts, merge main into the branch, keep both BLOCKNOTES entries in order and keep this note's newer "Where the build stands".
+4. After merging, remove the "STOPPED FOR THE GITHUB BUDGET" item and this resume section from the note in the next block's branch, then build the next block with the "Next block prompt" below (B79). Leave PR #109 alone.
+```
 
 ## Next block prompt
 
