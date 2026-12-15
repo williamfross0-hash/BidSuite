@@ -27,10 +27,17 @@ the basis, the price-reasonableness method, the narrative and a sole-source just
 with citations of the package's quotes, items or ROM. No competing-quote list (the program
 takes it from the Quotes slots), approval, status or price: people decide those (9.8, 5.4).
 
+PUR-07 (B75d) rows carry one 9.8a back-to-back checklist row of one package (terms_item): the
+row number, the package's value, the prime's value, the result and its reason, with citations.
+No materiality (the bid team sets it), approval, status or price: the Contracts Lead accepts
+each row and alone approves a difference (9.8a).
+
 TODO(design): 9.1 names "specialty-metals and counterfeit-parts restrictions" for PUR-01 but
 9.2a has no field for them: they go in domestic_content ("domestic-content and
 prohibited-source determination").
 """
+
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -179,3 +186,26 @@ class AwardDraftRow(BaseModel):
 
 class AwardDraftOut(TaskOutput):
     drafts: list[AwardDraftRow]
+
+
+TermsResultOut = Literal["Match", "Different", "Not applicable", "Unknown"]  # TermsResult
+
+
+class TermsCompareRow(BaseModel):
+    """One PUR-07 proposal for one back-to-back checklist row of one package (9.8a). Extra
+    fields are refused: a proposal cannot carry a materiality, an approval, a status or a
+    price."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    package_id: str
+    seq: int
+    package_value: str = ""
+    prime_value: str = ""
+    result: TermsResultOut
+    reason: str = ""
+    citations: list[CitationOut] = Field(default_factory=list)
+
+
+class TermsCompareOut(TaskOutput):
+    comparisons: list[TermsCompareRow]
