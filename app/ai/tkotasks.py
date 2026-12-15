@@ -13,7 +13,10 @@ or, for a scope note, a takeoff assumption or a T8 RFI (origin Takeoff).
 TODO(design): 7.8 lists no step or acceptor for the TKO tasks: step 4 (Scope and takeoff,
 D3) and the Estimator. 7.8 gives no max_category: the highest; the 5.5 gate and the
 connector's CUI/ITAR mark decide (as B29a).
-TODO(design): no specification register yet (8.3c, B80): the specs slot goes as Unknown.
+The specs slot carries the bid's accepted specification sections (8.3c, B80a: specs_slot);
+with none it goes as Unknown. TODO(design): 10.2a "the specification sections that govern
+the items on the sheet": no rule ties a section to a sheet, so every accepted section of the
+bid is sent, to every takeoff template that has the slot.
 Page images are rendered at 144 pixels an inch (10.3 gives no resolution); TKO-01 sends
 every unread sheet in one call (no chunk rule, as EST-05).
 TODO(design): 8.1 "accepted" TKO-01 values: the sheet date is stored as a plain date
@@ -34,11 +37,11 @@ from app.ai.esttasks import _bid, _categories, _register, _save
 from app.ai.midtasks import ESTIMATOR
 from app.ai.models import AiTaskStart
 from app.ai.schemas.takeoff import SCHEDULE, SCOPE_NOTE, LegendOut, SheetReadOut
-from app.ai.tkotemplates import ASSET, TKO_01, TKO_02, TKO_03, TKO_04
+from app.ai.tkotemplates import ASSET, TKO_01, TKO_02, TKO_03, TKO_04, TKO_05
 from app.estimating.models import Rfi
 from app.rules.contracts import Marker
 from app.rules.tracked import Tracked, TrackedDate
-from app.takeoff import intake, legends, schedule
+from app.takeoff import intake, legends, schedule, specs
 from app.takeoff.aids import register_sheets
 from app.takeoff.analyzer import render_png
 from app.takeoff.models import LegendRow, ScheduleRow, Sheet
@@ -51,7 +54,7 @@ if TYPE_CHECKING:
 TOP = CATEGORY_ORDER[-1]
 TASK_TKO01 = AiTask("TKO-01", TKO_01.template_id, ASSET, SheetReadOut, False, TOP, True, True)
 TASK_TKO02 = AiTask("TKO-02", TKO_02.template_id, ASSET, LegendOut, False, TOP, True, True)
-TEMPLATES = {t.template_id: t for t in (TKO_01, TKO_02, TKO_03, TKO_04)}  # B41b, B64b
+TEMPLATES = {t.template_id: t for t in (TKO_01, TKO_02, TKO_03, TKO_04, TKO_05)}  # to B80a
 IMAGE_SCALE = 2  # 144 pixels an inch
 
 _SHEET: contextvars.ContextVar[int | None] = contextvars.ContextVar("tko_sheet", default=None)
@@ -104,6 +107,14 @@ def _scaling(sheets: list[Sheet]) -> list[dict[str, object]]:
     return out
 
 
+def specs_slot(bid: Bid) -> object:
+    """The specification slot (8.3c): the bid's accepted sections, else Unknown."""
+    found = [{"section_number": s.section_number, "title": s.title, "document_id": s.doc_id,
+              "pages": s.pages, "products": s.products, "requirements": s.requirements}
+             for s in specs.sections(bid)]  # fmt: skip
+    return found or dict(UNKNOWN_SLOT)
+
+
 def _context(bid: Bid, sheets: list[Sheet]) -> dict[str, object]:
     """The 8.1 note slots shared by every takeoff template (tkotemplates.SHEET_SLOTS)."""
     replaced = Sheet.objects.filter(replaced_by__in=sheets).order_by("pk")
@@ -114,7 +125,7 @@ def _context(bid: Bid, sheets: list[Sheet]) -> dict[str, object]:
     return {
         "bid": _bid(bid),
         "scaling": _scaling(sheets),
-        "specs": dict(UNKNOWN_SLOT),
+        "specs": specs_slot(bid),
         "addenda": {
             "register": _or_unknown(_register(bid)),
             "replaced_sheets": [_entry(s) for s in replaced],

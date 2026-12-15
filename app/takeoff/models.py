@@ -850,3 +850,36 @@ class LegendDisposition(Stamped):
 
     def __str__(self) -> str:
         return f"{self.row_id}: {self.disposition}"
+
+
+class SpecSection(Stamped):
+    """8.3c specification register: one accepted TKO-05 section row (B80a). doc_id is the T2
+    Document ID of the specification file (FOREIGN KEY (bid_id, doc_id) REFERENCES document
+    on PostgreSQL, migration 0013). pages: the cited page numbers; products: [{text, page}];
+    requirements: [{kind Testing / Inspection / Submittal, text, page}]. source names the
+    accepted review row's citations. Rows are never changed or deleted."""
+
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="spec_sections")
+    section_number = models.TextField()
+    title = models.TextField()
+    doc_id = models.TextField()
+    pages = models.JSONField(default=list)
+    products = models.JSONField(default=list)
+    requirements = models.JSONField(default=list)
+    accepted_by = models.ForeignKey("core.User", on_delete=models.PROTECT, related_name="+")
+    source = models.TextField()
+
+    class Meta:
+        db_table = "spec_section"
+        constraints = [
+            models.CheckConstraint(
+                condition=~Q(section_number="") & ~Q(title="") & ~Q(doc_id="") & ~Q(source=""),
+                name="spec_section_filled",
+            ),
+            models.UniqueConstraint(
+                fields=["bid", "doc_id", "section_number"], name="spec_section_once"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.section_number} {self.title}"
