@@ -13,7 +13,7 @@ so the next session can start from the repository alone.
   #163, main 66b89c8).
 - **B77 is complete** (PR #164, merged into main 83821ed).
 - **B78 is complete:** B78a (EST-18 to EST-20; PR #165, main b7b22f5) and B78b (EST-21 cost
-  codes, EST-22 qualifications draft, EST-24 debrief summary; AT-E34, AT-E35, AT-E38; PR #166,
+  codes, EST-22 qualifications draft, EST-24 debrief summary; AT-E34, AT-E35, AT-E38; PR #166, main 619a85e,
   merged after the budget reset on 2026-12-15; Bill raised the Actions budget to $100).
 - **B79 is split:** B79a (bid_message records, 5.6 content checks, Send, scheduled reminders,
   FCI allowance; AT-E36, AT-E37) is on branch `claude/project-thread-rqu5b9`, merged into
