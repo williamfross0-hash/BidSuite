@@ -28,9 +28,10 @@ TODO(design): 9.9 / 4B give no ERP column list and do not say which packages are
 every package's lines are exported with the package status as a column (recommended: confirm,
 or limit to Released packages in 9.9). The order is taken from the Selected quote only (an
 item with none reads "Unknown – no quote selected").
-TODO(design): 9.8a "The payment obligations are added to the ERP export (4B) with the package
-and line IDs": package_terms (PUR-07, AT-P24) is not built, so the Selected quote's payment
-terms and retainage text are exported; package payment terms come with that block.
+B75c (9.8a, AT-P24): the payment obligations are added with the package and line IDs: the
+package terms form, payment days, retainage percent, release conditions and the comparison
+with the prime's payment clauses (packageterms.payment_obligations; Unknown stays Unknown).
+TODO(design): 4B gives no ERP column names for them: the five columns after Retainage.
 TODO(design): the 9.2a control block's currency is not recorded per bid: each line shows the
 quote's currency, "Unknown – not recorded" when blank.
 """
@@ -52,6 +53,7 @@ from app.core.models import ErpFormat, User
 from app.estimating.models import Bid
 from app.estimating.rawdata import banner
 from app.estimating.reports import on_team
+from app.purchasing import packageterms
 from app.purchasing.erptemplate import current_template, fill
 from app.purchasing.models import PoPackage, PurchasingItem, Quote, QuotePrice
 from app.purchasing.quoteprices import QuoteCost, quote_cost
@@ -81,6 +83,11 @@ COLUMNS = (
     "Complete delivered cost",
     "Payment terms",
     "Retainage",
+    "Package terms form",
+    "Package payment days",
+    "Package retainage percent",
+    "Retainage release conditions",
+    "Payment terms check",
 )
 NO_QUOTE = "Unknown – no quote selected"
 CSV_TYPE = "text/csv"
@@ -160,7 +167,8 @@ def erp_lines(bid_id: uuid.UUID) -> list[tuple[str, ...]]:
             required = getattr(item, "documented_qty")  # noqa: B009
         lines.append((package.package_id, package.kind, package.status, package.recipient,
                       item.item_id, item.description, item.work_package, item.bid_item,
-                      text(required), item.base_unit, *_quote_part(bid_id, item)))  # fmt: skip
+                      text(required), item.base_unit, *_quote_part(bid_id, item),
+                      *packageterms.payment_obligations(bid_id, package.package_id)))  # fmt: skip
     return lines
 
 

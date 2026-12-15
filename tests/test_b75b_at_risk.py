@@ -118,7 +118,7 @@ def _checks_ready(team: Team, bid: Bid, by: str, vendor_id: str, pkg: str) -> No
         (9, CheckMark.CONFIRMED, by, str(bond.file_id)),
         (10, CheckMark.NOT_APPLICABLE, by, None),
         (12, CheckMark.NOT_APPLICABLE, by, None),
-        (14, CheckMark.CONFIRMED, str(team.lead.pk), None),
+        (14, CheckMark.NOT_APPLICABLE, by, None),
         (15, CheckMark.NOT_APPLICABLE, by, None),
     ):
         mark(bid.bid_id, pkg, no, how, by=who, reason="SAMPLE reason", evidence_file_id=evidence)
