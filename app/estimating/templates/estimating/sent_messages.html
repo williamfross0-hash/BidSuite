@@ -1,0 +1,46 @@
+<!doctype html>
+{% load tz %}
+<html lang="en">
+<head><meta charset="utf-8"><title>Sent messages – {{ bid.name }} – BidSuite</title></head>
+<body>
+<main>
+  <h1>Sent messages <small>bid_message, 7.9c</small></h1>
+  <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small> · <a href="{% url 'bid_supplier_messages' bid.bid_id %}">Supplier messages</a></p>
+  <section id="main-action" aria-label="Messages">
+    {% regroup rows by m.package as by_package %}
+    {% for group in by_package %}
+    <h2>{{ group.grouper }}</h2>
+    {% regroup group.list by m.vendor as by_vendor %}
+    {% for vendor in by_vendor %}
+    <h3>{{ vendor.grouper }}</h3>
+    {% for r in vendor.list %}{% with m=r.m %}
+    <article id="message-{{ m.message_id }}">
+      <p><strong>{{ r.state }}</strong> <small>{{ m.kind }} · invitation {{ m.invitation_id }}</small></p>
+      <dl>
+        <dt>To</dt><dd>{{ m.recipient }}</dd>
+        <dt>Subject</dt><dd>{{ m.subject }}</dd>
+        <dt>Text</dt><dd><pre>{{ m.body }}</pre></dd>
+        <dt>Attachments</dt><dd>{% for a in m.attachments %}{{ a.name }} <small>Document ID {{ a.file_id }}, SHA-256 {{ a.sha256 }}</small>{% if not forloop.last %}<br>{% endif %}{% empty %}None{% endfor %}</dd>
+        <dt>Drafted by AI (EST-23)</dt><dd>{% if m.drafted_by_ai %}Yes <small>call {{ m.ai_call_id }}</small>{% else %}No{% endif %}</dd>
+        <dt>Approved</dt><dd>{{ m.approved_by.username }}, {{ m.approved_at|timezone:zone|date:"Y-m-d H:i T" }}</dd>
+        {% if m.scheduled_at %}<dt>Scheduled for</dt><dd>{{ m.scheduled_at|timezone:zone|date:"Y-m-d H:i T" }}</dd>{% endif %}
+        <dt>Sent</dt><dd>{% if m.sent_at %}{{ m.sent_by.username }}, {{ m.sent_at|timezone:zone|date:"Y-m-d H:i T" }}{% else %}Not yet{% endif %}</dd>
+        {% if m.cancelled_at %}<dt>Cancelled</dt><dd>{{ m.cancelled_at|timezone:zone|date:"Y-m-d H:i T" }}: {{ m.cancel_reason }}</dd>{% endif %}
+        <dt>Mail server response</dt><dd>{{ m.server_response|default:"None yet" }}</dd>
+        {% if m.bounce %}<dt>Bounce</dt><dd>{{ m.bounce }}</dd>{% endif %}
+        {% if m.competitor_flags %}<dt>Competitor names flagged (5.6)</dt><dd>{{ m.competitor_flags|join:", " }}</dd>{% endif %}
+      </dl>
+    </article>
+    {% endwith %}{% endfor %}
+    {% endfor %}
+    {% empty %}
+    <p>No messages sent or scheduled yet.</p>
+    {% endfor %}
+  </section>
+  <section id="help" aria-label="Help for this page">
+    <h2>Help for this page</h2>
+    <p>Every message sent or scheduled for this bid, by package and supplier, with its exact text and attachments. A scheduled reminder is listed until it goes; a cancelled one shows why. Messages are never edited or deleted: sending again makes a new record. <small>Design 7.9c</small></p>
+  </section>
+</main>
+</body>
+</html>
