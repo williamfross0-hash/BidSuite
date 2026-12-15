@@ -1,6 +1,5 @@
-"""Response schemas of the takeoff AI tasks TKO-01, TKO-02, TKO-03, TKO-04 and TKO-05
-(design 8.1 steps 3, 5 and 6, 8.4a.3 rule 5, 8.3c, 10.2a "Schemas"; blocks B41a, B41b, B64b
-and B80a).
+"""Response schemas of the takeoff AI tasks TKO-01 to TKO-06 (design 8.1 steps 3, 5 and 6,
+8.4a.3 rule 5, 8.3c, 10.2a "Schemas"; blocks B41a, B41b, B64b, B80a and B80b).
 
 TKO-01 rows carry the sheet register columns TKO-01 reads from a title block (8.1 step 3:
 sheet number, title, discipline, revision, date); TKO-02 rows carry the legends table
@@ -13,7 +12,7 @@ the columns of the records they fill (app.takeoff Sheet, LegendRow, ScheduleRow)
 
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from app.ai.schemas import CitationOut, TaskOutput, TrackedOut
 from app.ai.schemas.estimating import ConflictRfi
@@ -147,3 +146,35 @@ class SpecSectionRow(BaseModel):
 
 class SpecOut(TaskOutput):
     sections: list[SpecSectionRow] = Field(default_factory=list)
+
+
+class SheetChangeRow(BaseModel):
+    """TKO-06 (B80b, 8.3c): one clouded or redrawn change between the old and the new page
+    image. kind Added, Removed or Changed; text_before and text_after describe the drawing
+    before and after (Removed needs before, Added needs after, Changed both); location is
+    where it is on the new sheet in words; box is its place on the new sheet's image (pixels
+    from the top-left); item_ids are the Item IDs it may affect.
+
+    TODO(design): 8.3c names the sheet_change columns, not the TKO-06 field names."""
+
+    kind: Literal["Added", "Removed", "Changed"]
+    text_before: str = ""
+    text_after: str = ""
+    location: str
+    box: CountBox
+    item_ids: list[str] = Field(default_factory=list)
+    citations: list[CitationOut] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _texts(self) -> SheetChangeRow:
+        if self.kind != "Added" and not self.text_before.strip():
+            raise ValueError("text_before is needed for a removed or changed item")
+        if self.kind != "Removed" and not self.text_after.strip():
+            raise ValueError("text_after is needed for an added or changed item")
+        if not self.location.strip():
+            raise ValueError("location on the new sheet is needed")
+        return self
+
+
+class SheetChangeOut(TaskOutput):
+    changes: list[SheetChangeRow] = Field(default_factory=list)

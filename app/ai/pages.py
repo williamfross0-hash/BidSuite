@@ -21,7 +21,7 @@ from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods
 
-from app.ai import spectask, tasks, tkochecks, tkocount, tkoscan, tkotasks
+from app.ai import sheetchangetask, spectask, tasks, tkochecks, tkocount, tkoscan, tkotasks
 from app.ai.contracts import DataGateError, MissingGateInputs, TaskFailed
 from app.ai.models import AiOffer, AiReviewRow, Decision
 from app.estimating.models import Document
@@ -75,6 +75,8 @@ def _post(request: HttpRequest, bid: Any, user: Any) -> str | None:
         sheet = get_object_or_404(Sheet, pk=request.POST.get("sheet"), bid=bid)
         if request.POST.get("task") == tkocount.TASK_TKO03.task_id:  # B41b: one symbol
             tkocount.start_count(sheet, request.POST.get("tag", ""), user)
+        elif request.POST.get("task") == sheetchangetask.TASK_TKO06.task_id:  # B80b
+            sheetchangetask.start_on_revision(sheet, user)
         else:
             tkotasks.start_on_sheet(request.POST.get("task", ""), sheet, user)
     elif action == "run" and request.POST.get("task") == spectask.TASK_TKO05.task_id:  # B80a
@@ -92,6 +94,8 @@ def _post(request: HttpRequest, bid: Any, user: Any) -> str | None:
         if row_.task_id == tkocount.TASK_TKO03.task_id:  # B41b: with the chosen package
             package = request.POST.get("package", "")
             tkocount.accept_count(row_, user, DECISIONS[action], package, values)
+        elif row_.task_id == sheetchangetask.TASK_TKO06.task_id:  # B80b: as its sheet change
+            sheetchangetask.decide_row(row_, user, DECISIONS[action], values)
         elif row_.task_id == tkoscan.TASK_TKO04.task_id:  # B64b: line, RFI or dismissal
             how = tkoscan.DISMISS if action == "reject" else request.POST.get("accept_as", "")
             tkoscan.accept_scan(row_, user, how, request.POST.get("reason", ""), values)
@@ -152,5 +156,6 @@ def bid_ai(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
         "choose": CHOOSE,
         "accept_as": tkoscan.ACCEPT_AS,  # B64b: TKO-04 rows
         "documents": Document.objects.filter(bid=bid).order_by("doc_id"),  # B80a: TKO-05
+        "revised": Sheet.objects.filter(bid=bid, replaces__isnull=False).distinct(),  # B80b
     }
     return render(request, "ai/review.html", context, status=400 if error else 200)

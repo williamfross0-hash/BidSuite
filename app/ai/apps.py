@@ -21,7 +21,9 @@ offered when a T5 line is saved with no cost code; EST-22 and EST-24 (drafttasks
 offered when the Package step starts, EST-24 when a closed bid's closeout record holds a
 debrief or its award setup links an award document. B79c: EST-23 (messagetask.load), started
 from the Supplier messages tab's draft button per invitation (its hooks are registered there).
-B80a: TKO-05 (spectask.load), started from the AI page on a chosen T2 document."""
+B80a: TKO-05 (spectask.load), started from the AI page on a chosen T2 document. B80b: TKO-06
+(sheetchangetask.load), offered when a sheet is replaced by a revision; each proposed row also
+lands as a sheet_change row (sheetchangetask.land)."""
 
 from django.apps import AppConfig
 from django.db.models.signals import post_save
@@ -47,6 +49,7 @@ class AiConfig(AppConfig):
             packagetasks,
             purtasks,
             romtask,
+            sheetchangetask,
             spectask,
             steponetasks,
             svctask,
@@ -79,6 +82,7 @@ class AiConfig(AppConfig):
         drafttasks.load()
         messagetask.load()
         spectask.load()
+        sheetchangetask.load()
         post_save.connect(
             tasks.offer_on_change, sender="estimating.ChangeEvent", dispatch_uid="ai_offer_est13"
         )
@@ -90,6 +94,12 @@ class AiConfig(AppConfig):
         )
         post_save.connect(
             tkotasks.offer_on_sheet, sender="takeoff.Sheet", dispatch_uid="ai_offer_tko01"
+        )
+        post_save.connect(
+            sheetchangetask.offer_on_revision, sender="takeoff.Sheet", dispatch_uid="ai_offer_tko06"
+        )
+        post_save.connect(
+            sheetchangetask.land, sender="ai.AiReviewRow", dispatch_uid="ai_land_tko06"
         )
         post_save.connect(
             romtask.offer_on_assignment,

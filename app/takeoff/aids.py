@@ -20,6 +20,8 @@ TODO(design): 8.3 "resets the affected packages' easy-to-miss answers to Re-revi
 the easy-to-miss checklist (8.4a) is B64; nothing to reset yet.
 TODO(design): 8.3 "moves the old sheet's lines": a measurement is never changed (B35a), so
 its geometry stays on the old sheet; measurements without a line stay there too.
+B80b: mark_revision then compares the two sheets' text layers (8.3c, changes.compare); the
+TKO-06 offer follows from the saved replacement (app.ai.sheetchangetask).
 TODO(design): 8.3a sheet progress is set by a person; it is not worked out from the
 measurements.
 """
@@ -32,7 +34,7 @@ from django.db.models import QuerySet
 
 from app.core.models import User
 from app.rules.tracked import Tracked
-from app.takeoff import checklist
+from app.takeoff import changes, checklist
 from app.takeoff.detail import LineRefused, save_line
 from app.takeoff.models import NOT_USED, SHEET_PROGRESS, TEXT_COLUMNS, DetailLine, Sheet
 
@@ -120,6 +122,7 @@ def mark_revision(old: Sheet, new: Sheet, revision: str, *, by: User) -> list[De
     old.replaced_by = new
     old.updated_by = by
     old.save()
+    changes.compare(old, new, revision, by=by)  # 8.3c sheet change list, text part (B80b)
     return moved
 
 
