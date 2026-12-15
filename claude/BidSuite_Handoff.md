@@ -4,7 +4,7 @@ This note lives in the repository (moved here from the Bids project's files on 2
 by Bill's decision). Every block session reads it first and updates it on its block branch,
 so the next session can start from the repository alone.
 
-## Where the build stands (2026-12-15, evening; B80a)
+## Where the build stands (2026-12-15, evening; B80b)
 
 - **One chain only (Bill, 2026-12-14 and 2026-12-15):** Bill stopped the other chain ("Nine
   Django apps with contracts") on 2026-12-15 ("Stop the old chain"). This chain took over its
@@ -22,11 +22,14 @@ so the next session can start from the repository alone.
   records/messages.csv; PR #169, main 58185ac). B79c (EST-23 Supplier message draft; PR #170,
   main 78a9db1). B79 is complete.
 - **B80 is split:** B80a (double-count check across packages AT-T19, specification register
-  spec_section and TKO-05 AT-T28; app/takeoff/specs.py, app/ai/spectask.py) is on branch
-  `claude/project-thread-0cmoqu`, merged into main once lint-and-test is green (Bill's
-  standing approval 2026-12-14).
-- **Next block:** B80b (sheet change lists: text-layer comparison and TKO-06; AT-T29). Its full
-  prompt is at the end of this note. After B80b: B81.
+  spec_section and TKO-05 AT-T28; PR #171, main caa156d). B80b (sheet change lists: text
+  comparison and TKO-06, sheet_change, AT-T29; app/takeoff/changes.py,
+  app/ai/sheetchangetask.py, migration takeoff 0014) is on branch
+  `claude/project-thread-mjt4f0`, merged into main once lint-and-test is green (Bill's
+  standing approval 2026-12-14). B80 is then complete.
+- **Next block:** B81 (submittal check PUR-08; program checks: addendum and duplicate
+  detection, quote validity, form fill review; AT-E39, AT-E40, AT-P29, AT-F3). Its full prompt
+  is at the end of this note. After B81: B82 (Help and learning).
 - **Open, not yet a block:** 7.13 Pricing, the bid version of kind Change priced through 7.5 /
   7.5b with steps 6 and 7 approvals. No 12.4 test names it; fit it into a later block.
   B76b follow-up (TODO(design)): whether a supplier flagged for review (under_review) should
@@ -56,6 +59,9 @@ so the next session can start from the repository alone.
   offer, T2 type is free text); pages go as text, no OCR; every accepted section goes to every
   takeoff template's specs slot; the line page's Material/Spec Ref pick list is not built
   (specs.options / set_line_ref are the services).
+  B80b follow-ups (TODO(design)): no sheet change list page (changes.decide is the service;
+  TKO-06 rows can be decided on the AI page); one row per run of changed words; "within 1/2
+  inch" uses saved measurement geometry only; TKO-06 step/acceptor/category as TKO-01 to 05.
 - **GitHub budget (Bill, 2026-12-14):** stop when the GitHub Actions budget is reached. If a
   run does not start or fails for a spending limit or billing, stop, push, update this note
   and report; do not retry.
@@ -115,19 +121,19 @@ so the next session can start from the repository alone.
 ## Next block prompt
 
 ```
-You are coding block B80b – sheet change lists (text-layer comparison and AI task TKO-06) – of BidSuite Web (repository williamfross0-hash/bidsuite). It is the second part of B80 (12.4 B80: specification register TKO-05, revised-sheet change lists TKO-06, double-count check across packages). B80a (AT-T19 double-count, AT-T28 spec register and TKO-05; app/takeoff/specs.py, app/ai/spectask.py, migration takeoff 0013) is merged or waiting.
+You are coding block B81 – submittal check (PUR-08) and program checks: addendum and duplicate detection, quote validity, form fill review – of BidSuite Web (repository williamfross0-hash/bidsuite). 12.4 row B81: depends on B44, B46, B19, B22, B31; design sections 7.8a, 7.10, 9.6, 10.2a; done when AT-E39, AT-E40, AT-P29 and AT-F3 pass. B80b (sheet change lists, TKO-06, AT-T29; app/takeoff/changes.py, app/ai/sheetchangetask.py, migration takeoff 0014) is merged or waiting.
 
 Start:
-1. Read CLAUDE.md and claude/BidSuite_Handoff.md and the BLOCKNOTES entries B80a, B68a (sheet revisions: aids.mark_revision, replaced_by, re-measure flag), B68b (tagcount: pypdfium2 text with character boxes), B41a and B41b (TKO-01 to TKO-03, page images at IMAGE_SCALE, box-to-point conversion), B64a/B64b (re_review on revision, TKO-04), B28a/B28b (templates, harness, AiTaskStart/AiOffer/AiReviewRow, Review panel) and B79c (latest AI task pattern).
-2. If the B80a PR (branch claude/project-thread-0cmoqu) is not yet in main, merge it once its lint-and-test check is green, with a merge commit titled "Merge <branch> (PR #<n>): <PR title>". If BLOCKNOTES.md or this note conflicts, keep both BLOCKNOTES entries in order and keep this note's newer "Where the build stands". If a check failed, fix it on that branch first. If a run did not start or failed because of a GitHub spending limit or billing, stop: update this note with a resume prompt, push, and report that the budget was reached. Leave PR #109 alone.
-3. Create branch block/B80b from main (or use the branch your session is given, and name it in the PR). If the block exceeds about 6 files or 400 lines of new code, split it (B80b1, B80b2 ...) at the plan, build the first part, and write the next part's prompt here.
+1. Read CLAUDE.md and claude/BidSuite_Handoff.md and the BLOCKNOTES entries B80b, B44 (purchasing submittals), B46a/B46b (PUR-01/PUR-02 pattern), B19a/B19b (grids), B22 (quotes), B31a/B31b/B31c (forms, fillers, forms page), B28a/B28b (templates, harness, AiTaskStart/AiOffer/AiReviewRow, Review panel) and B79c / B80b (latest AI task patterns).
+2. If the B80b PR (branch claude/project-thread-mjt4f0) is not yet in main, merge it once its lint-and-test check is green, with a merge commit titled "Merge <branch> (PR #<n>): <PR title>". If BLOCKNOTES.md or this note conflicts, keep both BLOCKNOTES entries in order and keep this note's newer "Where the build stands". If a check failed, fix it on that branch first. If a run did not start or failed because of a GitHub spending limit or billing, stop: update this note with a resume prompt, push, and report that the budget was reached. Leave PR #109 alone.
+3. Create branch block/B81 from main (or use the branch your session is given, and name it in the PR). If the block exceeds about 6 files or 400 lines of new code, split it (B81a, B81b ...) at the plan, build the first part, and write the next part's prompt here.
 
-Goal (design 8.3c "Sheet change list", 8.3 Revisions, 10.2a): when a sheet revision is recorded (aids.mark_revision), the program first compares the old and new sheets' text layers word by word, without AI, and lists text Added, Removed and Changed with its position and the Item IDs whose geometry lies within 1/2 inch on paper (36 PDF points) of a change; AI task TKO-06 (template, schema, task module, writer) then compares the two page images and describes clouded or redrawn changes, each with its location on the new sheet and the Item IDs it may affect; on a raster sheet only TKO-06 runs and the list is marked image only. Every row is kept with the revision record in sheet_change (revision, source Text or Image, kind Added/Removed/Changed, text before and after, position, affected Item IDs, ai_call_log ID for TKO-06 rows, status Proposed, Accepted, Edited or Dismissed, decided by and date); the Estimator accepts, edits or dismisses each row. Lines on a revised sheet stay flagged for re-measure (8.3) whatever the list says. Follow the B28 task pattern (template passing the harness, JSON schema through AiGateway only, Not verified rows decided row by row; AI never sets a status, an approval or a price; Unknown never becomes zero). Offer TKO-06 when a revision is recorded (7.8 offer, no AI call by itself) unless the design says otherwise.
-Done when: AT-T29 (docs/design/sections/11.3_AT-T.md) passes as a named test, with the B68a, B68b, B41a, B41b, B64a and B80a tests still passing.
-Allowed folders: app/takeoff, app/ai (task templates, schemas, task modules), tests, plus BLOCKNOTES.md and claude/BidSuite_Handoff.md. Read app/core and app/estimating but do not change them; if a change there is needed, stop that part and mark TODO(design).
-Design text: read only docs/design/sections/8.3.md, 8.3a.md, 8.3c.md, 10.2a.md and the AT-T29 row of 11.3_AT-T.md (use INDEX.md). Never open SDD_v10.1.md.
-Contracts unchanged: app/takeoff/contracts.py, app/estimating/contracts.py, app/core/contracts.py, app/ai/contracts.py.
-Questions: do not stop to ask. Where the design is silent, take the smallest option that fits, mark TODO(design), list it in BLOCKNOTES and the PR (Bill's standing decision, 2026-12-14). Never call a real AI service in tests (a fake provider). SAMPLE drawings only (WeasyPrint helpers of tests/test_b34_takeoff.py).
-Deliver: ruff check, ruff format, mypy as in .github/workflows/ci.yml; makemigrations --check (DJANGO_SETTINGS_MODULE=app.config.settings.test); generated migrations if models change; BLOCKNOTES entry of 15 lines or fewer ending "Next: <block>"; update claude/BidSuite_Handoff.md (where the build stands, open PRs, the next full prompt: B81 = submittal check PUR-08 and program checks (addendum and duplicate detection, quote validity, form fill review); AT-E39, AT-E40, AT-P29, AT-F3; read 12.4 row B81 for its sections); push; open a PR into main with gh api REST (GraphQL and gh pr are refused); wait for lint-and-test (runs take 45 to 70 minutes) in the same turn, never ending the turn on a wait; merge it when green (Bill's standing approval); read the job log if it fails and fix on the branch; re-run once only for network refusals or the known midnight-UTC test pattern. Report the PR number, head SHA, CI result, every TODO(design) choice, and the next full prompt in a code block.
+Goal: build what design 7.8a (program checks that need no AI), 7.10 (forms; the form fill review) and 9.6 (aerospace quality and contract data deliverables, where PUR-08 is named) say for the 12.4 B81 row, with PUR-08 following the B28 task pattern (template passing the harness, JSON schema through AiGateway only, Not verified rows decided row by row; AI never sets a status, an approval or a price; Unknown never becomes zero). Program checks run without AI. Read the AT-E39, AT-E40 (11.3_AT-E.md), AT-P29 (11.3_AT-P.md) and AT-F3 (11.3_AT-F.md) rows first and build exactly what they test.
+Done when: AT-E39, AT-E40, AT-P29 and AT-F3 pass as named tests, with the tests of the blocks you touch still passing.
+Allowed folders: app/purchasing, app/estimating (check services and pages the sections name), app/forms, app/ai (task templates, schemas, task modules), tests, plus BLOCKNOTES.md and claude/BidSuite_Handoff.md. Read app/core and app/takeoff but do not change them; if a change there is needed, stop that part and mark TODO(design).
+Design text: read only docs/design/sections/7.8a.md (if INDEX.md maps 7.8a elsewhere, use that file), 7.10.md, 9.6.md, 10.2a.md and the four test rows (use INDEX.md). Never open SDD_v10.1.md.
+Contracts unchanged: app/purchasing/contracts.py, app/estimating/contracts.py, app/forms/contracts.py, app/core/contracts.py, app/ai/contracts.py.
+Questions: do not stop to ask. Where the design is silent, take the smallest option that fits, mark TODO(design), list it in BLOCKNOTES and the PR (Bill's standing decision, 2026-12-14). Never call a real AI service in tests (a fake provider). SAMPLE data only.
+Deliver: ruff check, ruff format, mypy as in .github/workflows/ci.yml; makemigrations --check (DJANGO_SETTINGS_MODULE=app.config.settings.test); generated migrations if models change; BLOCKNOTES entry of 15 lines or fewer ending "Next: <block>"; update claude/BidSuite_Handoff.md (where the build stands, open PRs, the next full prompt: B82 = Help and learning: Help assistant CHAT-02, practice bids, first-time tips, teaching empty pages, walkthroughs, usability measure; AT-AI7, AT-UI5, AT-UI11; read 12.4 row B82 for its sections); push; open a PR into main with gh api REST (GraphQL and gh pr are refused); wait for lint-and-test (runs take 45 to 70 minutes) in the same turn, never ending the turn on a wait; merge it when green (Bill's standing approval); read the job log if it fails and fix on the branch; re-run once only for network refusals or the known midnight-UTC test pattern. Report the PR number, head SHA, CI result, every TODO(design) choice, and the next full prompt in a code block.
 Use synthetic SAMPLE data only. Mark anything you cannot confirm from the design as Unknown or Not verified.
 ```

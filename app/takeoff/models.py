@@ -883,3 +883,84 @@ class SpecSection(Stamped):
 
     def __str__(self) -> str:
         return f"{self.section_number} {self.title}"
+
+
+CHANGE_SOURCES = ("Text", "Image")
+CHANGE_KINDS = ("Added", "Removed", "Changed")
+CHANGE_STATUSES = ("Proposed", "Accepted", "Edited", "Dismissed")
+
+
+class SheetChange(Stamped):
+    """8.3c sheet change list (B80b): one row of a revised sheet's change list, kept with the
+    revision record (old_sheet replaced by new_sheet with the revision tag). source Text rows
+    come from the word-by-word text-layer comparison (no AI); source Image rows from TKO-06,
+    with the ai_call_log ID and the review row (ai_proposal_id "ai_review_row:<pk>"). x0, y0,
+    x1, y1 are the change's box in PDF points (text, as Measurement.geometry): on the new
+    sheet, or on the old sheet for removed text. item_ids are the affected Item IDs. edited
+    holds the Estimator's edit (kind, text_before, text_after, location, item_ids); the
+    proposal itself is never changed. Rows are never deleted."""
+
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="sheet_changes")
+    old_sheet = models.ForeignKey(Sheet, on_delete=models.PROTECT, related_name="+")
+    new_sheet = models.ForeignKey(Sheet, on_delete=models.PROTECT, related_name="changes")
+    revision = models.TextField()
+    row_no = models.PositiveIntegerField()
+    source = models.CharField(max_length=5, choices=[(s, s) for s in CHANGE_SOURCES])
+    kind = models.CharField(max_length=7, choices=[(k, k) for k in CHANGE_KINDS])
+    text_before = models.TextField(blank=True, default="")
+    text_after = models.TextField(blank=True, default="")
+    location = models.TextField(blank=True, default="")
+    x0 = models.TextField()
+    y0 = models.TextField()
+    x1 = models.TextField()
+    y1 = models.TextField()
+    item_ids = models.JSONField(default=list, blank=True)
+    ai_call_log_id = models.PositiveBigIntegerField(null=True, blank=True)
+    ai_proposal_id = models.TextField(blank=True, default="")
+    status = models.CharField(
+        max_length=9, choices=[(s, s) for s in CHANGE_STATUSES], default="Proposed"
+    )
+    edited = models.JSONField(null=True, blank=True)
+    decided_by = models.ForeignKey(
+        "core.User", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    decided_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "sheet_change"
+        constraints = [
+            models.UniqueConstraint(fields=["new_sheet", "row_no"], name="sheet_change_row"),
+            models.CheckConstraint(
+                condition=Q(source__in=sorted(CHANGE_SOURCES)), name="sheet_change_source"
+            ),
+            models.CheckConstraint(
+                condition=Q(kind__in=sorted(CHANGE_KINDS)), name="sheet_change_kind"
+            ),
+            models.CheckConstraint(
+                condition=Q(status__in=sorted(CHANGE_STATUSES)), name="sheet_change_status"
+            ),
+            models.CheckConstraint(
+                condition=Q(source="Text", ai_call_log_id__isnull=True, ai_proposal_id="")
+                | Q(source="Image", ai_call_log_id__isnull=False) & ~Q(ai_proposal_id=""),
+                name="sheet_change_image_from_tko06",
+            ),
+            models.CheckConstraint(
+                condition=Q(kind="Added") | ~Q(text_before=""), name="sheet_change_old_text"
+            ),
+            models.CheckConstraint(
+                condition=Q(kind="Removed") | ~Q(text_after=""), name="sheet_change_new_text"
+            ),
+            models.CheckConstraint(
+                condition=Q(status="Proposed", decided_by__isnull=True, decided_at__isnull=True)
+                | (~Q(status="Proposed") & Q(decided_by__isnull=False, decided_at__isnull=False)),
+                name="sheet_change_decided_who_and_when",
+            ),
+            models.CheckConstraint(
+                condition=Q(status="Edited", edited__isnull=False)
+                | (~Q(status="Edited") & Q(edited__isnull=True)),
+                name="sheet_change_edited",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.new_sheet} change {self.row_no}: {self.kind} ({self.status})"

@@ -1,7 +1,8 @@
 """Prompt templates of the takeoff AI tasks TKO-01 (read title blocks), TKO-02 (read
 notes, legends and schedules, template 1.1), TKO-03 (count one legend symbol, template
-1.1), TKO-04 (easy-to-miss scan) and TKO-05 (specification sections) (design 8.1 steps
-3, 5 and 6, 8.4a.3 rule 5, 8.4b, 8.3c, 10.2a; blocks B41a, B41b, B64b and B80a). The rules come from
+1.1), TKO-04 (easy-to-miss scan), TKO-05 (specification sections) and TKO-06 (sheet
+changes) (design 8.1 steps 3, 5 and 6, 8.4a.3 rule 5, 8.4b, 8.3c, 10.2a; blocks B41a, B41b,
+B64b, B80a and B80b). The rules come from
 the 10.2 takeoff asset (Takeoff §2 read and register the set, §3 perform the takeoff for
 TKO-03, §7 working rules) and the shared rules, plus each task's own rules below.
 
@@ -10,7 +11,8 @@ the register entry, scale and scale-check result, governing specification sectio
 addenda and revisions that affect it, the intake answers and the open takeoff RFIs (10.2a).
 
 TODO(design): 10.2a sets TKO-02 and TKO-03 at template version 1.1 and gives no version for
-TKO-01: 1.0. It gives none for TKO-04 either: 1.0 (B64b), nor for TKO-05: 1.0 (B80a).
+TKO-01: 1.0. It gives none for TKO-04 either: 1.0 (B64b), nor for TKO-05: 1.0 (B80a), nor
+for TKO-06: 1.0 (B80b; 8.3c sheet change list, asset takeoff@10.1:§2,§7).
 TODO(design): 8.3c "TKO-05 reads them": the specification pages go as their text layer, one
 entry per page with its page number; a page with no text layer goes as Unknown (no OCR step
 is built), never guessed.
@@ -18,7 +20,14 @@ is built), never guessed.
 
 from app.ai.contracts import SlotSpec
 from app.ai.prompting import TaskTemplate
-from app.ai.schemas.takeoff import CountOut, EasyScanOut, LegendOut, SheetReadOut, SpecOut
+from app.ai.schemas.takeoff import (
+    CountOut,
+    EasyScanOut,
+    LegendOut,
+    SheetChangeOut,
+    SheetReadOut,
+    SpecOut,
+)
 
 ASSET = "takeoff@10.1:§2,§7"
 COUNT_ASSET = "takeoff@10.1:§3,§7"
@@ -287,5 +296,54 @@ TKO_05 = TaskTemplate(
         'VALVES", "products": [{"text": "SAMPLE bronze ball valve", "page": 2}], '
         '"requirements": [{"kind": "Submittal", "text": "SAMPLE product data", "page": 2}], '
         '"citations": [{"document_id": "SAMPLE-DOC", "page": 2}]}',
+    ),
+)
+
+TKO_06 = TaskTemplate(
+    template_id="TPL-TKO-06",
+    version="1.0",
+    role="Takeoff estimator checking a revised drawing sheet against the sheet it replaces",
+    task=(
+        "Compare the two supplied page images: the first is the old sheet, the second the new "
+        "revision. Describe each clouded or redrawn change that Text changes found does not "
+        "already list, with its location on the new sheet, its box on the new sheet's image, "
+        "and the Item IDs in Lines on the new sheet it may affect. The estimator accepts, "
+        "edits or dismisses each row."
+    ),
+    system_prompt_id=ASSET,
+    schema=SheetChangeOut,
+    slots=(
+        SlotSpec("old_sheet", "Old sheet", "sheet register row of the replaced sheet (image 1)"),
+        SlotSpec("new_sheet", "New sheet", "sheet register row of the revision (image 2)"),
+        SlotSpec("revision", "Revision tag", "the revision recorded for the new sheet (8.3)"),
+        SlotSpec(
+            "text_changes",
+            "Text changes found",
+            "sheet_change rows from the program's word-by-word text comparison (8.3c); "
+            "image_only when a sheet has no text layer",
+        ),  # fmt: skip
+        SlotSpec(
+            "lines",
+            "Lines on the new sheet",
+            "Takeoff Detail lines moved to the revised sheet: Item ID, package, description",
+        ),  # fmt: skip
+        SlotSpec("image", "New sheet image", "pixel size and origin of image 2"),
+        *SHEET_SLOTS,
+    ),
+    task_rules=(
+        "List only changes you can see between the two images: revision clouds, added, "
+        "removed or redrawn work; leave out anything already in Text changes found.",
+        "Give location in words as it reads on the new sheet (grid, room or note) and box in "
+        "pixels of image 2 from its top-left corner, and cite the new sheet's document ID and "
+        "page.",
+        "Name only Item IDs listed in Lines on the new sheet; when you cannot tell, give none.",
+        "Never give a quantity, a price or a re-measure decision: every line on a revised "
+        "sheet stays flagged for re-measure.",
+    ),
+    examples=(
+        'SAMPLE: {"kind": "Changed", "text_before": "SAMPLE 2 IN BALL VALVE", "text_after": '
+        '"SAMPLE 3 IN BALL VALVE, CLOUDED", "location": "SAMPLE grid C-4", "box": {"x0": 100, '
+        '"y0": 200, "x1": 160, "y1": 240}, "item_ids": ["MECH-0001"], "citations": '
+        '[{"document_id": "SAMPLE-DOC", "page": 1}]}',
     ),
 )

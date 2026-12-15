@@ -37,7 +37,7 @@ from app.ai.esttasks import _bid, _categories, _register, _save
 from app.ai.midtasks import ESTIMATOR
 from app.ai.models import AiTaskStart
 from app.ai.schemas.takeoff import SCHEDULE, SCOPE_NOTE, LegendOut, SheetReadOut
-from app.ai.tkotemplates import ASSET, TKO_01, TKO_02, TKO_03, TKO_04, TKO_05
+from app.ai.tkotemplates import ASSET, TKO_01, TKO_02, TKO_03, TKO_04, TKO_05, TKO_06
 from app.estimating.models import Rfi
 from app.rules.contracts import Marker
 from app.rules.tracked import Tracked, TrackedDate
@@ -54,7 +54,7 @@ if TYPE_CHECKING:
 TOP = CATEGORY_ORDER[-1]
 TASK_TKO01 = AiTask("TKO-01", TKO_01.template_id, ASSET, SheetReadOut, False, TOP, True, True)
 TASK_TKO02 = AiTask("TKO-02", TKO_02.template_id, ASSET, LegendOut, False, TOP, True, True)
-TEMPLATES = {t.template_id: t for t in (TKO_01, TKO_02, TKO_03, TKO_04, TKO_05)}  # to B80a
+TEMPLATES = {t.template_id: t for t in (TKO_01, TKO_02, TKO_03, TKO_04, TKO_05, TKO_06)}
 IMAGE_SCALE = 2  # 144 pixels an inch
 
 _SHEET: contextvars.ContextVar[int | None] = contextvars.ContextVar("tko_sheet", default=None)
