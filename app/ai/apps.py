@@ -16,7 +16,10 @@ for one package by awarddraft.offer_draft, with its package scope in the gateway
 (termstask.load) and its offer when a package's terms are first recorded. B78a: EST-18
 (wagetask.load) and its offer when a T2 wage determination or state rate sheet is added; EST-19
 and EST-20 (notestask.load), EST-19 started from Draft RFI beside a Missing Inputs line and
-EST-20 offered when T2 meeting or site-visit notes are added."""
+EST-20 offered when T2 meeting or site-visit notes are added. B78b: EST-21 (costtask.load),
+offered when a T5 line is saved with no cost code; EST-22 and EST-24 (drafttasks.load), EST-22
+offered when the Package step starts, EST-24 when a closed bid's closeout record holds a
+debrief or its award setup links an award document."""
 
 from django.apps import AppConfig
 from django.db.models.signals import post_save
@@ -32,6 +35,8 @@ class AiConfig(AppConfig):
             awarddraft,
             awardtask,
             changetask,
+            costtask,
+            drafttasks,
             esttasks,
             latetasks,
             midtasks,
@@ -66,6 +71,8 @@ class AiConfig(AppConfig):
         termstask.load()
         wagetask.load()
         notestask.load()
+        costtask.load()
+        drafttasks.load()
         post_save.connect(
             tasks.offer_on_change, sender="estimating.ChangeEvent", dispatch_uid="ai_offer_est13"
         )
@@ -101,4 +108,20 @@ class AiConfig(AppConfig):
         )
         post_save.connect(
             notestask.offer_on_notes, sender="estimating.Document", dispatch_uid="ai_offer_est20"
+        )
+        post_save.connect(
+            costtask.offer_on_line, sender="estimating.EstimateLine", dispatch_uid="ai_offer_est21"
+        )
+        post_save.connect(
+            drafttasks.offer_on_step, sender="estimating.BidStep", dispatch_uid="ai_offer_est22"
+        )
+        post_save.connect(
+            drafttasks.offer_on_closeout,
+            sender="estimating.CloseoutRecord",
+            dispatch_uid="ai_offer_est24_closeout",
+        )
+        post_save.connect(
+            drafttasks.offer_on_award,
+            sender="estimating.AwardSetup",
+            dispatch_uid="ai_offer_est24_award",
         )
