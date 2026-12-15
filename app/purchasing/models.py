@@ -2527,3 +2527,85 @@ class PayrollWithholding(Stamped):
     @property
     def audit_bid_ref(self) -> str:
         return str(self.bid_id)
+
+
+class SupportKind(StrEnum):
+    """9.11: what supports a purchasing-system criterion (B77)."""
+
+    RECORD = "BidSuite record"
+    REPORT = "BidSuite report"
+    POLICY = "Company policy"
+
+
+class PackRecord(StrEnum):
+    """9.11: the record kinds the purchasing-system report pack collects, in its order (B77)."""
+
+    AWARD = "Award record"
+    SOLE_SOURCE = "Sole-source justification"
+    APPROVAL = "Approval within authority"
+    FLOWDOWN = "Flowdown with acceptance evidence"
+    SAM = "SAM.gov check"
+    FASCSA = "FASCSA search"
+    CONSENT = "Consent or advance notification"
+    QUALIFICATION = "Vendor qualification"
+    RATING = "Supplier rating"
+    NCR = "Nonconformance report"
+
+
+class SystemCriterion(Stamped):
+    """9.11 one criterion of the purchasing-system clause, entered by the Contracts Lead with
+    its citation and baseline (B77), PSC-<NNNN>. Company-wide, not per bid. owner is who
+    answers for the criterion while it is a gap (the entering Contracts Lead unless named).
+    Never deleted (Stamped.delete refuses)."""
+
+    criterion_id = models.TextField(primary_key=True)
+    text = models.TextField()
+    citation = models.TextField()  # shown as Not verified (9.11)
+    baseline = models.TextField()
+    owner = models.ForeignKey("core.User", on_delete=models.PROTECT, related_name="+")
+
+    class Meta:
+        db_table = "system_criterion"
+        constraints = [
+            models.CheckConstraint(
+                condition=~Q(text="") & ~Q(citation="") & ~Q(baseline=""),
+                name="system_criterion_filled",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.criterion_id} ({self.citation})"
+
+
+class CriterionSupport(Stamped):
+    """9.11 one BidSuite record kind, BidSuite report or company policy outside BidSuite that
+    supports a criterion (B77), PSS-<NNNN>. A record target is a PackRecord value; a report
+    target is a registered report key; a policy names its document in reference. Never edited
+    or deleted."""
+
+    support_id = models.TextField(primary_key=True)
+    criterion = models.ForeignKey(SystemCriterion, on_delete=models.PROTECT, related_name="+")
+    kind = models.TextField()
+    target = models.TextField()
+    reference = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "criterion_support"
+        constraints = [
+            models.CheckConstraint(condition=Q(kind__in=_values(SupportKind)), name="support_kind"),
+            models.CheckConstraint(condition=~Q(target=""), name="support_target"),
+            models.CheckConstraint(  # a record target is one of the pack's record kinds
+                condition=~Q(kind=SupportKind.RECORD.value) | Q(target__in=_values(PackRecord)),
+                name="support_record_kind",
+            ),
+            models.CheckConstraint(  # a company policy names where it is kept
+                condition=~Q(kind=SupportKind.POLICY.value) | ~Q(reference=""),
+                name="support_policy_reference",
+            ),
+            models.UniqueConstraint(
+                fields=["criterion", "kind", "target"], name="support_one_per_target"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.support_id} {self.criterion_id}: {self.kind} {self.target}"
