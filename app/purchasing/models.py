@@ -2254,3 +2254,144 @@ class MaterialMove(Stamped):
     @property
     def audit_bid_ref(self) -> str:
         return str(self.bid_id)
+
+
+class CarEventKind(StrEnum):
+    """9.10 supplier corrective action request: "the supplier's response and a verification
+    record" (B76b)."""
+
+    RESPONSE = "Supplier response"
+    VERIFICATION = "Verification"
+
+
+class CarOutcome(StrEnum):
+    """A verification's outcome; Effective closes the request (B76b). TODO(design): 9.10
+    names no outcome list."""
+
+    EFFECTIVE = "Effective"
+    NOT_EFFECTIVE = "Not effective"
+
+
+class CorrectiveAction(Stamped):
+    """9.10 supplier corrective action request (B76b), CAR-<NNNN>: issued from an NCR to its
+    supplier with a due date and what is asked. The issuer is created_by. Never edited or
+    deleted; its responses and verifications are CarEvent rows."""
+
+    pk = models.CompositePrimaryKey("bid", "car_id")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    car_id = models.TextField()
+    ncr_id = models.TextField()
+    ncr = _same_bid("purchasing.Ncr", "ncr_id", "ncr_id")
+    vendor_id = models.TextField()
+    vendor = _same_bid("purchasing.Vendor", "vendor_id", "vendor_id")
+    request = models.TextField()
+    due = models.DateField()
+
+    class Meta:
+        db_table = "corrective_action"
+        constraints = [
+            models.CheckConstraint(condition=~Q(car_id=""), name="car_id_filled"),
+            models.CheckConstraint(condition=~Q(request=""), name="car_request_filled"),
+        ]
+        indexes = [models.Index(fields=["bid", "ncr_id"], name="car_ncr_idx")]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} {self.car_id} ({self.ncr_id})"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class CarEvent(Stamped):
+    """One supplier response or one verification of a corrective action request (B76b),
+    CAE-<NNNN>, with its file. A verification is the Quality Reviewer's approval (4A; 5.4
+    fields: action = outcome, person = created_by, designation, date = created_at, evidence).
+    Never edited or deleted."""
+
+    pk = models.CompositePrimaryKey("bid", "event_id")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    event_id = models.TextField()
+    car_id = models.TextField()
+    car = _same_bid("purchasing.CorrectiveAction", "car_id", "car_id")
+    kind = models.TextField()
+    note = models.TextField()
+    evidence = models.ForeignKey("core.BidFile", on_delete=models.PROTECT, related_name="+")
+    outcome = models.TextField(blank=True, default="")
+    designation = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "car_event"
+        constraints = [
+            models.CheckConstraint(condition=~Q(event_id=""), name="car_event_id_filled"),
+            models.CheckConstraint(condition=~Q(note=""), name="car_event_note"),
+            models.CheckConstraint(
+                condition=Q(kind=CarEventKind.RESPONSE.value, outcome="", designation="")
+                | Q(
+                    kind=CarEventKind.VERIFICATION.value,
+                    outcome__in=_values(CarOutcome),
+                    designation="Quality Reviewer",
+                ),
+                name="car_event_kind",
+            ),
+        ]
+        indexes = [models.Index(fields=["bid", "car_id"], name="car_event_car_idx")]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} {self.event_id} ({self.car_id} {self.kind})"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class RatingResult(StrEnum):
+    """The supplier rating against the company threshold (B76b). Unknown is never below."""
+
+    BELOW = "Below threshold"
+    MEETS = "At or above threshold"
+    UNKNOWN = "Unknown"
+
+
+class SupplierRating(Stamped):
+    """9.10 the supplier rating calculated in code when a package closes (B76b), RAT-<NNNN>,
+    one per supplier of the package. Parts and overall are Tracked percentages; threshold is
+    the company setting in effect at close. Below threshold flags the vendor's qualification
+    (9.7) for review. basis says the counts in words. Never edited or deleted."""
+
+    pk = models.CompositePrimaryKey("bid", "rating_id")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    rating_id = models.TextField()
+    package_id = models.TextField()
+    package = _same_bid("purchasing.PoPackage", "package_id", "package_id")
+    vendor_id = models.TextField()
+    vendor = _same_bid("purchasing.Vendor", "vendor_id", "vendor_id")
+    quality = TrackedField()
+    delivery = TrackedField()
+    documentation = TrackedField()
+    overall = TrackedField()
+    threshold = TrackedField()
+    result = models.TextField()
+    basis = models.TextField()
+
+    class Meta:
+        db_table = "supplier_rating"
+        constraints = [
+            models.CheckConstraint(condition=~Q(rating_id=""), name="rating_id_filled"),
+            models.CheckConstraint(
+                condition=Q(result__in=_values(RatingResult)), name="rating_result"
+            ),
+            models.CheckConstraint(  # an Unknown overall or threshold is never "below"
+                condition=~Q(result=RatingResult.BELOW.value)
+                | Q(overall_value__isnull=False, threshold_value__isnull=False),
+                name="rating_below_needs_values",
+            ),
+        ]
+        indexes = [models.Index(fields=["bid", "vendor_id"], name="rating_vendor_idx")]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} {self.rating_id} ({self.vendor_id}: {self.result})"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)

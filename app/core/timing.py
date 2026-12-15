@@ -36,7 +36,11 @@ from app.core.models import AuditKind, RateCardKind, TimingKey, TimingSetting
 from app.rules.contracts import Marker
 from app.rules.tracked import Tracked
 
-UNITS = {TimingKey.SAM_RECHECK: "days", TimingKey.LATE_CHANGE: "hours"}
+UNITS = {
+    TimingKey.SAM_RECHECK: "days",
+    TimingKey.LATE_CHANGE: "hours",
+    TimingKey.SUPPLIER_RATING: "percent",  # B76b, 9.10; 0 to 100
+}
 SOURCE = "Company timing setting"
 NOT_SET = "no value entered in company settings (9.8 check 3, Appendix B B.3)"
 SETTING_MISSING = "company setting missing"  # 9.8 / gate G-15 wording (AT-P26)
@@ -106,6 +110,13 @@ def late_change_window(day: date | None = None) -> Tracked:
     return setting(TimingKey.LATE_CHANGE, day).value
 
 
+def supplier_rating_threshold(day: date | None = None) -> Tracked:
+    """9.10 the company supplier rating threshold in percent on a day (B76b): Unknown until
+    an Administrator sets it, never zero. TODO(design): not an Appendix B row; kept as a
+    Setting (Administrator with a reason, no second approval) like the other timing settings."""
+    return setting(TimingKey.SUPPLIER_RATING, day).value
+
+
 def check3_setting(day: date | None = None) -> int | str:
     """For 9.8 check 3 (purchasing block): the window in whole days, or "company setting
     missing" while it is Unknown (9.8 "rather than failing silently"; AT-P26 settings part)."""
@@ -134,6 +145,8 @@ def save_setting(user: AnyUser, key: str, text: str, reason: str) -> TimingSetti
     if not WHOLE_RE.match(text):
         raise SettingRefused(f"{which}: enter a whole number of {UNITS[which]}, for example 30")
     number = int(text)
+    if UNITS[which] == "percent" and number > 100:
+        raise SettingRefused(f"{which}: enter a whole percent from 0 to 100")
     value = Tracked.known_zero(reason) if number == 0 else Tracked(Decimal(number), Marker.NONE)
     me = str(user.pk)
     with transaction.atomic(), audit_context(person=me, reason=reason):

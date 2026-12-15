@@ -47,6 +47,7 @@ def defaults_page(request: HttpRequest) -> HttpResponse:
         "rates_state": timing.rates_state(),
         "sam_recheck": timing.setting(TimingKey.SAM_RECHECK),  # B15c6a plan Q1
         "late_change": timing.setting(TimingKey.LATE_CHANGE),
+        "supplier_rating": timing.setting(TimingKey.SUPPLIER_RATING),  # B76b, 9.10
         "bands_state": rom.bands_state(),  # B15c6b plan Q6
         "waiting": len(defaults.pending_requests()),
     }

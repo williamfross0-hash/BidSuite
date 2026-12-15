@@ -19,7 +19,8 @@ releases a package cannot record receipt for it."
 - add_waiver(): a lien waiver or release on file (LWR-<NNNN>), final or not.
 - lines(), problems(), close_package(): RELEASED → CLOSED through the 5.3 machine only when
   problems() is empty. B53b2: problems() also lists each change order not yet re-released,
-  and releasers() also holds each change order's re-releaser (9.8 separation).
+  and releasers() also holds each change order's re-releaser (9.8 separation). B76b: closing
+  calculates each supplier's rating (supplierquality.rate_package, 9.10).
 
 TODO(design): 9.9 "where required" has no field: a person settles each need per package
 with a basis; an unsettled need blocks closeout (Unknown is never "not required").
@@ -322,4 +323,7 @@ def close_package(bid_id: uuid.UUID, package_id: str, *, by: str) -> PoPackage:
             raise CloseoutRefused(str(refused)) from refused
         package.status, package.updated_by = PoStatus.CLOSED.value, user
         package.save()
+        from app.purchasing.supplierquality import rate_package  # B76b; imports closeout
+
+        rate_package(bid, package_id, user)  # 9.10: the supplier rating at close
         return package

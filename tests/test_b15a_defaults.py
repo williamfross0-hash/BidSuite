@@ -97,9 +97,10 @@ def test_at_c16_defaults_register() -> None:
     # B15c3b plan Q10: the Bonding capacity row shows the bonding in effect (all Unknown here).
     # B15c4a plan Q8: the State licences row shows the licence state (none recorded here).
     # B15c6a plan Q1, Q7: the Approval thresholds, rates and SAM.gov re-check window rows show
-    # their state; the timing table below adds one plain Unknown (the re-check window).
+    # their state; the timing table below adds two plain Unknowns (the re-check window and,
+    # B76b, the supplier rating threshold).
     # B15c6b plan Q6: the Estimate classes and accuracy bands row shows the band state.
-    assert body.count("<td>Unknown</td>") == len(NO_DEFAULT) - 7 + 1
+    assert body.count("<td>Unknown</td>") == len(NO_DEFAULT) - 7 + 2
     assert "<td>Unknown – no business units yet" in body
     assert "<td>Labor: Unknown; Service: Unknown" in body
     assert "<td>Unknown eligibility – no licence recorded" in body
