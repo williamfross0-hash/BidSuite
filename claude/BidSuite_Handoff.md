@@ -9,17 +9,17 @@ so the next session can start from the repository alone.
 - **One chain only (Bill, 2026-12-14 and 2026-12-15):** Bill stopped the other chain ("Nine
   Django apps with contracts") on 2026-12-15 ("Stop the old chain"). This chain took over its
   PR #159 (B75c) and merged it.
-- **Last blocks merged into main:** B74c (#158), B75c (#159) and B75d (#160); main head before
-  B76a was 18bfb78. B75 is complete.
-- **B76 is split in three** (about 1,000 lines in all): B76a quarantine, NCRs, dispositions and
-  the Quality Reviewer (AT-SQA1, this note's branch); B76b supplier corrective action requests
-  and the supplier rating at package close (AT-SQA2); B76c certified payroll review (AT-E27).
-  The B76a PR merges into main once lint-and-test is green (Bill's standing approval,
-  2026-12-14).
-- **Next block:** B76b. Its full prompt is at the end of this note. Then B76c, then B77
+- **Last blocks merged into main:** B75 complete (#158 to #160); B76a (#161, main b13c0d3).
+- **B76 is split in three:** B76a quarantine, NCRs, dispositions, Quality Reviewer (AT-SQA1,
+  merged); B76b supplier corrective action requests and the supplier rating at package close
+  (AT-SQA2, this note's branch, merged into main once lint-and-test is green, Bill's standing
+  approval 2026-12-14); B76c certified payroll review (AT-E27).
+- **Next block:** B76c. Its full prompt is at the end of this note. Then B77
   (purchasing-system criteria map and report pack, 9.11, AT-P28).
 - **Open, not yet a block:** 7.13 Pricing, the bid version of kind Change priced through 7.5 /
   7.5b with steps 6 and 7 approvals. No 12.4 test names it; fit it into a later block.
+  B76b follow-up (TODO(design)): whether a supplier flagged for review (under_review) should
+  fail release check 4 (vendor qualification); not wired.
 - **GitHub budget (Bill, 2026-12-14):** stop when the GitHub Actions budget is reached. If a
   run does not start or fails for a spending limit or billing, stop, push, update this note
   and report; do not retry.
@@ -79,19 +79,19 @@ so the next session can start from the repository alone.
 ## Next block prompt
 
 ```
-You are coding block B76b – Supplier corrective action requests and supplier rating – of BidSuite Web (repository williamfross0-hash/bidsuite). It is the second of three parts of B76 (B76a quarantine/NCR/dispositions is merged or waiting; B76c certified payroll review, AT-E27, comes after). Size it first; split again if it exceeds about 6 files or 400 lines of new application code.
+You are coding block B76c – Certified payroll review – of BidSuite Web (repository williamfross0-hash/bidsuite). It is the third and last part of B76 (B76a quarantine/NCR/dispositions and B76b corrective actions/supplier rating are merged or waiting). Size it first; split again if it exceeds about 6 files or 400 lines of new application code.
 
 Start:
-1. Read CLAUDE.md and claude/BidSuite_Handoff.md and the BLOCKNOTES entries B76a, B53b1/B53b2 (closeout, close_package), B52a (9.7 qualification records, VendorQualification), B75c, and the 4D.3 company Defaults page blocks as needed (search BLOCKNOTES for "Defaults page" and "Protected setting").
-2. If the B76a PR is not yet in main, merge it once its lint-and-test check is green, with a merge commit titled "Merge <branch> (PR #<n>): <PR title>". If BLOCKNOTES.md or this note conflicts, keep both BLOCKNOTES entries in order and keep this note's newer "Where the build stands". If a check failed, fix it on that branch first. If a run did not start or failed because of a GitHub spending limit or billing, stop: update this note, push, and report that the budget was reached. Leave PR #109 alone.
-3. Create branch block/B76b from main (or use the branch your session is given, and name it in the PR).
+1. Read CLAUDE.md and claude/BidSuite_Handoff.md and the BLOCKNOTES entries B76b, B76a, B53b1/B53b2 (closeout: CertifiedPayroll, CloseoutNeed, add_payroll, receive_payroll, problems, close_package), B59b (7.4d wage decisions), B58a (regulatory_check, regulatory.add_check), and the purchasing Exception blocks (search BLOCKNOTES for "PurchasingException" and "exceptions.py").
+2. If the B76b PR is not yet in main, merge it once its lint-and-test check is green, with a merge commit titled "Merge <branch> (PR #<n>): <PR title>". If BLOCKNOTES.md or this note conflicts, keep both BLOCKNOTES entries in order and keep this note's newer "Where the build stands". If a check failed, fix it on that branch first. If a run did not start or failed because of a GitHub spending limit or billing, stop: update this note, push, and report that the budget was reached. Leave PR #109 alone.
+3. Create branch block/B76c from main (or use the branch your session is given, and name it in the PR).
 
-Goal (12.4 B76; design 9.10, 9.7, 4A; AT-SQA2): (a) the supplier corrective action request: issued from an NCR (B76a quality.Ncr) with a due date, the supplier's response and a verification record; the Quality Reviewer approves corrective actions (4A); (b) the supplier rating, calculated in code when a package closes (closeout.close_package): quality (NCRs against lines received), delivery (receipts against promised dates) and documentation (certificates and reports complete); a rating below the company threshold (Unknown until set) flags the vendor's qualification (9.7) for review. Read the AT-SQA2 row first. The threshold is a company setting read from the Defaults page (4D.3), never hard-coded; check Appendix B (docs/design/sections, see INDEX.md) for whether it is listed and whether it is a Setting or a Protected setting; if it is not listed, take the smallest option, mark TODO(design). Ratings are Tracked values: a part that cannot be worked out is Unknown, never 0 (5.1); a rating that is Unknown is not "below the threshold".
-Done when: AT-SQA2 passes as a named test (test_at_sqa2_supplier_rating); the B76a, B53b, B53b2, B52a and B75c tests still pass.
-Allowed folders: app/purchasing, app/core only for registering the rating threshold setting on the Defaults page (name the file in the plan), tests, plus BLOCKNOTES.md and claude/BidSuite_Handoff.md.
-Design text: read only docs/design/sections/9.10.md, 9.7.md, 4A.md (Quality Reviewer), 11.3_AT-SQA.md (AT-SQA2), 4D.3 and the Appendix B rows you need (use INDEX.md). Never open SDD_v10.1.md.
+Goal (12.4 B76; design 9.9 last paragraph, 7.4d, 4A; AT-E27): certified payrolls are reviewed, not just received. Each weekly payroll (B53b1 CertifiedPayroll, Received) gets a review record: every worker's classification mapped to the governing wage decision (7.4d, the bid's wage decision rows from B59b); the rate and fringe at or above the decision (Tracked; an Unknown rate or fringe is never "at or above"); apprentice or trainee entries only with the program evidence the contract requires, each a regulatory_check (Not verified until a person verifies it); and the payroll signed (recorded as a fact with its evidence; BidSuite never signs). A failed line raises a purchasing Exception (PurchasingException) to the subcontractor with a due date, and the Contracts Lead records whether payment is withheld (Contracts Lead only, with a reason). closeout.problems() blocks closing a package whose final certified payroll is required until the final payroll is received and reviewed. Read the AT-E27 row first (docs/design/sections/11.3_AT-E.md).
+Done when: AT-E27 passes as a named test (test_at_e27_certified_payroll_review); the B53b, B53b2, B76a, B76b, B59b and B58a tests still pass.
+Allowed folders: app/purchasing, tests, plus BLOCKNOTES.md and claude/BidSuite_Handoff.md. Read app/estimating (wage decisions, regulatory checks) but do not change it; if a change there is needed, stop that part and mark TODO(design).
+Design text: read only docs/design/sections/9.9.md, 7.4d.md, 4A.md (Contracts Lead), 11.3_AT-E.md (AT-E27) and the 9.2a/9.2b Exceptions parts you need (use INDEX.md). Never open SDD_v10.1.md.
 Contracts unchanged: app/estimating/contracts.py, app/core/contracts.py, app/ai/contracts.py, app/purchasing/contracts.py. If a contract change is needed, stop that part, mark TODO(design) and propose the small contract block instead (CLAUDE.md section 4).
 Questions: do not stop to ask. Where the design is silent take the smallest option that fits, mark TODO(design), list it in BLOCKNOTES and the PR (Bill's standing decision, 2026-12-14).
-Deliver: ruff check, ruff format, mypy as in .github/workflows/ci.yml; makemigrations --check; BLOCKNOTES entry of 15 lines or fewer ending "Next: B76c"; update claude/BidSuite_Handoff.md (where the build stands, open PRs, the B76c full prompt: certified payroll review per 9.9's last paragraph, each weekly payroll's review record mapping classifications to the governing wage decision 7.4d, rate and fringe at or above it, apprentice entries with program evidence as a regulatory_check, payroll signed, a failed line raises a purchasing Exception to the subcontractor with a due date, the Contracts Lead records whether payment is withheld, and closeout.problems() blocks closing until the final payroll is received and reviewed; AT-E27); push; open a PR into main with gh api REST (GraphQL and gh pr are refused); wait for lint-and-test (35 to 50 minutes) in the same turn, never ending the turn on a wait; merge it when green (Bill's standing approval); read the job log if it fails and fix on the branch; re-run once only for network refusals or the known midnight-UTC test pattern (tests/test_b52b_release.py, tests/test_b73a_thresholds.py). Report the PR number, head SHA, CI result, every TODO(design) choice, and the B76c full prompt in a code block.
+Deliver: ruff check, ruff format, mypy as in .github/workflows/ci.yml; makemigrations --check; BLOCKNOTES entry of 15 lines or fewer ending "Next: B77"; update claude/BidSuite_Handoff.md (where the build stands, open PRs, the B77 full prompt: the purchasing-system criteria map and report pack, design 9.11, AT-P28; read 9.11 and the AT-P28 row to write it); push; open a PR into main with gh api REST (GraphQL and gh pr are refused); wait for lint-and-test (35 to 50 minutes) in the same turn, never ending the turn on a wait; merge it when green (Bill's standing approval); read the job log if it fails and fix on the branch; re-run once only for network refusals or the known midnight-UTC test pattern (tests/test_b52b_release.py, tests/test_b73a_thresholds.py). Report the PR number, head SHA, CI result, every TODO(design) choice, and the B77 full prompt in a code block.
 Use synthetic SAMPLE data only. Mark anything you cannot confirm from the design as Unknown or Not verified.
 ```

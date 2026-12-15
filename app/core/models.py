@@ -1704,6 +1704,9 @@ class TimingKey(models.TextChoices):
 
     SAM_RECHECK = "SAM.gov re-check window", "SAM.gov re-check window"  # days, 9.8 check 3
     LATE_CHANGE = "Late-change window", "Late-change window"  # hours before the deadline, 7.3
+    # B76b: 9.10 "the company threshold (Unknown until set)", a whole percent; not an
+    # Appendix B row. TODO(design): kept with the timing settings (smallest versioned store).
+    SUPPLIER_RATING = "Supplier rating threshold", "Supplier rating threshold"
 
 
 class TimingSetting(models.Model):
