@@ -16,9 +16,10 @@ accepted row is written "Not verified" (7.4c T1 rule: Applicable or Inapplicable
 reviewer and review date, which a person enters).
 """
 
+from collections.abc import Callable
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.ai.schemas import CitationOut, TaskOutput, TrackedOut
 from app.rules.contracts import Marker
@@ -519,3 +520,91 @@ class NotesOut(TaskOutput):
     model_config = ConfigDict(extra="forbid")
 
     proposals: list[NoteRow]
+
+
+# --- B78b: EST-21 Cost codes, EST-22 Qualifications draft, EST-24 Debrief summary ---------
+
+# The bid's cost-code list for the call being checked (costtask registers the lookup: the
+# list of the bid whose start is running). None = no list in context (a person's edit,
+# checked again by the writer).
+COST_CODE_LIST: list[Callable[[], frozenset[str] | None]] = []
+
+
+class CostCodeRow(BaseModel):
+    """One proposed cost code for one T5 line with no code (EST-21). cost_code "" = the line
+    cannot be matched and stays Unknown. A code outside the bid's cost-code list fails the
+    schema check (AT-E34)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    item_id: str
+    cost_code: str = ""
+    citations: list[CitationOut] = Field(default_factory=list)
+
+    @field_validator("cost_code")
+    @classmethod
+    def _in_list(cls, value: str) -> str:
+        code = " ".join(value.split()).upper()
+        allowed = COST_CODE_LIST[0]() if COST_CODE_LIST else None
+        if code and allowed is not None and code not in allowed:
+            raise ValueError(f"cost code {code} is not in the bid's cost-code list")
+        return code
+
+
+class CostCodesOut(TaskOutput):
+    model_config = ConfigDict(extra="forbid")
+
+    lines: list[CostCodeRow]
+
+
+RecordKind = Literal["Assumption", "Exclusion", "RFI", "Scope map"]
+
+
+class RecordCite(BaseModel):
+    """A bid record a qualifications-draft item rests on (7.4f): an Assumption (qual_id), an
+    Exclusion (exclusion_id), an open RFI (rfi_id) or a scope-map row (the Item ID)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    record: RecordKind
+    record_id: str
+
+
+class QualDraftRow(BaseModel):
+    """One draft clarification or exclusion for the bid package (EST-22), with the records
+    it cites. No status, approval or price field; the draft changes nothing (7.8)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["Clarification", "Exclusion"]
+    text: str
+    records: list[RecordCite] = Field(default_factory=list)
+    citations: list[CitationOut] = Field(default_factory=list)
+
+
+class QualDraftOut(TaskOutput):
+    model_config = ConfigDict(extra="forbid")
+
+    items: list[QualDraftRow]
+
+
+LessonSource = Literal["Debrief", "Award document", "Variance report"]
+
+
+class LessonRow(BaseModel):
+    """One proposed lesson learned (EST-24, 7.4e lesson) and the source it cites. No owner:
+    the Bid Manager who accepts it is recorded as its owner (4D.4 F "owner required")."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    lesson_id: str
+    lesson: str
+    action: str = ""
+    source: LessonSource
+    citations: list[CitationOut] = Field(default_factory=list)
+
+
+class DebriefOut(TaskOutput):
+    model_config = ConfigDict(extra="forbid")
+
+    lessons: list[LessonRow]
