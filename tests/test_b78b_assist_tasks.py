@@ -86,7 +86,7 @@ def test_b78b_templates_pass_the_harness() -> None:
     """10.2a "Testing": each template fills from SAMPLE fixtures with every rule present;
     no schema has a total, status, approval, price or owner field."""
     bid = {"bid_no": "SAMPLE-1"}
-    fixtures = (
+    fixtures: tuple[tuple[Any, dict[str, Any]], ...] = (
         (costtask.EST_21, {"bid": bid, "codes": [{"code": "SAMPLE-22", "title": "SAMPLE"}],
                            "lines": [{"item_id": "MP-EST-0001"}]}),
         (drafttasks.EST_22, {"bid": bid, "assumptions": {"A-1": "SAMPLE"}, "exclusions": {},
