@@ -19,7 +19,8 @@ and EST-20 (notestask.load), EST-19 started from Draft RFI beside a Missing Inpu
 EST-20 offered when T2 meeting or site-visit notes are added. B78b: EST-21 (costtask.load),
 offered when a T5 line is saved with no cost code; EST-22 and EST-24 (drafttasks.load), EST-22
 offered when the Package step starts, EST-24 when a closed bid's closeout record holds a
-debrief or its award setup links an award document."""
+debrief or its award setup links an award document. B79c: EST-23 (messagetask.load), started
+from the Supplier messages tab's draft button per invitation (its hooks are registered there)."""
 
 from django.apps import AppConfig
 from django.db.models.signals import post_save
@@ -39,6 +40,7 @@ class AiConfig(AppConfig):
             drafttasks,
             esttasks,
             latetasks,
+            messagetask,
             midtasks,
             notestask,
             packagetasks,
@@ -73,6 +75,7 @@ class AiConfig(AppConfig):
         notestask.load()
         costtask.load()
         drafttasks.load()
+        messagetask.load()
         post_save.connect(
             tasks.offer_on_change, sender="estimating.ChangeEvent", dispatch_uid="ai_offer_est13"
         )

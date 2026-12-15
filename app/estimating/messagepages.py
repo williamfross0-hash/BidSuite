@@ -26,9 +26,18 @@ response and any bounce.
 TODO(design): 7.9c "a package's Quotes page": the Quotes page is the T7 grid with tabs
 (B55c1); the messages are its third tab, chosen by package name (?package=, free text as
 sub_invitation.package). "Send at" is read in the bid's time zone (bid.due_tz).
+
+B79c (7.8 EST-23): each compose form has a secondary button "Draft with AI" (action=aidraft,
+for the form's kind), disabled with the reason in words when AI is not available. The draft
+is shown Not verified under the form with "Use this draft" and "Reject" (action=aidecide);
+a used draft fills that invitation's form, and Send stores its call ID (drafted by AI Yes).
+The AI app registers these hooks (AI_DRAFTING, app.ai.messagetask.load): estimating does not
+import app.ai. The hooks raise MessageRefused only.
 """
 
 import uuid
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -46,6 +55,31 @@ from app.estimating.suppliermail import Draft, MessageRefused
 from app.rules.categories import RESTRICTED
 
 NEVER = {c.value for c in RESTRICTED}
+NO_AI = "AI is not available on this bid: write the message yourself"
+
+
+@dataclass(frozen=True)
+class AiDrafting:
+    """B79c: the EST-23 hooks the AI app registers. unavailable(bid, user) = the disabled
+    reason ("" = the button works); drafts(bid) = invitation ID -> {"pending", "ready"};
+    start(bid, user, invitation ID, kind); decide(bid, user, row, accept); call_id(bid,
+    invitation ID, row) = the accepted draft's call ID. Each raises MessageRefused."""
+
+    unavailable: Callable[[Bid, User], str]
+    drafts: Callable[[Bid], Mapping[str, Mapping[str, Any]]]
+    start: Callable[[Bid, User, str, str], object]
+    decide: Callable[[Bid, User, int, bool], None]
+    call_id: Callable[[Bid, str, int], str]
+
+
+AI_DRAFTING: list[AiDrafting] = []
+
+
+def _row_id(text: str) -> int:
+    try:
+        return int(text)
+    except ValueError as exc:
+        raise MessageRefused("choose an AI draft shown on this page") from exc
 
 
 def _send_at(bid: Bid, text: str) -> datetime | None:
@@ -67,9 +101,14 @@ def _post_message(bid: Bid, user: User, package: str, post: Any) -> str:
         ids = tuple(int(i) for i in post.getlist("attach"))
     except ValueError as exc:
         raise MessageRefused("choose attachments from the bid's documents") from exc
+    call = ""
+    if post.get("ai_row", ""):  # B79c: the accepted EST-23 draft this text came from
+        if not AI_DRAFTING:
+            raise MessageRefused(NO_AI)
+        call = AI_DRAFTING[0].call_id(bid, invitation.invitation_id, _row_id(post["ai_row"]))
     draft = Draft(
         kind=post.get("kind", ""), subject=post.get("subject", ""), body=post.get("body", ""),
-        attachments=ids, no_cui=post.get("no_cui") == "yes",
+        attachments=ids, no_cui=post.get("no_cui") == "yes", ai_call_id=call,
     )  # fmt: skip
     to, at = post.get("to", ""), _send_at(bid, post.get("send_at", ""))
     if at is None:
@@ -94,24 +133,49 @@ def _with_list(bid: Bid, post: Any) -> str:
 
 
 def _forms(
-    invitations: list[SubInvitation], post: Any, kept: str, body: str | None = None
+    invitations: list[SubInvitation],
+    post: Any,
+    kept: str,
+    body: str | None = None,
+    drafts: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> list[dict[str, Any]]:
     """One compose form per invitation; the kept form shows what was typed (body replaces
-    the typed text after "Add document list")."""
+    the typed text after "Add document list"). B79c: a form not kept shows the invitation's
+    accepted AI draft not yet sent (with its call ID); the pending draft is shown apart."""
     forms = []
     for inv in invitations:
         mine = post is not None and inv.invitation_id == kept
+        found = (drafts or {}).get(inv.invitation_id, {})
+        ready = None if mine else found.get("ready")
         forms.append({
             "inv": inv,
-            "kind": post.get("kind", "") if mine else "Invitation",
+            "kind": post.get("kind", "") if mine else (ready["kind"] if ready else "Invitation"),
             "to": post.get("to", "") if mine else (inv.contact if "@" in inv.contact else ""),
-            "subject": post.get("subject", "") if mine else "",
-            "body": (post.get("body", "") if body is None else body) if mine else "",
+            "subject": post.get("subject", "") if mine else (ready["subject"] if ready else ""),
+            "body": (post.get("body", "") if body is None else body) if mine else (
+                ready["body"] if ready else ""),
             "send_at": post.get("send_at", "") if mine else "",
             "attach": set(post.getlist("attach")) if mine else set(),
             "list": set(post.getlist("list")) if mine else set(),
+            "ai_row": post.get("ai_row", "") if mine else (str(ready["row"]) if ready else ""),
+            "pending": found.get("pending"),
         })  # fmt: skip
     return forms
+
+
+def _post_ai(bid: Bid, user: User, post: Any) -> str:
+    """B79c: start EST-23 for one invitation, or use or reject its draft (nothing is sent)."""
+    if not AI_DRAFTING:
+        raise MessageRefused(NO_AI)
+    hooks = AI_DRAFTING[0]
+    if post.get("action") == "aidraft":
+        hooks.start(bid, user, post.get("invitation", ""), post.get("kind", ""))
+        return "AI draft ready below its form, Not verified: use it or reject it."
+    accept = post.get("decision") == "accept"
+    hooks.decide(bid, user, _row_id(post.get("row", "")), accept)
+    if accept:
+        return "AI draft placed in the form. Review the exact text, then press Send."
+    return "AI draft rejected."
 
 
 @require_http_methods(["GET", "POST"])
@@ -141,6 +205,13 @@ def supplier_messages_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpRespo
             elif request.POST.get("action") == "doclist":
                 failed, body = request.POST.get("invitation", ""), _with_list(bid, request.POST)
                 done = "Document list added to the text. Review it, then press Send."
+            elif request.POST.get("action") in ("aidraft", "aidecide"):
+                done = _post_ai(bid, user, request.POST)
+                failed = (
+                    request.POST.get("invitation", "")
+                    if request.POST.get("action") == "aidraft"
+                    else ""
+                )
             else:
                 done = _post_message(bid, user, package, request.POST)
         except MessageRefused as refused:
@@ -150,11 +221,14 @@ def supplier_messages_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpRespo
         SubInvitation.objects.filter(bid=bid, package=package).order_by("invitation_id")
     )
     files = BidFile.objects.filter(bid_ref=str(bid.bid_id), superseded=False).order_by("name")
+    hooks = AI_DRAFTING[0] if AI_DRAFTING else None
+    drafts = hooks.drafts(bid) if hooks and package else {}
     context = {
         "bid": bid,
         "package": package,
         "packages": packages,
-        "forms": _forms(invitations, request.POST if failed else None, failed, body),
+        "forms": _forms(invitations, request.POST if failed else None, failed, body, drafts),
+        "no_ai": NO_AI if hooks is None else hooks.unavailable(bid, user),
         "files": [(f, bool(set(f.categories or []) & NEVER)) for f in files],
         "kinds": MESSAGE_KINDS,
         "restricted": suppliermail.restricted_bid(bid),

@@ -4,7 +4,7 @@ This note lives in the repository (moved here from the Bids project's files on 2
 by Bill's decision). Every block session reads it first and updates it on its block branch,
 so the next session can start from the repository alone.
 
-## Where the build stands (2026-12-15, evening)
+## Where the build stands (2026-12-15, evening; B79c)
 
 - **One chain only (Bill, 2026-12-14 and 2026-12-15):** Bill stopped the other chain ("Nine
   Django apps with contracts") on 2026-12-15 ("Stop the old chain"). This chain took over its
@@ -19,11 +19,13 @@ so the next session can start from the repository alone.
   FCI allowance; AT-E36, AT-E37; PR #167, main da5496f). B79b1 (Supplier messages tab of the
   Quotes page and the Sent messages page; PR #168, main 8b21022). B79b2 (transfer method record
   and "Add document list" line, send_supplier_reminders command, B8 record pack
-  records/messages.csv) is on branch `claude/project-thread-io3rtv`, merged into main once
-  lint-and-test is green (Bill's standing approval 2026-12-14). B79c = EST-23 draft task.
-- **Next block:** B79c (EST-23 Supplier message draft). Its full prompt is at the end of this
-  note. After it: B80 (specification register TKO-05, revised-sheet change lists TKO-06;
-  AT-T19, AT-T28, AT-T29).
+  records/messages.csv; PR #169, main 58185ac). B79c (EST-23 Supplier message draft: "Draft
+  with AI" per invitation on the Supplier messages tab; app/ai/messagetask.py) is on branch
+  `claude/project-thread-9926kv`, merged into main once lint-and-test is green (Bill's
+  standing approval 2026-12-14). B79 is then complete.
+- **Next block:** B80 (specification register TKO-05, revised-sheet change lists TKO-06,
+  double-count check across packages; AT-T19, AT-T28, AT-T29). Its full prompt is at the end
+  of this note.
 - **Open, not yet a block:** 7.13 Pricing, the bid version of kind Change priced through 7.5 /
   7.5b with steps 6 and 7 approvals. No 12.4 test names it; fit it into a later block.
   B76b follow-up (TODO(design)): whether a supplier flagged for review (under_review) should
@@ -46,6 +48,9 @@ so the next session can start from the repository alone.
   estimator ticks which documents to list; B8 leaves out messages.csv when a bid has no
   messages; the worker schedule for send_supplier_reminders (and send_deadline_notifications)
   in deploy/ is not built.
+  B79c follow-ups (TODO(design)): no record holds a package's quote due date (the EST-23 slot
+  is Unknown); "the bid's contact details" = the estimator who presses; a draft accepted on
+  the AI page is not 5.6-checked until Send.
 - **GitHub budget (Bill, 2026-12-14):** stop when the GitHub Actions budget is reached. If a
   run does not start or fails for a spending limit or billing, stop, push, update this note
   and report; do not retry.
@@ -105,19 +110,19 @@ so the next session can start from the repository alone.
 ## Next block prompt
 
 ```
-You are coding block B79c – AI task EST-23 Supplier message draft – of BidSuite Web (repository williamfross0-hash/bidsuite). B79a (bid_message, app/estimating/suppliermail.py), B79b1 (app/estimating/messagepages.py: Supplier messages tab and Sent messages page) and B79b2 (transfer method, "Add document list", send_supplier_reminders, B8 messages.csv) are merged or waiting.
+You are coding block B80 – specification register (TKO-05), revised-sheet change lists (TKO-06) and the double-count check across packages – of BidSuite Web (repository williamfross0-hash/bidsuite). B79c (EST-23 supplier message draft, app/ai/messagetask.py) is merged or waiting.
 
 Start:
-1. Read CLAUDE.md and claude/BidSuite_Handoff.md and the BLOCKNOTES entries B79a, B79b1, B79b2, B78a and B78b (the AI task pattern: app/ai/drafttasks.py, app/ai/notestask.py), B28a/B28b (prompt assets, task templates, the template harness, AiTaskStart/AiOffer/AiReviewRow, the Review panel), B27b (budget guard) and B26/B27 (AiGateway, data gate), and search BLOCKNOTES for "EST-22" and "offer".
-2. If the B79b2 PR (branch claude/project-thread-io3rtv) is not yet in main, merge it once its lint-and-test check is green, with a merge commit titled "Merge <branch> (PR #<n>): <PR title>". If BLOCKNOTES.md or this note conflicts, keep both BLOCKNOTES entries in order and keep this note's newer "Where the build stands". If a check failed, fix it on that branch first. If a run did not start or failed because of a GitHub spending limit or billing, stop: update this note with a resume prompt, push, and report that the budget was reached. Leave PR #109 alone.
-3. Create branch block/B79c from main (or use the branch your session is given, and name it in the PR).
+1. Read CLAUDE.md and claude/BidSuite_Handoff.md and the BLOCKNOTES entries B68a, B68b (takeoff aids: sheet revisions, double-count check), B41a, B41b (one-sheet takeoff AI tasks, tkotasks/tkocount), B28a/B28b (prompt assets, task templates, template harness, AiTaskStart/AiOffer/AiReviewRow, Review panel), B78b and B79c (the latest AI task pattern), and search BLOCKNOTES for "TKO-01", "TKO-04", "spec" and "revision".
+2. If the B79c PR (branch claude/project-thread-9926kv) is not yet in main, merge it once its lint-and-test check is green, with a merge commit titled "Merge <branch> (PR #<n>): <PR title>". If BLOCKNOTES.md or this note conflicts, keep both BLOCKNOTES entries in order and keep this note's newer "Where the build stands". If a check failed, fix it on that branch first. If a run did not start or failed because of a GitHub spending limit or billing, stop: update this note with a resume prompt, push, and report that the budget was reached. Leave PR #109 alone.
+3. Create branch block/B80 from main (or use the branch your session is given, and name it in the PR). If the block exceeds about 6 files or 400 lines of new code, split it (B80a, B80b ...) at the plan, build the first part, and write the next part's prompt here.
 
-Goal (12.4 B79; design 7.8 row EST-23 and the offers paragraph, 7.9c, 10.2a, 10.4, 5.5, 5.6): EST-23 "Supplier message draft | 5 | One package's scope, inclusions, exclusions and due date; the invitation record (7.9c) | Draft invitation or reminder email to one supplier | Estimator, who alone can send it (7.9c)". Follow the B78b task pattern: a task template (10.2a slots: the package's scope, inclusions, exclusions and due date, the invitation record, the message kind Invitation or Reminder; Unknown slots stay Unknown) that passes the B28 template harness; a JSON schema answer (subject, body) through AiGateway only (data gate, the bid's connector, ai_call_log); offered on a package's Supplier messages tab (7.8 "a package's Quotes page offers EST-23") as a secondary button per invitation, never Send. The accepted draft only fills that invitation's compose form (Draft.ai_call_id set, so bid_message.drafted_by_ai is Yes with the call ID); AI never sends, schedules, sets a status or a price. The 5.6 rule holds for the request too: the request for one supplier carries no other supplier's price, quote number or name (check the filled slots with ethics.foreign_supplier_content and refuse before the call). No connector, no data-approval record, or a CUI/Export-controlled bid without a CUI/ITAR connector: the button is disabled with the reason in words (manual writing still works).
-Done when: tests show the offer on the tab, the template passing the harness, a fake provider's answer accepted into the compose form with the call ID and then sent by the estimator (drafted by AI Yes on Sent messages and in the B8 messages.csv), the 5.6 request check refusing another supplier's name, and AI disabled without a connector or data approval; test_at_e36_supplier_message_sending, test_at_e37_supplier_message_content, and the B79b1, B79b2, B78b tests still pass.
-Allowed folders: app/ai (task template, schema, task module), app/estimating (messagepages, suppliermail, templates), tests, plus BLOCKNOTES.md and claude/BidSuite_Handoff.md. Read app/core but do not change it; if a change there is needed, stop that part and mark TODO(design).
-Design text: read only docs/design/sections/7.8.md, 7.9c.md, 10.2a.md, 10.4.md as needed (use INDEX.md). Never open SDD_v10.1.md.
-Contracts unchanged: app/estimating/contracts.py, app/core/contracts.py, app/ai/contracts.py.
-Questions: do not stop to ask. Where the design is silent, take the smallest option that fits, mark TODO(design), list it in BLOCKNOTES and the PR (Bill's standing decision, 2026-12-14). Never send real email or call a real AI service in tests (Django's locmem backend, a fake provider).
-Deliver: ruff check, ruff format, mypy as in .github/workflows/ci.yml; makemigrations --check (DJANGO_SETTINGS_MODULE=app.config.settings.test); BLOCKNOTES entry of 15 lines or fewer ending "Next: <block>"; update claude/BidSuite_Handoff.md (where the build stands, open PRs, the next full prompt: B80 = specification register TKO-05 and revised-sheet change lists TKO-06; AT-T19, AT-T28, AT-T29; read 12.4 row B80 for its sections); push; open a PR into main with gh api REST (GraphQL and gh pr are refused); wait for lint-and-test (runs take 45 to 70 minutes) in the same turn, never ending the turn on a wait; merge it when green (Bill's standing approval); read the job log if it fails and fix on the branch; re-run once only for network refusals or the known midnight-UTC test pattern. Report the PR number, head SHA, CI result, every TODO(design) choice, and the next full prompt in a code block.
+Goal (12.4 B80; design 8.3, 8.3a, 8.3c, 10.2a): the specification register (8.3c: specification documents stored as bid documents (T2); TKO-05 reads them and proposes register rows, and the section for lines that have none), revised-sheet change lists (8.3c: when a sheet is revised, TKO-06 compares the two page images and lists clouded or changed areas; without image input the list is marked image only; the Estimator accepts, edits or rejects each row; each row keeps its ai_call_log ID and a status Proposed, Accepted, Edited or Rejected), and the double-count check across packages (8.3, 8.3a). Read the exact rules in the sections; follow the B28 task pattern (task template passing the harness, JSON schema through AiGateway only, offers per 7.8, Not verified rows accepted row by row; AI never sets a status, an approval or a price; Unknown never becomes zero).
+Done when: AT-T19, AT-T28 and AT-T29 (docs/design/sections/11.3_AT-T.md) pass as named tests, with the B68 and B41 tests still passing.
+Allowed folders: app/takeoff, app/ai (task templates, schemas, task modules), tests, plus BLOCKNOTES.md and claude/BidSuite_Handoff.md. Read app/core and app/estimating but do not change them; if a change there is needed, stop that part and mark TODO(design).
+Design text: read only docs/design/sections/8.3.md, 8.3a.md, 8.3c.md, 10.2a.md and the AT-T19, AT-T28, AT-T29 rows of 11.3_AT-T.md as needed (use INDEX.md). Never open SDD_v10.1.md.
+Contracts unchanged: app/takeoff/contracts.py, app/estimating/contracts.py, app/core/contracts.py, app/ai/contracts.py.
+Questions: do not stop to ask. Where the design is silent, take the smallest option that fits, mark TODO(design), list it in BLOCKNOTES and the PR (Bill's standing decision, 2026-12-14). Never call a real AI service in tests (a fake provider).
+Deliver: ruff check, ruff format, mypy as in .github/workflows/ci.yml; makemigrations --check (DJANGO_SETTINGS_MODULE=app.config.settings.test); generated migrations if models change; BLOCKNOTES entry of 15 lines or fewer ending "Next: <block>"; update claude/BidSuite_Handoff.md (where the build stands, open PRs, the next full prompt: B81 = submittal check PUR-08 and program checks (addendum and duplicate detection, quote validity, form fill review); AT-E39, AT-E40, AT-P29, AT-F3; read 12.4 row B81 for its sections); push; open a PR into main with gh api REST (GraphQL and gh pr are refused); wait for lint-and-test (runs take 45 to 70 minutes) in the same turn, never ending the turn on a wait; merge it when green (Bill's standing approval); read the job log if it fails and fix on the branch; re-run once only for network refusals or the known midnight-UTC test pattern. Report the PR number, head SHA, CI result, every TODO(design) choice, and the next full prompt in a code block.
 Use synthetic SAMPLE data only. Mark anything you cannot confirm from the design as Unknown or Not verified.
 ```

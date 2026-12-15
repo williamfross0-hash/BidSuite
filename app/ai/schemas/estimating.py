@@ -608,3 +608,33 @@ class DebriefOut(TaskOutput):
     model_config = ConfigDict(extra="forbid")
 
     lessons: list[LessonRow]
+
+
+class MessageDraftRow(BaseModel):
+    """The draft invitation or reminder email to one supplier (EST-23, 7.9c): subject and text
+    only. No recipient, attachment, status, schedule or price field: the estimator reviews the
+    text in the compose form and alone presses Send (7.8, 7.9c)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    subject: str
+    body: str
+
+    @field_validator("subject", "body")
+    @classmethod
+    def _filled(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("a draft needs a subject and text")
+        return value
+
+
+class MessageDraftOut(TaskOutput):
+    model_config = ConfigDict(extra="forbid")
+
+    drafts: list[MessageDraftRow]
+
+    @model_validator(mode="after")
+    def _one(self) -> MessageDraftOut:
+        if len(self.drafts) != 1:
+            raise ValueError("EST-23 returns exactly one draft")
+        return self
