@@ -142,7 +142,7 @@ def test_at_rp14_bid_record_pack(team: Team, tmp_path: Path, settings: SettingsW
     for line in lines:
         member = archive.read(line["File"])
         assert hashlib.sha256(member).hexdigest() == line["SHA-256"]
-        assert line["Retention end date"].startswith("Unknown – the retention clock has not")
+        assert line["Retention end date"].startswith("Unknown – the clock has not started")
     for row in registered:
         match = [x for x in lines if x["SHA-256"] == row.sha256]
         assert len(match) == 1 and f"revision {row.revision}" in match[0]["Version"]

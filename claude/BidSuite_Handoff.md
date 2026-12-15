@@ -14,8 +14,9 @@ so the next session can start from the repository alone.
   which this session merges once green before this PR.
 - **Built and waiting to merge, in this order:** B74c (PR #158, branch
   `claude/bidsuite-block-b74b-s81apj`: retention end date, change notices, file purge),
-  B75c (PR #159, `block/B75c`: package terms, check 14, ERP payment obligations), B75d (this
-  note's branch `block/B75d`: AI task PUR-07 Terms comparison). B75 is complete with B75d.
+  B75c (PR #159, `block/B75c`: package terms, check 14, ERP payment obligations; B74c is
+  merged into it), B75d (this note's branch `block/B75d`, which holds B75c: AI task PUR-07
+  Terms comparison). B75 is complete with B75d.
 - **Next block:** B76, supplier quality and ratings, Quality Reviewer, certified payroll
   review (AT-SQA1, AT-SQA2, AT-E27). Its full prompt is at the end of this note. B77
   (purchasing-system criteria map and report pack, AT-P28) follows.
@@ -34,6 +35,12 @@ so the next session can start from the repository alone.
 - Main is green. From 2026-12-03 to 2026-12-13 about 25 runs failed on the first try and
   passed when re-run. The causes and the fix are in the BLOCKNOTES entry
   "CI fix (2026-12-14, not a design block)".
+- Known hazard (found 2026-12-15 on PR #158): a run whose tests cross midnight UTC fails about
+  20 release tests. tests/test_b52b_release.py and tests/test_b73a_thresholds.py take TODAY
+  once at import, while saved settings and checks are stamped with the date at write time,
+  so after midnight the SAM.gov window "is not yet in effect" (check 3: company setting
+  missing) and threshold checks lose checked_date. Not caused by a block's code: push again
+  (or re-run once) after midnight. A lasting fix (TODAY per test) is an open follow-up.
 - A full run takes about 35 to 50 minutes (container tests build and install SAMPLE hosts).
 - If a run still fails, read the job log before re-running. Re-run once only when the
   failure is a network refusal (Docker Hub, Ubuntu mirror, ghcr.io); otherwise fix it.

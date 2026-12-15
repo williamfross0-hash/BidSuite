@@ -2202,6 +2202,18 @@ TODO(design): 9.1 "above the company tier": read as cap at or above tier 1's upp
 CUI marking guide: B75b makes no export or generated file.
 Next: B75c (package and payment terms, PUR-07, check 14, ERP payment obligations; AT-P23, AT-P24).
 
+## B74c
+Built (contract-change follow-ups; this chain took over from the parallel chain on Bill's word, 2026-12-14; B74a #154 and B74b #155 are in main). Design 7.13, 11.6 (Deadline notifications; Retention and purge). Contracts unchanged. AT-CC1 (test_b74a) and AT-CC2 (test_b74b) still pass.
+Models: core 0025 PurgeRecord (purge_record: one per BidFile, purged_by, purged_at, reason; CHECK reason not empty; never changed or deleted). Carried over from PR #153 (closed) onto main's retention API.
+app/core/retention.py (outside the B74 folders, named on purpose): purge_file(file_id, by, reason, today) refuses an already purged file, then authorize_purge (Administrator, reason, clock ended, no hold; refusals audited), then writes purge_record, an audit event (detail purged) and removes the stored bytes; the register row stays, so a download reads "stored file missing" (B13b).
+app/estimating/recordpack.py: B8 retention end date = retention.end_date (retention_text: the date, or "Unknown – <why> (11.6)"); RETENTION_UNKNOWN removed.
+send_deadline_notifications (B62b command) now also runs contractchange.run (7.13 change notices at 24 h and 1 h).
+Tests: tests/test_b74c_followups.py (test_b74c_record_pack_shows_the_retention_end_date, test_b74c_daily_command_sends_contract_change_notices, test_b74c_purge_file_after_the_clock_ends); test_b63d1 AT-RP14 reads the new Unknown text.
+TODO(design): 11.6 names no purge action (only stored files are purged here; rows keep their triggers); the register has no kind marking 11.6's retained records, so every bid file is held to the clock; one clock per bid, so every file and the records share one end date.
+Not built (7.13 Pricing): the bid version of kind Change priced through 7.5 / 7.5b with steps 6 and 7 approvals; no 12.4 test names it. Listed in the handoff as open.
+CUI marking guide: B74c makes no new export or generated file (B8 keeps its marking).
+Next: B75c (B75b, PR #157, is merged).
+
 ## B75c
 Built (third part of B75; split at the plan under the standing approval 2026-12-14: B75c records + check 14 + payment terms + ERP obligations, about 430 lines; B75d PUR-07 Terms comparison, template + task + schema, about 200 more). Design 9.8a, 9.8 check 14, 7.4h, 4B. Done when = tests/test_b75c_package_terms.py::test_at_p23_package_terms_back_to_back, test_at_p24_payment_terms, test_at_p24_obligations_in_the_erp_export (+ test_b75c_not_material_not_applicable_and_exceptions); B52a/b/c, B53a/b/b2, B74b, B75a/b, B46c2 tests pass (test_b52b_release, test_b75b_at_risk: check 14 now marked Not applicable, it is no longer person-confirmed). Contracts unchanged; no estimating file changed (ContractTerm, Risk, ComplianceReq only read/used).
 Models (migration purchasing 0020, new tables): PackageTerms (package_terms, one per package: form_used, payment_days/retainage_pct Tracked, retainage_release, prime_req_id T1 row, prime_payment_days/prime_retainage_pct Tracked), TermsItem (terms_item: 12 rows = the 7.4h items + changes + schedule; prime/package value+source, result Match/Different/Not applicable/Unknown, material Y/N/Unknown, reason), TermsException (EXC-<NNNN>, decision Accepted/Rejected, decider = created_by), TermsApproval (TAP-<NNNN>: Contracts Lead, reason, T9 risk_id, optional evidence file; never edited). Same-bid composite keys added.
