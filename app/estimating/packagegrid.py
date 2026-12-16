@@ -121,6 +121,18 @@ def save(bid: Bid, user: User, pkg_item_id: str, values: dict[str, Any], row: An
     return saved
 
 
+def _form_warnings(bid: Bid) -> list[str]:
+    """7.10 form fill review (B81b, AT-F3): each blank field of a filled form is a warning on
+    the Package page until it is filled or marked Not applicable with a reason."""
+    from app.forms.review import warnings  # forms imports estimating; read at call time
+
+    return [
+        f"{w.fill.file.name}: {w.label} is blank (bid field: {w.bid_field or 'none named'}; "
+        f"{w.reason})"
+        for w in warnings(bid)
+    ]
+
+
 def load() -> None:
     """Called by apps.py; the grid is registered when this module is imported."""
 
@@ -130,6 +142,7 @@ GRID = register(
         key="package",
         template="T11",
         title="Package index",
+        notices=_form_warnings,  # B81b, 7.10: warnings only, no release check
         model=PackageItem,
         save=save,
         scope=_scope,

@@ -2375,3 +2375,15 @@ TODO(design): validity end = due date (bid zone) + bid_validity_days of the late
 TODO(design): quotes have no lead time, so notices at 24 h and 1 h only; "the estimator" = bid-team members and the creator who may act as Estimator; only open bids; the open-items line is Not verified, owner Estimator, step Unknown, blocks nothing.
 CUI marking guide: B81a makes no export or generated file.
 Next: B81b (form fill review: blank fields marked Not applicable with a reason, Package page warnings; AT-F3).
+
+## B81b
+Built (second part of B81; standing approval 2026-12-14): design 7.10 form fill review. Done when = tests/test_b81b_form_review.py::test_at_f3_form_fill_review (AT-F3), with test_b81b_marking_refusals_and_records. Contracts unchanged; no core, ai, takeoff or purchasing file changed.
+Model (migration forms 0005): BlankNotApplicable (form_blank_na: bid, form_id, ack (SF 30 only), pdf_field, reason (CHECK not empty), marked_by/at; one per form, amendment and field; never edited or deleted).
+app/forms/review.py: review(bid) → BlankReview rows (the newest fill's blanks of each form, with status Warning or Not applicable and the reason); warnings(bid) (status Warning only); mark_not_applicable(bid, fill_id, pdf_field, reason, by=) (bid team; reason required; a field the newest fill left blank). The review is code only (no AI) and adds no release check.
+Forms page: each blank row shows its status; action=na (fill_id, pdf_field, na_reason) marks it. Package index (T11, /bids/<uuid>/grids/package/): "Warnings (n)" section with one line per open blank and a link to the Forms page. grids.Grid gains notices(bid) -> list[str] (default none), shown by grid_page / grid.html above any grid.
+"Until it is filled": a later fill that fills the field leaves it off the newest fill's list, so its warning goes.
+TODO(design): 7.10 names the "Package page"; no page has that name, so the warnings show on the Package index (T11) grid and on the Forms page.
+TODO(design): 7.10 does not say whether a Not applicable marking carries to a refill or can be taken back: it is kept per form (and amendment) and field, so it holds on every later fill, and it is never edited or deleted.
+TODO(design): 7.10 says "before a filled form is downloaded or placed in the package": the download is not blocked; the list stays above the download link (B31c) and the warnings stay open.
+CUI marking guide: B81b makes no export or generated file.
+Next: B81c (PUR-08 submittal check, 9.6; AT-P29).

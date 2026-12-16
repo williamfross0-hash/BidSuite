@@ -8,6 +8,8 @@ download link (7.10 form fill review). Signed-out people go to sign-in and peopl
 bid team get 403 (estimating _open_bid); a refused action answers 400 with its message.
 On a bid that is not Federal or Defense the three forms are shown under "Not applicable to
 this bid" (11.2a) and every action is refused by the services.
+B81b (7.10 form fill review, AT-F3): each blank field shows Warning or Not applicable with
+its reason; action=na (fill_id, pdf_field, na_reason) marks one blank Not applicable.
 """
 
 import re
@@ -29,6 +31,7 @@ from app.forms.fills import latest_fills, store_fill
 from app.forms.mapper import published
 from app.forms.models import AmendmentAck, FormFill, OfferData
 from app.forms.offer import set_offer_data
+from app.forms.review import mark_not_applicable, review
 from app.forms.sf30 import SF30_BID_TYPES, acknowledge, import_sf30, unacknowledged
 from app.rules.contracts import Marker
 from app.rules.tracked import Tracked, TrackedDate
@@ -88,6 +91,14 @@ def _act(bid: Bid, user: User, post: dict[str, str]) -> tuple[str, FormFill | No
         ack = next((a for a in acks if chosen and str(a.change_id) == chosen), None)
         made = store_fill(bid, post.get("form", ""), by=user, ack=ack)
         return f"Filled and saved as {made.file.name} (revision {made.file.revision}).", made
+    if action == "na":  # B81b, 7.10: a blank field marked Not applicable with a reason
+        fill_id = post.get("fill_id", "")
+        if not fill_id.isdigit():
+            raise FormRefused("choose a blank field of a filled form")
+        mark_not_applicable(
+            bid, int(fill_id), post.get("pdf_field", ""), post.get("na_reason", ""), by=user
+        )
+        return "Blank field marked Not applicable.", None
     raise FormRefused("unknown action")
 
 
@@ -107,6 +118,7 @@ def forms_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
     applies = bid.bid_type in SF30_BID_TYPES
     acks = list(AmendmentAck.objects.filter(bid=bid).order_by("created_at", "amendment_no"))
     customer = published()  # B32b: published customer forms (4C form mapper), any bid type
+    reviewed = review(bid)  # B81b: the blank fields with their status
     labels = FORMS | {m.form_id: f"{m.title} ({m.form_no})" for m in customer}
     context = {
         "bid": bid,
@@ -119,7 +131,10 @@ def forms_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
         "unacknowledged": unacknowledged(bid),
         "files": BidFile.objects.filter(bid_ref=str(bid.bid_id), superseded=False).order_by("name"),
         "customer": customer,
-        "fills": [(f, labels.get(f.form_id, f.form_id)) for f in latest_fills(bid)],
+        "fills": [
+            (f, labels.get(f.form_id, f.form_id), [r for r in reviewed if r.fill == f])
+            for f in latest_fills(bid)
+        ],
         "done": done,
         "made": made,
         "errors": errors,

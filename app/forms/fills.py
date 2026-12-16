@@ -10,8 +10,8 @@ logged B13b download; the blank list is kept in a FormFill row shown on the Form
 
 TODO(design): 4C malware scanning is for uploads; a filled form is a generated file and is
 not scanned (as B63b1 outputs), so the B13a attestation and clamd scan are not applied.
-TODO(design): 7.10 "each blank field is a warning on the Package page until it is filled or
-marked Not applicable with a reason" (AT-F3) is a later block; here the list is shown only.
+7.10 "each blank field is a warning on the Package page until it is filled or marked Not
+applicable with a reason" (AT-F3) is built in app/forms/review.py (B81b).
 """
 
 import re

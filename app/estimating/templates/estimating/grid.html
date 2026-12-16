@@ -7,6 +7,7 @@
   <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small></p>
   {% if grid.key == "quotes" %}<nav id="quote-tabs" aria-label="Quotes page"><strong>Quote leveling</strong> · <a href="{% url 'bid_rom' bid.bid_id %}">ROM estimates per package</a> <small>7.4g, internal</small> · <a href="{% url 'bid_supplier_messages' bid.bid_id %}">Supplier messages</a> <small>7.9c</small></nav>{% endif %}
   {% if grid.key == "invitations" %}<p id="message-links"><a href="{% url 'bid_supplier_messages' bid.bid_id %}">Send invitations and reminders</a> <small>7.9c</small> · <a href="{% url 'bid_sent_messages' bid.bid_id %}">Sent messages</a></p>{% endif %}
+  {% if notices %}<section id="notices" aria-label="Warnings"><h2>Warnings ({{ notices|length }})</h2><ul>{% for n in notices %}<li>{{ n }}</li>{% endfor %}</ul>{% if grid.key == "package" %}<p><a href="{% url 'bid_forms' bid.bid_id %}">Review the filled forms</a> <small>7.10 form fill review</small></p>{% endif %}</section>{% endif %}
   <p><a href="{% url 'bid_grid_new' bid.bid_id grid.key %}">Add a row</a>
     · <a href="{% url 'bid_grid_export' bid.bid_id grid.key %}?{{ query }}">Export these rows (CSV)</a></p>
   <form method="get" id="grid-filter">

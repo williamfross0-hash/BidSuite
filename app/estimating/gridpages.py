@@ -86,6 +86,7 @@ def grid_page(request: HttpRequest, bid_id: uuid.UUID, key: str) -> HttpResponse
             "cells": [(grid.ident(r), [cell(r, c) for c in cols]) for r in rows],
             "query": query.urlencode(),
             "sort": sort,
+            "notices": grid.notices(bid),
         },
     )
 
