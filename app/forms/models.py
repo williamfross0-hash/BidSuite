@@ -9,6 +9,8 @@ OfferData (B31b): the bid team's SF 1442 offer entries that no bid field holds (
 acceptance period, item 20a signer's title, item 20c offer date); edits are change-logged.
 FormFill (B31c): one stored fill (a bid file) with the blank fields the filler listed (7.10
 form fill review), never edited or deleted.
+BlankNotApplicable (B81b): a blank field of a filled form that the bid team marked Not
+applicable with a reason (7.10 form fill review, AT-F3), never edited or deleted.
 MappedForm (B32b): a customer's fillable PDF an Administrator uploaded and mapped (4C form
 mapper); editable while a draft, never edited or deleted once published.
 """
@@ -176,6 +178,48 @@ class FormFill(_Kept):
 
     def __str__(self) -> str:
         return f"{self.form_id} fill {self.fill_id} of bid {self.bid_id}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class BlankNotApplicable(_Kept):
+    """A blank fillable field marked Not applicable with a reason (7.10; block B81b).
+
+    Keyed by the form (and, for SF 30, the amendment) and the PDF field, not by one fill,
+    so the marking holds for every later fill of the same form that leaves it blank.
+    TODO(design): 7.10 does not say whether a marking carries to a refill or can be taken
+    back; it carries, and it is never edited or deleted (CLAUDE.md 5 records).
+    """
+
+    mark_id = models.BigAutoField(primary_key=True)
+    bid = models.ForeignKey("estimating.Bid", on_delete=models.PROTECT, related_name="+")
+    form_id = models.TextField()
+    ack = models.ForeignKey(AmendmentAck, on_delete=models.PROTECT, null=True, related_name="+")
+    pdf_field = models.TextField()
+    reason = models.TextField()
+    marked_by = models.ForeignKey("core.User", on_delete=models.PROTECT, related_name="+")
+    marked_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "form_blank_na"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["bid", "form_id", "pdf_field"],
+                condition=Q(ack__isnull=True),
+                name="form_blank_na_once",
+            ),
+            models.UniqueConstraint(
+                fields=["bid", "form_id", "ack", "pdf_field"],
+                condition=Q(ack__isnull=False),
+                name="form_blank_na_once_per_amendment",
+            ),
+            models.CheckConstraint(condition=~Q(reason=""), name="form_blank_na_has_reason"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.form_id} {self.pdf_field} Not applicable on bid {self.bid_id}"
 
     @property
     def audit_bid_ref(self) -> str:

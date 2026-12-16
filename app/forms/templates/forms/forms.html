@@ -38,15 +38,19 @@
 
   <section id="filled" aria-label="Filled forms">
     <h2>Filled forms</h2>
-    {% for f, label in fills %}
+    {% for f, label, blanks in fills %}
     <article id="fill-{{ f.fill_id }}">
       <h3>{{ label }}{% if f.ack %} – amendment {{ f.ack.amendment_no }}{% endif %} <small>{{ f.form_id }}</small></h3>
       <p>Filled {{ f.created_at }} by {{ f.created_by.username }}.</p>
-      {% if f.blanks %}
-      <p>Left blank ({{ f.blanks|length }}) – check these before you download:</p>
+      {% if blanks %}
+      <p>Left blank ({{ blanks|length }}) – check these before you download. Each stays a warning on the <a href="{% url 'bid_grid' bid.bid_id 'package' %}">Package index</a> until a fill fills it or you mark it Not applicable with a reason:</p>
       <table class="blanks">
-        <thead><tr><th>Item</th><th>Bid field that would fill it</th><th>Why blank</th><th><small>PDF field</small></th></tr></thead>
-        <tbody>{% for b in f.blanks %}<tr><td>{{ b.label }}</td><td>{{ b.bid_field }}</td><td>{{ b.reason }}</td><td><small>{{ b.pdf_field }}</small></td></tr>{% endfor %}</tbody>
+        <thead><tr><th>Item</th><th>Bid field that would fill it</th><th>Why blank</th><th>Status</th><th><small>PDF field</small></th></tr></thead>
+        <tbody>{% for b in blanks %}<tr class="blank"><td>{{ b.label }}</td><td>{{ b.bid_field }}</td><td>{{ b.reason }}</td>
+          <td>{% if b.na_reason %}Not applicable: {{ b.na_reason }}{% else %}Warning
+            <form method="post">{% csrf_token %}<input type="hidden" name="action" value="na"><input type="hidden" name="fill_id" value="{{ f.fill_id }}"><input type="hidden" name="pdf_field" value="{{ b.pdf_field }}">
+              <label>Why is it Not applicable? <input name="na_reason" required></label> <button type="submit">Mark Not applicable</button></form>{% endif %}</td>
+          <td><small>{{ b.pdf_field }}</small></td></tr>{% endfor %}</tbody>
       </table>
       {% else %}<p>No fillable field was left blank.</p>{% endif %}
       <p>Download: <a href="{% url 'bid_file_download' bid.bid_id f.file.file_id %}">{{ f.file.name }}</a> <small>revision {{ f.file.revision }}</small></p>
@@ -104,7 +108,7 @@
 
   <section id="help" aria-label="Help for this page">
     <h2>Help for this page</h2>
-    <p>Enter the offer data, record every amendment (import its SF 30 or acknowledge an addendum recorded by hand), then fill the forms. Each filled form is saved on the Documents page; filling again adds a new revision and keeps the earlier file. Before you download a filled form, check the fields it left blank: each one shows the bid field that would fill it. Signature, certification and bond-execution fields are always left blank.</p>
+    <p>Enter the offer data, record every amendment (import its SF 30 or acknowledge an addendum recorded by hand), then fill the forms. Each filled form is saved on the Documents page; filling again adds a new revision and keeps the earlier file. Before you download a filled form, check the fields it left blank: each one shows the bid field that would fill it. Each blank field stays a warning on the Package index until a later fill fills it or you mark it Not applicable with a reason. Signature, certification and bond-execution fields are always left blank and are not listed.</p>
   </section>
 </main>
 </body>

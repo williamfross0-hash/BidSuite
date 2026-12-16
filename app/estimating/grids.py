@@ -114,6 +114,9 @@ class Grid:
     annotate: Callable[[], dict[str, Any]] = field(default=lambda: {})
     # preload(rows): read per-page data once before cells are shown (B55c1: T7 ROM check)
     preload: Callable[[Sequence[Any]], None] = field(default=lambda rows: None)
+    # notices(bid) -> warnings shown above the grid, no release check (B81b: 7.10 form fill
+    # review warnings on the Package index)
+    notices: Callable[[Bid], list[str]] = field(default=lambda bid: [])
 
     def of(self, bid: Bid) -> QuerySet[Any]:
         """The bid's rows of this grid (before any filter or sort)."""
