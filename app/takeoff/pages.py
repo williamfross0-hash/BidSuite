@@ -44,6 +44,7 @@ ASSETS: dict[str, str] = {
     "pdfjs/pdf.worker.min.mjs": "text/javascript",
     "pdfjs/LICENSE": "text/plain; charset=utf-8",
     "viewer.mjs": "text/javascript",
+    "splitview.mjs": "text/javascript",  # B83d2b2 split view (11.2a)
 }
 TOOLS = ("Count", "Length", "Area", "Volume")
 SCALED = ("Length", "Area", "Volume")

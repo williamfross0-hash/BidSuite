@@ -4,7 +4,7 @@ This note lives in the repository (moved here from the Bids project's files on 2
 by Bill's decision). Every block session reads it first and updates it on its block branch,
 so the next session can start from the repository alone.
 
-## Where the build stands (2026-12-16; B83d2b1)
+## Where the build stands (2026-12-16; B83d2b2)
 
 - **One chain only (Bill, 2026-12-14 and 2026-12-15):** Bill stopped the other chain ("Nine
   Django apps with contracts") on 2026-12-15 ("Stop the old chain"). This chain took over its
@@ -62,11 +62,14 @@ so the next session can start from the repository alone.
   shared views; sticky header rows and key column on table.grid; PR #185, main e0d417a).
   B83d2b is split again (12.1 size rule): B83d2b1 (errors that say the fix:
   app/core/fixes.py, fixes beside the fields on the register grid row form and cell autosave,
-  the takeoff grid and the manual line form; no migration) is on branch
-  `claude/project-thread-cehrkp`, merged into main once lint-and-test is green (Bill's
-  standing approval 2026-12-14). Then B83d2b2 (split view).
-- **Next block:** B83d2b2. Its full prompt is at the end of this note. After B83d2b2, 12.4 row
-  B83 is complete; the next 12.4 row is B47 (Phase 7 – Hardening).
+  the takeoff grid and the manual line form; no migration; PR #186, main e4202eb).
+  B83d2b2 (split view: app/core/splitview.py, core/splitview.html, takeoff asset
+  splitview.mjs, on the takeoff grid and the "quotes" and "compliance" register grids; no
+  migration) is on branch `claude/project-thread-20t5y3`, merged into main once
+  lint-and-test is green (Bill's standing approval 2026-12-14). With it 12.4 row B83 is
+  complete (AT-UI6 to AT-UI10 and AT-UI12).
+- **Next block:** B47 (Phase 7 – Hardening: platform acceptance tests AT-I1 to AT-I4 and
+  AT-W1 to AT-W4 on barebones Ubuntu installs). Its full prompt is at the end of this note.
 - **Open, not yet a block:** 7.13 Pricing, the bid version of kind Change priced through 7.5 /
   7.5b with steps 6 and 7 approvals. No 12.4 test names it; fit it into a later block.
   B76b follow-up (TODO(design)): whether a supplier flagged for review (under_review) should
@@ -157,6 +160,9 @@ so the next session can start from the repository alone.
   B83d2b1 follow-ups (TODO(design)): the "what to enter" sentences are written here (11.2a
   gives one example); the line form marks one field at a time; other pages (bid start,
   Defaults, ROM, purchasing forms) still list their refusals.
+  B83d2b2 follow-ups (TODO(design)): a file named *.pdf is drawn, any other is a link; the
+  picker lists every current file (no category filter); picking a document on the takeoff
+  grid is a GET, so rows typed and not saved are lost; a refused ?doc= keeps status 200.
 - **GitHub budget (Bill, 2026-12-14):** stop when the GitHub Actions budget is reached. If a
   run does not start or fails for a spending limit or billing, stop, push, update this note
   and report; do not retry.
@@ -216,19 +222,18 @@ so the next session can start from the repository alone.
 ## Next block prompt
 
 ```
-You are coding block B83d2b2 – split view on the takeoff grid, quote leveling and compliance pages – of BidSuite Web (repository williamfross0-hash/bidsuite). It is the last part of 12.4 row B83 "Ease of use: search, what changed, hold help, saved grid views, autosave and undo, error messages, split view, page layout, visual system, light and dark themes, print layouts, notification digest"; depends on B62, B12; design sections 11.2, 11.2a, 6.3, 11.6 Accessibility. B83 is split: B83a (AT-UI6, AT-UI7; PR #181, main 19b9e24); B83b (AT-UI8, AT-UI12; PR #182, main 4f611a0); B83c (AT-UI10; PR #183, main f2127ad); B83d1 (AT-UI9; PR #184, main 21b5ce8); B83d2a saved grid views (PR #185, main e0d417a); B83d2b1 errors that say the fix (branch claude/project-thread-cehrkp, merged or waiting on its lint-and-test check); B83d2b2 this block.
+You are coding block B47 – Platform acceptance tests AT-I1 to AT-I4, AT-W1 to AT-W4 on barebones Ubuntu installs (4.2) – of BidSuite Web (repository williamfross0-hash/bidsuite). It is the first 12.4 row of Phase 7 – Hardening; depends on B06, B15; design sections 11.3 AT-I and AT-W tests (docs/design/sections/11.3_AT-I.md, 11.3_AT-W.md), 11.6 Backup targets, Performance, Accessibility, and 4.2 (barebones Ubuntu Server install). Done when (12.4): AT-I1 to AT-I4 and AT-W1 to AT-W4 pass on 26.04 and 24.04. Phase 6 (B49 to B84) is complete: B83d2b2 (split view; branch claude/project-thread-20t5y3) finished 12.4 row B83.
 
 Start:
-1. Read CLAUDE.md and claude/BidSuite_Handoff.md and the BLOCKNOTES entries B83d2b1, B83d2a, B19a/B19b (register grid engine app/estimating/grids.py, gridpages.py, grid.html), B22 (quote leveling = the T7 "quotes" grid), B19b (compliance = the T1 "compliance" grid), B39c (takeoff grid app/takeoff/gridpages.py, takeoff/grid.html), B35b (PDF.js vendored in app/takeoff/static/takeoff/pdfjs, pages.asset with its fixed ASSETS list, viewer.mjs) and B13b (checked download bid_file_download, permission-checked and logged).
-2. If B83d2b1's PR (branch claude/project-thread-cehrkp) is not yet in main, merge it once its lint-and-test check is green, with a merge commit titled "Merge <branch> (PR #<n>): <PR title>". If BLOCKNOTES.md or this note conflicts, keep both BLOCKNOTES entries in order and keep this note's newer "Where the build stands". If a check failed, fix it on that branch first. If a run did not start or failed because of a GitHub spending limit or billing, stop: update this note with a resume prompt, push, and report that the budget was reached. Leave PR #109 alone.
-3. Build B83d2b2 only, on the branch your session is given (or block/B83d2b2 from main), and name it in the PR. Keep it within the 12.1 size limit.
+1. Read CLAUDE.md and claude/BidSuite_Handoff.md and the BLOCKNOTES entries of B04, B05a, B05b, B06, B06b, the B15 parts (B15a to B15e), B10, B13b and B83d2b2, and the "CI fix (2026-12-14, not a design block)" entry. Find which AT-I and AT-W tests already exist (grep tests/ for at_i1 to at_i4 and at_w1 to at_w4, e.g. tests/test_b05b_start.py, tests/test_b10_accounts.py, tests/test_b13b_downloads.py) and what the CI container job already installs on SAMPLE hosts (.github/workflows/ci.yml).
+2. If B83d2b2's PR (branch claude/project-thread-20t5y3) is not yet in main, merge it once its lint-and-test check is green, with a merge commit titled "Merge <branch> (PR #<n>): <PR title>". If BLOCKNOTES.md or this note conflicts, keep both BLOCKNOTES entries in order and keep this note's newer "Where the build stands". If a check failed, fix it on that branch first. If a run did not start or failed because of a GitHub spending limit or billing, stop: update this note with a resume prompt, push, and report that the budget was reached. Leave PR #109 alone.
+3. Build B47 only, on the branch your session is given (or block/B47 from main), and name it in the PR. Keep it within the 12.1 size limit; if the eight tests on two Ubuntu releases need more, split (B47a, B47b) before coding and write the next part's prompt.
 
-Goal: 11.2a "Split view: takeoff, quote leveling and compliance pages can show the document or drawing beside the grid." On the takeoff grid page (takeoff_grid), the register grid page for key "quotes" (quote leveling) and for key "compliance", add a picker (a GET select named doc) of the bid's current BidFiles only (core BidFile with bid_ref = the bid and superseded False, by name). A chosen file opens beside the grid: its URL is the B13b checked download (bid_file_download; permission-checked and logged on every open); no new download route. A PDF is drawn by a small PDF.js module (for example app/takeoff/static/takeoff/splitview.mjs, page by page with Previous/Next, keyboard usable) served through app/takeoff/pages.asset (add it to ASSETS); another file type gets a link to its checked download. A doc that is not a current file of this bid (another bid's file, a superseded revision, an unknown ID) is refused beside the picker (11.2a fix message, B83d2b1 pattern: class field-error, role alert, aria-describedby) and no download link to it appears. Keep doc through the grid's filter, sort and Columns shown forms and the takeoff grid's POST (a form with no action posts to the URL with its query). A shared presentation helper (for example app/core/splitview.py and one included template) keeps the three pages alike. bidsuite.css lays the grid and the document side by side (stacked on a narrow window).
-Done when: named tests for split view pass (the three pages offer only current files of their own bid; a chosen PDF gives the checked-download URL and the module; another bid's file and a superseded revision are refused with the fix beside the picker; the asset is served to a signed-in person only), with B83a, B83b, B83c, B83d1, B83d2a, B83d2b1, B19a, B19b, B22, B35b, B39c and B82c tests still passing; the 12.4 row B83 is then complete (AT-UI6 to AT-UI10 and AT-UI12).
-Allowed folders: app/core (presentation helper, templates, static), app/estimating (gridpages and grid.html only), app/takeoff (gridpages, pages.ASSETS, takeoff/grid.html, static), tests, plus BLOCKNOTES.md and claude/BidSuite_Handoff.md. Outside them: one guard line each where a test needs it, named in the PR; anything more is TODO(design).
-Design text: read only docs/design/sections/11.2.md, 11.2a.md, 6.3.md, 11.6.md (Accessibility), the 12.4 row B83. Never open SDD_v10.1.md.
+Goal: each of AT-I1 to AT-I4 and AT-W1 to AT-W4 is one named test (CLAUDE.md 7), written from its 11.3 text, run against installs on barebones (minimized, nothing added but updates) Ubuntu Server 26.04 LTS and 24.04 LTS, amd64 (arm64 if the CI runner offers it; otherwise Not verified). Reuse the existing tests and the CI container job where they already cover a test; add what is missing, and list per test what runs where. Never assume curl or wget on the host (4.2, AT-I1, AT-I3). Backup and performance figures from 11.6 are accepted defaults (Appendix B): targets, Not verified as facts.
+Allowed folders: tests, installer (test hooks only), deploy (compose or CI test wiring only), .github/workflows (the test matrix only), plus BLOCKNOTES.md and claude/BidSuite_Handoff.md. The installer is a second-reviewer block (CLAUDE.md 6.7): say so in the PR. Anything more is TODO(design).
+Design text: read only the sections named above and the 12.4 row B47. Never open SDD_v10.1.md.
 Contracts unchanged: app/ai/contracts.py, app/purchasing/contracts.py, app/estimating/contracts.py, app/core/contracts.py, app/forms/contracts.py.
 Questions: do not stop to ask. Where the design is silent, take the smallest option that fits, mark TODO(design), list it in BLOCKNOTES and the PR (Bill's standing decision, 2026-12-14). SAMPLE data only.
-Deliver: ruff check, ruff format, mypy as in .github/workflows/ci.yml; makemigrations --check (DJANGO_SETTINGS_MODULE=app.config.settings.test); BLOCKNOTES entry of 15 lines or fewer ending "Next: B47" (the 12.4 row after B83, Phase 7 – Hardening); update claude/BidSuite_Handoff.md (where the build stands, open PRs, and B47's full prompt, written from the 12.4 row B47); push; open a PR into main with gh api REST (GraphQL and gh pr are refused); wait for lint-and-test (runs take 45 to 90 minutes) in the same turn, never ending the turn on a wait; merge it when green (Bill's standing approval); read the job log if it fails and fix on the branch; re-run once only for network refusals or the known midnight-UTC test pattern. Report the PR number, head SHA, CI result, every TODO(design) choice, and the next full prompt in a code block.
+Deliver: ruff check, ruff format, mypy as in .github/workflows/ci.yml; makemigrations --check (DJANGO_SETTINGS_MODULE=app.config.settings.test); BLOCKNOTES entry of 15 lines or fewer ending "Next: <the next block>" (B48 per 12.4 once B47 is complete); update claude/BidSuite_Handoff.md (where the build stands, open PRs, and the next block's full prompt, written from its 12.4 row); push; open a PR into main with gh api REST (GraphQL and gh pr are refused); wait for lint-and-test (runs take 45 to 90 minutes) in the same turn, never ending the turn on a wait; merge it when green (Bill's standing approval); read the job log if it fails and fix on the branch; re-run once only for network refusals or the known midnight-UTC test pattern. Watch the GitHub Actions budget: a wider install matrix uses more minutes. Report the PR number, head SHA, CI result, every TODO(design) choice, and the next full prompt in a code block.
 Use synthetic SAMPLE data only. Mark anything you cannot confirm from the design as Unknown or Not verified. In new tests, take dates in the bid's time zone (a CI run can cross midnight UTC). Read-only Administration pages are tested to hold no form: keep new forms off them.
 ```

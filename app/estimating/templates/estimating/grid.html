@@ -13,7 +13,7 @@
   <p><a href="{% url 'bid_grid_new' bid.bid_id grid.key %}">Add a row</a>
     · <a href="{% url 'bid_grid_export' bid.bid_id grid.key %}?{{ query }}">Export these rows (CSV)</a></p>
   <section id="views" aria-label="Saved views">
-    <form method="get" id="open-view"><label for="view-pick">Saved views</label>
+    <form method="get" id="open-view">{% if split.doc %}<input type="hidden" name="doc" value="{{ split.doc }}">{% endif %}<label for="view-pick">Saved views</label>
       <select name="view" id="view-pick"><option value="">All rows, every column</option>{% for v in views %}<option value="{{ v.view_id }}"{% if v == view %} selected{% endif %}>{{ v.name }}{% if v.shared_designation %} (shared with {{ v.shared_designation }}s){% endif %}</option>{% endfor %}</select>
       <button type="submit">Open</button></form>
     {% if view %}<p id="view-shown">Showing the view <strong>{{ view.name }}</strong>{% if read_only %} · shared with every {{ view.shared_designation }} by an Administrator. It is read-only: save a copy to change it.{% endif %}</p>
@@ -26,16 +26,19 @@
       {% if view_errors.name and view_action != "copy" %}<span class="field-error" id="view-name-error" role="alert">{{ view_errors.name }}</span>{% endif %}</form>{% endif %}
     {% for k, e in view_errors.items %}{% if k != "name" %}<p class="field-error" id="view-{{ k }}-error" role="alert">{{ e }}</p>{% endif %}{% endfor %}
     <details id="choose-columns"><summary>Columns shown</summary><form method="get">
-      {% for k, v in state.items %}{% if k != "cols" %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}
+      {% for k, v in state.items %}{% if k != "cols" %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}{% if split.doc %}<input type="hidden" name="doc" value="{{ split.doc }}">{% endif %}
       {% for c, shown, key in choices %}<label><input type="checkbox" name="col" value="{{ c.name }}"{% if shown %} checked{% endif %}{% if key %} disabled{% endif %}> {{ c.header }}{% if key %} <small>always shown</small>{% endif %}</label> {% endfor %}
       <button type="submit">Show these columns</button></form></details>
   </section>
+  {% if split %}{% include "core/splitview.html" with part="pick" %}{% endif %}
+  <div class="split{% if split.chosen %} split-on{% endif %}"><div class="split-grid">
   <form method="get" id="grid-filter">
+    {% if split.doc %}<input type="hidden" name="doc" value="{{ split.doc }}">{% endif %}
     {% if sort %}<input type="hidden" name="sort" value="{{ sort }}">{% endif %}
     {% if state.cols %}<input type="hidden" name="cols" value="{{ state.cols }}">{% endif %}
     <table class="grid">
       <thead>
-        <tr>{% for h in headers %}<th scope="col"{% if h.col.name in typed %} data-col="{{ h.col.name }}"{% endif %}><a href="?{% if base %}{{ base }}&amp;{% endif %}sort={{ h.sort }}">{{ h.col.header }}</a>{% if h.col.formula %}<br><small>Formula, not typed: {{ h.col.formula }}</small>{% endif %}</th>{% endfor %}<th scope="col"><span class="visually-hidden">Edit</span></th></tr>
+        <tr>{% for h in headers %}<th scope="col"{% if h.col.name in typed %} data-col="{{ h.col.name }}"{% endif %}><a href="?{% if base %}{{ base }}&amp;{% endif %}sort={{ h.sort }}{% if split.doc %}&amp;doc={{ split.doc }}{% endif %}">{{ h.col.header }}</a>{% if h.col.formula %}<br><small>Formula, not typed: {{ h.col.formula }}</small>{% endif %}</th>{% endfor %}<th scope="col"><span class="visually-hidden">Edit</span></th></tr>
         <tr>{% for h in headers %}<td>{% if h.filterable %}{% if h.options %}<select name="f_{{ h.col.name }}" aria-label="Filter {{ h.col.header }}">{% for v, label in h.options %}<option value="{{ v }}"{% if v == h.filter %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>{% else %}<input name="f_{{ h.col.name }}" value="{{ h.filter }}" aria-label="Filter {{ h.col.header }}">{% endif %}{% endif %}</td>{% endfor %}<td><button type="submit">Filter</button></td></tr>
       </thead>
       <tbody>
@@ -48,6 +51,7 @@
     </table>
   </form>
   <p id="cell-status" role="status"></p>
+  </div>{% if split %}{% include "core/splitview.html" with part="doc" %}{% endif %}</div>
   <script>(function(){var t=document.querySelector('#grid-filter table'),s=document.getElementById('cell-status');
   var cols=[].map.call(t.querySelectorAll('thead tr:first-child th'),function(h){return h.dataset.col||'';});
   var url='{% url "bid_grid_cell" bid.bid_id grid.key %}',token='{{ csrf_token }}';

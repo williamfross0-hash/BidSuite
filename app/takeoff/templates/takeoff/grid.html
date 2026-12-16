@@ -12,6 +12,8 @@
   <div role="status" id="saved"><p>Saved {{ saved|length }} line{{ saved|length|pluralize }}:</p>
     <ul>{% for line in saved %}<li><a href="{% url 'takeoff_line' bid.bid_id line.item_id %}">{{ line.item_id }}</a> {{ line.description }}</li>{% endfor %}</ul></div>
   {% endif %}
+  {% include "core/splitview.html" with part="pick" %}
+  <div class="split{% if split.chosen %} split-on{% endif %}"><div class="split-grid">
   <form method="post" id="grid-form">
     {% csrf_token %}
     <input type="hidden" name="rows" value="{{ rows }}">
@@ -40,6 +42,7 @@
     <textarea name="paste" id="paste" rows="6" cols="100"></textarea>
     <p><button type="submit" name="action" value="paste">Add pasted rows to the grid</button></p>
   </form>
+  </div>{% include "core/splitview.html" with part="doc" %}</div>
 </main>
 </body>
 </html>
