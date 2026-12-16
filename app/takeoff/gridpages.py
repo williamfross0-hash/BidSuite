@@ -8,6 +8,9 @@ is not on a list stays visible and is marked by the row check). POST action "pas
 rows from tab-separated text and saves nothing; action "save" (the page's one main action)
 checks every filled row, saves the correct ones and keeps the others with their bad cells
 marked (status 400 while any row is kept). Only the bid team opens the page.
+
+Split view (11.2a; B83d2b2): ?doc=<file ID> shows one of the bid's current files beside the
+grid (app.core.splitview). The grid form has no action, so a POST keeps ?doc= in its URL.
 """
 
 import uuid
@@ -17,6 +20,7 @@ from django.http import HttpRequest, HttpResponse
 from django.shortcuts import render
 from django.views.decorators.http import require_http_methods
 
+from app.core import splitview
 from app.core.fixes import takeoff_fix
 from app.estimating.models import Bid
 from app.estimating.pages import _open_bid
@@ -74,14 +78,15 @@ def grid_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
     if isinstance(opened, HttpResponse):
         return opened
     user, bid = opened
+    split = splitview.split_view(str(bid.bid_id), request.GET.get("doc", ""))
     if request.method == "GET":
-        return render(request, "takeoff/grid.html", _context(bid, []))
+        return render(request, "takeoff/grid.html", _context(bid, [], split=split))
     rows = posted_rows(request.POST)
     if request.POST.get("action") == "paste":
         rows += grid.paste(request.POST.get("paste", ""), start=len(rows) + 1)
-        return render(request, "takeoff/grid.html", _context(bid, rows[:MAX_ROWS]))
+        return render(request, "takeoff/grid.html", _context(bid, rows[:MAX_ROWS], split=split))
     checked = grid.save_rows(bid, rows, by=user)
     saved = [r.line for r in checked if r.line is not None]
     kept = [r for r in checked if r.line is None]
-    context = _context(bid, kept, saved=saved, kept=len(kept))
+    context = _context(bid, kept, saved=saved, kept=len(kept), split=split)
     return render(request, "takeoff/grid.html", context, status=400 if kept else 200)

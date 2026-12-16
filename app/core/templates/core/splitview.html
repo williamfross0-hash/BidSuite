@@ -1,0 +1,15 @@
+{% comment %}Split view (11.2a; B83d2b2). Included twice: part "pick" (the picker, a GET form) and part "doc" (the document beside the grid). split = app.core.splitview.split_view(...).{% endcomment %}{% if part == "pick" %}<form method="get" id="doc-pick" class="split-pick">
+  {% for k, v in split.keep %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+  <label for="doc">Show a document beside the grid</label>
+  <select name="doc" id="doc"{% if split.error %} aria-invalid="true" aria-describedby="doc-error"{% endif %}><option value="">No document</option>{% for f in split.files %}<option value="{{ f.file_id }}"{% if f == split.chosen %} selected{% endif %}>{{ f.name }} (revision {{ f.revision }})</option>{% endfor %}</select>
+  <button type="submit">Show</button>{% if not split.files %} <small>This bid has no files yet.</small>{% endif %}
+  {% if split.error %}<span class="field-error" id="doc-error" role="alert">{{ split.error }}</span>{% endif %}
+</form>{% elif part == "doc" and split.chosen %}<aside class="split-doc" id="split-doc" aria-labelledby="split-doc-title">
+  <h2 id="split-doc-title">{{ split.chosen.name }} <small>revision {{ split.chosen.revision }}</small></h2>
+  {% if split.is_pdf %}<div id="split-pdf" data-pdf="{{ split.url }}" data-pdfjs="{{ split.pdfjs }}" data-worker="{{ split.worker }}">
+    <p><button type="button" id="split-prev">Previous page</button> <span id="split-page" role="status">Loading the document…</span> <button type="button" id="split-next">Next page</button></p>
+    <canvas id="split-canvas" tabindex="0" aria-label="{{ split.chosen.name }}: use the left and right arrow keys or Page Up and Page Down to turn pages"></canvas>
+  </div>
+  <script type="module" src="{{ split.module }}"></script>{% else %}<p>This file is not a PDF, so it is not drawn here.</p>{% endif %}
+  <p><a href="{{ split.url }}" id="split-download">Download {{ split.chosen.name }}</a> <small>every opening is checked and logged</small></p>
+</aside>{% endif %}

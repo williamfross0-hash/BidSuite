@@ -44,7 +44,7 @@ from django.shortcuts import redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme, urlencode
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
-from app.core import drafts, gridviews
+from app.core import drafts, gridviews, splitview
 from app.core.audit import audit_context, record_download
 from app.core.fixes import grid_fix, grid_fixes, row_fix
 from app.core.models import User
@@ -95,6 +95,9 @@ def view_params(request: HttpRequest, grid: Grid, user: User) -> tuple[dict[str,
         raise Http404
     kept = {k: v for k, v in params.items() if k in ("page", "view")}
     return gridviews.params_of(view) | kept, view
+
+
+SPLIT = ("quotes", "compliance")  # 11.2a split view: quote leveling and compliance (B83d2b2)
 
 
 def filterable(col: Any) -> bool:
@@ -151,6 +154,10 @@ def render_grid(
     base = {k: v for k, v in state.items() if k != "sort"}
     typed = [c for c in cols if _typed(grid, c)]
     versions = drafts.row_versions(grid.model, [r.pk for r in rows.object_list])
+    split = None
+    if grid.key in SPLIT:  # the picker keeps what the grid shows (filters, sort, columns, view)
+        keep = splitview.query_pairs(request.GET)
+        split = splitview.split_view(str(bid.bid_id), request.GET.get("doc", ""), keep)
     return render(
         request,
         "estimating/grid.html",
@@ -188,6 +195,7 @@ def render_grid(
             "view": view,
             "read_only": view is not None and gridviews.read_only(user, view),
             "choices": [(c, c in cols, c.name in grid.key_names) for c in grid.columns if c.listed],
+            "split": split,
         }
         | extra,
         status=status,
