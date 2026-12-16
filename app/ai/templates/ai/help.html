@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Help – BidSuite</title></head>
+<body>
+<main>
+  <h1>Help <small>11.2a · 10.6a</small></h1>
+  <section id="page-help" aria-label="Help for this page">
+    <h2>Help for this page{% if page %} <small>{{ page }}</small>{% endif %}</h2>
+    {% for t in page_topics %}<article id="topic-{{ t.key }}"><h3><a href="{% url 'help_topic' t.key %}">{{ t.title }}</a></h3><p>{{ t.body }}</p></article>
+    {% empty %}<p>There is no Help topic for this page yet. The topics below cover the rest of BidSuite.</p>{% endfor %}
+  </section>
+  <section id="assistant" aria-label="Help assistant">
+    <h2>Ask the Help assistant <small>CHAT-02</small></h2>
+    {% if connectors %}
+      <p>It answers from this Help only. It sends your question, this page's name and the Help text, and no bid data. Answers change no data and are not kept.</p>
+      {% if error %}<p id="error" role="alert"><strong>{{ error }}</strong></p>{% endif %}
+      {% if reply %}
+        <div id="answer"><p>{{ reply.answer }}</p>
+          {% if reply.topics %}<p>Help topics used: {% for t in reply.topics %}<a href="{% url 'help_topic' t.key %}">{{ t.title }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+        </div>
+      {% endif %}
+      <form method="post" id="ask">{% csrf_token %}
+        <input type="hidden" name="page" value="{{ page }}">
+        <p><label>Your question <textarea name="question" required>{{ question }}</textarea></label></p>
+        <p><label>AI connector
+          <select name="connector"><option value="">The default connector</option>
+            {% for c in connectors %}<option value="{{ c.pk }}">{{ c.name }}</option>{% endfor %}
+          </select></label></p>
+        <p><label><input type="checkbox" name="tick"> {{ tick }}</label></p>
+        <p><button type="submit" class="primary">Ask</button></p>
+      </form>
+    {% else %}
+      <p id="no-assistant">{{ no_connector }}</p>
+    {% endif %}
+  </section>
+  <section id="all-topics" aria-label="All Help topics">
+    <h2>All Help topics</h2>
+    <ul>{% for t in topics %}<li><a href="{% url 'help_topic' t.key %}">{{ t.title }}</a></li>{% endfor %}</ul>
+  </section>
+  <section id="glossary" aria-label="Glossary">
+    <h2>Glossary</h2>
+    <dl>{% for t in glossary %}<dt id="term-{{ t.key }}"><a href="{% url 'help_topic' t.key %}">{{ t.title }}</a></dt><dd>{{ t.body }}</dd>{% endfor %}</dl>
+  </section>
+</main>
+</body>
+</html>
