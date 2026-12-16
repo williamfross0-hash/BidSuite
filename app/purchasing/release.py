@@ -30,6 +30,8 @@ from django.db import transaction
 
 from app.core.access import DbRoleTable
 from app.core.audit import audit_context
+from app.estimating.evaluation import PRACTICE_NEVER
+from app.estimating.models import Bid
 from app.estimating.transitions import file_of
 from app.purchasing.flowdowns import _open
 from app.purchasing.models import PoPackage, PoRelease
@@ -64,6 +66,8 @@ def set_ready(
     bid_id: uuid.UUID, package_id: str, *, by: str, today: date | None = None
 ) -> PoPackage:
     """HOLD → READY FOR AUTHORIZED RELEASE, only when every check passes or is Not applicable."""
+    if Bid.objects.filter(bid_id=bid_id, is_practice=True).exists():  # B82b2 (11.2a, 6.3)
+        raise ReleaseRefused(PRACTICE_NEVER, [])
     bid, user = _open(bid_id, by)
     with transaction.atomic(), audit_context(person=by, source=SOURCE):
         if PoPackage.objects.filter(bid=bid, package_id=package_id).exists():
@@ -97,6 +101,8 @@ def release(
     today: date | None = None,
 ) -> PoPackage:
     """READY FOR AUTHORIZED RELEASE → RELEASED with the issuance evidence file (5.3)."""
+    if Bid.objects.filter(bid_id=bid_id, is_practice=True).exists():  # B82b2 (11.2a, 6.3)
+        raise ReleaseRefused(PRACTICE_NEVER, [])
     bid, user = _open(bid_id, by)
     evidence = file_of(bid, evidence_file_id)
     if evidence is None:

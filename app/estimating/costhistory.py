@@ -92,7 +92,7 @@ def archive_bid(bid: Bid, *, by: User) -> list[HistoricalCost]:
     """7.4e closeout: copy the bid's T5 lines into historical_cost as BidEstimate."""
     if not on_team(by, bid):
         raise ArchiveRefused("Only the bid team may archive the bid.")
-    if bid.mode != LIVE_BID:
+    if bid.mode != LIVE_BID or bid.is_practice:
         raise ArchiveRefused("Practice bids are left out of cost history (11.2a).")
     if bid.status not in RESULTS:
         raise ArchiveRefused("Record the bid's result before archiving it (7.4e closeout).")
@@ -131,7 +131,7 @@ def cost_history(user: User, filters: Mapping[str, str], now: datetime) -> Repor
         rows = rows.filter(cost_code=code)
     records = [
         r for r in rows.order_by("cost_code", "description", "as_of")
-        if r.source_bid is None or r.source_bid.mode == LIVE_BID
+        if r.source_bid is None or (r.source_bid.mode == LIVE_BID and not r.source_bid.is_practice)
     ]  # fmt: skip
     bids = list({r.source_bid_id: r.source_bid for r in records if r.source_bid}.values())
     shown, hidden = split_visible(user, [b for b in bids if b is not None])

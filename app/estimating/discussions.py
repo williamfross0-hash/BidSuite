@@ -33,7 +33,7 @@ from django.utils import timezone
 
 from app.core.audit import audit_context
 from app.core.models import User
-from app.estimating import deadlines, versions
+from app.estimating import deadlines, home, versions
 from app.estimating.grids import GridInputError, team_people
 from app.estimating.home import OPEN
 from app.estimating.models import (
@@ -168,6 +168,8 @@ def _text(row: DiscussionItem, point: str) -> str:
 
 def _make(row: DiscussionItem, point: str) -> DeadlineNotice | None:
     keys = {"bid": row.bid, "event_id": row.item_id, "point": point, "recipient": row.owner}
+    if row.owner is None or not home.reaches(row.bid, row.owner):  # B82b2 (11.2a)
+        return None
     if row.due_at is None or DeadlineNotice.objects.filter(**keys, due_at=row.due_at).exists():
         return None
     notice = DeadlineNotice(

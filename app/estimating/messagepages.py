@@ -237,6 +237,7 @@ def supplier_messages_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpRespo
         "fci": FciAllowance.objects.filter(bid=bid, package=package).first(),
         "transfer": suppliermail.transfer_method(bid),
         "may_send": suppliermail.may_send(bid, user),
+        "practice": suppliermail.PRACTICE_NO_MESSAGES if bid.is_practice else "",
         "errors": errors,
         "done": done,
     }

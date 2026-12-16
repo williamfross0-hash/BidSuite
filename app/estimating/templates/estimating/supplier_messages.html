@@ -16,7 +16,8 @@
   {% else %}
   {% if not email_on %}<p id="no-email" role="note"><strong>{{ no_email }}</strong></p>{% endif %}
   {% if restricted %}<p id="cui-bid"><strong>This bid is marked CUI or Export-controlled.</strong> Tick that each message holds no CUI or export-controlled information before Send.</p>{% endif %}
-  {% if not may_send %}<p id="not-estimator">Only an estimator on the bid team sends supplier messages.</p>{% endif %}
+  {% if practice %}<p id="practice-no-messages" role="note"><strong>Send is off: {{ practice }}.</strong> Copy the text to practise.</p>
+  {% elif not may_send %}<p id="not-estimator">Only an estimator on the bid team sends supplier messages.</p>{% endif %}
 
   <section id="invitations" aria-label="Invitations">
     {% for f in forms %}

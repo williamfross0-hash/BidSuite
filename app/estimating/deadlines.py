@@ -43,7 +43,7 @@ from app.core.contracts import Designation
 from app.core.installsettings import email_settings
 from app.core.models import User
 from app.estimating import steps
-from app.estimating.home import OPEN
+from app.estimating.home import OPEN, reaches
 from app.estimating.models import BidTeamMember, CalendarEvent, DeadlineNotice
 from app.rules.contracts import Marker
 from app.rules.tracked import Tracked
@@ -146,6 +146,8 @@ def _email(notice: DeadlineNotice) -> str:
 
 def _make(event: CalendarEvent, point: str, to: User, due: datetime) -> DeadlineNotice | None:
     """Make one notice unless it was made before (the unique key), then email it."""
+    if not reaches(event.bid, to):  # B82b2: a practice bid notifies its starter only
+        return None
     keys = {"bid": event.bid, "event_id": event.event_id, "point": point, "recipient": to}
     if DeadlineNotice.objects.filter(**keys, due_at=due).exists():
         return None

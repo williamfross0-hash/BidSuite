@@ -87,6 +87,12 @@ def _person(user: User) -> str:
     return str(user.pk)
 
 
+def reaches(bid: Bid, person: User) -> bool:
+    """B82b2 (11.2a, 6.3): a practice bid's notifications and inbox items go to nobody but
+    the person who started it."""
+    return not bid.is_practice or person.pk == bid.created_by_id
+
+
 def _bids_for(user: User) -> list[Bid]:
     """Bids the person may open (4A: created or on the team), open ones only."""
     mine = Q(created_by=user) | Q(team__user=user)
@@ -175,7 +181,7 @@ def _waiting(bid: Bid, user: User) -> list[InboxItem]:
 
 def inbox(user: User) -> list[InboxItem]:
     """Every item waiting for the person, bid by bid in due-date order (AT-E19)."""
-    return [item for bid in _bids_for(user) for item in _waiting(bid, user)]
+    return [item for bid in _bids_for(user) if reaches(bid, user) for item in _waiting(bid, user)]
 
 
 def _next_action(

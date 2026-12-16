@@ -13,8 +13,8 @@ when the person running the report is on its team (creator or team member, 4A); 
 adds one to "Restricted bids" and shows nothing else (AT-RP2).
 
 TODO(design): 12.2 puts shared PDF writers in app/exports; this block may not edit app/exports,
-so the PDF writer lives here. TODO(design): 11.2a practice bids are "left out of reports":
-bid.mode is always LIVE (no practice bids exist yet), so there is nothing to leave out.
+so the PDF writer lives here. B82b2: practice bids (bid.is_practice) are "left out of
+reports" (11.2a, 6.3): split_visible() drops them, so no management report lists them.
 
 Bid-team reports (B63c: B1, B2 in BID_REPORTS) run through run_bid() for anyone who can open
 the bid (7.9b "for anyone who can see the bid"), carry the bid's marking banner (4C) and are
@@ -173,9 +173,12 @@ def restricted(bid: Bid) -> bool:
 
 def split_visible(user: User, bids: list[Bid]) -> tuple[list[Bid], int]:
     """7.9b: the bids the person may see in a management report, and how many are
-    restricted (CUI or Export-controlled, person not on the team)."""
+    restricted (CUI or Export-controlled, person not on the team). Practice bids are left
+    out and counted nowhere (11.2a, B82b2)."""
     shown, hidden = [], 0
     for bid in bids:
+        if bid.is_practice:
+            continue
         if restricted(bid) and not on_team(user, bid):
             hidden += 1
         else:

@@ -2423,3 +2423,15 @@ TODO(design): 1A's sample bids are Appendix A WT-1 to WT-3, not among this block
 TODO(design): uploaded files are kept byte for byte (4C), so they are marked PRACTICE on the page, not inside the file. Pages that name a bid only in the query string get no banner. On SQLite a later rebuild of bid drops bid_practice_fixed.
 Not yet true until B82b2: the page and banner text say a practice bid cannot be submitted, released or used to send supplier messages and is left out of reports, cost history and other people's notifications.
 Next: B82b2 (practice bid refusals and exclusions; AT-UI5).
+
+## B82b2
+Built (last part of B82b): the 11.2a / 6.3 practice bid refusals and exclusions; AT-UI5. Contracts unchanged; no migration.
+Submit and release: evaluation.PRACTICE_NEVER; evaluate() adds one HOLD reason "Practice bid" (owner Nobody, link #practice-banner), so a practice bid never becomes READY; transitions.submit refuses it first. PO release: release.set_ready and release.release refuse a practice bid before purchasing is opened (guard lines outside the allowed folders, app/purchasing/release.py).
+Supplier messages: suppliermail.PRACTICE_NO_MESSAGES; _prepare refuses (send, schedule_reminder), check() lists it so send_due cancels a stored one, may_send is False; the Supplier messages page shows id practice-no-messages.
+Reports: reports.split_visible drops practice bids (counted nowhere), so A1 to A7, PS2 and report schedules never list them; the B62c TODO is removed. Cost history: archive_bid refuses is_practice; cost_history (A7) skips rows from a practice bid.
+Notifications: home.reaches(bid, person) (true unless a practice bid and person is not its starter); guards in deadlines._make, closeout.notify, discussions._make, contractchange._notice, quotevalidity._make; home.inbox leaves out practice bids for others.
+AI: no change; the 5.5 gate applies as on any bid (said in the test docstring).
+Tests: tests/test_b82b2_practice.py::test_at_ui5_practice_bids. Size: about 45 lines of application code across 14 files (guard lines), test 160 lines.
+TODO(design): "release" is read as both the bid (never READY, submit refused) and PO release; servicequote release is not guarded (a practice bid is a SAMPLE construction bid). Bid-team reports (B1, B2) of a practice bid still run for its team, marked PRACTICE (11.2a "left out of reports" read as management reports). "Other people" = anyone but bid.created_by; My Bids still lists a practice bid to anyone added to its team.
+TODO(design): 11.2a walkthroughs include "release the bid and release a PO" on a practice bid, which 11.2a also refuses: B82c has to show those steps without the final release.
+Next: B82c (first-time tips, teaching empty pages, walkthroughs, usability measure; AT-UI11).

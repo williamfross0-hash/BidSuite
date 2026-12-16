@@ -118,6 +118,9 @@ class Registered:
 
 
 _CHECKS: dict[Kind, dict[str, Registered]] = {k: {} for k in Kind}
+# B82b2 (11.2a, 6.3): "submit and release refuse" a practice bid; one HOLD reason keeps it
+# from READY, and transitions.submit and PO release (app/purchasing/release.py) refuse it.
+PRACTICE_NEVER = "a practice bid is never submitted or released (11.2a)"
 _TOTALS: dict[str, TotalCheck] = {}
 _generation = 0  # part of the cache key: registering a check changes every result
 
@@ -263,6 +266,9 @@ def evaluate(bid: Bid, rev: int | None = None) -> BidEvaluation:
     """Work out every result for the bid now (fixed number of queries, never per row)."""
     step_lines = _steps(bid)
     holds = _step_holds(bid, step_lines)
+    if bid.is_practice:
+        never = f"Nothing clears it: {PRACTICE_NEVER}."
+        holds.append(HoldReason("Practice bid", "Nobody", "#practice-banner", never))
     gate_rows = dict((line.check_id, (line, reg)) for line, reg in _run(Kind.GATE, bid))
     gates = []
     for gate_id, name in GATES:

@@ -31,7 +31,7 @@ from app.core.access import DbRoleTable
 from app.core.audit import audit_context
 from app.core.contracts import Designation
 from app.core.models import BidFile, User
-from app.estimating.evaluation import compute_status
+from app.estimating.evaluation import PRACTICE_NEVER, compute_status
 from app.estimating.models import Bid, BidAction, BidApproval, BidTeamMember, BidVersion
 from app.rules.approvals import ApprovalRecord
 from app.rules.status import (
@@ -97,6 +97,8 @@ def _move(bid: Bid, version: BidVersion, target: BidStatus, by: User, **columns:
 def submit(bid: Bid, receipt_file_id: str, *, by: User) -> BidVersion:
     """READY → SUBMITTED with the receipt evidence (5.3). Raises TransitionRefused."""
     roles = DbRoleTable()
+    if bid.is_practice:
+        raise _refuse(PRACTICE_NEVER)
     if not is_authorized_official(bid, by):
         raise _refuse("only the bid's Authorized Official submits the bid")
     version = _version(bid)

@@ -34,7 +34,7 @@ from django.utils import timezone
 
 from app.core.audit import audit_context
 from app.core.models import User
-from app.estimating import deadlines, missing, steps
+from app.estimating import deadlines, home, missing, steps
 from app.estimating.home import OPEN
 from app.estimating.models import Bid, BidTeamMember, DeadlineNotice, QuoteLevel
 from app.estimating.releaseterms import terms
@@ -157,6 +157,8 @@ def _text(row: QuoteLevel, point: str, check: Validity, due: datetime) -> str:
 def _make(
     row: QuoteLevel, point: str, to: User, due: datetime, check: Validity
 ) -> DeadlineNotice | None:
+    if not home.reaches(row.bid, to):  # B82b2 (11.2a)
+        return None
     keys = {"bid": row.bid, "event_id": f"quote:{row.level_id}", "point": point, "recipient": to}
     if DeadlineNotice.objects.filter(**keys, due_at=due).exists():
         return None
