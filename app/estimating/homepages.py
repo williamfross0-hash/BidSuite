@@ -1,18 +1,20 @@
 """Home pages (block B62a; design 7.9, 11.2 Home, 11.2a): My Bids at "/" and the
 Approvals inbox; B82b1 adds Practice bids (11.2 Home, 11.2a); B82c2 adds the Help
-walkthroughs on a practice bid (11.2a "Walkthroughs"). Users only (Administrators
+walkthroughs on a practice bid (11.2a "Walkthroughs"); B83a adds the search results page
+(11.2a "Find anything"). Users only (Administrators
 get 403, 4A); one main action per page.
 
 TODO(design): 11.2a "Help on every page": the Help module (10.6a) is not built; each page
 carries a "Help for this page" link to its own help section, written from 7.9 and 11.2a.
 """
 
+from django.contrib.auth.views import redirect_to_login
 from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods
 
 from app.core import walkthroughs as wt
-from app.estimating import deadlines, home, practice, reports
+from app.estimating import deadlines, home, practice, reports, search
 from app.estimating.models import LATE_CHANGE_CHOICES
 from app.estimating.pages import _paths, _signed_in_user
 
@@ -132,3 +134,15 @@ def walkthrough(request: HttpRequest, key: str) -> HttpResponse:
     steps = [{"step": s, "url": wt.url(s, bid.bid_id if bid else None)} for s in found.steps]
     context = {"walkthrough": found, "bid": bid, "steps": steps, "start": wt.START_PRACTICE}
     return render(request, "estimating/walkthrough.html", context)
+
+
+@require_http_methods(["GET"])
+def search_page(request: HttpRequest) -> HttpResponse:
+    """B83a (11.2a "Find anything"): results of the search box, each opening its record;
+    only what the person may open. Administrators open no bid (4A) and find nothing."""
+    if not request.user.is_authenticated:
+        return redirect_to_login(request.get_full_path())
+    query = request.GET.get("q", "")
+    hits = search.search(request.user, query)
+    context = {"query": query.strip(), "hits": hits, "kinds": search.KINDS}
+    return render(request, "estimating/search.html", context)

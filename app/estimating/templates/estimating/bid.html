@@ -12,9 +12,16 @@
   <section id="hold-reasons" aria-label="HOLD reasons">
     <h2>What is holding this bid</h2>
     {% if ev.hold_reasons %}<ul>{% for h in ev.hold_reasons %}<li>{{ h.text }}
-      <small>owner: {{ h.owner }}</small> – <a href="{{ h.link }}">Go to it</a>{% if h.clears %} <small>{{ h.clears }}</small>{% endif %}</li>{% endfor %}</ul>
+      <small>owner: {{ h.owner }}</small> – <a href="{{ h.link }}">Go to it</a> <span class="clears">To clear it: {{ h.clears }}</span></li>{% endfor %}</ul>
     {% else %}<p>Nothing is holding this bid.</p>{% endif %}
     <p id="plug-summary">Plugs on this bid: <strong>{{ plugs }}</strong> <small>7.4g ROM carried as a package price</small> – <a href="{% url 'bid_rom' bid.bid_id %}">ROM estimates per package</a></p>
+  </section>
+  <section id="what-changed" aria-label="What changed">
+    <h2>What changed since you last opened this bid <small>change log</small></h2>
+    {% if changed.since is None %}<p>This is the first time you open this bid, so there is nothing to compare yet. Next time, changes made since now are listed here.</p>
+    {% elif changed.changes %}<p>Since {{ changed.since|date:"Y-m-d H:i e" }}:</p>
+    <ul>{% for c in changed.changes %}<li class="change">{% if c.status_change %}<strong>Status change</strong> · {% endif %}{{ c.kind }}: {{ c.record }} <small>{{ c.fields|join:", " }}</small> – {{ c.by }}, {{ c.at|date:"Y-m-d H:i e" }} – <a href="{{ c.link }}">Open it</a></li>{% endfor %}</ul>
+    {% else %}<p>Nothing changed since {{ changed.since|date:"Y-m-d H:i e" }}.</p>{% endif %}
   </section>
   <section id="late-decisions" aria-label="Late addendum decisions">
     <h2>Decisions for the Bid Manager <small>7.3 late-addendum escalation</small></h2>

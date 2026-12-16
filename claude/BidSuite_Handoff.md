@@ -4,7 +4,7 @@ This note lives in the repository (moved here from the Bids project's files on 2
 by Bill's decision). Every block session reads it first and updates it on its block branch,
 so the next session can start from the repository alone.
 
-## Where the build stands (2026-12-16; B82c2)
+## Where the build stands (2026-12-16; B83a)
 
 - **One chain only (Bill, 2026-12-14 and 2026-12-15):** Bill stopped the other chain ("Nine
   Django apps with contracts") on 2026-12-15 ("Stop the old chain"). This chain took over its
@@ -43,10 +43,16 @@ so the next session can start from the repository alone.
   FirstTimeTipMiddleware, POST /tips/dismiss/; pages that teach when empty: My Bids,
   Approvals inbox, Practice bids, Reports, Supplier messages; migration core 0028; PR #179,
   main 3a5abec). B82c2 (walkthroughs app/core/walkthroughs.py with /help/walkthroughs/ pages;
-  usability_response and /help/usability/; migration core 0029; AT-UI11) is on branch
-  `claude/project-thread-2jop19`, merged into main once lint-and-test is green (Bill's
-  standing approval 2026-12-14). B82 is complete once it is merged.
-- **Next block:** B83 (will need splitting). Its full prompt is at the end of this note.
+  usability_response and /help/usability/; migration core 0029; AT-UI11; PR #180, main
+  ccf5297). B82 is complete.
+- **B83 is split:** B83a (find anything, what changed, hold help; AT-UI6, AT-UI7:
+  app/estimating/search.py with SearchBoxMiddleware and /search/, recent_view and
+  app/estimating/whatchanged.py, "To clear it" on every HOLD reason; migration estimating
+  0061) is on branch `claude/project-thread-v8z027`, merged into main once lint-and-test is
+  green (Bill's standing approval 2026-12-14). Then B83b (autosave, drafts and undo; AT-UI8,
+  AT-UI12), B83c (visual system, light and dark themes, page layout, print layouts; AT-UI10)
+  and B83d (saved grid views, split view, error messages, notification digest; AT-UI9).
+- **Next block:** B83b. Its full prompt is at the end of this note.
 - **Open, not yet a block:** 7.13 Pricing, the bid version of kind Change priced through 7.5 /
   7.5b with steps 6 and 7 approvals. No 12.4 test names it; fit it into a later block.
   B76b follow-up (TODO(design)): whether a supplier flagged for review (under_review) should
@@ -113,6 +119,12 @@ so the next session can start from the repository alone.
   exists (that step names no page). SUS: statements 1 to 10 answered 1 to 5, no score (Not
   verified), Target Unknown (no 4D.3 setting), release typed by the participant, no link to
   an AT-UI4 record, one answer per account and release.
+  B83a follow-ups (TODO(design)): search matches a case-insensitive part of a name, number or
+  ID, with no cap; RFIs open the RFI log, Item IDs and Vendors the bid page (no page of their own); form
+  numbers open the Master Library; Administrators find nothing (they open no bid). "Opened" =
+  a GET of the bid page; the first opening lists nothing; the person's own changes are
+  listed; 7.14 discussion items stand for comments (no comment table). A gate or QA check
+  with no reason says "Clears when <gate> passes"; 4D.5 sentences per gate are not written.
 - **GitHub budget (Bill, 2026-12-14):** stop when the GitHub Actions budget is reached. If a
   run does not start or fails for a spending limit or billing, stop, push, update this note
   and report; do not retry.
@@ -172,17 +184,17 @@ so the next session can start from the repository alone.
 ## Next block prompt
 
 ```
-You are coding block B83 – ease of use – of BidSuite Web (repository williamfross0-hash/bidsuite). It is 12.4 row B83 "Ease of use: search, what changed, hold help, saved grid views, autosave and undo, error messages, split view, page layout, visual system, light and dark themes, print layouts, notification digest"; depends on B62, B12; design sections 11.2, 11.2a, 6.3, 11.6 Accessibility and Deadline notifications; done when AT-UI6 to AT-UI10 and AT-UI12 pass. B82 (Help and learning) is complete: B82a #176, B82b1 #177, B82b2 #178, B82c1 #179; B82c2 (walkthroughs, usability measure, AT-UI11) is merged or waiting on its lint-and-test check on branch claude/project-thread-2jop19.
+You are coding block B83b – autosave, drafts and undo – of BidSuite Web (repository williamfross0-hash/bidsuite). It is the second part of 12.4 row B83 "Ease of use: search, what changed, hold help, saved grid views, autosave and undo, error messages, split view, page layout, visual system, light and dark themes, print layouts, notification digest"; depends on B62, B12; design sections 11.2, 11.2a, 6.3, 11.6 Accessibility, Concurrent editing and Deadline notifications. B83 is split: B83a find anything, what changed, hold help (AT-UI6, AT-UI7; branch claude/project-thread-v8z027, merged or waiting on its lint-and-test check); B83b autosave, drafts and undo (AT-UI8, AT-UI12); B83c visual system, light and dark themes, page layout, print layouts (AT-UI10); B83d saved grid views, split view, error messages and the notification digest (AT-UI9).
 
 Start:
-1. Read CLAUDE.md and claude/BidSuite_Handoff.md and the BLOCKNOTES entries B82c2, B82c1, B62a, B62b, B62c, B12a and B12b.
-2. If B82c2's PR (branch claude/project-thread-2jop19) is not yet in main, merge it once its lint-and-test check is green, with a merge commit titled "Merge <branch> (PR #<n>): <PR title>". If BLOCKNOTES.md or this note conflicts, keep both BLOCKNOTES entries in order and keep this note's newer "Where the build stands". If a check failed, fix it on that branch first. If a run did not start or failed because of a GitHub spending limit or billing, stop: update this note with a resume prompt, push, and report that the budget was reached. Leave PR #109 alone.
-3. B83 is far over the 12.1 size limit: split it at the plan before coding (for example B83a search and what changed with hold help, AT-UI6 and AT-UI7; B83b autosave, drafts and undo, AT-UI8 and AT-UI12; B83c themes, visual system, print layouts and page layout, AT-UI10; B83d saved grid views, split view, error messages and the notification digest, AT-UI9). Create branch block/B83a from main (or use the branch your session is given, and name it in the PR), build only the first part, and write the next part's full prompt in this note.
+1. Read CLAUDE.md and claude/BidSuite_Handoff.md and the BLOCKNOTES entries B83a, B82c1, B62a, B12a and the grid blocks' entries (B19a, B19b) for how grid cells save against a row version.
+2. If B83a's PR (branch claude/project-thread-v8z027) is not yet in main, merge it once its lint-and-test check is green, with a merge commit titled "Merge <branch> (PR #<n>): <PR title>". If BLOCKNOTES.md or this note conflicts, keep both BLOCKNOTES entries in order and keep this note's newer "Where the build stands". If a check failed, fix it on that branch first. If a run did not start or failed because of a GitHub spending limit or billing, stop: update this note with a resume prompt, push, and report that the budget was reached. Leave PR #109 alone.
+3. Build B83b only, on the branch your session is given (or block/B83b from main), and name it in the PR. If it is over the 12.1 size limit, split it again (B83b1, B83b2) at the plan and write the next part's full prompt in this note.
 
-Goal (first part as split): build it exactly as 11.2a, 11.2 and 6.3 state; user_preference (core, B82c1) gets the theme, grid spacing and notification fields 6.3 names when the part that needs them is built.
-Done when: the AT-UI tests of the part (rows in docs/design/sections/11.3_AT-UI.md) pass as named tests, with B82a, B82b1, B82b2, B82c1 and B82c2's tests still passing.
-Allowed folders: app/core, app/estimating (homepages, pages), page templates, tests, plus BLOCKNOTES.md and claude/BidSuite_Handoff.md. Outside them: one guard line each where a test needs it, named in the PR; anything more is TODO(design).
-Design text: read only docs/design/sections/11.2.md, 11.2a.md, 6.3.md, 11.6.md (Accessibility and Deadline notifications), the 12.4 row B83 and the AT-UI6 to AT-UI10 and AT-UI12 rows in docs/design/sections/11.3_AT-UI.md. Never open SDD_v10.1.md.
+Goal: 11.2a "Autosave and undo" and 6.3 user_draft exactly as written: a grid cell is saved when the person leaves it or presses Enter, as an ordinary save checked against its row version (11.6 Concurrent editing); a form keeps a draft while the person types, in user_draft (user, record type, record key with bid_id, base row version, field values JSON, created, last saved), and shows Draft saved; the draft changes no record, gate, status or log until Save, and Save runs the normal checks; a draft whose record changed since it began opens the conflict screen; Undo reverses the person's own last ordinary saves in the session by writing a new logged change, removing nothing from the logs; approvals, status changes, sent messages and issued Item IDs cannot be undone, and undo never restores an approval that a save cleared.
+Done when: AT-UI8 and AT-UI12 (rows in docs/design/sections/11.3_AT-UI.md) pass as named tests, with B83a, B82a, B82b1, B82b2, B82c1 and B82c2's tests still passing.
+Allowed folders: app/core, app/estimating (homepages, pages, grids), page templates, tests, plus BLOCKNOTES.md and claude/BidSuite_Handoff.md. Outside them: one guard line each where a test needs it, named in the PR; anything more is TODO(design).
+Design text: read only docs/design/sections/11.2.md, 11.2a.md, 6.3.md, 11.6.md (Accessibility, Concurrent editing and Deadline notifications), the 12.4 row B83 and the AT-UI8 and AT-UI12 rows in docs/design/sections/11.3_AT-UI.md. Never open SDD_v10.1.md.
 Contracts unchanged: app/ai/contracts.py, app/purchasing/contracts.py, app/estimating/contracts.py, app/core/contracts.py, app/forms/contracts.py.
 Questions: do not stop to ask. Where the design is silent, take the smallest option that fits, mark TODO(design), list it in BLOCKNOTES and the PR (Bill's standing decision, 2026-12-14). SAMPLE data only.
 Deliver: ruff check, ruff format, mypy as in .github/workflows/ci.yml; makemigrations --check (DJANGO_SETTINGS_MODULE=app.config.settings.test); BLOCKNOTES entry of 15 lines or fewer ending "Next: <next part>"; update claude/BidSuite_Handoff.md (where the build stands, open PRs, and the next part's full prompt); push; open a PR into main with gh api REST (GraphQL and gh pr are refused); wait for lint-and-test (runs take 45 to 70 minutes) in the same turn, never ending the turn on a wait; merge it when green (Bill's standing approval); read the job log if it fails and fix on the branch; re-run once only for network refusals or the known midnight-UTC test pattern. Report the PR number, head SHA, CI result, every TODO(design) choice, and the next full prompt in a code block.

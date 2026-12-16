@@ -5473,3 +5473,27 @@ class BidTransferMethod(Stamped):
     @property
     def audit_bid_ref(self) -> str:
         return str(self.bid_id)
+
+
+class RecentView(models.Model):
+    """recent_view (6.3; block B83a): when the person last opened the bid.
+
+    "What changed" lists change-log rows of the bid newer than last opened (11.2a). The row
+    has no audit_bid_ref, so its own change-log rows carry no bid_id and never appear in
+    "What changed" (an opening is not a change to the bid).
+    TODO(design): 6.3 gives the columns only; "opened" is read as a successful GET of the
+    bid page (Overview and status, 11.2).
+    """
+
+    user = models.ForeignKey("core.User", on_delete=models.PROTECT, related_name="+")
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    last_opened = models.DateTimeField()
+
+    class Meta:
+        db_table = "recent_view"
+        constraints = [
+            models.UniqueConstraint(fields=["user", "bid"], name="recent_view_unique"),
+        ]
+
+    def __str__(self) -> str:
+        return f"user {self.user_id} opened bid {self.bid_id} at {self.last_opened}"
