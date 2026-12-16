@@ -3,6 +3,8 @@ are due now, in-app and by email when SMTP is set. Safe to rerun: nothing is sen
 B72b: also the 7.14 discussion-log due dates (discussions.run).
 B74c: also the 7.13 contract-change notice deadlines (contractchange.run).
 B81a: also the 7.8a quote validity notices (quotevalidity.run).
+B83d1: also "Waiting on you" notifications (home.notify_waiting, at once) and the daily
+digests of ordinary notifications (app.core.notify.run, 11.2a).
 
 TODO(design): how the worker runs this on a schedule (deploy/) is not built.
 """
@@ -11,7 +13,8 @@ from typing import Any
 
 from django.core.management.base import BaseCommand
 
-from app.estimating import contractchange, deadlines, discussions, quotevalidity
+from app.core import notify
+from app.estimating import contractchange, deadlines, discussions, home, quotevalidity
 
 
 class Command(BaseCommand):
@@ -20,3 +23,7 @@ class Command(BaseCommand):
     def handle(self, *args: Any, **options: Any) -> None:
         made = deadlines.run() + discussions.run() + contractchange.run() + quotevalidity.run()
         self.stdout.write(f"{len(made)} deadline notification(s) made")
+        waiting = home.notify_waiting()
+        self.stdout.write(f"{len(waiting)} waiting-on-you notification(s) made")
+        delivered = notify.run()
+        self.stdout.write(f"{len(delivered)} notification(s) delivered by mode or digest")

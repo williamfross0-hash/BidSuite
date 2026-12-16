@@ -19,15 +19,18 @@ from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
 from django.db.models import Q
+from django.urls import reverse
 from django.utils import timezone
 
+from app.core import notify
 from app.core.access import DbRoleTable
-from app.core.models import BidFile, User
+from app.core.models import BidFile, Notification, User
 from app.estimating import evaluation, latechange, missing, phases, steps
 from app.estimating.contracts import BidType
 from app.estimating.models import (
     Bid,
     BidStep,
+    BidTeamMember,
     BidVersion,
     LateChangeDecision,
     ReleaseCheck,
@@ -182,6 +185,33 @@ def _waiting(bid: Bid, user: User) -> list[InboxItem]:
 def inbox(user: User) -> list[InboxItem]:
     """Every item waiting for the person, bid by bid in due-date order (AT-E19)."""
     return [item for bid in _bids_for(user) if reaches(bid, user) for item in _waiting(bid, user)]
+
+
+def notify_waiting(now: datetime | None = None) -> list[Notification]:
+    """B83d1 (11.2a "Notifications", 6.3): one "Waiting on you" notification for each new
+    Approvals inbox item, which arrives at once whatever the person's mode. Made once per
+    person and item key, so a rerun sends nothing twice.
+
+    TODO(design): an item that is cleared and later waits again under the same key is not
+    notified a second time (11.2a names no rule for repeats)."""
+    bids = Bid.objects.filter(status__in=OPEN)
+    ids = set(bids.values_list("created_by_id", flat=True))
+    ids |= set(BidTeamMember.objects.filter(bid__in=bids).values_list("user_id", flat=True))
+    made: list[Notification] = []
+    for person in User.objects.filter(pk__in=ids, is_active=True).order_by("pk"):
+        for item in inbox(person):
+            row = notify.notify(
+                person,
+                f"Waiting on you: {item.title} – bid {item.bid.bid_no} {item.bid.name}",
+                kind=notify.WAITING,
+                link=reverse("approvals"),
+                bid_id=item.bid.bid_id,
+                key=f"waiting:{item.key}",
+                now=now,
+            )
+            if row is not None:
+                made.append(row)
+    return made
 
 
 def _next_action(

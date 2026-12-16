@@ -71,3 +71,9 @@ details > summary { cursor: pointer; }
   .marker-unknown { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   .marker-nv { outline: none; border: 2px dotted var(--nv); }
 }
+/* B83d1 (11.2a Grids, 6.3 grid spacing): Compact or Comfortable rows, chosen per person. */
+[data-spacing="compact"] th, [data-spacing="compact"] td { padding: 0 var(--space-1); }
+[data-spacing="comfortable"] th, [data-spacing="comfortable"] td { padding: var(--space-1) var(--space-2); }
+/* B83d1 (11.2a "Errors that say the fix"): the message sits next to its field. */
+.field-error { color: var(--stop); font-weight: 600; margin: var(--space-1) 0; }
+.field-error::before { content: "⚠ "; }

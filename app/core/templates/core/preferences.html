@@ -3,18 +3,35 @@
 <head><meta charset="utf-8"><title>Your settings – BidSuite</title></head>
 <body>
 <main>
-  <nav><a href="{% url 'home' %}">My Bids</a> · <a href="#help">Help for this page</a> · <a href="{% url 'help' %}?page=preferences" id="help-link">Help</a></nav>
+  <nav><a href="{% url 'home' %}">My Bids</a> · <a href="{% url 'notifications' %}">Notifications</a> · <a href="#help">Help for this page</a> · <a href="{% url 'help' %}?page=preferences" id="help-link">Help</a></nav>
   <h1>Your settings <small>user_preference · 6.3</small></h1>
-  {% if error %}<p role="alert" id="error">{{ error }}</p>{% endif %}
-  <form method="post" id="main-action">{% csrf_token %}
+  {% if errors %}<p role="alert" id="error">Nothing was saved. Fix the {{ errors|length }} choice{{ errors|length|pluralize }} marked below.</p>{% endif %}
+  <form method="post" id="main-action" novalidate>{% csrf_token %}
     <fieldset id="theme"><legend>How should BidSuite look for you? <small>theme</small></legend>
       {% for t in themes %}<label><input type="radio" name="theme" value="{{ t }}"{% if t == theme %} checked{% endif %} required> {{ t }}</label> {% endfor %}
+      {% if errors.theme %}<p class="field-error" id="error-theme" role="alert">{{ errors.theme }}</p>{% endif %}
+    </fieldset>
+    <fieldset id="grid-spacing"><legend>How close together should grid rows be? <small>grid spacing</small></legend>
+      {% for s in spacings %}<label><input type="radio" name="grid_spacing" value="{{ s }}"{% if s == pref.grid_spacing %} checked{% endif %}> {{ s }}</label> {% endfor %}
+      {% if errors.grid_spacing %}<p class="field-error" id="error-grid_spacing" role="alert">{{ errors.grid_spacing }}</p>{% endif %}
+    </fieldset>
+    <fieldset id="notifications"><legend>How should notifications reach you? <small>notification mode</small></legend>
+      {% for m in modes %}<label><input type="radio" name="notify_mode" value="{{ m }}"{% if m == pref.notify_mode %} checked{% endif %}> {{ m }}</label> {% endfor %}
+      {% if errors.notify_mode %}<p class="field-error" id="error-notify_mode" role="alert">{{ errors.notify_mode }}</p>{% endif %}
+      <p><label for="digest_time">When should your daily digest arrive? <small>digest time, 24-hour</small></label>
+        <input type="time" id="digest_time" name="digest_time" value="{% if errors.digest_time %}{{ posted.digest_time }}{% else %}{{ pref.digest_time|time:'H:i' }}{% endif %}"{% if errors.digest_time %} aria-invalid="true" aria-describedby="error-digest_time"{% endif %}>
+        {% if errors.digest_time %}<span class="field-error" id="error-digest_time" role="alert">{{ errors.digest_time }}</span>{% endif %}</p>
+      <p><label for="digest_tz">In which time zone? <small>digest time zone</small></label>
+        <select id="digest_tz" name="digest_tz"{% if errors.digest_tz %} aria-invalid="true" aria-describedby="error-digest_tz"{% endif %}>{% for z in zones %}<option{% if z == pref.digest_tz %} selected{% endif %}>{{ z }}</option>{% endfor %}</select>
+        {% if errors.digest_tz %}<span class="field-error" id="error-digest_tz" role="alert">{{ errors.digest_tz }}</span>{% endif %}</p>
     </fieldset>
     <button type="submit">Save my settings</button>
   </form>
   <section id="help" aria-label="Help for this page">
     <h2>Help for this page</h2>
     <p>Choose the light or the dark theme. It is kept for you alone and used on every page you open. Both themes meet the WCAG 2.2 AA contrast level, and every status and marker also shows its words, so nothing depends on colour. Printed pages always use the light colours.</p>
+    <p>Grid spacing sets how close together the rows of every grid are: Compact fits more rows on the screen, Comfortable leaves more room around each one.</p>
+    <p>Notifications reach you at once, or together in one daily digest at the time and in the time zone you choose. The daily digest is the default. Deadline notices and items waiting on you always arrive at once, whatever you choose here. <small>Design 11.2a, 6.3, 11.6</small></p>
   </section>
 </main>
 </body>
