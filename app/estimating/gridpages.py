@@ -7,6 +7,12 @@
     /bids/<bid_id>/grids/<key>/cell/         save one cell (POST; B83b)
     /bids/<bid_id>/grids/<key>/draft/        keep or discard a row form's draft (POST; B83b)
     /undo/                                   undo the person's last grid save (POST; B83b)
+    /bids/<bid_id>/grids/<key>/views/        save a view or a copy of one (POST; B83d2a)
+
+B83d2a (11.2a "Grids", 6.3 grid_view): ?cols=<names> (or col=<name> repeated) chooses the
+columns shown, the row ID (key) column always first; ?view=<id> opens a saved view (the
+person's own or one shared with a designation they hold) with its columns, filters and sort,
+for the page and the export. Header rows and the key column stay in view (bidsuite.css).
 
 Only the bid's creator and team open these pages (B17b _open_bid); Administrators get 403
 until the 4A read-only view. Every export, allowed or refused, is one download-log row.
@@ -35,10 +41,10 @@ from django.db import transaction
 from django.http import Http404, HttpRequest, HttpResponse, JsonResponse, StreamingHttpResponse
 from django.http.response import HttpResponseBase
 from django.shortcuts import redirect, render
-from django.utils.http import url_has_allowed_host_and_scheme
+from django.utils.http import url_has_allowed_host_and_scheme, urlencode
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
-from app.core import drafts
+from app.core import drafts, gridviews
 from app.core.audit import audit_context, record_download
 from app.core.models import User
 from app.estimating.grids import (
@@ -70,8 +76,45 @@ def _grid(key: str) -> Grid:
 
 
 def _params(request: HttpRequest) -> dict[str, str]:
-    keep = (k for k in request.GET if k in ("sort", "page") or k.startswith("f_"))
-    return {k: request.GET.get(k, "") for k in keep}
+    keep = (k for k in request.GET if k in ("sort", "page", "cols", "view") or k.startswith("f_"))
+    params = {k: request.GET.get(k, "") for k in keep}
+    if "col" in request.GET:  # the column chooser's ticked boxes (B83d2a)
+        params["cols"] = ",".join(request.GET.getlist("col"))
+    return params
+
+
+def view_params(request: HttpRequest, grid: Grid, user: User) -> tuple[dict[str, str], Any]:
+    """The page's query, or a saved view's columns, filters and sort when ?view= names one
+    the person may open (404 otherwise). Returns (params, view or None)."""
+    params = _params(request)
+    if not params.get("view"):
+        return params, None
+    view = gridviews.find(user, grid.key, params["view"])
+    if view is None:
+        raise Http404
+    kept = {k: v for k, v in params.items() if k in ("page", "view")}
+    return gridviews.params_of(view) | kept, view
+
+
+def filterable(col: Any) -> bool:
+    """A column the grid filters on (B19a; items: a shown reader, B21b)."""
+    return (col.read is None or col.kind == "items") and col.kind in (
+        "text",
+        "tz",
+        "ref",
+        "choice",
+        "unit",
+        "items",
+    )
+
+
+def shown_columns(grid: Grid, cols: str) -> list[Any]:
+    """The listed columns the person chose (all when none), the key column(s) always kept."""
+    listed = [c for c in grid.columns if c.listed]  # row-form-only inputs are not columns
+    wanted = {n for n in cols.split(",") if n}
+    if not wanted:
+        return listed
+    return [c for c in listed if c.name in wanted or c.name in grid.key_names]
 
 
 @require_GET
@@ -80,15 +123,31 @@ def grid_page(request: HttpRequest, bid_id: uuid.UUID, key: str) -> HttpResponse
     opened = _open_bid(request, bid_id)
     if isinstance(opened, HttpResponse):
         return opened
-    _, bid = opened
-    params = _params(request)
+    user, bid = opened
+    params, view = view_params(request, grid, user)
+    return render_grid(request, grid, bid, user, params, view)
+
+
+def render_grid(
+    request: HttpRequest,
+    grid: Grid,
+    bid: Bid,
+    user: User,
+    params: dict[str, str],
+    view: Any,
+    status: int = 200,
+    **extra: Any,
+) -> HttpResponse:
+    """The grid page (B19a), with the saved views of B83d2a."""
     rows = page(grid, bid, params)
     rows.object_list = list(rows.object_list)  # one read, kept for preload and the cells
     grid.preload(rows.object_list)
     sort = params.get("sort", "")
     query = request.GET.copy()
     query.pop("page", None)
-    cols = [c for c in grid.columns if c.listed]  # row-form-only inputs are not columns (B20b)
+    cols = shown_columns(grid, params.get("cols", ""))
+    state = {k: v for k, v in params.items() if k not in ("page", "view") and v}
+    base = {k: v for k, v in state.items() if k != "sort"}
     typed = [c for c in cols if _typed(grid, c)]
     versions = drafts.row_versions(grid.model, [r.pk for r in rows.object_list])
     return render(
@@ -102,8 +161,7 @@ def grid_page(request: HttpRequest, bid_id: uuid.UUID, key: str) -> HttpResponse
                 {
                     "col": c,
                     "sort": c.name if sort != c.name else f"-{c.name}",
-                    "filterable": (c.read is None or c.kind == "items")  # B21b
-                    and c.kind in ("text", "tz", "ref", "choice", "unit", "items"),
+                    "filterable": filterable(c),
                     "filter": params.get(f"f_{c.name}", ""),
                     "options": options(grid, bid, c) if c.kind == "choice" else [],
                 }
@@ -123,7 +181,15 @@ def grid_page(request: HttpRequest, bid_id: uuid.UUID, key: str) -> HttpResponse
             "query": query.urlencode(),
             "sort": sort,
             "notices": grid.notices(bid),
-        },
+            "base": urlencode(base),
+            "state": state,
+            "views": gridviews.visible(user, grid.key),
+            "view": view,
+            "read_only": view is not None and gridviews.read_only(user, view),
+            "choices": [(c, c in cols, c.name in grid.key_names) for c in grid.columns if c.listed],
+        }
+        | extra,
+        status=status,
     )
 
 
@@ -376,7 +442,7 @@ def grid_export(request: HttpRequest, bid_id: uuid.UUID, key: str) -> HttpRespon
                         detail={"grid": grid.key, "reason": "signed out"})  # fmt: skip
         return opened
     user, bid = opened
-    params = _params(request)
+    params, _ = view_params(request, grid, user)
     params.pop("page", None)
     detail = {"grid": grid.key, "template": grid.template, "filter": params}
     record_download(user.pk, file_ref, allowed=True, bid_id=str(bid.bid_id), detail=detail)

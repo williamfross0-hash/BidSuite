@@ -2462,3 +2462,68 @@ class UserDraft(models.Model):
 
     def __str__(self) -> str:
         return f"draft of {self.user_id}: {self.record_type} {self.record_key}"
+
+
+class GridViewRefused(Exception):
+    """grid_view rows are never deleted."""
+
+
+class GridView(models.Model):
+    """grid_view (6.3; block B83d2a): a saved view of one register grid (11.2a "Grids"):
+    the columns shown, the f_<column> filters and the sort. A view belongs to its owner, or
+    is shared by an Administrator with every holder of one designation; a shared view is
+    read-only for others, and anyone can save a copy as their own (6.3).
+
+    page is the register grid's key (app.estimating.grids.GRIDS). Saving again under the
+    same name changes the view (a logged change); views are never deleted.
+    TODO(design): 6.3 names no delete; a person's views are kept, as other records.
+    """
+
+    view_id = models.BigAutoField(primary_key=True)
+    page = models.CharField(max_length=40)
+    name = models.CharField(max_length=80)
+    owner = models.ForeignKey(
+        User, on_delete=models.PROTECT, related_name="+", null=True, blank=True
+    )
+    shared_designation = models.CharField(
+        max_length=40, choices=DESIGNATION_CHOICES, default="", blank=True
+    )
+    columns = models.JSONField(default=list, blank=True)  # column names, [] = every column
+    filters = models.JSONField(default=dict, blank=True)  # {column name: filter text}
+    sort = models.CharField(max_length=80, default="", blank=True)  # <column> or -<column>
+    created_by = models.ForeignKey(User, on_delete=models.PROTECT, related_name="+")
+    shared_by = models.ForeignKey(
+        User, on_delete=models.PROTECT, related_name="+", null=True, blank=True
+    )
+    created = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        db_table = "grid_view"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(owner__isnull=False, shared_designation="", shared_by__isnull=True)
+                | Q(
+                    owner__isnull=True,
+                    shared_designation__in=[d.value for d in Designation],
+                    shared_by__isnull=False,
+                ),
+                name="grid_view_owner_or_shared",
+            ),
+            models.CheckConstraint(condition=~Q(name=""), name="grid_view_name"),
+            models.UniqueConstraint(
+                fields=["owner", "page", "name"],
+                condition=Q(owner__isnull=False),
+                name="grid_view_owner_name",
+            ),
+            models.UniqueConstraint(
+                fields=["shared_designation", "page", "name"],
+                condition=Q(owner__isnull=True),
+                name="grid_view_shared_name",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"grid view {self.view_id}: {self.page} {self.name}"
+
+    def delete(self, *args: object, **kwargs: object) -> NoReturn:
+        raise GridViewRefused("grid views are never deleted")

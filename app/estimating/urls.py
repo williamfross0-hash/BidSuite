@@ -10,6 +10,7 @@ from app.estimating import (
     copypages,
     costpages,
     gridpages,
+    gridviewpages,
     homepages,
     latepages,
     messagepages,
@@ -142,6 +143,12 @@ urlpatterns: list[URLPattern] = [
     path("bids/<uuid:bid_id>/grids/<slug:key>/cell/", gridpages.grid_cell, name="bid_grid_cell"),
     path("bids/<uuid:bid_id>/grids/<slug:key>/draft/", gridpages.grid_draft, name="bid_grid_draft"),
     path("undo/", gridpages.undo, name="undo"),
+    path(  # B83d2a (11.2a Grids, 6.3 grid_view)
+        "bids/<uuid:bid_id>/grids/<slug:key>/views/",
+        gridviewpages.grid_views,
+        name="bid_grid_views",
+    ),
+    path("administration/grid-views/", gridviewpages.shared_views, name="grid_views_shared"),
     path("bids/<uuid:bid_id>/quotes/rom/", rompages.rom_tab, name="bid_rom"),
     path("bids/<uuid:bid_id>/quotes/rom/new/", rompages.rom_new, name="bid_rom_new"),
     path(

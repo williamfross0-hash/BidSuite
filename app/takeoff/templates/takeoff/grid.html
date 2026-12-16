@@ -18,7 +18,7 @@
     <p><button type="submit" name="action" value="save" id="save"><strong>Save rows</strong></button>
       <small>Each row is checked as it is saved, with the same checks as the workbook upload. A row with an error stays here with the bad cells marked; correct rows save and get their Item IDs.</small></p>
     <p><small>Raw Quantity: a number, or Unknown with a Linked RFI ID (never blank or 0). Leave it blank to work it out from Formula or Dimensions (12'-6", 3 x 20', 4 x 3 x 0.5). Waste % as a fraction (0.05 = 5 %). With no Sheet, give a Source Document and a short Source Reason.</small></p>
-    <table id="grid">
+    <table id="grid" class="grid">
       <thead><tr><th>#</th>{% for h in headers %}<th>{{ h }}</th>{% endfor %}<th>Row problems</th></tr></thead>
       <tbody>
 {% for row, cells in table %}
