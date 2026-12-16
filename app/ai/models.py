@@ -422,8 +422,8 @@ class AiMessage(models.Model):
 class EvaluationBid(models.Model):
     """ai_eval_bid (10.7; B69b2): the SAMPLE evaluation bid the AI evaluation kit created
     itself. The kit opens only the bid recorded here and never another one.
-    TODO(design): until bid.is_practice (6.3, 11.2a; B82) exists, this side table is what
-    marks the bid as the kit's SAMPLE bid. Never edited or deleted."""
+    B82b1: the bid itself is a practice bid (bid.is_practice); this table still records which
+    bid the kit created. Never edited or deleted."""
 
     bid = models.OneToOneField("estimating.Bid", on_delete=models.PROTECT, related_name="+")
     created_by = models.ForeignKey(

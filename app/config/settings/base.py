@@ -61,6 +61,7 @@ MIDDLEWARE = [
     "app.core.signin.SignInPolicyMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "app.estimating.practice.PracticeBannerMiddleware",  # B82b1: PRACTICE on every page (11.2a)
 ]
 
 # BidSuite account with the 4A role (B10).

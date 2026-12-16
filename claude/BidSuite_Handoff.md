@@ -4,7 +4,7 @@ This note lives in the repository (moved here from the Bids project's files on 2
 by Bill's decision). Every block session reads it first and updates it on its block branch,
 so the next session can start from the repository alone.
 
-## Where the build stands (2026-12-16; B82a)
+## Where the build stands (2026-12-16; B82b1)
 
 - **One chain only (Bill, 2026-12-14 and 2026-12-15):** Bill stopped the other chain ("Nine
   Django apps with contracts") on 2026-12-15 ("Stop the old chain"). This chain took over its
@@ -32,11 +32,15 @@ so the next session can start from the repository alone.
   9.6, AT-P29: app/ai/submittaltask.py, app/purchasing/submittalcheck.py, submittal_check
   matrix, migration purchasing 0025; PR #175, main 05903e5).
 - **B82 is split:** B82a (Help topics help_topic, /help/ and /help/topics/<key>/, the Help
-  assistant CHAT-02 app/ai/helpassist.py; AT-AI7; migration core 0027) is on branch
-  `claude/project-thread-27aruk`, merged into main once lint-and-test is green (Bill's
-  standing approval 2026-12-14). B82b = practice bids (AT-UI5); B82c = first-time tips,
-  teaching empty pages, walkthroughs and the usability measure (AT-UI11).
-- **Next block:** B82b (practice bids). Its full prompt is at the end of this note.
+  assistant CHAT-02 app/ai/helpassist.py; AT-AI7; migration core 0027; PR #176, main
+  47f18b9). B82b is split again: B82b1 (bid.is_practice, migration estimating 0060 with
+  trigger bid_practice_fixed, app/estimating/practice.py: SAMPLE bids, start(), the PRACTICE
+  page banner middleware; rawdata.banner() starts with PRACTICE; /practice/ page) is on
+  branch `claude/project-thread-4c2yue`, merged into main once lint-and-test is green
+  (Bill's standing approval 2026-12-14). B82b2 = refusals and exclusions (AT-UI5); B82c =
+  first-time tips, teaching empty pages, walkthroughs and the usability measure (AT-UI11).
+- **Next block:** B82b2 (practice bid refusals and exclusions). Its full prompt is at the end
+  of this note.
 - **Open, not yet a block:** 7.13 Pricing, the bid version of kind Change priced through 7.5 /
   7.5b with steps 6 and 7 approvals. No 12.4 test names it; fit it into a later block.
   B76b follow-up (TODO(design)): whether a supplier flagged for review (under_review) should
@@ -84,6 +88,10 @@ so the next session can start from the repository alone.
   (help.publish is the service); the Help link is on My Bids and the bid page only; Ask stores
   an ai_task_start row (no text); no production gateway factory is set (B28b), so on an
   install every AI task, the Help assistant too, says AI is not available.
+  B82b1 follow-ups (TODO(design)): SAMPLES are three synthetic SAMPLE bids until a block
+  loads Appendix A WT-1 to WT-3; practice bid number PRACTICE-<person>-<nnn>, due 30 days
+  on, first active unit, UTC; uploaded files are marked on the page only; pages naming a bid
+  only in the query string get no banner; one line added in app/config/settings/base.py.
 - **GitHub budget (Bill, 2026-12-14):** stop when the GitHub Actions budget is reached. If a
   run does not start or fails for a spending limit or billing, stop, push, update this note
   and report; do not retry.
@@ -143,19 +151,26 @@ so the next session can start from the repository alone.
 ## Next block prompt
 
 ```
-You are coding block B82b – practice bids – of BidSuite Web (repository williamfross0-hash/bidsuite). It is the second part of 12.4 row B82 (Help and learning; depends on B66, B62, B14; design sections 10.6a, 11.2a (practice bids to usability measure), 6.3, 1A; done when AT-AI7, AT-UI5 and AT-UI11 pass). B82 was split at the plan: B82a (Help topics, Help pages, Help assistant CHAT-02; AT-AI7) is merged or waiting on its lint-and-test check on branch claude/project-thread-27aruk; B82b = practice bids (AT-UI5); B82c = first-time tips, teaching empty pages, walkthroughs and the usability measure (AT-UI11).
+You are coding block B82b2 – practice bid refusals and exclusions – of BidSuite Web (repository williamfross0-hash/bidsuite). It is the last part of B82b (practice bids) of 12.4 row B82 (Help and learning; depends on B66, B62, B14; design sections 10.6a, 11.2a (practice bids to usability measure), 6.3, 1A; done when AT-AI7, AT-UI5 and AT-UI11 pass). B82a (Help, AT-AI7) is merged (PR #176). B82b1 (bid.is_practice with trigger bid_practice_fixed, app/estimating/practice.py with SAMPLE bids, start() and the PRACTICE page banner middleware, rawdata.banner() starting with PRACTICE, the /practice/ page) is merged or waiting on its lint-and-test check on branch claude/project-thread-4c2yue. B82c = first-time tips, teaching empty pages, walkthroughs and the usability measure (AT-UI11).
 
 Start:
-1. Read CLAUDE.md and claude/BidSuite_Handoff.md and the BLOCKNOTES entries B82a, B62a to B62d (My Bids, deadline notifications, reports, schedules), B14 (Master Library, example pack), B79a (supplier messages and Send), B52b and B73a (release), the submit step's block, and B28b (AI task pattern).
-2. If B82a's PR (branch claude/project-thread-27aruk) is not yet in main, merge it once its lint-and-test check is green, with a merge commit titled "Merge <branch> (PR #<n>): <PR title>". If BLOCKNOTES.md or this note conflicts, keep both BLOCKNOTES entries in order and keep this note's newer "Where the build stands". If a check failed, fix it on that branch first. If a run did not start or failed because of a GitHub spending limit or billing, stop: update this note with a resume prompt, push, and report that the budget was reached. Leave PR #109 alone.
-3. Create branch block/B82b from main (or use the branch your session is given, and name it in the PR). If the part exceeds about 6 files or 400 lines of new code, split it again (B82b1, B82b2, ...) at the plan, build the first part, and write the next part's prompt here.
+1. Read CLAUDE.md and claude/BidSuite_Handoff.md and the BLOCKNOTES entries B82b1, B82a, B62a to B62d (My Bids, deadline notifications, reports, schedules), B79a (supplier messages and Send), B52b (PO release), B25a (submit, transitions), B18b (evaluation), B63a (closeout notices) and the cost history block (app/estimating/costhistory.py).
+2. If B82b1's PR (branch claude/project-thread-4c2yue) is not yet in main, merge it once its lint-and-test check is green, with a merge commit titled "Merge <branch> (PR #<n>): <PR title>". If BLOCKNOTES.md or this note conflicts, keep both BLOCKNOTES entries in order and keep this note's newer "Where the build stands". If a check failed, fix it on that branch first. If a run did not start or failed because of a GitHub spending limit or billing, stop: update this note with a resume prompt, push, and report that the budget was reached. Leave PR #109 alone.
+3. Create branch block/B82b2 from main (or use the branch your session is given, and name it in the PR). If the part exceeds about 6 files or 400 lines of new code, split it again at the plan, build the first part, and write the next part's prompt here.
 
-Goal: build practice bids exactly as design 11.2a "Practice bids" and 6.3 bid.is_practice describe them: any User can start a practice bid built from a SAMPLE bid of the example content pack (1A), available for practice even when the company did not load the pack into its library; bid.is_practice is set at creation and never changed; a practice bid is marked PRACTICE on every page and file; it cannot be submitted, released or used to send supplier messages; it is left out of reports, cost history and other people's notifications; AI on it follows the data-handling gate (5.5) like any other bid. Read app/ai/evalkit.py and app/ai/models.py (its TODO names B82 for bid.is_practice) and app/estimating/reports.py (B62c TODO on practice bids).
-Done when: AT-UI5 passes as a named test, with the tests of the blocks you touch still passing.
-Allowed folders: app/estimating (Bid, the bid-start path, submit, reports, notifications), app/core (files and markings), app/ai only where the evalkit side table moves to bid.is_practice, page templates, tests, plus BLOCKNOTES.md and claude/BidSuite_Handoff.md. If a change outside them is needed (app/purchasing release refusals, app/exports file marking), stop that part and mark TODO(design), unless it is one guard line needed for AT-UI5, which you name in the PR.
-Design text: read only docs/design/sections/11.2a.md, 6.3.md, 1A.md, the 12.4 row B82 and the AT-UI5 row in docs/design/sections/11.3_AT-UI.md (and 11.3_AT-G.md AT-G4 if the example pack's sample bids are touched). Never open SDD_v10.1.md.
+Goal: finish 11.2a "Practice bids" and 6.3 bid.is_practice ("Reports, cost history, notifications to other people and supplier messages leave practice bids out, and submit and release refuse them"):
+- cannot be submitted: transitions.submit refuses a practice bid with a reason naming 11.2a;
+- cannot be released: a practice bid never becomes READY (for example one HOLD reason in evaluation.evaluate saying a practice bid is never released; check that existing tests counting release checks or hold reasons still pass), and PO release (app/purchasing/release.py set_ready and release) refuses it with one guard line, named in the PR as outside the allowed folders;
+- no supplier messages: suppliermail.send and schedule_reminder refuse a practice bid, send_due never sends one, and the Supplier messages page shows why;
+- left out of reports: reports.split_visible (or each management report's bid query) leaves practice bids out, so A1, A3, the report schedules and the purchasing reports that use it never list them; remove the B62c TODO in reports.py;
+- left out of cost history: costhistory.archive_bid refuses is_practice (it checks mode today) and no cost-history read uses a practice bid;
+- left out of other people's notifications: deadlines.run, closeout notices and the Approvals inbox send or show a practice bid's items to nobody but the person who started it;
+- AI follows the 5.5 data gate as on any bid (no change; say so in the test).
+Done when: AT-UI5 ("A practice bid is marked PRACTICE on every page and file, cannot be submitted, released or used to send supplier messages, and does not appear in reports, cost history or other people's notifications") passes as the named test tests/test_b82b2_practice.py::test_at_ui5_practice_bids, with B82b1's tests and the tests of the blocks you touch still passing.
+Allowed folders: app/estimating (transitions, evaluation, suppliermail, messagepages, reports, reportdata, reportschedules, costhistory, deadlines, closeout, home), app/core where a notification lives, page templates, tests, plus BLOCKNOTES.md and claude/BidSuite_Handoff.md. Outside them (app/purchasing, app/servicequote, app/exports): one guard line each where AT-UI5 needs it, named in the PR; anything more is TODO(design).
+Design text: read only docs/design/sections/11.2a.md, 6.3.md, the 12.4 row B82 and the AT-UI5 row in docs/design/sections/11.3_AT-UI.md. Never open SDD_v10.1.md.
 Contracts unchanged: app/ai/contracts.py, app/purchasing/contracts.py, app/estimating/contracts.py, app/core/contracts.py, app/forms/contracts.py.
 Questions: do not stop to ask. Where the design is silent, take the smallest option that fits, mark TODO(design), list it in BLOCKNOTES and the PR (Bill's standing decision, 2026-12-14). SAMPLE data only.
-Deliver: ruff check, ruff format, mypy as in .github/workflows/ci.yml; makemigrations --check (DJANGO_SETTINGS_MODULE=app.config.settings.test); generated migrations if models change; BLOCKNOTES entry of 15 lines or fewer ending "Next: B82c"; update claude/BidSuite_Handoff.md (where the build stands, open PRs, B82c's full prompt); push; open a PR into main with gh api REST (GraphQL and gh pr are refused); wait for lint-and-test (runs take 45 to 70 minutes) in the same turn, never ending the turn on a wait; merge it when green (Bill's standing approval); read the job log if it fails and fix on the branch; re-run once only for network refusals or the known midnight-UTC test pattern. Report the PR number, head SHA, CI result, every TODO(design) choice, and the next full prompt in a code block.
+Deliver: ruff check, ruff format, mypy as in .github/workflows/ci.yml; makemigrations --check (DJANGO_SETTINGS_MODULE=app.config.settings.test); BLOCKNOTES entry of 15 lines or fewer ending "Next: B82c"; update claude/BidSuite_Handoff.md (where the build stands, open PRs, and B82c's full prompt: first-time tips (first three opens of a page, Don't show again, remembered per person), pages that teach when empty, walkthroughs run on a practice bid for each main task named in 11.2a, and the usability measure (SUS scores kept with the release, target Unknown until the company sets one); AT-UI11; split if needed); push; open a PR into main with gh api REST (GraphQL and gh pr are refused); wait for lint-and-test (runs take 45 to 70 minutes) in the same turn, never ending the turn on a wait; merge it when green (Bill's standing approval); read the job log if it fails and fix on the branch; re-run once only for network refusals or the known midnight-UTC test pattern. Report the PR number, head SHA, CI result, every TODO(design) choice, and the next full prompt in a code block.
 Use synthetic SAMPLE data only. Mark anything you cannot confirm from the design as Unknown or Not verified. In new tests, take dates in the bid's time zone (a CI run can cross midnight UTC).
 ```

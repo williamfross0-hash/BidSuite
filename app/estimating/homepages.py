@@ -1,5 +1,6 @@
 """Home pages (block B62a; design 7.9, 11.2 Home, 11.2a): My Bids at "/" and the
-Approvals inbox. Users only (Administrators get 403, 4A); one main action per page.
+Approvals inbox; B82b1 adds Practice bids (11.2 Home, 11.2a). Users only (Administrators
+get 403, 4A); one main action per page.
 
 TODO(design): 11.2a "Help on every page": the Help module (10.6a) is not built; each page
 carries a "Help for this page" link to its own help section, written from 7.9 and 11.2a.
@@ -9,7 +10,7 @@ from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods
 
-from app.estimating import deadlines, home, reports
+from app.estimating import deadlines, home, practice, reports
 from app.estimating.models import LATE_CHANGE_CHOICES
 from app.estimating.pages import _paths, _signed_in_user
 
@@ -78,3 +79,28 @@ def notifications(request: HttpRequest) -> HttpResponse:
     rows = [(n, deadlines.local_due(n)) for n in deadlines.notices(user)]
     context = {"rows": rows, "unread": deadlines.unread_count(user)}
     return render(request, "estimating/notifications.html", context)
+
+
+@require_http_methods(["GET", "POST"])
+def practice_bids(request: HttpRequest) -> HttpResponse:
+    """Practice bids (B82b1, 11.2a): the SAMPLE bids to practise on and the person's own
+    practice bids; the main action starts one and opens its bid page."""
+    user = _signed_in_user(request)
+    if isinstance(user, HttpResponse):
+        return user
+    error = ""
+    if request.method == "POST":
+        try:
+            bid = practice.start(user, request.POST.get("sample", ""))
+        except practice.PracticeRefused as refused:
+            error = str(refused)
+        else:
+            return redirect("bid_page", bid.bid_id)
+    context = {
+        "samples": practice.SAMPLES,
+        "bids": practice.practice_bids(user),
+        "error": error,
+        "words": practice.BANNER_WORDS,
+        "construction": _paths()["construction"],
+    }
+    return render(request, "estimating/practice_bids.html", context, status=400 if error else 200)

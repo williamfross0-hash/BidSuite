@@ -72,10 +72,17 @@ COMPANY_SNAPSHOTS = (
 )
 
 
+PRACTICE = "PRACTICE"  # 11.2a: a practice bid "is marked PRACTICE on every page and file"
+
+
 def banner(bid: Bid) -> str:
-    """The marking banner text for the bid's categories, or "" when none needs one."""
+    """The marking banner text for the bid's categories, or "" when none needs one.
+    B82b1: a practice bid's banner starts with PRACTICE, so every file made through this
+    banner is marked (11.2a). TODO(design): 11.2a gives no wording or place: the word
+    PRACTICE, before any category names."""
     held = {c.category for c in bid.categories.all()}
-    return " / ".join(c for c in BANNER_CATEGORIES if c in held)
+    marks = [PRACTICE] if bid.is_practice else []
+    return " / ".join(marks + [c for c in BANNER_CATEGORIES if c in held])
 
 
 def _read_me(bid: Bid, username: str, version: BidVersion | None, marking: str) -> Sheet:
