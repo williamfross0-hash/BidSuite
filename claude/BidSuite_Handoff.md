@@ -173,6 +173,12 @@ so the next session can start from the repository alone.
   B83d2b2 follow-ups (TODO(design)): a file named *.pdf is drawn, any other is a link; the
   picker lists every current file (no category filter); picking a document on the takeoff
   grid is a GET, so rows typed and not saved are lost; a refused ?doc= keeps status 200.
+- **Standing follow-up (Bill, 2026-12-16: "make sure the document picker gets fixed
+  eventually"):** on the takeoff grid, picking a document in the split view reloads the page
+  (a GET), so rows typed but not yet saved are lost (B83d2b2 TODO(design)). Fix it in a later
+  block so unsaved rows survive, for example by saving first or by changing the picker
+  without a full reload. Every next-block prompt carries this line until a block fixes it;
+  the block that fixes it removes it here and says so in its BLOCKNOTES entry.
 - **GitHub budget (Bill, 2026-12-14):** stop when the GitHub Actions budget is reached. If a
   run does not start or fails for a spending limit or billing, stop, push, update this note
   and report; do not retry.
@@ -249,4 +255,5 @@ Contracts unchanged: app/ai/contracts.py, app/purchasing/contracts.py, app/estim
 Questions: do not stop to ask. Where the design is silent, take the smallest option that fits, mark TODO(design), list it in BLOCKNOTES and the PR (Bill's standing decision, 2026-12-14). SAMPLE data only.
 Deliver: ruff check, ruff format, mypy as in .github/workflows/ci.yml; makemigrations --check (DJANGO_SETTINGS_MODULE=app.config.settings.test); BLOCKNOTES entry of 15 lines or fewer ending "Next: <the next block>" (B85 per 12.4 once B48 is complete); update claude/BidSuite_Handoff.md (where the build stands, open PRs, and the next block's full prompt, written from its 12.4 row); push; open a PR into main with gh api REST (GraphQL and gh pr are refused); wait for lint-and-test (runs take 45 to 90 minutes) in the same turn, never ending the turn on a wait; merge it when green (Bill's standing approval); read the job log if it fails and fix on the branch; re-run once only for network refusals or the known midnight-UTC test pattern. Report the PR number, head SHA, CI result, every TODO(design) choice, and the next full prompt in a code block.
 Use synthetic SAMPLE data only. Mark anything you cannot confirm from the design as Unknown or Not verified. In new tests, take dates in the bid's time zone (a CI run can cross midnight UTC). Read-only Administration pages are tested to hold no form: keep new forms off them.
+Standing follow-up (Bill, 2026-12-16), not this block's scope unless it is the block that fixes it: on the takeoff grid, picking a document in the split view reloads the page and loses rows typed but not saved (B83d2b2 TODO(design)); a later block fixes it so unsaved rows survive (save first, or change the picker without a full reload). Carry this line into the next block's prompt until it is fixed.
 ```
