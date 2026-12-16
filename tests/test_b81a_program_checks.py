@@ -16,6 +16,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 from django.conf import settings
+from django.utils import timezone
 from test_b18a_steps import Team, _bid
 from test_b19a_grids import _file
 from test_b22_quotes import _quote
@@ -200,7 +201,7 @@ def test_at_e40_quote_validity(team: Team) -> None:  # noqa: F811
     validity period is flagged and notifies the estimator at the 11.6 intervals; a quote
     with no Expiration shows Unknown."""
     bid = _bid(team, "SAMPLE-B81A-3")
-    today = date.today()
+    today = timezone.localtime(timezone.now(), ZoneInfo(bid.due_tz)).date()  # the bid's zone
     due = today + timedelta(days=10)
     _due(bid, due)
     file_id = _file(bid, "SAMPLE-quotes.pdf", team.estimator).file_id
