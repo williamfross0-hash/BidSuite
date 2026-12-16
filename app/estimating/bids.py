@@ -12,6 +12,7 @@ needs the step engine (B18) and the release checks (T12); confirm_bid_type() rec
 change only. AT-E28 "a T1 requirement applies whatever the bid type": T1 block.
 B29b adds set_routing_fact(): the Contracts Lead's accepted EST-04 Route rows (7.8).
 B33c1 adds start_service_quote(): the service-quote start, checked against its own work type.
+B82b1 adds start_practice_bid(): the same start with bid.is_practice set (11.2a, 6.3).
 """
 
 import uuid
@@ -124,6 +125,16 @@ def _seed_checklist(bid_id: uuid.UUID, by: str) -> None:
         statelocal.seed_at_start(bid, User.objects.get(pk=int(by)))
 
 
+def start_practice_bid(start: BidStart, *, by: str) -> uuid.UUID:
+    """B82b1: start_bid() for a practice bid (11.2a, 6.3 bid.is_practice). is_practice is
+    set here, when the bid is created, and a trigger refuses any later change."""
+    if not work_type_enabled(WorkType.CONSTRUCTION):
+        raise BidStartRefused("construction bids are switched off (1A, 4B)")
+    bid_id = _create(start, by, practice=True)
+    _seed_checklist(bid_id, by)
+    return bid_id
+
+
 def start_service_quote(start: BidStart, *, by: str) -> uuid.UUID:
     """start_bid() for a service quote (7.11, B33c1): needs the service-quote work type on,
     whatever the construction work type is (1A). The caller adds the ServiceQuote header."""
@@ -132,7 +143,7 @@ def start_service_quote(start: BidStart, *, by: str) -> uuid.UUID:
     return _create(start, by)
 
 
-def _create(start: BidStart, by: str) -> uuid.UUID:
+def _create(start: BidStart, by: str, *, practice: bool = False) -> uuid.UUID:
     creator = _active_user(by, "the person starting a bid")
     try:
         unit = require_business_unit(start.business_unit)
@@ -163,6 +174,7 @@ def _create(start: BidStart, by: str) -> uuid.UUID:
             role=start.role.value,
             derived_bid_type=derived.value,
             bid_type=derived.value,
+            is_practice=practice,
             created_by=creator,
         )
         BidRouting.objects.create(

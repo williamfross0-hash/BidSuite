@@ -15,8 +15,8 @@ SAMPLE evaluation bid.
 TODO(design): start_bid() takes only a User as the starter, and 10.7 does not say who starts
 the SAMPLE evaluation bid: the kit creates it itself (bid number SAMPLE-AI-EVAL, Commercial,
 no categories, no team, the first active business unit, due one year after it is created).
-Until bid.is_practice (6.3, 11.2a; B82) exists it is not marked PRACTICE and may be listed
-with live bids; recommended: B82 marks the recorded evaluation bid as a practice bid.
+B82b1: the kit's bid is created as a practice bid (bid.is_practice, 6.3, 11.2a), so it is
+marked PRACTICE on its pages and files; ai_eval_bid still records which bid the kit owns.
 TODO(design): TKO-03 and TKO-04 normally read the accepted legend rows and the package's
 takeoff lines; the kit accepts nothing, so it fills those slots from the sample's key (its
 symbol list) and one SAMPLE package, with no lines or answers.
@@ -129,7 +129,7 @@ def evaluation_bid(user: User) -> Bid:
             procurement_phase=ProcurementPhase.RFQ.value, price_required_this_phase=False,
             due_utc=timezone.now() + timedelta(days=365), due_tz="UTC",
             role=BidRole.PRIME.value, derived_bid_type=BidType.COMMERCIAL.value,
-            bid_type=BidType.COMMERCIAL.value, created_by=user,
+            bid_type=BidType.COMMERCIAL.value, is_practice=True, created_by=user,
         )  # fmt: skip
         EvaluationBid.objects.create(bid=bid, created_by=user)
     return bid

@@ -74,6 +74,9 @@ class Bid(Stamped):
         "core.BusinessUnit", on_delete=models.PROTECT, db_column="business_unit"
     )
     mode = models.TextField(default=LIVE_BID)
+    # 6.3 / 11.2a (B82b1): set when a practice bid is created and never changed (migration
+    # trigger bid_practice_fixed); a practice bid holds SAMPLE data only.
+    is_practice = models.BooleanField(default=False)
     procurement_phase = models.TextField(choices=_choices(ProcurementPhase))
     price_required_this_phase = models.BooleanField()
     due_utc = models.DateTimeField()

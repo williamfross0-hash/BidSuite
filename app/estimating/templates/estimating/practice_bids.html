@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Practice bids – BidSuite</title></head>
+<body>
+<main>
+  <nav><a href="{% url 'home' %}">My Bids</a> · <a href="#help">Help for this page</a> · <a href="{% url 'help' %}?page=practice_bids" id="help-link">Help</a></nav>
+  <h1>Practice bids <small>Home</small></h1>
+  <p id="summary"><strong>PRACTICE</strong>: a practice bid holds SAMPLE data only. {{ words|capfirst }}</p>
+  {% if error %}<p role="alert" id="error">{{ error }}</p>{% endif %}
+  <form method="post" id="main-action">{% csrf_token %}
+    <fieldset{% if not construction %} disabled{% endif %}>
+      <legend>Choose a SAMPLE bid to practise on</legend>
+      {% for s in samples %}<label><input type="radio" name="sample" value="{{ s.key }}"{% if forloop.first %} checked{% endif %}> {{ s.name }} <small>{{ s.about }}</small></label><br>{% endfor %}
+      <button type="submit">Start a practice bid</button>
+    </fieldset>
+    {% if not construction %}<small>Construction bids are switched off in company settings, so practice bids are too.</small>{% endif %}
+  </form>
+  {% if bids %}
+  <table id="practice-bids">
+    <thead><tr><th scope="col">Practice bid</th><th scope="col">Started</th></tr></thead>
+    <tbody>{% for b in bids %}
+      <tr id="practice-{{ b.bid_no }}"><td><strong class="practice-mark">PRACTICE</strong> <a href="{% url 'bid_page' b.bid_id %}">{{ b.name }}</a> <small>{{ b.bid_no }}</small></td><td>{{ b.created_at|date:"Y-m-d H:i e" }}</td></tr>{% endfor %}</tbody>
+  </table>
+  {% else %}
+  <p id="empty">You have no practice bids yet. A practice bid is a safe copy of a SAMPLE bid where you can try every step without touching real work. Start one with the button above.</p>
+  {% endif %}
+  <section id="help" aria-label="Help for this page">
+    <h2>Help for this page</h2>
+    <p>Pick one of the SAMPLE bids and press Start a practice bid. BidSuite makes a new bid from it with you on its team and opens its bid page. Every page and every file of a practice bid is marked PRACTICE. A practice bid can never be submitted, released or used to send supplier messages, and it is left out of reports, cost history and other people's notifications. AI on a practice bid follows the same data-handling rules as on any bid. <small>Design 11.2a, 6.3</small></p>
+  </section>
+</main>
+</body>
+</html>
