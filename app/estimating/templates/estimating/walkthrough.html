@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>{{ walkthrough.title }} – Walkthroughs – BidSuite</title></head>
+<body>
+<main>
+  <nav><a href="{% url 'help' %}">Help</a> · <a href="{% url 'walkthroughs' %}">Walkthroughs</a> · <a href="#help">Help for this page</a></nav>
+  <h1>{{ walkthrough.title }} <small>Walkthrough · 11.2a</small></h1>
+  {% if bid %}<p id="practice-bid">On your practice bid <strong class="practice-mark">PRACTICE</strong> <a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small></p>
+  {% else %}<p id="no-practice-bid">You have no practice bid yet, so this walkthrough starts with one.</p>{% endif %}
+  <ol id="steps">
+    {% if not bid %}<li id="step-start"><a class="step-link" href="{% url 'practice_bids' %}">{{ start }}</a> <small>practice_bids</small></li>{% endif %}
+    {% for s in steps %}<li class="step{% if s.step.refused %} refused{% endif %}">
+      {% if s.url %}<a class="step-link" href="{{ s.url }}">{{ s.step.does }}</a>{% else %}{{ s.step.does }}{% endif %}
+      {% if s.step.page %}<small class="page-name">{{ s.step.page }}{% if s.step.grid %} {{ s.step.grid }}{% endif %}</small>{% else %}<small class="page-name">no page yet</small>{% endif %}
+      {% if s.step.refused %}<p class="practice-stop"><strong>Stops here on a practice bid.</strong> {{ s.step.refused }}</p>{% endif %}
+    </li>{% endfor %}
+  </ol>
+  <section id="help" aria-label="Help for this page">
+    <h2>Help for this page</h2>
+    <p>Follow the steps in order; each link opens that page for your practice bid. The small text is the page's name in BidSuite. <small>Design 11.2a</small></p>
+  </section>
+</main>
+</body>
+</html>

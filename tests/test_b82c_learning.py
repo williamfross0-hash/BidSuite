@@ -11,8 +11,8 @@ from test_b18a_steps import team as team  # noqa: F401 (fixture)
 from test_b62c_reports import _manager
 
 from app.core import help as helptopics
-from app.core import tips
-from app.core.models import ChangeLog, UserPreference
+from app.core import tips, usability, walkthroughs
+from app.core.models import ChangeLog, UsabilityRefused, UsabilityResponse, UserPreference
 from app.estimating import practice
 
 pytestmark = pytest.mark.django_db
@@ -87,3 +87,77 @@ def test_b82c1_empty_pages_teach(team: Team) -> None:
     assert not _empty(reader.get(reverse("reports")).content.decode())
     practice.start(team.estimator, "SAMPLE-1")
     assert not _empty(client.get(reverse("practice_bids")).content.decode())
+
+
+def test_at_ui11_learning_aids(team: Team) -> None:
+    """AT-UI11 (11.2a): first-time tips stop after three visits or Don't show again; every
+    empty page shows its explanation and main action; Help has a walkthrough for each listed
+    task; System Usability Scale scores are stored with the release after AT-UI4."""
+    helptopics.seed_help()
+    client = _client(team.estimator, team.estimator_secret)
+    # Tips: three visits, or Don't show again.
+    assert [TIP in client.get("/").content.decode() for _ in range(4)] == [True] * 3 + [False]
+    assert TIP in client.get(reverse("approvals")).content.decode()
+    client.post(reverse("tip_dismiss"), {"page": "approvals", "next": "/approvals/"})
+    assert TIP not in client.get(reverse("approvals")).content.decode()
+
+    # Empty pages: explanation and the one main action.
+    manager, secret = _manager(team, "ui11-manager")
+    reader = _client(manager, secret)
+    for name in ("home", "approvals", "practice_bids", "reports", "usability"):
+        assert _empty(reader.get(reverse(name)).content.decode()), name
+
+    # Walkthroughs: linked from Help, one for each task 11.2a lists.
+    assert reverse("walkthroughs") in client.get(reverse("help")).content.decode()
+    listed = client.get(reverse("walkthroughs")).content.decode()
+    tasks = [
+        "Start a bid",
+        "Take off a sheet",
+        "Enter takeoff lines by hand",
+        "Level quotes",
+        "Send supplier invitations",
+        "Release the bid",
+        "Release a PO",
+    ]
+    assert [w.title for w in walkthroughs.WALKTHROUGHS] == tasks
+    for w in walkthroughs.WALKTHROUGHS:
+        assert reverse("walkthrough", args=[w.key]) in listed and w.title in listed
+    first = client.get(reverse("walkthrough", args=["level-quotes"])).content.decode()
+    assert 'id="step-start"' in first and reverse("practice_bids") in first  # no practice bid
+    assert client.get(reverse("walkthrough", args=["no-such-task"])).status_code == 404
+
+    bid = practice.start(team.estimator, "SAMPLE-1")
+    for w in walkthroughs.WALKTHROUGHS:
+        body = client.get(reverse("walkthrough", args=[w.key])).content.decode()
+        assert 'id="step-start"' not in body and bid.bid_no in body, w.key
+        for step in w.steps:
+            url = walkthroughs.url(step, bid.bid_id)
+            assert step.page in body
+            if step.page:  # every named page is a real page, linked for the practice bid
+                assert url and url in body, (w.key, step.page)
+                assert client.get(url).status_code == 200, (w.key, url)
+        # Submit, release and supplier messages stop at the practice refusal.
+        stops = [s for s in w.steps if s.refused]
+        if w.key in ("send-supplier-invitations", "release-the-bid", "release-a-po"):
+            assert stops == [w.steps[-1]] and "Stops here on a practice bid" in body
+        else:
+            assert not stops
+
+    # Usability measure: ten answers per participant, kept with the release.
+    answers = {f"s{n}": str(1 + n % 5) for n in range(1, 11)}
+    kept = client.post(reverse("usability"), {"release": "SAMPLE-1.0.0", **answers})
+    assert kept.status_code == 200 and 'id="recorded"' in kept.content.decode()
+    row = UsabilityResponse.objects.get(release="SAMPLE-1.0.0", participant=team.estimator)
+    assert row.answers == [1 + n % 5 for n in range(1, 11)]
+    assert ChangeLog.objects.filter(record_type="core.UsabilityResponse").exists()
+    again = client.post(reverse("usability"), {"release": "SAMPLE-1.0.0", **answers})
+    assert again.status_code == 400 and "already answered" in again.content.decode()
+    bad = client.post(reverse("usability"), {"release": "SAMPLE-1.0.0", **answers, "s3": "6"})
+    assert bad.status_code == 400
+    assert client.post(reverse("usability"), {"release": "", **answers}).status_code == 400
+    reader.post(reverse("usability"), {"release": "SAMPLE-1.0.0", **answers})
+    with pytest.raises(UsabilityRefused):
+        row.delete()
+    assert usability.by_release() == [usability.ReleaseScores("SAMPLE-1.0.0", 2)]
+    page = reader.get(reverse("usability")).content.decode()
+    assert "Not verified" in page and "Target: <strong>Unknown</strong>" in page

@@ -1,15 +1,17 @@
 """Home pages (block B62a; design 7.9, 11.2 Home, 11.2a): My Bids at "/" and the
-Approvals inbox; B82b1 adds Practice bids (11.2 Home, 11.2a). Users only (Administrators
+Approvals inbox; B82b1 adds Practice bids (11.2 Home, 11.2a); B82c2 adds the Help
+walkthroughs on a practice bid (11.2a "Walkthroughs"). Users only (Administrators
 get 403, 4A); one main action per page.
 
 TODO(design): 11.2a "Help on every page": the Help module (10.6a) is not built; each page
 carries a "Help for this page" link to its own help section, written from 7.9 and 11.2a.
 """
 
-from django.http import HttpRequest, HttpResponse
+from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods
 
+from app.core import walkthroughs as wt
 from app.estimating import deadlines, home, practice, reports
 from app.estimating.models import LATE_CHANGE_CHOICES
 from app.estimating.pages import _paths, _signed_in_user
@@ -104,3 +106,29 @@ def practice_bids(request: HttpRequest) -> HttpResponse:
         "construction": _paths()["construction"],
     }
     return render(request, "estimating/practice_bids.html", context, status=400 if error else 200)
+
+
+@require_http_methods(["GET"])
+def walkthroughs(request: HttpRequest) -> HttpResponse:
+    """Help → Walkthroughs (B82c2, 11.2a): one walkthrough for each main task."""
+    user = _signed_in_user(request)
+    if isinstance(user, HttpResponse):
+        return user
+    return render(request, "estimating/walkthroughs.html", {"walkthroughs": wt.WALKTHROUGHS})
+
+
+@require_http_methods(["GET"])
+def walkthrough(request: HttpRequest, key: str) -> HttpResponse:
+    """One walkthrough, each step linked for the person's newest practice bid; with no
+    practice bid it starts with Start a practice bid (/practice/)."""
+    user = _signed_in_user(request)
+    if isinstance(user, HttpResponse):
+        return user
+    found = wt.find(key)
+    if found is None:
+        raise Http404
+    mine = practice.practice_bids(user)
+    bid = mine[0] if mine else None
+    steps = [{"step": s, "url": wt.url(s, bid.bid_id if bid else None)} for s in found.steps]
+    context = {"walkthrough": found, "bid": bid, "steps": steps, "start": wt.START_PRACTICE}
+    return render(request, "estimating/walkthrough.html", context)

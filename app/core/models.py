@@ -2312,3 +2312,44 @@ class UserPreference(models.Model):
 
     def __str__(self) -> str:
         return f"preferences of {self.user_id}"
+
+
+class UsabilityRefused(Exception):
+    """usability_response rows are never changed or deleted."""
+
+
+class UsabilityResponse(models.Model):
+    """One participant's System Usability Scale answers for one release (11.2a "Usability
+    measure"; block B82c2), kept after the bid-team task test (AT-UI4).
+
+    TODO(design): 6.3 names no table for it: one row per participant and release, with the
+    ten answers (1 to 5) as given; the design gives neither the statements nor the scoring,
+    so no score is stored. release is the BidSuite release as the participant reads it from
+    the host (`sudo bidsuite versions`), because the app cannot see its own release (B15d1).
+    """
+
+    response_id = models.BigAutoField(primary_key=True)
+    release = models.CharField(max_length=60)
+    participant = models.ForeignKey(User, on_delete=models.PROTECT, related_name="+")
+    answers = models.JSONField()
+    recorded_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        db_table = "usability_response"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["release", "participant"], name="usability_one_per_release"
+            ),
+            models.CheckConstraint(condition=~Q(release=""), name="usability_release_named"),
+        ]
+
+    def __str__(self) -> str:
+        return f"usability {self.release} {self.participant_id}"
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if not self._state.adding:
+            raise UsabilityRefused("usability answers are never changed")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args: object, **kwargs: object) -> NoReturn:
+        raise UsabilityRefused("usability answers are never deleted")

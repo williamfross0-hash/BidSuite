@@ -19,12 +19,14 @@ from app.core import (
     thresholdpages,
     timingpages,
     tips,
+    usability,
 )
 
 BID = r"(?P<bid_ref>[A-Za-z0-9][A-Za-z0-9._-]{0,63})"  # matches app.core.files.BID_REF
 
 urlpatterns: list[URLPattern] = [
     path("tips/dismiss/", tips.dismiss_page, name="tip_dismiss"),  # B82c1 (11.2a)
+    path("help/usability/", usability.usability_page, name="usability"),  # B82c2 (11.2a)
     path("library/", librarypages.browse, name="library"),
     path("administration/system/", systempages.system_page, name="system"),
     path("administration/backups/", systempages.backups_page, name="backups"),
