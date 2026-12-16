@@ -49,6 +49,8 @@ audit_log = logging.getLogger("bidsuite.audit")
 security_log = logging.getLogger("bidsuite.security")
 
 LOG_MODELS = frozenset({"core.ChangeLog", "core.AuditEvent", "core.DownloadLog"})
+# 6.3 user_draft: "A draft changes no record, gate, status or log" (B83b).
+UNLOGGED = frozenset({"core.UserDraft"})
 # Third-party records that change an account's sign-in (B12 plan Q4).
 EXTRA_LOGGED = frozenset({"mfa.Authenticator", "socialaccount.SocialAccount"})
 # Values never written to the log: only "[redacted]" with changed / set.
@@ -102,7 +104,7 @@ def audit_context(
 def is_logged(model: type[models.Model]) -> bool:
     """Whether writes to this model go to the change log."""
     meta = model._meta
-    if meta.abstract or meta.proxy or meta.apps is not apps or meta.label in LOG_MODELS:
+    if meta.abstract or meta.proxy or meta.apps is not apps or meta.label in LOG_MODELS | UNLOGGED:
         return False
     if meta.label in EXTRA_LOGGED:
         return True

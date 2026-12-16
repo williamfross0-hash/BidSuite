@@ -8,24 +8,40 @@
   {% if grid.key == "quotes" %}<nav id="quote-tabs" aria-label="Quotes page"><strong>Quote leveling</strong> · <a href="{% url 'bid_rom' bid.bid_id %}">ROM estimates per package</a> <small>7.4g, internal</small> · <a href="{% url 'bid_supplier_messages' bid.bid_id %}">Supplier messages</a> <small>7.9c</small></nav>{% endif %}
   {% if grid.key == "invitations" %}<p id="message-links"><a href="{% url 'bid_supplier_messages' bid.bid_id %}">Send invitations and reminders</a> <small>7.9c</small> · <a href="{% url 'bid_sent_messages' bid.bid_id %}">Sent messages</a></p>{% endif %}
   {% if notices %}<section id="notices" aria-label="Warnings"><h2>Warnings ({{ notices|length }})</h2><ul>{% for n in notices %}<li>{{ n }}</li>{% endfor %}</ul>{% if grid.key == "package" %}<p><a href="{% url 'bid_forms' bid.bid_id %}">Review the filled forms</a> <small>7.10 form fill review</small></p>{% endif %}</section>{% endif %}
+  {% if messages %}<ul id="messages" role="status">{% for m in messages %}<li>{{ m }}</li>{% endfor %}</ul>{% endif %}
+  {% if undo %}<form method="post" action="{% url 'undo' %}" id="undo">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button type="submit">Undo my last save</button> <small>{{ undo.label }}</small></form>{% endif %}
   <p><a href="{% url 'bid_grid_new' bid.bid_id grid.key %}">Add a row</a>
     · <a href="{% url 'bid_grid_export' bid.bid_id grid.key %}?{{ query }}">Export these rows (CSV)</a></p>
   <form method="get" id="grid-filter">
     {% if sort %}<input type="hidden" name="sort" value="{{ sort }}">{% endif %}
     <table>
       <thead>
-        <tr>{% for h in headers %}<th scope="col"><a href="?sort={{ h.sort }}">{{ h.col.header }}</a>{% if h.col.formula %}<br><small>Formula, not typed: {{ h.col.formula }}</small>{% endif %}</th>{% endfor %}<th scope="col"><span class="visually-hidden">Edit</span></th></tr>
+        <tr>{% for h in headers %}<th scope="col"{% if h.col.name in typed %} data-col="{{ h.col.name }}"{% endif %}><a href="?sort={{ h.sort }}">{{ h.col.header }}</a>{% if h.col.formula %}<br><small>Formula, not typed: {{ h.col.formula }}</small>{% endif %}</th>{% endfor %}<th scope="col"><span class="visually-hidden">Edit</span></th></tr>
         <tr>{% for h in headers %}<td>{% if h.filterable %}{% if h.options %}<select name="f_{{ h.col.name }}" aria-label="Filter {{ h.col.header }}">{% for v, label in h.options %}<option value="{{ v }}"{% if v == h.filter %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>{% else %}<input name="f_{{ h.col.name }}" value="{{ h.filter }}" aria-label="Filter {{ h.col.header }}">{% endif %}{% endif %}</td>{% endfor %}<td><button type="submit">Filter</button></td></tr>
       </thead>
       <tbody>
-        {% for row_id, values in cells %}
-        <tr>{% for v in values %}<td>{{ v }}</td>{% endfor %}<td><a href="{% url 'bid_grid_row' bid.bid_id grid.key row_id %}">Edit</a></td></tr>
+        {% for row_id, values, version, raws in cells %}
+        <tr data-row="{{ row_id }}" data-version="{{ version }}" data-raw="{{ raws }}">{% for v in values %}<td>{{ v }}</td>{% endfor %}<td><a href="{% url 'bid_grid_row' bid.bid_id grid.key row_id %}">Edit</a></td></tr>
         {% empty %}
         <tr><td colspan="{{ headers|length|add:1 }}">No rows yet.</td></tr>
         {% endfor %}
       </tbody>
     </table>
   </form>
+  <p id="cell-status" role="status"></p>
+  <script>(function(){var t=document.querySelector('#grid-filter table'),s=document.getElementById('cell-status');
+  var cols=[].map.call(t.querySelectorAll('thead tr:first-child th'),function(h){return h.dataset.col||'';});
+  var url='{% url "bid_grid_cell" bid.bid_id grid.key %}',token='{{ csrf_token }}';
+  t.querySelectorAll('tbody tr[data-row]').forEach(function(tr){var raw=JSON.parse(tr.dataset.raw);
+  [].forEach.call(tr.cells,function(td,i){var col=cols[i];if(!col){return;}td.tabIndex=0;td.contentEditable='true';
+  td.addEventListener('focus',function(){td.dataset.shown=td.textContent;td.textContent=raw[col];});
+  td.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();td.blur();}});
+  td.addEventListener('blur',function(){var v=td.textContent;if(v===raw[col]){td.textContent=td.dataset.shown;return;}
+  var b=new URLSearchParams({row:tr.dataset.row,column:col,value:v,row_version:tr.dataset.version});
+  fetch(url,{method:'POST',headers:{'X-CSRFToken':token},body:b}).then(function(r){
+  if(r.status===409){return r.text().then(function(h){document.open();document.write(h);document.close();});}
+  return r.json().then(function(j){if(r.ok){raw[col]=v;tr.dataset.version=j.version;td.textContent=j.text;s.textContent='Saved';}
+  else{td.textContent=td.dataset.shown;s.textContent=j.error;}});});});});});})();</script>
   <p>Page {{ page.number }} of {{ page.paginator.num_pages }} · {{ page.paginator.count }} rows
     {% if page.has_previous %}· <a href="?{{ query }}&page={{ page.previous_page_number }}">Previous</a>{% endif %}
     {% if page.has_next %}· <a href="?{{ query }}&page={{ page.next_page_number }}">Next</a>{% endif %}</p>

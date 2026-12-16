@@ -2353,3 +2353,34 @@ class UsabilityResponse(models.Model):
 
     def delete(self, *args: object, **kwargs: object) -> NoReturn:
         raise UsabilityRefused("usability answers are never deleted")
+
+
+class UserDraft(models.Model):
+    """user_draft (6.3; block B83b): a form kept while the person types (11.2a "Autosave and
+    undo"). One draft per person and record. record_key is the record's ID within its type
+    (blank for a record not yet added); base_row_version is the record's row version when the
+    draft began (drafts.row_version), so a draft of a record changed since opens the conflict
+    screen. A draft changes no record, gate, status or log: it is not change-logged
+    (audit.UNLOGGED) and is deleted when the person saves or discards it.
+    """
+
+    draft_id = models.BigAutoField(primary_key=True)
+    user = models.ForeignKey(User, on_delete=models.PROTECT, related_name="+")
+    record_type = models.CharField(max_length=100)
+    record_key = models.CharField(max_length=200, blank=True)
+    bid_id = models.CharField(max_length=64, blank=True)
+    base_row_version = models.CharField(max_length=32, blank=True)
+    field_values = models.JSONField(default=dict, blank=True)
+    created = models.DateTimeField(default=timezone.now)
+    last_saved = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        db_table = "user_draft"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "record_type", "record_key", "bid_id"], name="user_draft_one"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"draft of {self.user_id}: {self.record_type} {self.record_key}"

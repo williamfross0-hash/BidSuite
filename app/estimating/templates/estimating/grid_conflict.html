@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Changed since you opened it – {{ grid.title }} – {{ bid.name }} – BidSuite</title></head>
+<body>
+<main>
+  <h1>This row was changed since you opened it <small>{{ grid.title }} ({{ grid.template }}), row {{ row_id }}</small></h1>
+  <p id="conflict" role="alert">{{ why }} Nothing has been saved over. Compare the two and pick which values to keep.</p>
+  <table id="conflict-fields">
+    <thead><tr><th scope="col">Column</th><th scope="col">Saved now</th><th scope="col">Yours</th></tr></thead>
+    <tbody>
+      {% for f in fields %}<tr{% if f.differs %} data-differs="yes"{% endif %}><th scope="row">{{ f.col.header }}{% if f.differs %} <small>(different)</small>{% endif %}</th><td>{{ f.saved }}</td><td>{{ f.mine }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <form method="post" action="{% url 'bid_grid_row' bid.bid_id grid.key row_id %}" id="keep-mine">
+    {% csrf_token %}
+    <input type="hidden" name="row_version" value="{{ row_version }}">
+    {% for f in fields %}<input type="hidden" name="{{ f.col.name }}" value="{{ f.mine }}">
+    {% endfor %}
+    <button type="submit">Keep mine</button> <small>saves your values over the ones saved now, as a normal save</small>
+  </form>
+  <form method="post" action="{% url 'bid_grid_draft' bid.bid_id grid.key %}" id="keep-saved">
+    {% csrf_token %}
+    <input type="hidden" name="row" value="{{ row_id }}">
+    <input type="hidden" name="action" value="discard">
+    <button type="submit">Keep the saved values</button> <small>drops your values and opens the row as saved now</small>
+  </form>
+  <section id="help"><h2>Help for this page</h2><p>Two people saved the same row. BidSuite never overwrites a save without asking (11.6). Keep mine saves your values and runs the usual checks; Keep the saved values throws yours away.</p></section>
+</main>
+</body>
+</html>

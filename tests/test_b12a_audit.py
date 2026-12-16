@@ -67,7 +67,8 @@ def test_every_write_and_download_logged() -> None:
         meta = model._meta
         bidsuite = apps.get_app_config(meta.app_label).name.startswith("app.")
         if bidsuite and meta.label not in {"core.ChangeLog", "core.AuditEvent", "core.DownloadLog"}:
-            assert is_logged(model), meta.label
+            # B83b: 6.3 "A draft changes no record, gate, status or log" (user_draft).
+            assert is_logged(model) == (meta.label != "core.UserDraft"), meta.label
     assert is_logged(Authenticator)
     assert not is_logged(ChangeLog)
 
@@ -282,6 +283,7 @@ def test_app_code_has_no_bulk_or_raw_writes() -> None:
             continue
         for number, line in enumerate(path.read_text().splitlines(), 1):
             allowed = "failed_sign_ins" in line or "instance delete: change-logged" in line
+            allowed = allowed or "user_draft: not logged (6.3)" in line  # B83b
             if BYPASS.search(line) and not allowed:
                 found.append(f"{path.relative_to(ROOT)}:{number}: {line.strip()}")
     assert found == []

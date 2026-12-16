@@ -4,24 +4,43 @@
     /bids/<bid_id>/grids/<key>/new/          add a row (GET form, POST)
     /bids/<bid_id>/grids/<key>/rows/<id>/    edit a row (GET form, POST)
     /bids/<bid_id>/grids/<key>/export/       CSV of the filtered, sorted rows
+    /bids/<bid_id>/grids/<key>/cell/         save one cell (POST; B83b)
+    /bids/<bid_id>/grids/<key>/draft/        keep or discard a row form's draft (POST; B83b)
+    /undo/                                   undo the person's last grid save (POST; B83b)
 
 Only the bid's creator and team open these pages (B17b _open_bid); Administrators get 403
 until the 4A read-only view. Every export, allowed or refused, is one download-log row.
+
+B83b (11.2a "Autosave and undo", 11.6 Concurrent editing): a grid cell is saved when the person
+leaves it or presses Enter, as an ordinary save checked against the row version; the row form
+keeps a draft in user_draft while the person types ("Draft saved") and Save runs the normal
+checks; a save or a draft against a changed row opens the side-by-side conflict screen; Undo
+saves the remembered values back as a new logged change (app/core/drafts.py).
+TODO(design): a row-form post that carries no row_version (no page sends one without it) is not
+version-checked, so earlier pages and tests keep working. Adding a row is not undoable: a row
+is never deleted and an issued ID is never taken back (11.2a). Cells of key, formula, derived,
+file, person, unit, reference and Item ID columns are edited on the row form only.
 """
 
 import csv
+import json
 import re
 import uuid
 from collections.abc import Iterator
 from typing import Any
 
+from django.contrib import messages
 from django.core.exceptions import PermissionDenied
-from django.http import Http404, HttpRequest, HttpResponse, StreamingHttpResponse
+from django.db import transaction
+from django.http import Http404, HttpRequest, HttpResponse, JsonResponse, StreamingHttpResponse
 from django.http.response import HttpResponseBase
 from django.shortcuts import redirect, render
-from django.views.decorators.http import require_GET, require_http_methods
+from django.utils.http import url_has_allowed_host_and_scheme
+from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
-from app.core.audit import record_download
+from app.core import drafts
+from app.core.audit import audit_context, record_download
+from app.core.models import User
 from app.estimating.grids import (
     GRIDS,
     Grid,
@@ -35,7 +54,12 @@ from app.estimating.grids import (
     source,
 )
 from app.estimating.models import Bid
-from app.estimating.pages import _open_bid
+from app.estimating.pages import _open_bid, _signed_in_user
+
+# Cells typed in on the grid itself (B83b); every other column is edited on the row form.
+TYPED_KINDS = frozenset(
+    {"text", "choice", "date", "time", "tz", "rank", "days", "money", "tracked"}
+)
 
 
 def _grid(key: str) -> Grid:
@@ -65,6 +89,8 @@ def grid_page(request: HttpRequest, bid_id: uuid.UUID, key: str) -> HttpResponse
     query = request.GET.copy()
     query.pop("page", None)
     cols = [c for c in grid.columns if c.listed]  # row-form-only inputs are not columns (B20b)
+    typed = [c for c in cols if _typed(grid, c)]
+    versions = drafts.row_versions(grid.model, [r.pk for r in rows.object_list])
     return render(
         request,
         "estimating/grid.html",
@@ -83,7 +109,17 @@ def grid_page(request: HttpRequest, bid_id: uuid.UUID, key: str) -> HttpResponse
                 }
                 for c in cols
             ],
-            "cells": [(grid.ident(r), [cell(r, c) for c in cols]) for r in rows],
+            "cells": [
+                (
+                    grid.ident(r),
+                    [cell(r, c) for c in cols],
+                    versions[str(r.pk)],
+                    json.dumps({c.name: raw(r, c) for c in typed}),
+                )
+                for r in rows
+            ],
+            "typed": {c.name for c in typed},
+            "undo": drafts.last(request.session),
             "query": query.urlencode(),
             "sort": sort,
             "notices": grid.notices(bid),
@@ -99,6 +135,8 @@ def _form(
     row: Any,
     errors: dict[str, str],
     status: int = 200,
+    version: str = "",
+    draft: Any = None,
 ) -> HttpResponse:
     def shown(c: Any) -> str:  # a formula cell shows the saved row, never posted text (B20b)
         if c.kind == "formula":
@@ -122,8 +160,87 @@ def _form(
         "row": row,
         "fields": fields,
         "row_error": errors.get("", ""),
+        "row_id": grid.ident(row) if row is not None else "",
+        "row_version": version,
+        "draft": draft,
     }
     return render(request, "estimating/grid_row.html", context, status=status)
+
+
+def _row(grid: Grid, bid: Bid, row_id: str) -> Any:
+    found = grid.lookup(row_id)
+    row = None if found is None else grid.of(bid).filter(**found).first()
+    if row is None:
+        raise Http404
+    return row
+
+
+def _typed(grid: Grid, col: Any) -> bool:
+    return col.kind in TYPED_KINDS and col.read is None and col.name not in grid.key_names
+
+
+def _values(grid: Grid, row: Any) -> dict[str, str]:
+    return {c.name: raw(row, c) for c in grid.columns}
+
+
+def _conflict(
+    request: HttpRequest, bid: Bid, grid: Grid, row: Any, mine: dict[str, str], why: str
+) -> HttpResponse:
+    """The side-by-side conflict screen (11.6, as the workbook import's, 8.7): nothing is
+    overwritten; the person keeps their values (a new ordinary save) or the saved ones."""
+    saved = _values(grid, row)
+    fields = [
+        {
+            "col": c,
+            "saved": saved[c.name],
+            "mine": mine.get(c.name, saved[c.name]),
+            "differs": saved[c.name] != mine.get(c.name, saved[c.name]),
+        }
+        for c in grid.columns
+        if c.kind != "formula" and c.name not in grid.key_names
+    ]
+    context = {
+        "bid": bid,
+        "grid": grid,
+        "row_id": grid.ident(row),
+        "fields": fields,
+        "why": why,
+        "row_version": drafts.row_version(row),
+    }
+    return render(request, "estimating/grid_conflict.html", context, status=409)
+
+
+def _save(
+    request: HttpRequest, bid: Bid, grid: Grid, user: User, row: Any, data: dict[str, str]
+) -> Any:
+    """An ordinary save: checked against the row version the page sent, remembered for Undo
+    (edits only), and the person's draft of the row is then discarded. Raises StaleRow and
+    GridInputError."""
+    before = _values(grid, row) if row is not None else {}
+    base = request.POST.get("row_version")
+    with transaction.atomic():
+        if row is not None and base is not None:
+            drafts.check_version(row, base)
+        start = drafts.row_version(row) if row is not None else ""
+        saved = save_row(grid, bid, user, data, row)
+    label = grid.model._meta.label
+    if row is not None:
+        ident = grid.ident(saved)
+        drafts.remember(
+            request.session,
+            drafts.UndoEntry(
+                record_type=label,
+                bid_id=str(bid.bid_id),
+                page=grid.key,
+                row=ident,
+                label=f"{grid.title}, row {ident}",
+                before=before,
+                version=drafts.row_version(saved),
+                base=start,
+            ),
+        )
+    drafts.discard(user, label, grid.ident(row) if row is not None else "", str(bid.bid_id))
+    return saved
 
 
 @require_http_methods(["GET", "POST"])
@@ -135,21 +252,112 @@ def grid_row(
     if isinstance(opened, HttpResponse):
         return opened
     user, bid = opened
-    row = None
-    if row_id is not None:
-        found = grid.lookup(row_id)
-        row = None if found is None else grid.of(bid).filter(**found).first()
-        if row is None:
-            raise Http404
+    row = None if row_id is None else _row(grid, bid, row_id)
+    version = "" if row is None else drafts.row_version(row)
     if request.method == "POST":
         data = {c.name: request.POST.get(c.name, "") for c in grid.columns}
         try:
-            save_row(grid, bid, user, data, row)
+            _save(request, bid, grid, user, row, data)
+        except drafts.StaleRow:
+            why = "Someone saved this row after you opened it."
+            return _conflict(request, bid, grid, row, data, why)
         except GridInputError as exc:
-            return _form(request, bid, grid, data, row, exc.errors, status=400)
+            base = request.POST.get("row_version", version)
+            return _form(request, bid, grid, data, row, exc.errors, status=400, version=base)
         return redirect("bid_grid", bid_id=bid.bid_id, key=grid.key)
-    values = grid.initial(bid) if row is None else {c.name: raw(row, c) for c in grid.columns}
-    return _form(request, bid, grid, values, row, {})
+    values = grid.initial(bid) if row is None else _values(grid, row)
+    ident = "" if row is None else grid.ident(row)
+    draft = drafts.draft_for(user, grid.model._meta.label, ident, str(bid.bid_id))
+    if draft is not None:
+        if row is not None and draft.base_row_version != version:
+            why = "Your draft began before someone saved this row."
+            return _conflict(request, bid, grid, row, draft.field_values, why)
+        values |= draft.field_values
+        version = draft.base_row_version
+    return _form(request, bid, grid, values, row, {}, version=version, draft=draft)
+
+
+@require_POST
+def grid_cell(request: HttpRequest, bid_id: uuid.UUID, key: str) -> HttpResponse:
+    """One cell saved when the person leaves it or presses Enter (11.2a): an ordinary save of
+    the row with that one value changed, checked against the row version."""
+    grid = _grid(key)
+    opened = _open_bid(request, bid_id)
+    if isinstance(opened, HttpResponse):
+        return opened
+    user, bid = opened
+    row = _row(grid, bid, request.POST.get("row", ""))
+    col = grid.column(request.POST.get("column", ""))
+    if col is None or not col.listed or not _typed(grid, col):
+        return JsonResponse({"error": "This cell is changed on the row's Edit page."}, status=400)
+    data = _values(grid, row) | {col.name: request.POST.get("value", "")}
+    try:
+        saved = _save(request, bid, grid, user, row, data)
+    except drafts.StaleRow:
+        why = "Someone saved this row after you opened the grid."
+        return _conflict(request, bid, grid, row, data, why)
+    except GridInputError as exc:
+        error = exc.errors.get(col.name) or "; ".join(exc.errors.values())
+        return JsonResponse({"error": f"{col.header}: {error}"}, status=400)
+    return JsonResponse({"version": drafts.row_version(saved), "text": cell(saved, col)})
+
+
+@require_POST
+def grid_draft(request: HttpRequest, bid_id: uuid.UUID, key: str) -> HttpResponse:
+    """Keep the row form's values as the person's draft (6.3), or discard it. A draft changes
+    no record, gate, status or log."""
+    grid = _grid(key)
+    opened = _open_bid(request, bid_id)
+    if isinstance(opened, HttpResponse):
+        return opened
+    user, bid = opened
+    ident = request.POST.get("row", "")
+    row = _row(grid, bid, ident) if ident else None
+    label = grid.model._meta.label
+    if request.POST.get("action") == "discard":
+        drafts.discard(user, label, ident, str(bid.bid_id))
+        if row is None:
+            return redirect("bid_grid_new", bid_id=bid.bid_id, key=grid.key)
+        return redirect("bid_grid_row", bid_id=bid.bid_id, key=grid.key, row_id=ident)
+    names = {c.name for c in grid.columns if c.kind != "formula"} - {"row", "row_version"}
+    values = {n: request.POST.get(n, "") for n in request.POST if n in names}
+    base = request.POST.get("row_version", "")
+    draft = drafts.save_draft(user, label, ident, str(bid.bid_id), base, values)
+    return JsonResponse({"status": drafts.DRAFT_SAVED, "last_saved": draft.last_saved.isoformat()})
+
+
+@require_POST
+def undo(request: HttpRequest) -> HttpResponse:
+    """Undo the person's newest remembered save in this session (11.2a): its fields are saved
+    back as a new logged change; nothing leaves the logs."""
+    user = _signed_in_user(request)
+    if isinstance(user, HttpResponse):
+        return user
+    entry = drafts.last(request.session)
+    if entry is None:
+        messages.info(request, "There is nothing of yours to undo in this session.")
+        back = request.POST.get("next", "")
+        safe = url_has_allowed_host_and_scheme(back, allowed_hosts={request.get_host()})
+        return redirect(back if back.startswith("/") and safe else "home")
+    grid = _grid(entry.page)
+    opened = _open_bid(request, uuid.UUID(entry.bid_id))
+    if isinstance(opened, HttpResponse):
+        return opened
+    user, bid = opened
+    drafts.pop(request.session)
+    row = _row(grid, bid, entry.row)
+    if drafts.row_version(row) != entry.version:
+        why = "Someone saved this row after your save, so Undo would overwrite their change."
+        return _conflict(request, bid, grid, row, entry.before, why)
+    try:
+        with audit_context(reason=f"Undo of {entry.label}"):
+            save_row(grid, bid, user, entry.before, row)
+    except GridInputError as exc:
+        messages.error(request, f"Undo refused: {'; '.join(exc.errors.values())}")
+    else:
+        drafts.undone(request.session, entry, drafts.row_version(row))
+        messages.success(request, f"Undone: {entry.label}")
+    return redirect("bid_grid", bid_id=bid.bid_id, key=grid.key)
 
 
 @require_GET
