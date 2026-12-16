@@ -2435,3 +2435,15 @@ Tests: tests/test_b82b2_practice.py::test_at_ui5_practice_bids. Size: about 45 l
 TODO(design): "release" is read as both the bid (never READY, submit refused) and PO release; servicequote release is not guarded (a practice bid is a SAMPLE construction bid). Bid-team reports (B1, B2) of a practice bid still run for its team, marked PRACTICE (11.2a "left out of reports" read as management reports). "Other people" = anyone but bid.created_by; My Bids still lists a practice bid to anyone added to its team.
 TODO(design): 11.2a walkthroughs include "release the bid and release a PO" on a practice bid, which 11.2a also refuses: B82c has to show those steps without the final release.
 Next: B82c (first-time tips, teaching empty pages, walkthroughs, usability measure; AT-UI11).
+
+## B82c1
+Built (first part of B82c, split at the plan under the standing approval 2026-12-14: B82c1 = first-time tips and pages that teach when empty; B82c2 = walkthroughs, the usability measure and AT-UI11). Design 11.2a "First-time tips", "Pages that teach when empty", 6.3 user_preference. Contracts unchanged.
+Model (migration core 0028): UserPreference (user_preference: user one-to-one, tips JSON {page URL name: {opens, dismissed}}, updated); theme, grid spacing and notification fields are left to B83.
+app/core/tips.py: TIP_OPENS = 3 (Build rule), tip_text(page) (first sentence of the page's Help topic, B82a), opened(user, page) (counts the opening, returns the Tip or None after three or Don't show again), dismiss(user, page), FirstTimeTipMiddleware (signed-in GET, HTML, 200: aside id first-time-tip first in the body, after the PRACTICE banner, with "More in Help" and a Don't show again form), dismiss_page.
+URL: POST /tips/dismiss/ (tip_dismiss; page, next = same-site path, else "/"; 400 for a page with no tip).
+Empty pages (section id empty: empty-what, empty-why, one empty-action link): My Bids (Start a new bid), Approvals inbox (Open My Bids), Practice bids (Start a practice bid), Reports (no non-practice bid yet: Start a bid from My Bids; reportpages adds no_bids), Supplier messages (no invitations: Add invitations on Quote invitations).
+Outside the allowed folders: one line in app/config/settings/base.py (MIDDLEWARE adds app.core.tips.FirstTimeTipMiddleware after the practice banner).
+Tests: tests/test_b82c_learning.py (test_b82c1_first_time_tips, test_b82c1_empty_pages_teach). Size: tips 150, models +24, templates +30, reportpages +3 lines.
+TODO(design): 11.2a says nothing on a tip's text or which pages have one: the first sentence of the page's Help topic; pages without a Help topic get none. "Opens a page" = a successful GET. 6.3 names only "tips dismissed": the open count is kept in the same field. Each counted opening is a logged write (change log).
+TODO(design): empty pages left for later: Notifications, Documents, the grids, Sent messages, Report schedules, Ask AI, Library and the purchasing and takeoff pages (they keep their current empty text).
+Next: B82c2 (walkthroughs on a practice bid, the System Usability Scale after AT-UI4, AT-UI11).

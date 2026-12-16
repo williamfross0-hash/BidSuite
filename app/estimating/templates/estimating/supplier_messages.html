@@ -11,7 +11,12 @@
   {% if not package %}
   <section id="main-action" aria-label="Choose a package">
     <h2>Choose a package</h2>
-    <ul>{% for p in packages %}<li><a href="?package={{ p|urlencode }}">{{ p }}</a></li>{% empty %}<li>No invitations yet. Add them on <a href="{% url 'bid_grid' bid.bid_id 'invitations' %}">Quote invitations</a> <small>B3</small>.</li>{% endfor %}</ul>
+    <ul>{% for p in packages %}<li><a href="?package={{ p|urlencode }}">{{ p }}</a></li>{% endfor %}</ul>
+    {% if not packages %}<section id="empty" class="empty-page" aria-label="Nothing here yet">
+    <p class="empty-what">No quote invitations on this bid yet. Each package with invitations is listed here, and its messages to each invited supplier are written and sent from it.</p>
+    <p class="empty-why">Suppliers are invited and reminded from here, and every message sent is kept with the bid, never edited or deleted.</p>
+    <p><a class="empty-action" href="{% url 'bid_grid' bid.bid_id 'invitations' %}">Add invitations on Quote invitations</a></p>
+  </section>{% endif %}
   </section>
   {% else %}
   {% if not email_on %}<p id="no-email" role="note"><strong>{{ no_email }}</strong></p>{% endif %}

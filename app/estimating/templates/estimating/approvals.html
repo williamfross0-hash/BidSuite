@@ -31,7 +31,11 @@
       </form>
     </li>{% endfor %}</ul>
   {% else %}
-  <p id="empty">Nothing is waiting for you. Approvals that need one of your designations on a bid (accepting a step, the second review, the price approval, a late-addendum decision) appear here, each with its evidence file. You can also open each bid from <a href="{% url 'home' %}">My Bids</a>.</p>
+  <section id="empty" class="empty-page" aria-label="Nothing here yet">
+    <p class="empty-what">Nothing is waiting for you. Approvals that need one of your designations on a bid (accepting a step, the second review, the price approval, a late-addendum decision) appear here, each with its evidence file.</p>
+    <p class="empty-why">Approving is a human action: it records your name, the designation, the date and an evidence file, and the bid waits until it is done.</p>
+    <p><a class="empty-action" href="{% url 'home' %}">Open My Bids</a></p>
+  </section>
   {% endif %}
   <section id="help" aria-label="Help for this page">
     <h2>Help for this page</h2>

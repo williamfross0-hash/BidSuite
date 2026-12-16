@@ -6,6 +6,11 @@
   <nav><a href="{% url 'home' %}">My Bids</a> · <a href="{% url 'approvals' %}">Approvals inbox</a> · <a href="{% url 'report_schedules' %}" id="schedules-link">Report schedules</a> · <a href="#help">Help for this page</a></nav>
   <h1>Reports <small>Home · management reports · 7.9b</small></h1>
   {% if error %}<p id="error" role="alert">{{ error }}</p>{% endif %}
+  {% if no_bids %}<section id="empty" class="empty-page" aria-label="Nothing here yet">
+    <p class="empty-what">There are no bids to report on yet. Management reports read every bid, read-only, once bids are started.</p>
+    <p class="empty-why">Reports show Bid Managers the company's whole bid workload in one place, with Unknown never shown as zero.</p>
+    <p><a class="empty-action" href="{% url 'home' %}">Start a bid from My Bids</a></p>
+  </section>{% endif %}
   <form method="get" id="run-report">
     <fieldset><legend>Which report?</legend>
     {% for r in reports %}<label><input type="radio" name="report" value="{{ r.key }}"{% if r.key == chosen %} checked{% endif %}> {{ r.name }} <small>{{ r.key }}</small></label><br>{% endfor %}
