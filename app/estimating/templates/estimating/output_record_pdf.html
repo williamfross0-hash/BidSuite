@@ -1,4 +1,4 @@
-<!doctype html>
+{% load ui %}<!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><title>{{ title }} – {{ ctx.bid.bid_no }} – version {{ ctx.version.seq }}</title>
 <style>
@@ -8,6 +8,7 @@ h1 { font-size: 13pt; margin: 0 0 2mm; } h2 { font-size: 10pt; margin: 4mm 0 1mm
 table { border-collapse: collapse; width: 100%; }
 th, td { border: 0.5pt solid #999; padding: 1mm; text-align: left; vertical-align: top; }
 th { background: #eee; } thead { display: table-header-group; }
+{% print_rules %}
 </style></head>
 <body>
 <h1>{{ title }} <small>7.9</small></h1>
@@ -16,8 +17,8 @@ th { background: #eee; } thead { display: table-header-group; }
 </tbody></table>
 {% for key, heading, columns, rows in sections %}
 <h2>{{ heading }}</h2>
-<table id="{{ key }}"><thead><tr>{% for c in columns %}<th>{{ c }}</th>{% endfor %}</tr></thead>
-<tbody>{% for row in rows %}<tr>{% for cell in row %}<td>{{ cell }}</td>{% endfor %}</tr>
+<table class="data" id="{{ key }}"><thead><tr>{% for c in columns %}<th>{{ c }}</th>{% endfor %}</tr></thead>
+<tbody>{% for row in rows %}<tr>{% for cell in row %}<td{% if cell|marker %} class="{{ cell|marker }}"{% endif %}>{{ cell }}</td>{% endfor %}</tr>
 {% empty %}<tr><td colspan="{{ columns|length }}">None recorded.</td></tr>{% endfor %}</tbody></table>
 {% endfor %}
 </body>

@@ -16,6 +16,7 @@ from app.core import (
     rompages,
     sizestatuspages,
     systempages,
+    theme,
     thresholdpages,
     timingpages,
     tips,
@@ -27,6 +28,8 @@ BID = r"(?P<bid_ref>[A-Za-z0-9][A-Za-z0-9._-]{0,63})"  # matches app.core.files.
 urlpatterns: list[URLPattern] = [
     path("tips/dismiss/", tips.dismiss_page, name="tip_dismiss"),  # B82c1 (11.2a)
     path("help/usability/", usability.usability_page, name="usability"),  # B82c2 (11.2a)
+    path("style.css", theme.stylesheet_view, name="stylesheet"),  # B83c (11.2a)
+    path("preferences/", theme.preferences_page, name="preferences"),  # B83c (6.3)
     path("library/", librarypages.browse, name="library"),
     path("administration/system/", systempages.system_page, name="system"),
     path("administration/backups/", systempages.backups_page, name="backups"),

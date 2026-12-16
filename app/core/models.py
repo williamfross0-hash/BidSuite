@@ -2294,8 +2294,9 @@ class UserPreference(models.Model):
     """user_preference (6.3; block B82c1): one row per user.
 
     B82c1 builds only "first-time tips dismissed" (11.2a "tips are remembered per person"):
-    tips = {page URL name: {"opens": n, "dismissed": true or false}}. Theme, grid spacing and
-    notification mode, digest time and time zone are added by the block that builds them (B83).
+    tips = {page URL name: {"opens": n, "dismissed": true or false}}. B83c adds theme (Light or
+    Dark, 11.2a "Visual system"); grid spacing and notification mode, digest time and time
+    zone are added by B83d.
 
     TODO(design): 6.3 names "first-time tips dismissed" only; the open count that stops a tip
     after the third visit (11.2a) is kept beside it in the same field.
@@ -2305,10 +2306,17 @@ class UserPreference(models.Model):
         User, on_delete=models.PROTECT, primary_key=True, related_name="preference"
     )
     tips = models.JSONField(default=dict, blank=True)
+    # B83c: TODO(design): 6.3 gives no default theme; a person who never chose one sees Light.
+    theme = models.CharField(max_length=5, default="Light")
     updated = models.DateTimeField(auto_now=True)
 
     class Meta:
         db_table = "user_preference"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(theme__in=("Light", "Dark")), name="user_preference_theme"
+            ),
+        ]
 
     def __str__(self) -> str:
         return f"preferences of {self.user_id}"

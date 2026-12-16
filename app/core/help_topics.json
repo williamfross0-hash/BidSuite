@@ -107,6 +107,13 @@
       "body": "A bid is on hold while one or more gates are not met. Each HOLD reason names its owner, what will clear it and where it is cleared."
     },
     {
+      "key": "your-settings",
+      "page": "preferences",
+      "title": "Your settings",
+      "glossary": false,
+      "body": "Your settings keeps how BidSuite looks for you: the light or the dark theme. Both themes meet the WCAG 2.2 AA contrast level, every status shows an icon and its words beside its colour, and Unknown and Not verified cells always say so in words. Printed pages always use the light colours."
+    },
+    {
       "key": "term-item-id",
       "page": "",
       "title": "Item ID",

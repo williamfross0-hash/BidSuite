@@ -1,4 +1,4 @@
-<!doctype html>
+{% load ui %}<!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><title>{{ grid.title }} – {{ bid.name }} – BidSuite</title></head>
 <body>
@@ -21,7 +21,7 @@
       </thead>
       <tbody>
         {% for row_id, values, version, raws in cells %}
-        <tr data-row="{{ row_id }}" data-version="{{ version }}" data-raw="{{ raws }}">{% for v in values %}<td>{{ v }}</td>{% endfor %}<td><a href="{% url 'bid_grid_row' bid.bid_id grid.key row_id %}">Edit</a></td></tr>
+        <tr data-row="{{ row_id }}" data-version="{{ version }}" data-raw="{{ raws }}">{% for v in values %}<td{% if v|marker %} class="{{ v|marker }}"{% endif %}>{{ v }}</td>{% endfor %}<td><a href="{% url 'bid_grid_row' bid.bid_id grid.key row_id %}">Edit</a></td></tr>
         {% empty %}
         <tr><td colspan="{{ headers|length|add:1 }}">No rows yet.</td></tr>
         {% endfor %}

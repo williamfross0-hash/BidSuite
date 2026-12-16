@@ -64,6 +64,7 @@ MIDDLEWARE = [
     "app.estimating.practice.PracticeBannerMiddleware",  # B82b1: PRACTICE on every page (11.2a)
     "app.core.tips.FirstTimeTipMiddleware",  # B82c1: first-time tips (11.2a)
     "app.estimating.search.SearchBoxMiddleware",  # B83a: search box on every page (11.2a)
+    "app.core.theme.ThemeMiddleware",  # B83c: stylesheet and theme on every page (11.2a)
 ]
 
 # BidSuite account with the 4A role (B10).

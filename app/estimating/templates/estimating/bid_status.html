@@ -1,10 +1,10 @@
-<!doctype html>
+{% load ui %}<!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><title>Bid status – {{ bid.name }} – BidSuite</title></head>
 <body>
 <main>
   <h1>Submit or record the result <small>{{ bid.bid_no }}</small></h1>
-  <p id="status">Status: <strong>{{ evaluation.status_words }}</strong> <small>{{ evaluation.status }}</small></p>
+  <p id="status">Status: {% status_badge evaluation.status_words evaluation.status %}</p>
   {% if errors %}<ul id="errors" role="alert">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
   {% if evaluation.status == "READY FOR AUTHORIZED SUBMISSION" or evaluation.status == "HOLD" %}
   <form method="post" id="submit-form">{% csrf_token %}

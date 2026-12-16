@@ -4,7 +4,7 @@ This note lives in the repository (moved here from the Bids project's files on 2
 by Bill's decision). Every block session reads it first and updates it on its block branch,
 so the next session can start from the repository alone.
 
-## Where the build stands (2026-12-16; B83b)
+## Where the build stands (2026-12-16; B83c)
 
 - **One chain only (Bill, 2026-12-14 and 2026-12-15):** Bill stopped the other chain ("Nine
   Django apps with contracts") on 2026-12-15 ("Stop the old chain"). This chain took over its
@@ -50,11 +50,13 @@ so the next session can start from the repository alone.
   app/estimating/whatchanged.py, "To clear it" on every HOLD reason; migration estimating
   0061; PR #181, main 19b9e24). B83b (autosave, drafts and undo; AT-UI8, AT-UI12: user_draft,
   migration core 0030, app/core/drafts.py, typed grid cells, row versions and the conflict
-  screen, /undo/) is on branch `claude/project-thread-bzn7nc`, merged into main once
-  lint-and-test is green (Bill's standing approval 2026-12-14). Then B83c (visual system,
-  light and dark themes, page layout, print layouts; AT-UI10) and B83d (saved grid views,
-  split view, error messages, notification digest; AT-UI9).
-- **Next block:** B83c. Its full prompt is at the end of this note.
+  screen, /undo/; PR #182, main 4f611a0). B83c (visual system, light and dark themes, print
+  layouts; AT-UI10: user_preference.theme, migration core 0031, app/core/theme.py with
+  ThemeMiddleware, /style.css and /preferences/, app/core/templatetags/ui.py, PDF data tables
+  that never run off the page) is on branch `claude/project-thread-ri1u1u`, merged into main
+  once lint-and-test is green (Bill's standing approval 2026-12-14). Then B83d (saved grid
+  views, split view, error messages, notification digest; AT-UI9).
+- **Next block:** B83d. Its full prompt is at the end of this note.
 - **Open, not yet a block:** 7.13 Pricing, the bid version of kind Change priced through 7.5 /
   7.5b with steps 6 and 7 approvals. No 12.4 test names it; fit it into a later block.
   B76b follow-up (TODO(design)): whether a supplier flagged for review (under_review) should
@@ -132,6 +134,11 @@ so the next session can start from the repository alone.
   row-form post without row_version is not checked; undo keeps 20 saves per session and never
   undoes adding a row; drafts and typed cells exist on the register grids only (other forms
   keep no draft yet); user_draft is not change-logged (6.3).
+  B83c follow-ups (TODO(design)): typeface DejaVu Sans, palette, icons and spacing chosen
+  (11.2a names none); default theme Light; print always Light; PDF data tables use fixed
+  layout; no form preview page exists; marker colours only on register grids and PDFs (the
+  Defaults and ROM settings pages print the word only); page layout order styled, not
+  re-ordered.
 - **GitHub budget (Bill, 2026-12-14):** stop when the GitHub Actions budget is reached. If a
   run does not start or fails for a spending limit or billing, stop, push, update this note
   and report; do not retry.
@@ -191,19 +198,19 @@ so the next session can start from the repository alone.
 ## Next block prompt
 
 ```
-You are coding block B83c – visual system, light and dark themes, page layout, print layouts – of BidSuite Web (repository williamfross0-hash/bidsuite). It is the third part of 12.4 row B83 "Ease of use: search, what changed, hold help, saved grid views, autosave and undo, error messages, split view, page layout, visual system, light and dark themes, print layouts, notification digest"; depends on B62, B12; design sections 11.2, 11.2a, 6.3, 11.6 Accessibility and Deadline notifications. B83 is split: B83a find anything, what changed, hold help (AT-UI6, AT-UI7; PR #181, merged, main 19b9e24); B83b autosave, drafts and undo (AT-UI8, AT-UI12; branch claude/project-thread-bzn7nc, merged or waiting on its lint-and-test check); B83c visual system, light and dark themes, page layout, print layouts (AT-UI10); B83d saved grid views, split view, error messages and the notification digest (AT-UI9).
+You are coding block B83d – saved grid views, split view, error messages and the notification digest – of BidSuite Web (repository williamfross0-hash/bidsuite). It is the last part of 12.4 row B83 "Ease of use: search, what changed, hold help, saved grid views, autosave and undo, error messages, split view, page layout, visual system, light and dark themes, print layouts, notification digest"; depends on B62, B12; design sections 11.2, 11.2a, 6.3, 11.6 Accessibility and Deadline notifications. B83 is split: B83a find anything, what changed, hold help (AT-UI6, AT-UI7; PR #181, merged, main 19b9e24); B83b autosave, drafts and undo (AT-UI8, AT-UI12; PR #182, merged, main 4f611a0); B83c visual system, light and dark themes, page layout, print layouts (AT-UI10; branch claude/project-thread-ri1u1u, merged or waiting on its lint-and-test check); B83d saved grid views, split view, error messages and the notification digest (AT-UI9).
 
 Start:
-1. Read CLAUDE.md and claude/BidSuite_Handoff.md and the BLOCKNOTES entries B83b, B83a, B82c1 (user_preference), B62a and B62c (report PDFs) and the release record PDF block's entry.
-2. If B83b's PR (branch claude/project-thread-bzn7nc) is not yet in main, merge it once its lint-and-test check is green, with a merge commit titled "Merge <branch> (PR #<n>): <PR title>". If BLOCKNOTES.md or this note conflicts, keep both BLOCKNOTES entries in order and keep this note's newer "Where the build stands". If a check failed, fix it on that branch first. If a run did not start or failed because of a GitHub spending limit or billing, stop: update this note with a resume prompt, push, and report that the budget was reached. Leave PR #109 alone.
-3. Build B83c only, on the branch your session is given (or block/B83c from main), and name it in the PR. If it is over the 12.1 size limit, split it again (B83c1, B83c2) at the plan and write the next part's full prompt in this note.
+1. Read CLAUDE.md and claude/BidSuite_Handoff.md and the BLOCKNOTES entries B83c, B83b, B83a, B82c1 (user_preference), B62b (deadline notifications), B19a/B19b (register grids) and B35a/B39c (takeoff viewer, for split view).
+2. If B83c's PR (branch claude/project-thread-ri1u1u) is not yet in main, merge it once its lint-and-test check is green, with a merge commit titled "Merge <branch> (PR #<n>): <PR title>". If BLOCKNOTES.md or this note conflicts, keep both BLOCKNOTES entries in order and keep this note's newer "Where the build stands". If a check failed, fix it on that branch first. If a run did not start or failed because of a GitHub spending limit or billing, stop: update this note with a resume prompt, push, and report that the budget was reached. Leave PR #109 alone.
+3. Build B83d only, on the branch your session is given (or block/B83d from main), and name it in the PR. If it is over the 12.1 size limit, split it again (B83d1, B83d2) at the plan and write the next part's full prompt in this note.
 
-Goal: 11.2a page layout, visual system, light and dark themes and print layouts exactly as written, with the theme kept per person in user_preference (6.3); both themes meet WCAG 2.2 AA contrast (11.6 Accessibility); status is never shown by colour alone in either theme; print layouts of the release record and reports keep every column and marker.
-Done when: AT-UI10 (row in docs/design/sections/11.3_AT-UI.md) passes as a named test, with B83a, B83b, B82a, B82b1, B82b2, B82c1 and B82c2's tests still passing.
-Allowed folders: app/core, app/estimating (homepages, pages, reports), page templates and static files, tests, plus BLOCKNOTES.md and claude/BidSuite_Handoff.md. Outside them: one guard line each where a test needs it, named in the PR; anything more is TODO(design).
-Design text: read only docs/design/sections/11.2.md, 11.2a.md, 6.3.md, 11.6.md (Accessibility and Deadline notifications), the 12.4 row B83 and the AT-UI10 row in docs/design/sections/11.3_AT-UI.md. Never open SDD_v10.1.md.
+Goal: 11.2a "Grids" (saved views in grid_view, 6.3: columns, filters, sort; an Administrator shares views by designation, read-only for others, anyone can save a copy; header rows and key column stay in view; compact or comfortable spacing kept in user_preference), "Errors that say the fix" (a validation message next to the field saying what is wrong and what to enter), "Split view" (takeoff, quote leveling and compliance pages show the document or drawing beside the grid), and "Notifications" (each person chooses At once or Daily digest with digest time and time zone in user_preference; the default is one daily digest; deadline notifications (11.6) and items waiting on the person are sent at once whatever the mode). B83c's ThemeMiddleware, /preferences/ page ("Your settings") and app/core/templatetags/ui.py exist: add spacing and notification choices to that page.
+Done when: AT-UI9 (row in docs/design/sections/11.3_AT-UI.md) passes as a named test, with B83a, B83b, B83c, B82a, B82b1, B82b2, B82c1, B82c2 and B62b's tests still passing; the 12.4 row B83 is then complete (AT-UI6 to AT-UI10 and AT-UI12).
+Allowed folders: app/core, app/estimating (homepages, pages, grids, deadlines), app/takeoff and app/purchasing page templates only for split view, page templates and static files, tests, plus BLOCKNOTES.md and claude/BidSuite_Handoff.md. Outside them: one guard line each where a test needs it, named in the PR; anything more is TODO(design).
+Design text: read only docs/design/sections/11.2.md, 11.2a.md, 6.3.md, 11.6.md (Accessibility, Deadline notifications, Concurrent editing), the 12.4 row B83 and the AT-UI9 row in docs/design/sections/11.3_AT-UI.md. Never open SDD_v10.1.md.
 Contracts unchanged: app/ai/contracts.py, app/purchasing/contracts.py, app/estimating/contracts.py, app/core/contracts.py, app/forms/contracts.py.
 Questions: do not stop to ask. Where the design is silent, take the smallest option that fits, mark TODO(design), list it in BLOCKNOTES and the PR (Bill's standing decision, 2026-12-14). SAMPLE data only.
-Deliver: ruff check, ruff format, mypy as in .github/workflows/ci.yml; makemigrations --check (DJANGO_SETTINGS_MODULE=app.config.settings.test); BLOCKNOTES entry of 15 lines or fewer ending "Next: <next part>"; update claude/BidSuite_Handoff.md (where the build stands, open PRs, and the next part's full prompt); push; open a PR into main with gh api REST (GraphQL and gh pr are refused); wait for lint-and-test (runs take 45 to 70 minutes) in the same turn, never ending the turn on a wait; merge it when green (Bill's standing approval); read the job log if it fails and fix on the branch; re-run once only for network refusals or the known midnight-UTC test pattern. Report the PR number, head SHA, CI result, every TODO(design) choice, and the next full prompt in a code block.
+Deliver: ruff check, ruff format, mypy as in .github/workflows/ci.yml; makemigrations --check (DJANGO_SETTINGS_MODULE=app.config.settings.test); BLOCKNOTES entry of 15 lines or fewer ending "Next: <next block>" (the 12.4 row after B83); update claude/BidSuite_Handoff.md (where the build stands, open PRs, and the next block's full prompt); push; open a PR into main with gh api REST (GraphQL and gh pr are refused); wait for lint-and-test (runs take 45 to 70 minutes) in the same turn, never ending the turn on a wait; merge it when green (Bill's standing approval); read the job log if it fails and fix on the branch; re-run once only for network refusals or the known midnight-UTC test pattern. Report the PR number, head SHA, CI result, every TODO(design) choice, and the next full prompt in a code block.
 Use synthetic SAMPLE data only. Mark anything you cannot confirm from the design as Unknown or Not verified. In new tests, take dates in the bid's time zone (a CI run can cross midnight UTC). Read-only Administration pages are tested to hold no form: keep new forms off them.
 ```
