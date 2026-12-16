@@ -31,7 +31,11 @@
       </tr>{% endfor %}</tbody>
   </table>
   {% else %}
-  <p id="empty">No open bids for you yet. Each bid or service quote you start, or whose team you are on, is listed here with its due date, status and what it needs from you next. Start one with the button above.</p>
+  <section id="empty" class="empty-page" aria-label="Nothing here yet">
+    <p class="empty-what">No open bids for you yet. Each bid or service quote you start, or whose team you are on, is listed here with its due date, status and what it needs from you next.</p>
+    <p class="empty-why">My Bids is where you see what is due and what is waiting on you, so nothing is missed.</p>
+    <p><a class="empty-action" href="{% url 'bid_new' %}">Start a new bid</a></p>
+  </section>
   {% endif %}
   <section id="help" aria-label="Help for this page">
     <h2>Help for this page</h2>

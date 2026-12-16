@@ -22,7 +22,11 @@
       <tr id="practice-{{ b.bid_no }}"><td><strong class="practice-mark">PRACTICE</strong> <a href="{% url 'bid_page' b.bid_id %}">{{ b.name }}</a> <small>{{ b.bid_no }}</small></td><td>{{ b.created_at|date:"Y-m-d H:i e" }}</td></tr>{% endfor %}</tbody>
   </table>
   {% else %}
-  <p id="empty">You have no practice bids yet. A practice bid is a safe copy of a SAMPLE bid where you can try every step without touching real work. Start one with the button above.</p>
+  <section id="empty" class="empty-page" aria-label="Nothing here yet">
+    <p class="empty-what">You have no practice bids yet. Your practice bids are listed here once you start one from a SAMPLE bid.</p>
+    <p class="empty-why">A practice bid is a safe copy of a SAMPLE bid where you can try every step without touching real work.</p>
+    <p><a class="empty-action" href="#main-action">Start a practice bid</a></p>
+  </section>
   {% endif %}
   <section id="help" aria-label="Help for this page">
     <h2>Help for this page</h2>

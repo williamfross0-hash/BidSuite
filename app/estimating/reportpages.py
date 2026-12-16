@@ -37,7 +37,7 @@ from app.estimating import (
     sov,
     winloss,
 )
-from app.estimating.models import BidVersion, ReportSchedule
+from app.estimating.models import Bid, BidVersion, ReportSchedule
 from app.estimating.pages import _open_bid, _signed_in_user
 
 # B1, B2, A2 (B63c); B3, B8 (B63d1); B4, B5, B6 (B63d2); B7 and the schedule of values (B49c)
@@ -108,6 +108,8 @@ def reports_page(request: HttpRequest) -> HttpResponse:
         "chosen": key,
         "saved": saved,
         "backlog": companyrecords.backlog(),
+        # B82c1: the page teaches when empty (11.2a); practice bids are never reported.
+        "no_bids": not Bid.objects.filter(is_practice=False).exists(),
     }
     return render(request, "estimating/reports.html", context, status=400 if error else 200)
 
