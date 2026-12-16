@@ -139,6 +139,9 @@ urlpatterns: list[URLPattern] = [
         gridpages.grid_export,
         name="bid_grid_export",
     ),
+    path("bids/<uuid:bid_id>/grids/<slug:key>/cell/", gridpages.grid_cell, name="bid_grid_cell"),
+    path("bids/<uuid:bid_id>/grids/<slug:key>/draft/", gridpages.grid_draft, name="bid_grid_draft"),
+    path("undo/", gridpages.undo, name="undo"),
     path("bids/<uuid:bid_id>/quotes/rom/", rompages.rom_tab, name="bid_rom"),
     path("bids/<uuid:bid_id>/quotes/rom/new/", rompages.rom_new, name="bid_rom_new"),
     path(
