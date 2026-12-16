@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Walkthroughs – Help – BidSuite</title></head>
+<body>
+<main>
+  <nav><a href="{% url 'help' %}">Help</a> · <a href="{% url 'practice_bids' %}">Practice bids</a> · <a href="#help">Help for this page</a></nav>
+  <h1>Walkthroughs <small>11.2a</small></h1>
+  <p id="summary">Each walkthrough takes you step by step through one main task on a practice bid, which holds SAMPLE data only.</p>
+  <ul id="walkthrough-list">{% for w in walkthroughs %}<li id="wt-{{ w.key }}"><a href="{% url 'walkthrough' w.key %}">{{ w.title }}</a> <small>{{ w.steps|length }} steps</small></li>{% endfor %}</ul>
+  <p><a href="{% url 'usability' %}">Usability questionnaire</a> <small>after the bid-team task test</small></p>
+  <section id="help" aria-label="Help for this page">
+    <h2>Help for this page</h2>
+    <p>Pick a task. Its walkthrough links each step to the page it uses on your newest practice bid; without a practice bid it starts with Start a practice bid. A practice bid refuses submit, release and supplier messages, so those walkthroughs stop there and say what a live bid does. <small>Design 11.2a</small></p>
+  </section>
+</main>
+</body>
+</html>

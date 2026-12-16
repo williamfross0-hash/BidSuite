@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Usability questionnaire – Help – BidSuite</title></head>
+<body>
+<main>
+  <nav><a href="{% url 'help' %}">Help</a> · <a href="{% url 'walkthroughs' %}">Walkthroughs</a> · <a href="#help">Help for this page</a></nav>
+  <h1>Usability questionnaire <small>System Usability Scale · 11.2a</small></h1>
+  {% if error %}<p role="alert" id="error">{{ error }}</p>{% endif %}
+  {% if done %}<p id="recorded" role="status">Your answers for release {{ done.release }} are kept with that release.</p>{% endif %}
+  <form method="post" id="main-action">{% csrf_token %}
+    <p><label>Release <input name="release" required maxlength="60"></label>
+      <small>As <code>sudo bidsuite versions</code> shows it on the host; BidSuite cannot see its own release.</small></p>
+    {% for n in statements %}
+    <fieldset id="statement-{{ n }}"><legend>Statement {{ n }}</legend>
+      {% for v in scale %}<label><input type="radio" name="s{{ n }}" value="{{ v }}" required> {{ v }}</label> {% endfor %}
+    </fieldset>
+    {% endfor %}
+    <button type="submit">Keep my answers</button>
+  </form>
+  <section id="releases" aria-label="Scores by release">
+    <h2>Scores by release</h2>
+    <p id="target">Target: <strong>{{ target }}</strong> <small>until the company sets one</small></p>
+    {% if releases %}
+    <table><thead><tr><th scope="col">Release</th><th scope="col">Participants</th><th scope="col">Score</th></tr></thead>
+      <tbody>{% for r in releases %}<tr data-release="{{ r.release }}"><td>{{ r.release }}</td><td>{{ r.participants }}</td><td>{{ r.score }} <small>the design gives no scoring</small></td></tr>{% endfor %}</tbody></table>
+    {% else %}
+    <section id="empty" class="empty-page" aria-label="Nothing here yet">
+      <p class="empty-what">No answers are kept yet. Each release lists here once its first participant answers.</p>
+      <p class="empty-why">The answers show how easy BidSuite is to use for the people who tried it in the bid-team task test.</p>
+      <p><a class="empty-action" href="#main-action">Keep my answers</a></p>
+    </section>
+    {% endif %}
+  </section>
+  <section id="help" aria-label="Help for this page">
+    <h2>Help for this page</h2>
+    <p>Fill this in once, after the bid-team task test (AT-UI4). Give the release you tested and answer each of the ten statements of the questionnaire you were given at the test, from 1 to 5. Your answers are kept with that release and are never changed; you can answer once per release. No score is worked out here (Not verified) and the target is Unknown until the company sets one. <small>Design 11.2a</small></p>
+  </section>
+</main>
+</body>
+</html>
