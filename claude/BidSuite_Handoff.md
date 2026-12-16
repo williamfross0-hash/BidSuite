@@ -121,7 +121,8 @@ so the next session can start from the repository alone.
   an AT-UI4 record, one answer per account and release.
   B83a follow-ups (TODO(design)): search matches a case-insensitive part of a name, number or
   ID, with no cap; RFIs open the RFI log, Item IDs and Vendors the bid page (no page of their own); form
-  numbers open the Master Library; Administrators find nothing (they open no bid). "Opened" =
+  numbers open the Master Library; Administrators find nothing and get no box, nor do
+  Administration pages (read-only for Users). "Opened" =
   a GET of the bid page; the first opening lists nothing; the person's own changes are
   listed; 7.14 discussion items stand for comments (no comment table). A gate or QA check
   with no reason says "Clears when <gate> passes"; 4D.5 sentences per gate are not written.

@@ -163,7 +163,9 @@ def search_box_html() -> str:
 
 class SearchBoxMiddleware:
     """Listed after FirstTimeTipMiddleware: the PRACTICE banner and the tip stay above the
-    box. Signed-in GETs of HTML pages answered 200 only."""
+    box. Signed-in Users' GETs of HTML pages answered 200 only. TODO(design): Administrators
+    open no bid and find nothing (4A), so they get no box; Administration pages (read-only for
+    the Users who may open them, as the Compliance Officer on Defaults) get none either."""
 
     def __init__(self, get_response: Callable[[HttpRequest], HttpResponse]) -> None:
         self.get_response = get_response
@@ -175,7 +177,9 @@ class SearchBoxMiddleware:
             return response
         if not response.get("Content-Type", "").startswith("text/html"):
             return response
-        if not user.is_authenticated:
+        if not is_user(user) or is_administrator(user):  # Administrators find nothing (4A)
+            return response
+        if request.path.startswith("/administration/"):  # read-only there for Users
             return response
         body = response.content
         start = body.lower().find(b"<body")

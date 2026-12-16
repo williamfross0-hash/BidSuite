@@ -3,6 +3,8 @@
 only; dates come from the server clock and the bid's own records, never a fixed day."""
 
 from datetime import date, timedelta
+from pathlib import Path
+from typing import Any
 
 import pytest
 from django.urls import reverse
@@ -29,10 +31,11 @@ def _labels(user: object, query: str) -> set[tuple[str, str]]:
     return {(h.kind, h.label) for h in search.search(user, query)}  # type: ignore[arg-type]
 
 
-def test_at_ui6_search(team: Team) -> None:
+def test_at_ui6_search(team: Team, settings: Any, tmp_path: Path) -> None:
     """AT-UI6: the search box finds bids, pages, Item IDs, RFIs, suppliers, documents and
     form numbers; it returns only records the person may open; a CUI or export-controlled
     bid is found only by its team."""
+    settings.BIDSUITE_FILES_ROOT = str(tmp_path / "files")  # seed_forms stores form files
     helptopics.seed_help()
     seed_forms()
     by = team.estimator
@@ -100,6 +103,9 @@ def test_at_ui6_search(team: Team) -> None:
     assert ("Bid", own.name) in _labels(team.outsider, own.bid_no)
     assert not _labels(by, own.bid_no)
     assert not _labels(team.admin, "SAMPLE")  # Administrators open no bid (4A)
+    admin = _client(team.admin, team.admin_secret).get(reverse("administration"))
+    assert admin.status_code == 200 and 'id="site-search"' not in admin.content.decode()
+    assert 'id="site-search"' not in client.get(reverse("defaults")).content.decode()
 
     # A CUI or export-controlled bid is found only by its team.
     for category in (InformationCategory.CUI, InformationCategory.EXPORT_CONTROLLED):
