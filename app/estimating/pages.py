@@ -22,7 +22,7 @@ from app.core.access import DbRoleTable, can_open_bid, is_administrator, is_user
 from app.core.companysettings import work_type_enabled
 from app.core.contracts import Designation
 from app.core.models import BidFile, User, WorkType
-from app.estimating import teaming
+from app.estimating import teaming, whatchanged
 from app.estimating.bidrates import changed_rates
 from app.estimating.bids import DbBidTeam, confirm_bid_type
 from app.estimating.contracts import BidStartRefused, BidType, BidTypeRefused
@@ -257,7 +257,10 @@ def bid_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
     from app.estimating.copypages import copy_links  # copypages imports this module
 
     user, bid = opened
-    return render(request, "estimating/bid.html", _bid_context(bid) | copy_links(user, bid))
+    changed = {"changed": whatchanged.opened(user, bid)}  # B83a (11.2a "What changed")
+    return render(
+        request, "estimating/bid.html", _bid_context(bid) | copy_links(user, bid) | changed
+    )
 
 
 @require_http_methods(["GET", "POST"])

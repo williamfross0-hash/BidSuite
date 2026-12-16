@@ -276,7 +276,12 @@ def evaluate(bid: Bid, rev: int | None = None) -> BidEvaluation:
         gates.append(CheckLine(gate_id, name, line.outcome, line.reasons))
         if reg is not None and reg.holds and line.outcome != Outcome.PASSED.value:
             holds.append(
-                HoldReason(f"{gate_id} {name}", reg.owner, "#gates", "; ".join(line.reasons))
+                HoldReason(
+                    f"{gate_id} {name}",
+                    reg.owner,
+                    "#gates",
+                    "; ".join(line.reasons) or f"Clears when {gate_id} passes.",  # B83a (11.2a)
+                )
             )
     release = _run(Kind.RELEASE, bid)
     if not release:  # T12 not built: the checklist cannot pass (5.3)
@@ -301,7 +306,8 @@ def evaluate(bid: Bid, rev: int | None = None) -> BidEvaluation:
     qa = _run(Kind.QA, bid)
     for line, reg in qa:
         if reg.holds and line.outcome != Outcome.PASSED.value:
-            holds.append(HoldReason(f"QA {line.check_id} {line.name}", reg.owner, "#qa", ""))
+            clears = "; ".join(line.reasons) or "Clears when the QA check passes."  # B83a
+            holds.append(HoldReason(f"QA {line.check_id} {line.name}", reg.owner, "#qa", clears))
     totals = tuple(TotalLine(label, _total_text(fn(bid))) for label, fn in sorted(_TOTALS.items()))
     stored = BidStatus(bid.status)
     status = _status(stored, bool(holds))

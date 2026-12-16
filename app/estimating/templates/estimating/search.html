@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Find – BidSuite</title></head>
+<body>
+<main>
+  <nav><a href="{% url 'home' %}">My Bids</a> · <a href="#help">Help for this page</a> · <a href="{% url 'help' %}" id="help-link">Help</a></nav>
+  <h1>Find <small>search</small></h1>
+  {% if not query %}
+  <section id="empty" class="empty-page" aria-label="Nothing searched yet">
+    <p class="empty-what">Type a bid, page, Item ID, RFI, supplier, document or form number in the search box to find it.</p>
+    <p class="empty-why">Search takes you straight to the record, so you don't have to remember where it lives.</p>
+    <p><a class="empty-action" href="#site-search-q">Search</a></p>
+  </section>
+  {% elif hits %}
+  <p id="summary">{{ hits|length }} result{{ hits|length|pluralize }} for “{{ query }}”, only records you may open.</p>
+  <table id="results">
+    <thead><tr><th scope="col">What</th><th scope="col">Found</th><th scope="col">Where</th></tr></thead>
+    <tbody>{% for h in hits %}
+      <tr class="hit" data-kind="{{ h.kind }}"><td>{{ h.kind }}</td><td><a href="{{ h.url }}">{{ h.label }}</a></td><td>{{ h.detail }}</td></tr>{% endfor %}</tbody>
+  </table>
+  {% else %}
+  <p id="summary">Nothing you may open matches “{{ query }}”. Check the spelling, or try part of a name or number.</p>
+  {% endif %}
+  <section id="help" aria-label="Help for this page">
+    <h2>Help for this page</h2>
+    <p>The search box at the top of every page (press Ctrl+K to move to it) finds bids, pages, Item IDs, RFIs, suppliers, documents and form numbers, and opens them. It shows only records you may open: a bid's records are found only by people who created the bid or are on its team, so a CUI or export-controlled bid is found only by its team. <small>Design 11.2a, 7.9b</small></p>
+  </section>
+</main>
+</body>
+</html>

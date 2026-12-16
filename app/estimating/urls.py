@@ -32,6 +32,7 @@ urlpatterns: list[URLPattern] = [
     path("practice/", homepages.practice_bids, name="practice_bids"),  # B82b1 (11.2a)
     path("help/walkthroughs/", homepages.walkthroughs, name="walkthroughs"),  # B82c2 (11.2a)
     path("help/walkthroughs/<slug:key>/", homepages.walkthrough, name="walkthrough"),  # B82c2
+    path("search/", homepages.search_page, name="search"),  # B83a (11.2a "Find anything")
     path("reports/", reportpages.reports_page, name="reports"),  # B62c (7.9b)
     path("reports/schedules/", reportpages.schedules_page, name="report_schedules"),  # B62d
     path(
