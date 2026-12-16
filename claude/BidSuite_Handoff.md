@@ -4,7 +4,7 @@ This note lives in the repository (moved here from the Bids project's files on 2
 by Bill's decision). Every block session reads it first and updates it on its block branch,
 so the next session can start from the repository alone.
 
-## Where the build stands (2026-12-16; B83d2b2)
+## Where the build stands (2026-12-16; B47a)
 
 - **One chain only (Bill, 2026-12-14 and 2026-12-15):** Bill stopped the other chain ("Nine
   Django apps with contracts") on 2026-12-15 ("Stop the old chain"). This chain took over its
@@ -65,11 +65,21 @@ so the next session can start from the repository alone.
   the takeoff grid and the manual line form; no migration; PR #186, main e4202eb).
   B83d2b2 (split view: app/core/splitview.py, core/splitview.html, takeoff asset
   splitview.mjs, on the takeoff grid and the "quotes" and "compliance" register grids; no
-  migration) is on branch `claude/project-thread-20t5y3`, merged into main once
-  lint-and-test is green (Bill's standing approval 2026-12-14). With it 12.4 row B83 is
-  complete (AT-UI6 to AT-UI10 and AT-UI12).
-- **Next block:** B47 (Phase 7 – Hardening: platform acceptance tests AT-I1 to AT-I4 and
-  AT-W1 to AT-W4 on barebones Ubuntu installs). Its full prompt is at the end of this note.
+  migration; PR #187, main 13ff79c). 12.4 row B83 is complete (AT-UI6 to AT-UI10 and
+  AT-UI12). Phase 6 (B49 to B84) is complete.
+- **B47 is split (Phase 7 – Hardening):** B47a (tests only: tests/b47_installed_atw.py runs
+  AT-W1 to AT-W4 on the installed barebones ubuntu:26.04 stack inside AT-I1's run;
+  tests/test_b47_platform.py maps every AT-I and AT-W test to where it runs; AT-I3 named
+  and skipped) is on branch `claude/project-thread-tnhkdc` (PR named in its report), merged into main once
+  lint-and-test is green (Bill's standing approval 2026-12-14).
+  **B47b is not startable yet:** the 12.4 "Done when" (all eight tests on 26.04 and 24.04)
+  needs two decisions and installer code outside B47's folders: (1) where install.sh gets
+  cosign on Ubuntu 24.04 (its archive has none; install.sh stops at step 2, B04 TODO(design);
+  recommended: Sigstore's cosign release package pinned by SHA-256); (2) a block that builds
+  the offline bundle bidsuite-offline-<version>.run (4.2, 4.5; no 12.4 row builds it) for
+  AT-I3. Bill or the design owner decides; then B47b reruns the platform tests on 24.04.
+- **Next block:** B48 (end-to-end workflow tests WT-1 to WT-3, AT-E1 to AT-E3; does not depend
+  on B47). Its full prompt is at the end of this note.
 - **Open, not yet a block:** 7.13 Pricing, the bid version of kind Change priced through 7.5 /
   7.5b with steps 6 and 7 approvals. No 12.4 test names it; fit it into a later block.
   B76b follow-up (TODO(design)): whether a supplier flagged for review (under_review) should
@@ -166,6 +176,9 @@ so the next session can start from the repository alone.
 - **GitHub budget (Bill, 2026-12-14):** stop when the GitHub Actions budget is reached. If a
   run does not start or fails for a spending limit or billing, stop, push, update this note
   and report; do not retry.
+- **B47a follow-ups (TODO(design)):** see B47b above; AT-W4 on the installed stack goes
+  through the Master Library publish (real bids' uploads stay refused until the data-gate
+  block supplies the data state).
 - **Other open PR:** #109 (`link/bid-takeoff-page`), a two-file follow-up to B39c. Not a block;
   Bill decides when to merge it.
 - **Old `block/*` branches** from B01a to B84c show as unmerged only because main's early
@@ -222,18 +235,18 @@ so the next session can start from the repository alone.
 ## Next block prompt
 
 ```
-You are coding block B47 – Platform acceptance tests AT-I1 to AT-I4, AT-W1 to AT-W4 on barebones Ubuntu installs (4.2) – of BidSuite Web (repository williamfross0-hash/bidsuite). It is the first 12.4 row of Phase 7 – Hardening; depends on B06, B15; design sections 11.3 AT-I and AT-W tests (docs/design/sections/11.3_AT-I.md, 11.3_AT-W.md), 11.6 Backup targets, Performance, Accessibility, and 4.2 (barebones Ubuntu Server install). Done when (12.4): AT-I1 to AT-I4 and AT-W1 to AT-W4 pass on 26.04 and 24.04. Phase 6 (B49 to B84) is complete: B83d2b2 (split view; branch claude/project-thread-20t5y3) finished 12.4 row B83.
+You are coding block B48 – End-to-end workflow tests WT-1 to WT-3 (AT-E1 to AT-E3) on SAMPLE bids – of BidSuite Web (repository williamfross0-hash/bidsuite). It is a 12.4 row of Phase 7 – Hardening; depends on B46, B33, B32 and B49–B84 (all merged); design sections 11.3 AT-E tests (AT-E1 to AT-E3, docs/design/sections/11.3_AT-E.md) and Appendix D5 (docs/design/sections/D5.md). Done when (12.4): AT-E1 to AT-E3 pass. B47a (installed-stack AT-W checks and the platform map) came before it; B47b waits on two decisions (cosign on Ubuntu 24.04, the offline bundle) and is not this block.
 
 Start:
-1. Read CLAUDE.md and claude/BidSuite_Handoff.md and the BLOCKNOTES entries of B04, B05a, B05b, B06, B06b, the B15 parts (B15a to B15e), B10, B13b and B83d2b2, and the "CI fix (2026-12-14, not a design block)" entry. Find which AT-I and AT-W tests already exist (grep tests/ for at_i1 to at_i4 and at_w1 to at_w4, e.g. tests/test_b05b_start.py, tests/test_b10_accounts.py, tests/test_b13b_downloads.py) and what the CI container job already installs on SAMPLE hosts (.github/workflows/ci.yml).
-2. If B83d2b2's PR (branch claude/project-thread-20t5y3) is not yet in main, merge it once its lint-and-test check is green, with a merge commit titled "Merge <branch> (PR #<n>): <PR title>". If BLOCKNOTES.md or this note conflicts, keep both BLOCKNOTES entries in order and keep this note's newer "Where the build stands". If a check failed, fix it on that branch first. If a run did not start or failed because of a GitHub spending limit or billing, stop: update this note with a resume prompt, push, and report that the budget was reached. Leave PR #109 alone.
-3. Build B47 only, on the branch your session is given (or block/B47 from main), and name it in the PR. Keep it within the 12.1 size limit; if the eight tests on two Ubuntu releases need more, split (B47a, B47b) before coding and write the next part's prompt.
+1. Read CLAUDE.md and claude/BidSuite_Handoff.md and the BLOCKNOTES entries of B32, B32b, B33 to B33c2, B46 to B46c2, B82b1 and B82b2 (practice and SAMPLE bids), and B47a. Find which AT-E1 to AT-E3 tests already exist (grep tests/ for at_e1, at_e2, at_e3) and which services each workflow step uses.
+2. If B47a's PR (named in its report) is not yet in main, merge it once its lint-and-test check is green, with a merge commit titled "Merge <branch> (PR #<n>): <PR title>". If BLOCKNOTES.md or this note conflicts, keep both BLOCKNOTES entries in order and keep this note's newer "Where the build stands". If a check failed, fix it on that branch first. If a run did not start or failed because of a GitHub spending limit or billing, stop: update this note with a resume prompt, push, and report that the budget was reached. Leave PR #109 alone.
+3. Build B48 only, on the branch your session is given (or block/B48 from main), and name it in the PR. Keep it within the 12.1 size limit; if the three workflows need more, split (B48a, B48b, B48c) before coding and write the next part's prompt.
 
-Goal: each of AT-I1 to AT-I4 and AT-W1 to AT-W4 is one named test (CLAUDE.md 7), written from its 11.3 text, run against installs on barebones (minimized, nothing added but updates) Ubuntu Server 26.04 LTS and 24.04 LTS, amd64 (arm64 if the CI runner offers it; otherwise Not verified). Reuse the existing tests and the CI container job where they already cover a test; add what is missing, and list per test what runs where. Never assume curl or wget on the host (4.2, AT-I1, AT-I3). Backup and performance figures from 11.6 are accepted defaults (Appendix B): targets, Not verified as facts.
-Allowed folders: tests, installer (test hooks only), deploy (compose or CI test wiring only), .github/workflows (the test matrix only), plus BLOCKNOTES.md and claude/BidSuite_Handoff.md. The installer is a second-reviewer block (CLAUDE.md 6.7): say so in the PR. Anything more is TODO(design).
-Design text: read only the sections named above and the 12.4 row B47. Never open SDD_v10.1.md.
+Goal: each of AT-E1, AT-E2 and AT-E3 is one named test (CLAUDE.md 7), written from its 11.3 text, that walks its Appendix D5 workflow (WT-1, WT-2, WT-3) through BidSuite's own services and pages on SAMPLE bids, using the D5 fixtures as written. Where D5 or 11.3 names an input, result or number, use it exactly; where a step has no service yet, mark it TODO(design) and say which step stops the test rather than inventing one. AI steps run through the AI gateway with a SAMPLE provider stand-in (no real AI service is called).
+Allowed folders: tests (and tests fixtures), plus BLOCKNOTES.md and claude/BidSuite_Handoff.md. A missing service or page is TODO(design), not app code in this block.
+Design text: read only the sections named above and the 12.4 row B48. Never open SDD_v10.1.md.
 Contracts unchanged: app/ai/contracts.py, app/purchasing/contracts.py, app/estimating/contracts.py, app/core/contracts.py, app/forms/contracts.py.
 Questions: do not stop to ask. Where the design is silent, take the smallest option that fits, mark TODO(design), list it in BLOCKNOTES and the PR (Bill's standing decision, 2026-12-14). SAMPLE data only.
-Deliver: ruff check, ruff format, mypy as in .github/workflows/ci.yml; makemigrations --check (DJANGO_SETTINGS_MODULE=app.config.settings.test); BLOCKNOTES entry of 15 lines or fewer ending "Next: <the next block>" (B48 per 12.4 once B47 is complete); update claude/BidSuite_Handoff.md (where the build stands, open PRs, and the next block's full prompt, written from its 12.4 row); push; open a PR into main with gh api REST (GraphQL and gh pr are refused); wait for lint-and-test (runs take 45 to 90 minutes) in the same turn, never ending the turn on a wait; merge it when green (Bill's standing approval); read the job log if it fails and fix on the branch; re-run once only for network refusals or the known midnight-UTC test pattern. Watch the GitHub Actions budget: a wider install matrix uses more minutes. Report the PR number, head SHA, CI result, every TODO(design) choice, and the next full prompt in a code block.
+Deliver: ruff check, ruff format, mypy as in .github/workflows/ci.yml; makemigrations --check (DJANGO_SETTINGS_MODULE=app.config.settings.test); BLOCKNOTES entry of 15 lines or fewer ending "Next: <the next block>" (B85 per 12.4 once B48 is complete); update claude/BidSuite_Handoff.md (where the build stands, open PRs, and the next block's full prompt, written from its 12.4 row); push; open a PR into main with gh api REST (GraphQL and gh pr are refused); wait for lint-and-test (runs take 45 to 90 minutes) in the same turn, never ending the turn on a wait; merge it when green (Bill's standing approval); read the job log if it fails and fix on the branch; re-run once only for network refusals or the known midnight-UTC test pattern. Report the PR number, head SHA, CI result, every TODO(design) choice, and the next full prompt in a code block.
 Use synthetic SAMPLE data only. Mark anything you cannot confirm from the design as Unknown or Not verified. In new tests, take dates in the bid's time zone (a CI run can cross midnight UTC). Read-only Administration pages are tested to hold no form: keep new forms off them.
 ```

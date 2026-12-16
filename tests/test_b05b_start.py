@@ -36,6 +36,7 @@ needs_docker = b04.needs_docker
 # SAMPLE password, made up for these tests only.
 SAMPLE_PASSWORD = "Sample-Glass-Passw0rd-1!"  # noqa: S105  # pragma: allowlist secret
 SITE = "bidsuite.sample.test"
+ATW = REPO / "tests" / "b47_installed_atw.py"  # B47: AT-W1 to AT-W4 on the installed stack
 
 
 # ---- answers.py: get and password ----------------------------------------------------
@@ -317,6 +318,11 @@ curl -ksS --resolve {SITE}:443:127.0.0.1 https://{SITE}/accounts/login/ -o /tmp/
 ({SHELL} exec -T web python -c "import django; django.setup(); {CHECK_PW}" sample-admin) \
   < /opt/sample-answers/sample_admin_password
 ls /etc/bidsuite/secrets
+echo ---ATW
+({SHELL} exec -T -e BIDSUITE_B47_RUN=1 -e BIDSUITE_B47_HOST={SITE} web \
+  python manage.py shell -c "$(cat /opt/b47/b47_installed_atw.py)") > /tmp/atw.out 2>&1
+grep '^AT-W' /tmp/atw.out || tail -n 40 /tmp/atw.out
+echo ---ATW-END
 {PKGS} > /tmp/pkgs-after; echo ---ADDED; comm -13 /tmp/pkgs-before /tmp/pkgs-after
 echo ---ENCLAVE; cd /
 ({SHELL} down --volumes) >/dev/null 2>&1
@@ -358,7 +364,7 @@ def test_at_i1_one_command_install(env: b04.Env, full: str, tmp_path: Path) -> N
         release=full,
         stop_after="start",
         options="--answers /opt/sample-answers/answers",
-        extra=(f"-v={folder}:/opt/sample-answers:ro",),
+        extra=(f"-v={folder}:/opt/sample-answers:ro", f"-v={ATW}:/opt/b47/{ATW.name}:ro"),
         pre=f"{PKGS} > /tmp/pkgs-before",
         post=POST,
     )
@@ -380,6 +386,9 @@ def test_at_i1_one_command_install(env: b04.Env, full: str, tmp_path: Path) -> N
     assert "('sample-admin', 'Administrator', 'Local', False)" in rest and "PW-OK" in rest
     assert "first_admin_password" not in rest.split("PW-OK", 1)[1].split("---ADDED", 1)[0]
     # Install log lists every package the installer added (independent dpkg -l diff).
+    # B47: AT-W1 to AT-W4 on this installed stack (tests/b47_installed_atw.py).
+    atw = rest.split("---ATW\n", 1)[1].split("---ATW-END", 1)[0]
+    assert atw.split("\n")[:4] == [f"AT-W{n} PASS" for n in range(1, 5)], atw
     added = rest.split("---ADDED", 1)[1].split()
     logged = log.split("Packages added:", 1)[1].split()
     assert added and sorted(logged) == sorted(added)
