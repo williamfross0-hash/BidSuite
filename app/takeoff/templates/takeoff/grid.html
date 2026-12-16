@@ -23,8 +23,8 @@
       <tbody>
 {% for row, cells in table %}
         <tr id="row-{{ row.number }}"{% if row.marks %} class="kept"{% endif %}><td>{{ row.number }}</td>
-{% for i, h, value, marks, list in cells %}
-          <td{% if marks %} class="bad" title="{{ marks|join:'; ' }}"{% endif %}><input name="r{{ row.number }}-c{{ forloop.counter0 }}" value="{{ value }}" aria-label="{{ h }}, row {{ row.number }}"{% if list %} list="list-{{ list }}"{% endif %}{% if marks %} aria-invalid="true"{% endif %}></td>
+{% for i, h, value, marks, list, fix in cells %}
+          <td{% if marks %} class="bad" title="{{ marks|join:'; ' }}"{% endif %}><input name="r{{ row.number }}-c{{ forloop.counter0 }}" value="{{ value }}" aria-label="{{ h }}, row {{ row.number }}"{% if list %} list="list-{{ list }}"{% endif %}{% if marks %} aria-invalid="true" aria-describedby="r{{ row.number }}-c{{ forloop.counter0 }}-error"{% endif %}>{% if marks %}<span class="field-error" id="r{{ row.number }}-c{{ forloop.counter0 }}-error">{{ fix }}</span>{% endif %}</td>
 {% endfor %}
           <td class="row-msg">{% for c, ms in row.marks.items %}{% for m in ms %}<div data-column="{{ c }}">{{ m }}</div>{% endfor %}{% endfor %}</td></tr>
 {% endfor %}

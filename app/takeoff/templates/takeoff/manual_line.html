@@ -6,7 +6,7 @@
   <h1>{% if line %}Takeoff line {{ line.item_id }}{% else %}Enter a takeoff line by hand{% endif %} <small>8.7a</small></h1>
   <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small>
     · <a href="{% url 'takeoff_page' bid.bid_id %}">Takeoff</a> · <a href="{% url 'takeoff_line_new' bid.bid_id %}">New line</a> · <a href="{% url 'takeoff_qa' bid.bid_id %}">QA checks</a></p>
-  {% if error %}<p role="alert" id="error">Not saved: {{ error }}</p>{% endif %}
+  {% if error %}<p role="alert" id="error">Not saved: {{ error }}{% if fix %} <a href="#{{ fix.field }}-error">The field to fix is marked below.</a>{% endif %}</p>{% endif %}
   {% if saved %}<p role="status" id="saved">Saved as {{ line.item_id }}.</p>{% endif %}
   {% if line %}
   <dl id="line-facts">
@@ -23,55 +23,55 @@
     <fieldset>
       <legend>What it is</legend>
       <label>Package <small>Item ID prefix</small>
-        <select name="package" required {% if line %}disabled{% endif %}>
+        <select name="package"{% if fix.field == "package" %} aria-invalid="true" aria-describedby="{{ fix.id }}"{% endif %} required {% if line %}disabled{% endif %}>
           <option value="">{{ choose }}</option>
           {% for prefix, scope in packages %}<option value="{{ prefix }}"{% if prefix == package %} selected{% endif %}>{{ prefix }} – {{ scope }}</option>{% endfor %}
-        </select></label>
+        </select></label>{% if fix.field == "package" %}<span class="field-error" id="{{ fix.id }}" role="alert">{{ fix.text }}</span>{% endif %}
       {% if line %}<input type="hidden" name="package" value="{{ line.package }}">{% endif %}
       {% if not packages %}<p>No quote packages yet: add them on the <a href="{% url 'takeoff_intake' bid.bid_id %}">takeoff intake</a>.</p>{% endif %}
-      <label>Description <input name="description" value="{{ v.description }}" required></label>
+      <label>Description <input name="description"{% if fix.field == "description" %} aria-invalid="true" aria-describedby="{{ fix.id }}"{% endif %} value="{{ v.description }}" required></label>{% if fix.field == "description" %}<span class="field-error" id="{{ fix.id }}" role="alert">{{ fix.text }}</span>{% endif %}
       {% if not line %}<label>Parent Item ID <input name="parent_item_id" value="{{ v.parent_item_id }}"></label>{% endif %}
-      {% for name, label, value in free_fields %}<label>{{ label }} <input name="{{ name }}" value="{{ value }}"></label>
+      {% for name, label, value in free_fields %}<label>{{ label }} <input name="{{ name }}" value="{{ value }}"{% if fix.field == name %} aria-invalid="true" aria-describedby="{{ fix.id }}"{% endif %}></label>{% if fix.field == name %}<span class="field-error" id="{{ fix.id }}" role="alert">{{ fix.text }}</span>{% endif %}
       {% endfor %}
     </fieldset>
     <fieldset>
       <legend>Source <small>a sheet on the register, or another document of the bid with a short reason</small></legend>
       <label>Sheet
-        <select name="sheet">
+        <select name="sheet"{% if fix.field == "sheet" %} aria-invalid="true" aria-describedby="{{ fix.id }}"{% endif %}>
           <option value="">- No drawing sheet (capped at Medium confidence) -</option>
           {% for s in sheets %}<option value="{{ s.pk }}"{% if v.sheet == s.pk|stringformat:'s' %} selected{% endif %}>{{ s.sheet_number|default:s.label }}</option>{% endfor %}
-        </select></label>
+        </select></label>{% if fix.field == "sheet" %}<span class="field-error" id="{{ fix.id }}" role="alert">{{ fix.text }}</span>{% endif %}
       <label>Revision <small>when no sheet</small> <input name="revision" value="{{ v.revision }}"></label>
-      <label>Other document <input name="source_document" value="{{ v.source_document }}"></label>
+      <label>Other document <input name="source_document"{% if fix.field == "source_document" %} aria-invalid="true" aria-describedby="{{ fix.id }}"{% endif %} value="{{ v.source_document }}"></label>{% if fix.field == "source_document" %}<span class="field-error" id="{{ fix.id }}" role="alert">{{ fix.text }}</span>{% endif %}
       <label>Reason <input name="source_reason" value="{{ v.source_reason }}"></label>
     </fieldset>
     <fieldset>
       <legend>Quantity</legend>
       <label>Method
-        <select name="method" required>
+        <select name="method"{% if fix.field == "method" %} aria-invalid="true" aria-describedby="{{ fix.id }}"{% endif %} required>
           <option value="">- Choose a method -</option>
           {% for m in methods %}<option{% if v.method == m %} selected{% endif %}>{{ m }}</option>{% endfor %}
-        </select></label>
+        </select></label>{% if fix.field == "method" %}<span class="field-error" id="{{ fix.id }}" role="alert">{{ fix.text }}</span>{% endif %}
       <label>Formula or Dimensions <small>for example 4 x 12'-6", 20' x 30' x 6", 3.5 m x 450 mm</small>
-        <input name="formula" value="{{ v.formula }}"></label>
-      <label>Raw Quantity <small>leave blank when the formula gives it</small> <input name="quantity" value="{{ v.quantity }}" inputmode="decimal"></label>
+        <input name="formula"{% if fix.field == "formula" %} aria-invalid="true" aria-describedby="{{ fix.id }}"{% endif %} value="{{ v.formula }}"></label>{% if fix.field == "formula" %}<span class="field-error" id="{{ fix.id }}" role="alert">{{ fix.text }}</span>{% endif %}
+      <label>Raw Quantity <small>leave blank when the formula gives it</small> <input name="quantity"{% if fix.field == "quantity" %} aria-invalid="true" aria-describedby="{{ fix.id }}"{% endif %} value="{{ v.quantity }}" inputmode="decimal"></label>{% if fix.field == "quantity" %}<span class="field-error" id="{{ fix.id }}" role="alert">{{ fix.text }}</span>{% endif %}
       <label>Marker
-        <select name="quantity_m">
+        <select name="quantity_m"{% if fix.field == "quantity_m" %} aria-invalid="true" aria-describedby="{{ fix.id }}"{% endif %}>
           {% for m in markers %}<option value="{{ m }}"{% if v.quantity_m == m %} selected{% endif %}>{{ m|default:"- none -" }}</option>{% endfor %}
-        </select></label>
-      <label>Marker reason <input name="quantity_reason" value="{{ v.quantity_reason }}"></label>
+        </select></label>{% if fix.field == "quantity_m" %}<span class="field-error" id="{{ fix.id }}" role="alert">{{ fix.text }}</span>{% endif %}
+      <label>Marker reason <input name="quantity_reason"{% if fix.field == "quantity_reason" %} aria-invalid="true" aria-describedby="{{ fix.id }}"{% endif %} value="{{ v.quantity_reason }}"></label>{% if fix.field == "quantity_reason" %}<span class="field-error" id="{{ fix.id }}" role="alert">{{ fix.text }}</span>{% endif %}
       <label>Unit
-        <select name="unit" required>
+        <select name="unit"{% if fix.field == "unit" %} aria-invalid="true" aria-describedby="{{ fix.id }}"{% endif %} required>
           <option value="">- Choose a unit -</option>
           {% for u in units %}<option{% if v.unit == u %} selected{% endif %}>{{ u }}</option>{% endfor %}
-        </select></label>
-      <label>Waste % <small>blank: from the waste-factor table</small> <input name="waste" value="{{ v.waste }}" inputmode="decimal"></label>
-      <label>Units per Purchase Unit <input name="units_per_purchase" value="{{ v.units_per_purchase }}" inputmode="decimal"></label>
+        </select></label>{% if fix.field == "unit" %}<span class="field-error" id="{{ fix.id }}" role="alert">{{ fix.text }}</span>{% endif %}
+      <label>Waste % <small>blank: from the waste-factor table</small> <input name="waste"{% if fix.field == "waste" %} aria-invalid="true" aria-describedby="{{ fix.id }}"{% endif %} value="{{ v.waste }}" inputmode="decimal"></label>{% if fix.field == "waste" %}<span class="field-error" id="{{ fix.id }}" role="alert">{{ fix.text }}</span>{% endif %}
+      <label>Units per Purchase Unit <input name="units_per_purchase"{% if fix.field == "units_per_purchase" %} aria-invalid="true" aria-describedby="{{ fix.id }}"{% endif %} value="{{ v.units_per_purchase }}" inputmode="decimal"></label>{% if fix.field == "units_per_purchase" %}<span class="field-error" id="{{ fix.id }}" role="alert">{{ fix.text }}</span>{% endif %}
       <label>Confidence
-        <select name="confidence" required>
+        <select name="confidence"{% if fix.field == "confidence" %} aria-invalid="true" aria-describedby="{{ fix.id }}"{% endif %} required>
           <option value="">- Choose -</option>
           {% for c in confidences %}<option{% if v.confidence == c %} selected{% endif %}>{{ c }}</option>{% endfor %}
-        </select></label>
+        </select></label>{% if fix.field == "confidence" %}<span class="field-error" id="{{ fix.id }}" role="alert">{{ fix.text }}</span>{% endif %}
     </fieldset>
     <button type="submit">Save line</button>
   </form>

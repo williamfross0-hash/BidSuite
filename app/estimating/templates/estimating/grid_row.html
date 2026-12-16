@@ -5,7 +5,7 @@
 <main>
   <h1>{% if row %}Edit a row{% else %}Add a row{% endif %} <small>{{ grid.title }} ({{ grid.template }})</small></h1>
   <p><a href="{% url 'bid_grid' bid.bid_id grid.key %}">Back to the {{ grid.title|lower }}</a></p>
-  {% if row_error %}<p role="alert">{{ row_error }}</p>{% endif %}
+  {% if row_error %}<p role="alert" class="field-error" id="row-error">{{ row_error }}</p>{% endif %}
   {% if draft %}<form method="post" action="{% url 'bid_grid_draft' bid.bid_id grid.key %}" id="discard-draft">{% csrf_token %}<input type="hidden" name="row" value="{{ row_id }}"><input type="hidden" name="action" value="discard"><p>Your draft from {{ draft.last_saved|date:"Y-m-d H:i" }} is shown. It is not saved to the bid until you press Save. <button type="submit">Discard my draft</button></p></form>{% endif %}
   <form method="post" id="row-form" data-draft="{% url 'bid_grid_draft' bid.bid_id grid.key %}" data-row="{{ row_id }}">
     {% csrf_token %}
@@ -14,11 +14,11 @@
     <p><label for="id_{{ f.col.name }}">{{ f.col.header }}{% if f.col.required %} <small>(required)</small>{% endif %}</label><br>
       {% if f.col.kind == "formula" %}<output id="id_{{ f.col.name }}">{{ f.value }}</output> <small>formula, not typed</small><br><small>Formula: {{ f.col.formula }}</small>{% if f.source %}<br><small>Source: {{ f.source }}</small>{% endif %}
       {% elif f.locked %}<input id="id_{{ f.col.name }}" value="{{ f.value }}" readonly> <small>cannot be changed</small>
-      {% elif f.options %}<select id="id_{{ f.col.name }}" name="{{ f.col.name }}">{% if f.col.required %}<option value="">Choose…</option>{% endif %}{% for v, label in f.options %}<option value="{{ v }}"{% if v == f.value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
-      {% elif f.col.kind == "date" %}<input type="date" id="id_{{ f.col.name }}" name="{{ f.col.name }}" value="{{ f.value }}">
-      {% elif f.col.kind == "time" %}<input type="time" id="id_{{ f.col.name }}" name="{{ f.col.name }}" value="{{ f.value }}">
-      {% else %}<input id="id_{{ f.col.name }}" name="{{ f.col.name }}" value="{{ f.value }}">{% if f.col.kind == "rank" or f.col.kind == "days" or f.col.kind == "money" %} <small>blank = Unknown</small>{% elif f.col.kind == "tracked" %} <small>a number; "Not applicable: reason" or "Known zero: reason"; blank = Unknown</small>{% elif f.col.kind == "items" %} <small>Item IDs of this bid, separated by commas</small>{% endif %}{% endif %}
-      {% if f.error %}<br><span role="alert">{{ f.error }}</span>{% endif %}</p>
+      {% elif f.options %}<select id="id_{{ f.col.name }}" name="{{ f.col.name }}"{% if f.error %} aria-invalid="true" aria-describedby="id_{{ f.col.name }}-error"{% endif %}>{% if f.col.required %}<option value="">Choose…</option>{% endif %}{% for v, label in f.options %}<option value="{{ v }}"{% if v == f.value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+      {% elif f.col.kind == "date" %}<input type="date" id="id_{{ f.col.name }}" name="{{ f.col.name }}" value="{{ f.value }}"{% if f.error %} aria-invalid="true" aria-describedby="id_{{ f.col.name }}-error"{% endif %}>
+      {% elif f.col.kind == "time" %}<input type="time" id="id_{{ f.col.name }}" name="{{ f.col.name }}" value="{{ f.value }}"{% if f.error %} aria-invalid="true" aria-describedby="id_{{ f.col.name }}-error"{% endif %}>
+      {% else %}<input id="id_{{ f.col.name }}" name="{{ f.col.name }}" value="{{ f.value }}"{% if f.error %} aria-invalid="true" aria-describedby="id_{{ f.col.name }}-error"{% endif %}>{% if f.col.kind == "rank" or f.col.kind == "days" or f.col.kind == "money" %} <small>blank = Unknown</small>{% elif f.col.kind == "tracked" %} <small>a number; "Not applicable: reason" or "Known zero: reason"; blank = Unknown</small>{% elif f.col.kind == "items" %} <small>Item IDs of this bid, separated by commas</small>{% endif %}{% endif %}
+      {% if f.error %}<br><span class="field-error" id="id_{{ f.col.name }}-error" role="alert">{{ f.error }}</span>{% endif %}</p>
     {% endfor %}
     <button type="submit">Save</button> <span id="draft-status" role="status">{% if draft %}Draft saved{% endif %}</span>
   </form>

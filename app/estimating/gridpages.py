@@ -46,6 +46,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 
 from app.core import drafts, gridviews
 from app.core.audit import audit_context, record_download
+from app.core.fixes import grid_fix, grid_fixes, row_fix
 from app.core.models import User
 from app.estimating.grids import (
     GRIDS,
@@ -209,23 +210,28 @@ def _form(
             return cell(row, c) if row is not None else "worked out when the row is saved"
         return values.get(c.name, "")
 
-    fields = [
-        {
-            "col": c,
-            "value": shown(c),
-            "source": source(row, c) if row is not None and c.kind == "formula" else "",
-            "options": options(grid, bid, c),
-            "error": errors.get(c.name, ""),
-            "locked": row is not None and c.name in grid.key_names,
-        }
-        for c in grid.columns
-    ]
+    def fix(c: Any, listed: list[tuple[str, str]]) -> str:  # 11.2a "Errors that say the fix"
+        return grid_fix(c, errors[c.name], listed) if c.name in errors else ""
+
+    fields = []
+    for c in grid.columns:
+        listed = options(grid, bid, c)
+        fields.append(
+            {
+                "col": c,
+                "value": shown(c),
+                "source": source(row, c) if row is not None and c.kind == "formula" else "",
+                "options": listed,
+                "error": fix(c, listed),
+                "locked": row is not None and c.name in grid.key_names,
+            }
+        )
     context = {
         "bid": bid,
         "grid": grid,
         "row": row,
         "fields": fields,
-        "row_error": errors.get("", ""),
+        "row_error": row_fix(errors[""]) if "" in errors else "",
         "row_id": grid.ident(row) if row is not None else "",
         "row_version": version,
         "draft": draft,
@@ -362,9 +368,12 @@ def grid_cell(request: HttpRequest, bid_id: uuid.UUID, key: str) -> HttpResponse
     except drafts.StaleRow:
         why = "Someone saved this row after you opened the grid."
         return _conflict(request, bid, grid, row, data, why)
-    except GridInputError as exc:
-        error = exc.errors.get(col.name) or "; ".join(exc.errors.values())
-        return JsonResponse({"error": f"{col.header}: {error}"}, status=400)
+    except GridInputError as exc:  # said as its fix, beside the cell (11.2a; B83d2b1)
+        if col.name in exc.errors:
+            error = grid_fix(col, exc.errors[col.name], options(grid, bid, col))
+        else:
+            error = " ".join(grid_fixes(grid.columns, exc.errors).values())
+        return JsonResponse({"error": error, "column": col.name}, status=400)
     return JsonResponse({"version": drafts.row_version(saved), "text": cell(saved, col)})
 
 
