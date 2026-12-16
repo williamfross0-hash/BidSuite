@@ -2,11 +2,11 @@
 <html lang="en">
 <head><meta charset="utf-8"><title>Take off {{ sheet }} – {{ bid.name }} – BidSuite</title>
 <style>
-  #stage { position: relative; overflow: auto; max-height: 80vh; border: 1px solid #888; }
+  #stage { position: relative; overflow: auto; max-height: 80vh; border: 1px solid var(--border, #888); }
   #stage canvas, #stage svg { position: absolute; left: 0; top: 0; }
   #stage svg { cursor: crosshair; }
   .taken-hidden .saved { display: none; }
-  button[aria-pressed="true"] { outline: 3px solid #1a5fb4; }
+  button[aria-pressed="true"] { outline: 3px solid var(--focus, #1a5fb4); }
 </style>
 </head>
 <body>

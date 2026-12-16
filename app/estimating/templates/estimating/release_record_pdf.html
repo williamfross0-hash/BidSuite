@@ -1,4 +1,4 @@
-<!doctype html>
+{% load ui %}<!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><title>Release decision record – {{ ctx.bid.bid_no }} – version {{ ctx.version.seq }}</title>
 <style>
@@ -8,6 +8,7 @@ h1 { font-size: 13pt; margin: 0 0 2mm; } h2 { font-size: 10pt; margin: 4mm 0 1mm
 table { border-collapse: collapse; width: 100%; }
 th, td { border: 0.5pt solid #999; padding: 1mm; text-align: left; vertical-align: top; }
 th { background: #eee; } thead { display: table-header-group; }
+{% print_rules %}
 </style></head>
 <body>
 <h1>Release decision record <small>7.9, T12</small></h1>
@@ -23,8 +24,8 @@ th { background: #eee; } thead { display: table-header-group; }
 </tbody></table>
 
 <h2>Release checks (T12) for version {{ ctx.version.seq }}</h2>
-<table id="checks"><thead><tr><th>ID</th><th>Check</th><th>Result</th><th>Evidence</th><th>Checked by</th><th>Date</th></tr></thead>
-<tbody>{% for c, result, evidence in checks %}<tr><td>{{ c.check_id }}</td><td>{{ c.check_text }}</td><td>{{ result }}</td><td>{{ evidence }}</td><td>{{ c.checked_by.username|default:"Unknown" }}</td><td>{{ c.check_date|default:"Unknown" }}</td></tr>
+<table class="data" id="checks"><thead><tr><th>ID</th><th>Check</th><th>Result</th><th>Evidence</th><th>Checked by</th><th>Date</th></tr></thead>
+<tbody>{% for c, result, evidence in checks %}<tr><td>{{ c.check_id }}</td><td>{{ c.check_text }}</td><td{% if result|marker %} class="{{ result|marker }}"{% endif %}>{{ result }}</td><td>{{ evidence }}</td>{% with by=c.checked_by.username|default:"Unknown" on=c.check_date|default:"Unknown" %}<td{% if by|marker %} class="{{ by|marker }}"{% endif %}>{{ by }}</td><td{% if on|marker %} class="{{ on|marker }}"{% endif %}>{{ on }}</td>{% endwith %}</tr>
 {% empty %}<tr><td colspan="6">No release checks recorded for this version.</td></tr>{% endfor %}</tbody></table>
 
 <h2>Not applicable to this bid ({{ not_applicable|length }})</h2>
@@ -32,12 +33,12 @@ th { background: #eee; } thead { display: table-header-group; }
 {% empty %}<tr><td>None.</td></tr>{% endfor %}</tbody></table>
 
 <h2>Approval records for version {{ ctx.version.seq }}</h2>
-<table id="approvals"><thead><tr><th>Action</th><th>Name</th><th>Designation</th><th>Date</th><th>Evidence</th></tr></thead>
+<table class="data" id="approvals"><thead><tr><th>Action</th><th>Name</th><th>Designation</th><th>Date</th><th>Evidence</th></tr></thead>
 <tbody>{% for a in approvals %}<tr><td>{{ a.action }}</td><td>{{ a.official_name }}</td><td>{{ a.designation }}</td><td>{{ a.on }}</td><td>{{ a.evidence.name }}</td></tr>
 {% empty %}<tr><td colspan="5">None recorded.</td></tr>{% endfor %}</tbody></table>
 
 <h2>Step 7 review and price approval <small>kept per bid</small></h2>
-<table id="step7"><thead><tr><th>Action</th><th>Name</th><th>Designation</th><th>Date</th></tr></thead>
+<table class="data" id="step7"><thead><tr><th>Action</th><th>Name</th><th>Designation</th><th>Date</th></tr></thead>
 <tbody>{% for a in step7 %}<tr><td>{{ a.action }}</td><td>{{ a.official_name }}</td><td>{{ a.designation }}</td><td>{{ a.on }}</td></tr>
 {% empty %}<tr><td colspan="4">None recorded.</td></tr>{% endfor %}</tbody></table>
 

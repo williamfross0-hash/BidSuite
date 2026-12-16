@@ -1,4 +1,4 @@
-<!doctype html>
+{% load ui %}<!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><title>{{ t.title }}</title>
 <style>
@@ -9,13 +9,14 @@ table { border-collapse: collapse; width: 100%; }
 th, td { border: 0.5pt solid #999; padding: 1mm; text-align: left; vertical-align: top; }
 th { background: #eee; }
 thead { display: table-header-group; }
+{% print_rules %}
 </style></head>
 <body>
 {% if t.marking %}<p id="marking"><strong>{{ t.marking }}</strong></p>{% endif %}
 <h1>{{ t.title }} <small>{{ t.key }}</small></h1>
 <p>{{ t.filters_text }} · Run {{ at }}</p>
-<table id="rows"><thead><tr>{% for h in t.headers %}<th>{{ h }}</th>{% endfor %}</tr></thead>
-<tbody>{% for row in t.rows %}<tr>{% for c in row %}<td>{{ c }}</td>{% endfor %}</tr>{% empty %}<tr><td colspan="{{ t.headers|length }}">No rows.</td></tr>{% endfor %}</tbody></table>
+<table class="data" id="rows"><thead><tr>{% for h in t.headers %}<th>{{ h }}</th>{% endfor %}</tr></thead>
+<tbody>{% for row in t.rows %}<tr>{% for c in row %}<td{% if c|marker %} class="{{ c|marker }}"{% endif %}>{{ c }}</td>{% endfor %}</tr>{% empty %}<tr><td colspan="{{ t.headers|length }}">No rows.</td></tr>{% endfor %}</tbody></table>
 <table id="totals"><tbody>{% for label, value in t.totals %}<tr><th>{{ label }}</th><td>{{ value }}</td></tr>{% endfor %}
 <tr><th>Restricted bids</th><td>{{ t.restricted }}</td></tr>
 {% for n in t.notes %}<tr><th>Note</th><td>{{ n }}</td></tr>{% endfor %}</tbody></table>

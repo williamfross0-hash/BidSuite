@@ -1,0 +1,73 @@
+/* BidSuite visual system (block B83c; design 11.2a "Visual system", 11.6 Accessibility).
+   The colours are CSS variables set by app/core/theme.py (PALETTES, one per theme); this
+   file never names a colour of its own. One typeface, one spacing scale (--space-*). */
+:root {
+  --font: "DejaVu Sans", "DejaVu Sans Web", sans-serif;
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --radius: 0.25rem;
+}
+html { background: var(--bg); color: var(--text); }
+body { margin: 0; font-family: var(--font); font-size: 1rem; line-height: 1.5; background: var(--bg); color: var(--text); }
+main { max-width: 90rem; margin: 0 auto; padding: var(--space-4) var(--space-6); }
+h1, h2, h3 { line-height: 1.25; margin: var(--space-6) 0 var(--space-2); }
+h1 { font-size: 1.5rem; margin-top: var(--space-4); }
+h2 { font-size: 1.2rem; }
+h3 { font-size: 1.05rem; }
+p, ul, ol, table, details, form { margin: 0 0 var(--space-3); }
+small { color: var(--muted); font-size: 0.85em; }
+a { color: var(--accent); text-underline-offset: 0.15em; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+/* Same layout on every page (11.2a): title and status, HOLD reasons, the one main action,
+   then the content. */
+#status, #hold-reasons, #main-action { margin-bottom: var(--space-4); }
+nav { margin: 0 0 var(--space-3); }
+section { margin: 0 0 var(--space-6); }
+
+/* Controls: one main action per page drawn with the accent colour. */
+button, input, select, textarea { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--control); border-radius: var(--radius); padding: var(--space-1) var(--space-2); }
+button { cursor: pointer; background: var(--surface); }
+#main-action button, button.primary, .primary > button { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: bold; }
+button:disabled, [aria-disabled="true"] { cursor: not-allowed; border-style: dashed; }
+label { margin-right: var(--space-2); }
+
+/* Grids and tables: header rows stay in view (11.2a Grids). */
+table { border-collapse: collapse; width: 100%; }
+th, td { border: 1px solid var(--border); padding: var(--space-1) var(--space-2); text-align: left; vertical-align: top; overflow-wrap: break-word; }
+thead th { background: var(--surface); position: sticky; top: 0; }
+details > summary { cursor: pointer; }
+
+/* Markers (11.2, 11.6): an Unknown cell shows amber and reads "Unknown"; a Not verified cell
+   shows a dotted outline and reads "Not verified". The words are in the cell's text. */
+.marker-unknown { background: var(--unknown-bg); color: var(--unknown-text); }
+.marker-nv { outline: 2px dotted var(--nv); outline-offset: -4px; }
+
+/* Status: icon, word and colour together (11.2a); the word is in the text. */
+.status { display: inline-flex; gap: var(--space-1); align-items: baseline; flex-wrap: wrap; }
+.status-icon { font-weight: bold; }
+.status-stop .status-icon, .status-stop > strong { color: var(--stop); }
+.status-go .status-icon, .status-go > strong { color: var(--go); }
+.practice-banner, .practice-mark { color: var(--stop); }
+.practice-banner { border: 2px solid var(--stop); padding: var(--space-2) var(--space-4); margin: 0; }
+
+/* Notes put at the top of each page (tip, search box). */
+#first-time-tip, #site-search { background: var(--surface); padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--border); margin: 0; }
+#first-time-tip p, #first-time-tip form { display: inline; margin: 0 var(--space-2) 0 0; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Print layout (11.2a): every column and marker kept; tables wrap instead of being cut. */
+@media print {
+  body { font-size: 9pt; }
+  main { max-width: none; padding: 0; }
+  a { color: var(--text); text-decoration: none; }
+  thead { display: table-header-group; }
+  thead th { position: static; }
+  table { table-layout: fixed; }
+  tr { break-inside: avoid; }
+  .marker-unknown { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .marker-nv { outline: none; border: 2px dotted var(--nv); }
+}
