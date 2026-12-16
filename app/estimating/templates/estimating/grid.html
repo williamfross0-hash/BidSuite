@@ -12,11 +12,30 @@
   {% if undo %}<form method="post" action="{% url 'undo' %}" id="undo">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button type="submit">Undo my last save</button> <small>{{ undo.label }}</small></form>{% endif %}
   <p><a href="{% url 'bid_grid_new' bid.bid_id grid.key %}">Add a row</a>
     · <a href="{% url 'bid_grid_export' bid.bid_id grid.key %}?{{ query }}">Export these rows (CSV)</a></p>
+  <section id="views" aria-label="Saved views">
+    <form method="get" id="open-view"><label for="view-pick">Saved views</label>
+      <select name="view" id="view-pick"><option value="">All rows, every column</option>{% for v in views %}<option value="{{ v.view_id }}"{% if v == view %} selected{% endif %}>{{ v.name }}{% if v.shared_designation %} (shared with {{ v.shared_designation }}s){% endif %}</option>{% endfor %}</select>
+      <button type="submit">Open</button></form>
+    {% if view %}<p id="view-shown">Showing the view <strong>{{ view.name }}</strong>{% if read_only %} · shared with every {{ view.shared_designation }} by an Administrator. It is read-only: save a copy to change it.{% endif %}</p>
+    <form method="post" action="{% url 'bid_grid_views' bid.bid_id grid.key %}" id="copy-view">{% csrf_token %}<input type="hidden" name="action" value="copy"><input type="hidden" name="view" value="{{ view.view_id }}">
+      <label for="copy-name">Name of your copy</label> <input id="copy-name" name="name" value="{% if view_action == "copy" %}{{ view_name }}{% else %}{{ view.name }} (copy){% endif %}"{% if view_errors.name and view_action == "copy" %} aria-invalid="true" aria-describedby="copy-name-error"{% endif %}> <button type="submit">Save a copy as my view</button>
+      {% if view_errors.name and view_action == "copy" %}<span class="field-error" id="copy-name-error" role="alert">{{ view_errors.name }}</span>{% endif %}</form>{% endif %}
+    {% if not read_only %}<form method="post" action="{% url 'bid_grid_views' bid.bid_id grid.key %}" id="save-view">{% csrf_token %}<input type="hidden" name="action" value="save">
+      {% for k, v in state.items %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+      <label for="view-name">Save what the grid shows now as my view, named</label> <input id="view-name" name="name" value="{% if view_name and view_action != "copy" %}{{ view_name }}{% elif view %}{{ view.name }}{% endif %}"{% if view_errors.name and view_action != "copy" %} aria-invalid="true" aria-describedby="view-name-error"{% endif %}> <button type="submit">Save view</button>
+      {% if view_errors.name and view_action != "copy" %}<span class="field-error" id="view-name-error" role="alert">{{ view_errors.name }}</span>{% endif %}</form>{% endif %}
+    {% for k, e in view_errors.items %}{% if k != "name" %}<p class="field-error" id="view-{{ k }}-error" role="alert">{{ e }}</p>{% endif %}{% endfor %}
+    <details id="choose-columns"><summary>Columns shown</summary><form method="get">
+      {% for k, v in state.items %}{% if k != "cols" %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}
+      {% for c, shown, key in choices %}<label><input type="checkbox" name="col" value="{{ c.name }}"{% if shown %} checked{% endif %}{% if key %} disabled{% endif %}> {{ c.header }}{% if key %} <small>always shown</small>{% endif %}</label> {% endfor %}
+      <button type="submit">Show these columns</button></form></details>
+  </section>
   <form method="get" id="grid-filter">
     {% if sort %}<input type="hidden" name="sort" value="{{ sort }}">{% endif %}
-    <table>
+    {% if state.cols %}<input type="hidden" name="cols" value="{{ state.cols }}">{% endif %}
+    <table class="grid">
       <thead>
-        <tr>{% for h in headers %}<th scope="col"{% if h.col.name in typed %} data-col="{{ h.col.name }}"{% endif %}><a href="?sort={{ h.sort }}">{{ h.col.header }}</a>{% if h.col.formula %}<br><small>Formula, not typed: {{ h.col.formula }}</small>{% endif %}</th>{% endfor %}<th scope="col"><span class="visually-hidden">Edit</span></th></tr>
+        <tr>{% for h in headers %}<th scope="col"{% if h.col.name in typed %} data-col="{{ h.col.name }}"{% endif %}><a href="?{% if base %}{{ base }}&amp;{% endif %}sort={{ h.sort }}">{{ h.col.header }}</a>{% if h.col.formula %}<br><small>Formula, not typed: {{ h.col.formula }}</small>{% endif %}</th>{% endfor %}<th scope="col"><span class="visually-hidden">Edit</span></th></tr>
         <tr>{% for h in headers %}<td>{% if h.filterable %}{% if h.options %}<select name="f_{{ h.col.name }}" aria-label="Filter {{ h.col.header }}">{% for v, label in h.options %}<option value="{{ v }}"{% if v == h.filter %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>{% else %}<input name="f_{{ h.col.name }}" value="{{ h.filter }}" aria-label="Filter {{ h.col.header }}">{% endif %}{% endif %}</td>{% endfor %}<td><button type="submit">Filter</button></td></tr>
       </thead>
       <tbody>

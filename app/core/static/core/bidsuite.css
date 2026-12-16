@@ -59,6 +59,13 @@ details > summary { cursor: pointer; }
 #first-time-tip p, #first-time-tip form { display: inline; margin: 0 var(--space-2) 0 0; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
+/* B83d2a (11.2a Grids): on a register grid both header rows and the row ID (key) column stay
+   in view while the person scrolls down or across. */
+table.grid thead { position: sticky; top: 0; z-index: 2; }
+table.grid thead th { position: static; }
+table.grid thead tr > :first-child, table.grid tbody tr > :first-child {
+  position: sticky; left: 0; z-index: 1; background: var(--surface); }
+
 /* Print layout (11.2a): every column and marker kept; tables wrap instead of being cut. */
 @media print {
   body { font-size: 9pt; }

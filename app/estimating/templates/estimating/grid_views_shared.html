@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Shared grid views – Administration – BidSuite</title></head>
+<body>
+<main>
+  <h1>Shared grid views <small>6.3 grid_view</small></h1>
+  <p>A shared view shows a grid's chosen columns, filters and sort to every person who holds the designation. It is read-only for them; each of them can save a copy as their own view.</p>
+  <h2>Views shared now ({{ shared|length }})</h2>
+  {% if shared %}
+  <table id="shared-views">
+    <thead><tr><th scope="col">Grid</th><th scope="col">Name</th><th scope="col">Shared with</th><th scope="col">Columns</th><th scope="col">Filters</th><th scope="col">Sort</th><th scope="col">Shared by</th></tr></thead>
+    <tbody>{% for v in shared %}<tr><td>{{ v.page }}</td><td>{{ v.name }}</td><td>{{ v.shared_designation }}</td><td>{{ v.columns|join:", "|default:"every column" }}</td><td>{% for k, f in v.filters.items %}{{ k }} = {{ f }}{% if not forloop.last %}; {% endif %}{% empty %}none{% endfor %}</td><td>{{ v.sort|default:"none" }}</td><td>{{ v.shared_by.username }}, {{ v.created|date:"Y-m-d" }}</td></tr>{% endfor %}</tbody>
+  </table>
+  {% else %}<p id="none-shared">No view is shared yet. Share one below so every holder of a designation sees the same columns, filters and sort.</p>{% endif %}
+  <h2>Share a view</h2>
+  <p>Sharing again under the same grid, designation and name changes that view.</p>
+  <form method="post" id="share-view">
+    {% csrf_token %}
+    <p><label for="id_page">Grid</label><br><select id="id_page" name="page"{% if errors.page %} aria-invalid="true" aria-describedby="page-error"{% endif %}><option value="">Choose…</option>{% for key, label in grids %}<option value="{{ key }}"{% if key == v.page %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+      {% if errors.page %}<br><span class="field-error" id="page-error" role="alert">{{ errors.page }}</span>{% endif %}</p>
+    <p><label for="id_name">Name</label><br><input id="id_name" name="name" value="{{ v.name }}"{% if errors.name %} aria-invalid="true" aria-describedby="name-error"{% endif %}>
+      {% if errors.name %}<br><span class="field-error" id="name-error" role="alert">{{ errors.name }}</span>{% endif %}</p>
+    <p><label for="id_designation">Shared with every holder of</label><br><select id="id_designation" name="designation"{% if errors.designation %} aria-invalid="true" aria-describedby="designation-error"{% endif %}><option value="">Choose…</option>{% for d in designations %}<option{% if d == v.designation %} selected{% endif %}>{{ d }}</option>{% endfor %}</select>
+      {% if errors.designation %}<br><span class="field-error" id="designation-error" role="alert">{{ errors.designation }}</span>{% endif %}</p>
+    <p><label for="id_columns">Columns shown</label> <small>column names, separated by commas; blank shows every column; the row ID column is always shown</small><br><input id="id_columns" name="columns" value="{{ v.columns }}" size="60"{% if errors.columns %} aria-invalid="true" aria-describedby="columns-error"{% endif %}>
+      {% if errors.columns %}<br><span class="field-error" id="columns-error" role="alert">{{ errors.columns }}</span>{% endif %}</p>
+    <p><label for="id_filters">Filters</label> <small>one per line: column = text</small><br><textarea id="id_filters" name="filters" rows="3" cols="60"{% if errors.filters %} aria-invalid="true" aria-describedby="filters-error"{% endif %}>{{ v.filters }}</textarea>
+      {% if errors.filters %}<br><span class="field-error" id="filters-error" role="alert">{{ errors.filters }}</span>{% endif %}</p>
+    <p><label for="id_sort">Sort</label> <small>a column name; "-" in front sorts from the highest down</small><br><input id="id_sort" name="sort" value="{{ v.sort }}"{% if errors.sort %} aria-invalid="true" aria-describedby="sort-error"{% endif %}>
+      {% if errors.sort %}<br><span class="field-error" id="sort-error" role="alert">{{ errors.sort }}</span>{% endif %}</p>
+    <button type="submit">Share the view</button>
+  </form>
+</main>
+</body>
+</html>
