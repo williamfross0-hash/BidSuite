@@ -205,6 +205,18 @@ def offer_on_change(sender: object, instance: ChangeEvent, created: bool, **_: o
         )
 
 
+def offer_on_upload(sender: object, instance: Any, created: bool, **_: object) -> None:
+    """post_save on estimating.UploadCheck (B81a, 7.8a): a proposed addendum or revision
+    offers EST-13 while the Bid Coordinator confirms it (no AI call)."""
+    if created and instance.status == "Proposed":
+        offer(
+            instance.bid,
+            ADDENDUM_TASK,
+            f"Proposed {instance.kind.lower()} on upload of {instance.file.name}: {instance.found}",
+            f"upload_check:{instance.pk}",
+        )
+
+
 def row_model(spec: TaskSpec) -> type[BaseModel]:
     """The pydantic type of one row in spec.rows_field (list[Row])."""
     annotation = spec.task.schema.model_fields[spec.rows_field].annotation

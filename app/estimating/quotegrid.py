@@ -30,7 +30,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
 from app.core.models import Item
-from app.estimating import quotes, romestimate
+from app.estimating import quotes, quotevalidity, romestimate
 from app.estimating.grids import Column, Grid, register, tracked_text
 from app.estimating.models import B3_RESPONSES, LevelAdjustment, QuoteLevel, SubInvitation
 from app.rules.tracked import Tracked
@@ -55,6 +55,7 @@ def _adj_amount(row: QuoteLevel) -> str:
     return tracked_text(quotes.adjustment_total(quotes.adjustments(row)))
 
 
+VALIDITY_FORMULA = "Expiration against the bid's due date and validity period (7.8a)"
 ROM_FORMULA = "package's Accepted ROM (7.4g §5); internal, not exported"
 CHECK = "_rom_check"  # the row's QuoteCheck, set by _preload or on first read
 
@@ -125,6 +126,14 @@ QUOTES = Grid(
         Column("quote_date", "Quote Date", "date"),
         Column("as_of", "As-Of", "date", required=True),
         Column("expires", "Expiration", "date"),
+        Column(
+            "validity",
+            "Validity",
+            "formula",
+            formula=VALIDITY_FORMULA,
+            export=False,
+            read=lambda row: quotevalidity.validity(row).words,
+        ),  # B81a, 7.8a: a warning, no release check
         Column("addenda_ack", "Addenda Acknowledged"),
         Column("original_amount", "Original Quote Amount", "tracked"),
         Column("original_attachment", "Original quote file", "file", required=True, export=False),
