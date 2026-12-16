@@ -29,7 +29,7 @@ from django.utils import timezone
 from app.core import retention
 from app.core.audit import audit_context
 from app.core.models import User
-from app.estimating import deadlines, regulatory, steps
+from app.estimating import deadlines, home, regulatory, steps
 from app.estimating.models import (
     CHANGE_SOURCES,
     CHANGE_STATUSES,
@@ -78,7 +78,7 @@ def deadline(change: ContractChange) -> tuple[datetime | None, Marker, str]:
 
 def _notice(change: ContractChange, point: str) -> DeadlineNotice | None:
     due = change.notice_due
-    if due is None:
+    if due is None or not home.reaches(change.bid, change.owner):  # B82b2 (11.2a)
         return None
     keys = {
         "bid": change.bid,

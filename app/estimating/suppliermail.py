@@ -86,8 +86,12 @@ class Draft:
     ai_call_id: str = ""
 
 
+# B82b2 (11.2a, 6.3): a practice bid is never "used to send supplier messages".
+PRACTICE_NO_MESSAGES = "a practice bid never sends supplier messages (11.2a)"
+
+
 def may_send(bid: Bid, user: User) -> bool:
-    return steps._may_act(bid, str(user.pk), steps.ESTIMATOR)
+    return not bid.is_practice and steps._may_act(bid, str(user.pk), steps.ESTIMATOR)
 
 
 def restricted_bid(bid: Bid) -> bool:
@@ -166,7 +170,7 @@ def _attachments(bid: Bid, package: str, ids: tuple[int, ...]) -> list[tuple[Bid
 
 def check(bid: Bid, invitation: SubInvitation, to: str, draft: Draft) -> list[str]:
     """The refusals for this message (empty = it may go); raises for attachment problems."""
-    problems: list[str] = []
+    problems: list[str] = [PRACTICE_NO_MESSAGES] if bid.is_practice else []
     if draft.kind not in MESSAGE_KINDS:
         problems.append(f"kind must be one of {', '.join(MESSAGE_KINDS)}")
     if not draft.subject.strip() or not draft.body.strip():
@@ -188,6 +192,8 @@ def check(bid: Bid, invitation: SubInvitation, to: str, draft: Draft) -> list[st
 def _prepare(
     bid: Bid, invitation: SubInvitation, to: str, draft: Draft, by: User
 ) -> tuple[BidMessage, list[tuple[BidFile, bytes]]]:
+    if bid.is_practice:
+        raise MessageRefused(PRACTICE_NO_MESSAGES)
     if not may_send(bid, by):
         raise MessageRefused("only an estimator on the bid team sends supplier messages", 403)
     if not email_settings().enabled:

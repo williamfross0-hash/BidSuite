@@ -33,7 +33,7 @@ from django.db import IntegrityError, transaction
 from app.core.audit import audit_context
 from app.core.contracts import Designation
 from app.core.models import User
-from app.estimating import deadlines, regulatory, steps, transitions
+from app.estimating import deadlines, home, regulatory, steps, transitions
 from app.estimating.models import (
     Bid,
     BidAction,
@@ -125,6 +125,8 @@ def notify(deadline: CloseoutDeadline) -> list[DeadlineNotice]:
         people.setdefault(deadline.owner.pk, deadline.owner)
     made: list[DeadlineNotice] = []
     for person in people.values():
+        if not home.reaches(deadline.bid, person):  # B82b2 (11.2a)
+            continue
         keys = {
             "bid": deadline.bid,
             "event_id": f"closeout:{deadline.kind}",
