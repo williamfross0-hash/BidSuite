@@ -33,10 +33,12 @@ from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_GET, require_http_methods
 
+from app.core import notify
 from app.core.models import UserPreference
 
 THEMES = ("Light", "Dark")  # 6.3 user_preference.theme
 DEFAULT_THEME = "Light"  # TODO(design): no default stated
+DEFAULT_SPACING = "Comfortable"  # B83d1, TODO(design): no default stated
 STYLESHEET = Path(__file__).resolve().parent / "static" / "core" / "bidsuite.css"
 
 # One accent colour (accent = links, the main button, the focus ring); stop and go are the
@@ -168,6 +170,15 @@ def set_theme(user: AbstractBaseUser | AnonymousUser, theme: str) -> None:
             pref.save()
 
 
+def _look(user: AbstractBaseUser | AnonymousUser) -> tuple[str, str]:
+    """Theme and grid spacing (B83d1, 6.3) in one query; the defaults before sign-in."""
+    if user.is_authenticated:
+        found = UserPreference.objects.filter(user_id=user.pk).values_list("theme", "grid_spacing")
+        for theme, spacing in found:
+            return theme, spacing
+    return DEFAULT_THEME, DEFAULT_SPACING
+
+
 class ThemeMiddleware:
     """Every HTML page links the stylesheet and carries the person's theme on <html>."""
 
@@ -179,8 +190,9 @@ class ThemeMiddleware:
         html = response.get("Content-Type", "").startswith("text/html")
         if response.streaming or not html or response.has_header("Content-Disposition"):
             return response  # a download is passed on unchanged
-        theme = theme_of(getattr(request, "user", AnonymousUser())).lower()
-        body = _HTML.sub(f'<html data-theme="{theme}"'.encode(), response.content, count=1)
+        theme, spacing = _look(getattr(request, "user", AnonymousUser()))
+        attrs = f'<html data-theme="{theme.lower()}" data-spacing="{spacing.lower()}"'
+        body = _HTML.sub(attrs.encode(), response.content, count=1)
         link = f'<link rel="stylesheet" href="{stylesheet_url()}">'.encode()
         found = _HEAD_END.search(body)
         response.content = (body[: found.start()] + link + body[found.start() :]) if found else body
@@ -197,18 +209,40 @@ def stylesheet_view(request: HttpRequest) -> HttpResponse:
     return response
 
 
+SETTING_FIELDS = ("grid_spacing", "notify_mode", "digest_time", "digest_tz")
+
+
 @require_http_methods(["GET", "POST"])
 def preferences_page(request: HttpRequest) -> HttpResponse:
-    """Your settings: the theme (11.2a "Each person chooses a light or a dark theme")."""
+    """Your settings: the theme (11.2a "Each person chooses a light or a dark theme"); B83d1
+    adds grid spacing and how notifications arrive (6.3, 11.2a). Each refused choice shows
+    its fix next to its field (11.2a "Errors that say the fix")."""
     if not request.user.is_authenticated:
         return redirect(f"{reverse('account_login')}?next={request.path}")
-    error, status = "", 200
+    errors: dict[str, str] = {}
     if request.method == "POST":
-        try:
-            set_theme(request.user, request.POST.get("theme", ""))
-        except ThemeRefused as refused:
-            error, status = str(refused), 400
-        else:
+        if "theme" in request.POST:
+            try:
+                set_theme(request.user, request.POST.get("theme", ""))
+            except ThemeRefused as refused:
+                errors["theme"] = f"That theme is not offered. {refused}."
+        values = {f: request.POST[f] for f in SETTING_FIELDS if f in request.POST}
+        if values and not errors:
+            try:
+                notify.save_settings(request.user, values)
+            except notify.SettingsRefused as refused:
+                errors |= refused.errors
+        if not errors:
             return redirect("preferences")
-    context = {"themes": THEMES, "theme": theme_of(request.user), "error": error}
-    return render(request, "core/preferences.html", context, status=status)
+    pref = notify.preference(request.user)
+    context = {
+        "themes": THEMES,
+        "theme": theme_of(request.user),
+        "spacings": notify.SPACINGS,
+        "modes": notify.MODES,
+        "pref": pref,
+        "zones": notify.time_zones(),
+        "errors": errors,
+        "posted": request.POST if errors else {},
+    }
+    return render(request, "core/preferences.html", context, status=400 if errors else 200)

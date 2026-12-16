@@ -14,12 +14,23 @@
       <br><small>Due {{ due }} · <a href="{% url 'bid_page' n.bid.bid_id %}">Open the bid</a> · Email: {{ n.email|default:"not sent" }}</small>
       {% if not n.read_at %}<form method="post">{% csrf_token %}<input type="hidden" name="notice" value="{{ n.notice_id }}"><button type="submit">Mark as read</button></form>{% endif %}
     </li>{% endfor %}</ul>
-  {% else %}
+  {% endif %}
+  {% if others %}
+  <h2>Other notifications</h2>
+  <ul id="other-notifications">{% for n in others %}
+    <li id="notification-{{ n.notification_id }}" data-read="{{ n.read_at|yesno:'yes,no' }}" data-kind="{{ n.kind }}">
+      {% if not n.read_at %}<strong>New</strong> {% endif %}{{ n.text }}
+      <br><small>{% if n.kind == "Waiting on you" %}Waiting on you · arrived at once{% elif n.digest %}In your daily digest of {{ n.digest|date:"d M Y" }}{% else %}Arrived at once{% endif %}{% if n.link %} · <a href="{{ n.link }}">Open it</a>{% endif %} · Email: {{ n.email|default:"not sent" }}</small>
+      {% if not n.read_at %}<form method="post">{% csrf_token %}<input type="hidden" name="notice" value="{{ n.notification_id }}"><button type="submit">Mark as read</button></form>{% endif %}
+    </li>{% endfor %}</ul>
+  {% endif %}
+  {% if pending %}<p id="pending">{{ pending }} more notification{{ pending|pluralize }} will arrive in your daily digest at {{ pref.digest_time|time:"H:i" }} {{ pref.digest_tz }}. <a href="{% url 'preferences' %}">Change how notifications reach you</a></p>{% endif %}
+  {% if not rows and not others %}
   <p id="empty">No notifications yet. Deadline notices for the calendar events you own appear here at the lead time, 24 hours and 1 hour before each one is due.</p>
   {% endif %}
   <section id="help" aria-label="Help for this page">
     <h2>Help for this page</h2>
-    <p>Each bid calendar event you own notifies you at its lead time, 24 hours before and 1 hour before it is due, shown in the event's time zone. Deadline notices always arrive at once, whatever your notification setting, and are also emailed when the company has set up email. A lead time that is Not verified is labelled so, and the bid's Contracts Lead is told to check it. Mark a notice as read once you have dealt with it; notices are never deleted. <small>Design 11.6, 11.2a</small></p>
+    <p>Each bid calendar event you own notifies you at its lead time, 24 hours before and 1 hour before it is due, shown in the event's time zone. Deadline notices always arrive at once, whatever your notification setting, and are also emailed when the company has set up email. A lead time that is Not verified is labelled so, and the bid's Contracts Lead is told to check it. Other notifications reach you as you chose on Your settings: at once, or in one daily digest (the default); items waiting on you always arrive at once. Mark a notice as read once you have dealt with it; notices are never deleted. <small>Design 11.6, 11.2a</small></p>
   </section>
 </main>
 </body>

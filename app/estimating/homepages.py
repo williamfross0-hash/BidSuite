@@ -13,7 +13,9 @@ from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods
 
+from app.core import notify
 from app.core import walkthroughs as wt
+from app.core.models import User
 from app.estimating import deadlines, home, practice, reports, search
 from app.estimating.models import LATE_CHANGE_CHOICES
 from app.estimating.pages import _paths, _signed_in_user
@@ -31,7 +33,7 @@ def my_bids(request: HttpRequest) -> HttpResponse:
         "paths": _paths(),
         "waiting": sum(1 for r in rows if r.waiting_on_me),
         "inbox_count": len(home.inbox(user)),
-        "unread": deadlines.unread_count(user),
+        "unread": unread(user),
         "reports": reports.is_bid_manager(user),  # B62c: Reports under Home (7.9b)
     }
     return render(request, "estimating/my_bids.html", context)
@@ -77,12 +79,24 @@ def notifications(request: HttpRequest) -> HttpResponse:
     if isinstance(user, HttpResponse):
         return user
     if request.method == "POST":
-        if not deadlines.mark_read(user, request.POST.get("notice", "")):
+        picked = request.POST.get("notice", "")
+        if not (deadlines.mark_read(user, picked) or notify.mark_read(user, picked)):
             return HttpResponse("That notice is not one of yours.", status=404)
         return redirect("notifications")
     rows = [(n, deadlines.local_due(n)) for n in deadlines.notices(user)]
-    context = {"rows": rows, "unread": deadlines.unread_count(user)}
+    context = {
+        "rows": rows,
+        "others": notify.notifications(user),  # B83d1: ordinary and waiting-on-you
+        "unread": unread(user),
+        "pending": notify.pending_count(user),
+        "pref": notify.preference(user),
+    }
     return render(request, "estimating/notifications.html", context)
+
+
+def unread(user: User) -> int:
+    """Unread deadline notices and arrived notifications (B83d1)."""
+    return deadlines.unread_count(user) + notify.unread_count(user)
 
 
 @require_http_methods(["GET", "POST"])

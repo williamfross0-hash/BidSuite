@@ -2,6 +2,7 @@
 bid files (4C, B13a); the Master Library (4C, B14)."""
 
 import uuid
+from datetime import time
 from typing import Any, NoReturn
 
 from django.contrib.auth.models import AbstractUser
@@ -2308,6 +2309,13 @@ class UserPreference(models.Model):
     tips = models.JSONField(default=dict, blank=True)
     # B83c: TODO(design): 6.3 gives no default theme; a person who never chose one sees Light.
     theme = models.CharField(max_length=5, default="Light")
+    # B83d1 (6.3, 11.2a): grid spacing, notification mode, digest time and time zone.
+    # TODO(design): 6.3 gives no default spacing (Comfortable), digest time (07:00) or digest
+    # time zone (UTC, the install's TIME_ZONE; no company time zone is designed).
+    grid_spacing = models.CharField(max_length=11, default="Comfortable")
+    notify_mode = models.CharField(max_length=12, default="Daily digest")  # 11.2a default
+    digest_time = models.TimeField(default=time(7, 0))
+    digest_tz = models.CharField(max_length=64, default="UTC")
     updated = models.DateTimeField(auto_now=True)
 
     class Meta:
@@ -2316,10 +2324,72 @@ class UserPreference(models.Model):
             models.CheckConstraint(
                 condition=Q(theme__in=("Light", "Dark")), name="user_preference_theme"
             ),
+            models.CheckConstraint(
+                condition=Q(grid_spacing__in=("Compact", "Comfortable")),
+                name="user_preference_grid_spacing",
+            ),
+            models.CheckConstraint(
+                condition=Q(notify_mode__in=("At once", "Daily digest")),
+                name="user_preference_notify_mode",
+            ),
+            models.CheckConstraint(condition=~Q(digest_tz=""), name="user_preference_digest_tz"),
         ]
 
     def __str__(self) -> str:
         return f"preferences of {self.user_id}"
+
+
+NOTIFICATION_KINDS = ("Ordinary", "Waiting on you")
+
+
+class Notification(models.Model):
+    """One in-app notification to one person (block B83d1; design 11.2a "Notifications",
+    6.3 user_preference). An Ordinary notification arrives at once or in the person's daily
+    digest, as they chose; one for an item waiting on the person arrives at once whatever the
+    mode. Deadline notices (11.6) stay deadline_notice rows and always arrive at once.
+
+    delivered_at is empty until the notification arrives; digest is the local date of the
+    daily digest that brought it (empty when it arrived at once). key (when given) makes a
+    notification once per person, so a rerun never sends twice. Never deleted.
+
+    TODO(design): 6.3 names no table for ordinary notifications; this is the smallest one.
+    """
+
+    notification_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    recipient = models.ForeignKey(User, on_delete=models.PROTECT, related_name="+")
+    kind = models.CharField(max_length=14)
+    key = models.TextField(default="", blank=True)
+    text = models.TextField()
+    link = models.TextField(default="", blank=True)  # a same-site path, or ""
+    bid_id = models.UUIDField(null=True, blank=True)
+    created_at = models.DateTimeField(default=timezone.now)
+    delivered_at = models.DateTimeField(null=True, blank=True)
+    digest = models.DateField(null=True, blank=True)
+    email = models.TextField(default="", blank=True)  # "sent", "No email", "no address", ...
+    read_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "notification"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(kind__in=NOTIFICATION_KINDS), name="notification_kind"
+            ),
+            models.CheckConstraint(condition=~Q(text=""), name="notification_text"),
+            models.UniqueConstraint(
+                fields=["recipient", "key"], condition=~Q(key=""), name="notification_once"
+            ),
+        ]
+        indexes = [models.Index(fields=["recipient", "delivered_at"], name="notification_user_idx")]
+
+    def __str__(self) -> str:
+        return f"{self.kind} notification to {self.recipient_id}"
+
+    def delete(self, *args: object, **kwargs: object) -> NoReturn:
+        raise NotificationRefused("notifications are never deleted")
+
+
+class NotificationRefused(Exception):
+    """notification rows are never deleted."""
 
 
 class UsabilityRefused(Exception):
