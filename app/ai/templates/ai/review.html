@@ -28,6 +28,7 @@
         <input type="hidden" name="action" value="run"><input type="hidden" name="task" value="{{ spec.task.task_id }}">
         {% if spec.task.task_id == "TKO-05" %}<label>Specification document <select name="document"><option value="">{{ choose }}</option>{% for doc in documents %}<option value="{{ doc.doc_id }}">{{ doc.doc_id }} {{ doc.title|default:doc.file_name }}</option>{% endfor %}</select></label>{% endif %}
         {% if spec.task.task_id == "TKO-06" %}<label>Revised sheet <select name="sheet"><option value="">{{ choose }}</option>{% for sheet in revised %}<option value="{{ sheet.pk }}">{{ sheet }} (revision {{ sheet.revision }})</option>{% endfor %}</select></label>{% endif %}
+        {% if spec.task.task_id == "PUR-08" %}<label>Submittal file <select name="attachment"><option value="">{{ choose }}</option>{% for value, label in attachments %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></label>{% endif %}
         {% if spec.task.task_id == "TKO-04" %}<label>Package <select name="package"><option value="">{{ choose }}</option>{% for id, title in packages.0 %}<option value="{{ id }}"{% if id == packages.1 %} selected{% endif %}>{{ title }} ({{ id }})</option>{% endfor %}</select></label>{% endif %}
         <button type="submit"{% if not allowed %} disabled{% endif %}>{{ spec.label }}</button> <small>{{ spec.task.task_id }}</small>
         {% if not allowed %}<small>Only a person who works on this step can run it.</small>{% endif %}

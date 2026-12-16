@@ -23,7 +23,8 @@ debrief or its award setup links an award document. B79c: EST-23 (messagetask.lo
 from the Supplier messages tab's draft button per invitation (its hooks are registered there).
 B80a: TKO-05 (spectask.load), started from the AI page on a chosen T2 document. B80b: TKO-06
 (sheetchangetask.load), offered when a sheet is replaced by a revision; each proposed row also
-lands as a sheet_change row (sheetchangetask.land)."""
+lands as a sheet_change row (sheetchangetask.land). B81c: PUR-08 (submittaltask.load), started
+from the AI page on a file attached to a submittal; its gateway scope check is registered there."""
 
 from django.apps import AppConfig
 from django.db.models.signals import post_save
@@ -52,6 +53,7 @@ class AiConfig(AppConfig):
             sheetchangetask,
             spectask,
             steponetasks,
+            submittaltask,
             svctask,
             tasks,
             termstask,
@@ -83,6 +85,7 @@ class AiConfig(AppConfig):
         messagetask.load()
         spectask.load()
         sheetchangetask.load()
+        submittaltask.load()
         post_save.connect(
             tasks.offer_on_change, sender="estimating.ChangeEvent", dispatch_uid="ai_offer_est13"
         )

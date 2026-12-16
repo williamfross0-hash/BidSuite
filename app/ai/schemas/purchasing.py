@@ -32,6 +32,11 @@ row number, the package's value, the prime's value, the result and its reason, w
 No materiality (the bid team sets it), approval, status or price: the Contracts Lead accepts
 each row and alone approves a difference (9.8a).
 
+PUR-08 (B81c) rows carry one line of a submittal check matrix (9.6): one accepted PUR-01
+requirement of the submittal's Item IDs, the answer Met, Not met or Cannot tell, the
+requirement's citation and the submittal page that supports the answer. No status, approval
+or price: a person accepts each row and alone moves the submittal's status (5.3).
+
 TODO(design): 9.1 names "specialty-metals and counterfeit-parts restrictions" for PUR-01 but
 9.2a has no field for them: they go in domestic_content ("domestic-content and
 prohibited-source determination").
@@ -209,3 +214,24 @@ class TermsCompareRow(BaseModel):
 
 class TermsCompareOut(TaskOutput):
     comparisons: list[TermsCompareRow]
+
+
+SubmittalAnswerOut = Literal["Met", "Not met", "Cannot tell"]  # SubmittalAnswer (9.6)
+
+
+class SubmittalCheckRow(BaseModel):
+    """One PUR-08 matrix row (9.6): a requirement, the answer and both citations (the
+    requirement's citation and the submittal page). Extra fields are refused: a row cannot
+    carry a status, an approval or a price."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    requirement_id: str
+    answer: SubmittalAnswerOut
+    reason: str = ""
+    requirement_citations: list[CitationOut] = Field(default_factory=list)
+    submittal_citations: list[CitationOut] = Field(default_factory=list)
+
+
+class SubmittalCheckOut(TaskOutput):
+    matrix: list[SubmittalCheckRow]
