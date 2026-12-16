@@ -2242,3 +2242,49 @@ class PurgeRecord(models.Model):
     @property
     def audit_bid_ref(self) -> str:
         return self.file.bid_ref
+
+
+class HelpTopicRefused(Exception):
+    """help_topic rows are never changed or deleted; a change is a new version."""
+
+
+class HelpTopic(models.Model):
+    """help_topic (6.3; block B82a): one version of one Help topic or glossary term.
+
+    Shipped from the in-program Help and glossary (app/core/help_topics.json, seeded by
+    seed_library at install) and published by Administrators as a new version, like other
+    library items (4C). The Help page and the Help assistant (10.6a) read only these rows,
+    each key at its newest version. published_by is the Administrator's person ID, or "" for
+    a shipped topic (as LibraryVersion).
+    """
+
+    topic_id = models.BigAutoField(primary_key=True)
+    key = models.SlugField(max_length=80)
+    version = models.PositiveIntegerField()
+    page = models.CharField(max_length=80, blank=True)  # URL name of the page; "" = none
+    title = models.CharField(max_length=200)
+    body = models.TextField()
+    glossary = models.BooleanField(default=False)
+    published_by = models.CharField(max_length=20, blank=True)
+    published_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        db_table = "help_topic"
+        constraints = [
+            models.UniqueConstraint(fields=["key", "version"], name="help_topic_key_version"),
+            models.CheckConstraint(condition=Q(version__gte=1), name="help_topic_version_1"),
+            models.CheckConstraint(
+                condition=~Q(title="") & ~Q(body=""), name="help_topic_title_body"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.key} v{self.version}"
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if not self._state.adding:
+            raise HelpTopicRefused("a published Help topic is never changed")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args: object, **kwargs: object) -> NoReturn:
+        raise HelpTopicRefused("published Help topics are never deleted")

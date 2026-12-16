@@ -1,0 +1,124 @@
+{
+  "_note": "In-program Help and glossary shipped with BidSuite (design 6.3 help_topic, 10.6a, 11.2a; block B82a). seed_library adds each key once, as version 1; Administrators publish later versions.",
+  "topics": [
+    {
+      "key": "my-bids",
+      "page": "home",
+      "title": "My Bids",
+      "glossary": false,
+      "body": "My Bids is the home page. Each open bid you created or are on the team of has one row: its name, bid type, due date and countdown in the bid's time zone, current step, status and the one next thing needed from you. Rows waiting on you come first. Start a new bid with the main button."
+    },
+    {
+      "key": "approvals-inbox",
+      "page": "approvals",
+      "title": "Approvals",
+      "glossary": false,
+      "body": "Approvals lists the steps waiting for a designation you may act for on each bid. Approving is a human-only action: you press the button, and BidSuite records your name, designation, date and evidence file. The AI can never approve, set a status or set a price."
+    },
+    {
+      "key": "notifications",
+      "page": "notifications",
+      "title": "Notifications",
+      "glossary": false,
+      "body": "Notifications shows the deadline notices sent to you. Deadline notifications and items waiting on you are sent at once. Open a notice to mark it read."
+    },
+    {
+      "key": "bid-page",
+      "page": "bid_page",
+      "title": "The bid page",
+      "glossary": false,
+      "body": "The bid page starts with the bid's title and status, then its HOLD reasons, each with its owner and where it is cleared, then the one main action, then the content. Checks that do not apply to the bid type are collapsed under Not applicable to this bid, each with its reason."
+    },
+    {
+      "key": "bid-documents",
+      "page": "bid_documents",
+      "title": "Documents",
+      "glossary": false,
+      "body": "Documents lists the bid's files and their revisions. Every download is permission-checked and logged. When the Master Library has a newer version of a template copied into the bid, the page says so and offers Copy."
+    },
+    {
+      "key": "ai-review-panel",
+      "page": "bid_ai",
+      "title": "AI on a bid and the Review panel",
+      "glossary": false,
+      "body": "An AI task starts only when a person presses its button or accepts an offer. Its results appear in the Review panel marked Not verified, each with its citations. Nothing changes the bid until a person accepts, edits or rejects each row. A number without a citation stays Not verified."
+    },
+    {
+      "key": "ask-ai",
+      "page": "ask_ai",
+      "title": "Ask AI",
+      "glossary": false,
+      "body": "Ask AI is a conversation with the AI connector you pick. Each message needs the tick confirming what it holds. A bid's summary is sent only when you choose it and the bid's data-handling gate allows it. Answers are Not verified and change no data. Only you see your conversations."
+    },
+    {
+      "key": "reports",
+      "page": "reports",
+      "title": "Reports",
+      "glossary": false,
+      "body": "Reports are for Bid Managers. Each report downloads as Excel or PDF, and a total that includes an Unknown shows the known subtotal and the count of Unknown items. Bids you may not open are counted, not listed."
+    },
+    {
+      "key": "master-library",
+      "page": "library",
+      "title": "Master Library",
+      "glossary": false,
+      "body": "The Master Library holds the company's master templates and forms. Masters are read-only: a bid works on a copy, stamped with the bid and the template version. Administrators publish new versions."
+    },
+    {
+      "key": "help-assistant",
+      "page": "help",
+      "title": "Help and the Help assistant",
+      "glossary": false,
+      "body": "Help holds a topic for each page and a glossary. The Help assistant answers questions about using BidSuite from this Help only. It sends your question, the page name and the Help text, and no bid data. Each answer names the topics it used. When no AI connector is enabled, Help works without the assistant."
+    },
+    {
+      "key": "term-unknown",
+      "page": "",
+      "title": "Unknown",
+      "glossary": true,
+      "body": "A value nobody has yet. Unknown never becomes zero: any calculation with an Unknown gives Unknown, and a total shows the known subtotal plus the count of Unknown items."
+    },
+    {
+      "key": "term-not-verified",
+      "page": "",
+      "title": "Not verified",
+      "glossary": true,
+      "body": "A value that has not been checked by a person. Everything the AI proposes enters as Not verified until a person accepts it."
+    },
+    {
+      "key": "term-not-applicable",
+      "page": "",
+      "title": "Not applicable",
+      "glossary": true,
+      "body": "A value or check that does not apply here. It needs a reason, adds nothing to a sum, and is an error when used as a factor."
+    },
+    {
+      "key": "term-known-zero",
+      "page": "",
+      "title": "Known zero",
+      "glossary": true,
+      "body": "A value that is truly zero, entered by a person with a reason. It is different from Unknown."
+    },
+    {
+      "key": "term-hold",
+      "page": "",
+      "title": "On hold (HOLD)",
+      "glossary": true,
+      "body": "A bid is on hold while one or more gates are not met. Each HOLD reason names its owner, what will clear it and where it is cleared."
+    },
+    {
+      "key": "term-item-id",
+      "page": "",
+      "title": "Item ID",
+      "glossary": true,
+      "body": "The permanent number of an item. It runs from takeoff to purchasing and is never renumbered or deleted."
+    },
+    {
+      "key": "term-bid-type",
+      "page": "",
+      "title": "Bid type",
+      "glossary": true,
+      "body": "Commercial, State and local, Federal or Defense. It is derived from the routing answers and confirmed by the Contracts Lead, and it decides which checks, screens and forms apply to the bid."
+    }
+  ]
+}

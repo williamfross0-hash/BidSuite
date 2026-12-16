@@ -52,8 +52,9 @@ from app.rules.datagate import (
 # 10.4 1: "on failure, one retry, then the task is marked failed".
 SCHEMA_ATTEMPTS = 2
 # 10.6 6: Ask AI is logged "with hashes of the prompt and history, not the text" (B66): the
-# answer text is not kept in ai_call_log either.
-HASH_ONLY_TASKS = frozenset({"CHAT-01"})
+# answer text is not kept in ai_call_log either. B82a: the Help assistant too (10.6a "with
+# hashes only").
+HASH_ONLY_TASKS = frozenset({"CHAT-01", "CHAT-02"})
 # B52c: task ID -> its package-scope check, used instead of the one-supplier check (5.5) for
 # a task whose request is about one package and carries that package's competing quotes
 # (PUR-06, 9.8). The check reads the records and raises ConfidentialQuoteError for any quote

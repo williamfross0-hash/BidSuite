@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>{{ topic.title }} – Help – BidSuite</title></head>
+<body>
+<main>
+  <h1>{{ topic.title }} <small>{% if topic.glossary %}Glossary{% else %}Help{% endif %} · version {{ topic.version }}</small></h1>
+  <p>{{ topic.body }}</p>
+  <p><a href="{% url 'help' %}{% if topic.page %}?page={{ topic.page }}{% endif %}">Back to Help</a></p>
+</main>
+</body>
+</html>
