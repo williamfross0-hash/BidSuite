@@ -17,6 +17,7 @@ from django.http import HttpRequest, HttpResponse
 from django.shortcuts import render
 from django.views.decorators.http import require_http_methods
 
+from app.core.fixes import takeoff_fix
 from app.estimating.models import Bid
 from app.estimating.pages import _open_bid
 from app.takeoff import aids, grid
@@ -47,6 +48,11 @@ def _padded(rows: list[grid.GridRow]) -> list[grid.GridRow]:
     return shown + [grid.row_of(n, []) for n in range(len(shown) + 1, total + 1)]
 
 
+def fixes(header: str, marks: list[str]) -> str:
+    """A bad cell's marks, each said as its fix (11.2a "Errors that say the fix"; B83d2b1)."""
+    return " ".join(takeoff_fix(header, m) for m in marks)
+
+
 def _context(bid: Bid, rows: list[grid.GridRow], **extra: object) -> dict[str, object]:
     sheets = [s.sheet_number or s.label for s in aids.register_sheets(bid.bid_id)]
     lists = {
@@ -54,7 +60,8 @@ def _context(bid: Bid, rows: list[grid.GridRow], **extra: object) -> dict[str, o
         "packages": [p for p, _ in packages(bid)], "sheets": [s for s in sheets if s],
     }  # fmt: skip
     shown = _padded(rows)
-    table = [(row, [(i + 1, h, c, row.marks.get(i + 1, []), LISTS.get(h, ""))
+    table = [(row, [(i + 1, h, c, row.marks.get(i + 1, []), LISTS.get(h, ""),
+                     fixes(h, row.marks.get(i + 1, [])))
                     for i, (h, c) in enumerate(zip(grid.HEADERS, row.cells, strict=True))])
              for row in shown]  # fmt: skip
     return {"bid": bid, "headers": grid.HEADERS, "table": table, "rows": len(shown),

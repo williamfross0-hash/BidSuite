@@ -20,6 +20,7 @@ from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_http_methods
 
+from app.core.fixes import TAKEOFF_ENTER, say
 from app.core.models import User
 from app.estimating.models import Bid
 from app.estimating.pages import _open_bid
@@ -45,6 +46,50 @@ LABELS = {
     "notes": "Notes",
 }  # fmt: skip  (8.2 / 7.4b T4 names)
 FREE_TEXTS = tuple(LABELS)
+
+# Errors that say the fix (11.2a; B83d2b1): the words of a refusal that name a field, that
+# field, the label the fix starts with and what to enter. The first match wins.
+# TODO(design): a refusal is one message (manual.save_manual raises the first it finds), so
+# the form marks one field at a time; a message no rule matches stays in the summary only.
+LINE_FIXES = (
+    ("needs a linked RFI", "linked_rfi_id", "Linked RFI ID", TAKEOFF_ENTER["Linked RFI ID"]),
+    ("is not an RFI of this bid", "linked_rfi_id", "Linked RFI ID",
+     TAKEOFF_ENTER["Linked RFI ID"]),
+    ("Known zero needs a reason", "quantity_reason", "Raw Quantity",
+     "Enter in Marker reason why the quantity is known to be zero"),
+    ("choose a marker", "quantity_m", "Raw Quantity", "Choose a marker from the list"),
+    ("formula refused", "formula", "Formula or Dimensions", TAKEOFF_ENTER["Formula or Dimensions"]),
+    ("open the takeoff intake", "formula", "Formula or Dimensions",
+     "Open the takeoff intake first, or type the Raw Quantity"),
+    ("does not match the formula", "quantity", "Raw Quantity",
+     "Leave Raw Quantity blank to use the formula's quantity, or correct the formula"),
+    ("Raw Quantity", "quantity", "Raw Quantity", TAKEOFF_ENTER["Raw Quantity"]),
+    ("enter the quantity or a formula", "quantity", "Raw Quantity", TAKEOFF_ENTER["Raw Quantity"]),
+    ("never 0", "quantity", "Raw Quantity", TAKEOFF_ENTER["Raw Quantity"]),
+    ("Waste %", "waste", "Waste %",
+     "Enter a percentage such as 5 for 5 %, or leave it blank for the waste-factor table"),
+    ("Units per Purchase Unit", "units_per_purchase", "Units per Purchase Unit",
+     "Enter a number above 0, or leave it blank for Unknown"),
+    ("cite a registered drawing sheet", "source_document", "Source",
+     "Choose a sheet, or enter another document of the bid and a short reason"),
+    ("Scaled", "sheet", "Sheet",
+     "Choose a sheet whose scale check passed, or choose another Method"),
+    ("sheet", "sheet", "Sheet", "Choose a sheet from the bid's Sheet Register"),
+    ("method must be", "method", "Method", "Choose a method from the list"),
+    ("unit must be", "unit", "Unit", "Choose a unit from the list"),
+    ("confidence must be", "confidence", "Confidence", "Choose a confidence from the list"),
+    ("package", "package", "Package", "Choose a package from the list"),
+    ("description is required", "description", "Description",
+     "Enter a short description of the line"),
+)  # fmt: skip
+
+
+def line_fix(message: str) -> dict[str, str]:
+    """The field a refusal names and its fix ({} when no rule names a field)."""
+    for words, name, label, enter in LINE_FIXES:
+        if words in message:
+            return {"field": name, "text": say(label, message, enter), "id": f"{name}-error"}
+    return {}
 
 
 def _number(text: str, label: str) -> Decimal:
@@ -179,7 +224,7 @@ def line_form(request: HttpRequest, bid_id: uuid.UUID, item_id: str = "") -> Htt
     try:
         saved_line = _save(bid, user, request.POST, line)
     except ValueError as e:
-        context = _context(bid, line, request.POST.dict(), error=str(e))
+        context = _context(bid, line, request.POST.dict(), error=str(e), fix=line_fix(str(e)))
         return render(request, "takeoff/manual_line.html", context, status=400)
     url = reverse("takeoff_line", args=[bid.bid_id, saved_line.item_id])
     return redirect(f"{url}?saved=1")

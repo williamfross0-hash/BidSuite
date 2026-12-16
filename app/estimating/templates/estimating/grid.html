@@ -59,8 +59,12 @@
   var b=new URLSearchParams({row:tr.dataset.row,column:col,value:v,row_version:tr.dataset.version});
   fetch(url,{method:'POST',headers:{'X-CSRFToken':token},body:b}).then(function(r){
   if(r.status===409){return r.text().then(function(h){document.open();document.write(h);document.close();});}
-  return r.json().then(function(j){if(r.ok){raw[col]=v;tr.dataset.version=j.version;td.textContent=j.text;s.textContent='Saved';}
-  else{td.textContent=td.dataset.shown;s.textContent=j.error;}});});});});});})();</script>
+  return r.json().then(function(j){if(r.ok){raw[col]=v;tr.dataset.version=j.version;td.textContent=j.text;s.textContent='Saved';var o=document.getElementById(fid(tr));if(o){o.parentNode.removeChild(o);}td.removeAttribute('aria-invalid');td.removeAttribute('aria-describedby');}
+  else{td.textContent=td.dataset.shown;fix(tr,td,j.error);}});});});});});
+  function fid(tr){return 'fix-'+tr.dataset.row.replace(/[^A-Za-z0-9_-]/g,'_');}
+  function fix(tr,td,text){var id=fid(tr),old=document.getElementById(id);if(old){old.parentNode.removeChild(old);}
+  var row=document.createElement('tr'),cell=document.createElement('td');row.id=id;cell.colSpan=tr.cells.length;cell.className='field-error';cell.setAttribute('role','alert');
+  cell.textContent=text;row.appendChild(cell);tr.parentNode.insertBefore(row,tr.nextSibling);td.setAttribute('aria-invalid','true');td.setAttribute('aria-describedby',id);s.textContent=text;}})();</script>
   <p>Page {{ page.number }} of {{ page.paginator.num_pages }} · {{ page.paginator.count }} rows
     {% if page.has_previous %}· <a href="?{{ query }}&page={{ page.previous_page_number }}">Previous</a>{% endif %}
     {% if page.has_next %}· <a href="?{{ query }}&page={{ page.next_page_number }}">Next</a>{% endif %}</p>
