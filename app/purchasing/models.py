@@ -722,6 +722,65 @@ class ItemSubmittal(Stamped):
         return str(self.bid_id)
 
 
+class SubmittalAnswer(StrEnum):
+    """9.6 submittal check answers (PUR-08)."""
+
+    MET = "Met"
+    NOT_MET = "Not met"
+    CANNOT_TELL = "Cannot tell"
+
+
+class SubmittalCheck(Stamped):
+    """9.6 submittal check matrix (B81c): one row per PUR-08 row a person accepted (or
+    edited), kept with the submittal revision and the attached supplier file it checked.
+    requirement and requirement_citation are copied from the accepted PUR-01 requirement;
+    submittal_pages are the pages of that file supporting the answer (none for Cannot
+    tell). A row is never edited or deleted; a later check adds rows (the newest per
+    requirement is current). The submittal's 5.3 status is never changed here."""
+
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    submittal_id = models.TextField()
+    revision = models.TextField()
+    file_id = models.BigIntegerField()  # core BidFile attached to the submittal
+    supplier = models.TextField()
+    requirement_id = models.TextField()  # "<Item ID>/<requirement field>"
+    item_id = models.TextField()
+    requirement = models.TextField()
+    requirement_citation = models.TextField()
+    answer = models.TextField()
+    submittal_pages = models.JSONField(default=list)
+    reason = models.TextField(blank=True, default="")
+    ai_call_log_id = models.BigIntegerField()
+    ai_review_row_id = models.BigIntegerField(unique=True)
+
+    class Meta:
+        db_table = "submittal_check"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(answer__in=_values(SubmittalAnswer)), name="submittal_check_answer"
+            ),
+            models.CheckConstraint(
+                condition=~Q(requirement_citation=""), name="submittal_check_req_cited"
+            ),
+            models.CheckConstraint(condition=~Q(supplier=""), name="submittal_check_supplier"),
+        ]
+        indexes = [
+            models.Index(fields=["bid", "submittal_id", "revision"], name="submittal_check_sub_idx")
+        ]
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if not self._state.adding:
+            raise ValueError("a submittal check row is never edited (9.6)")
+        super().save(*args, **kwargs)
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} {self.submittal_id} rev {self.revision} {self.requirement_id}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
 class Flowdown(Stamped):
     """9.2b flowdown: one row of the Flowdowns sheet, one clause per PO or subcontract
     package (9.2, 9.2a §12; B44b). FAR/DFARS clauses and the customer quality flowdowns
