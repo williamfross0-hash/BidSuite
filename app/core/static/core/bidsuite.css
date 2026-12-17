@@ -92,3 +92,6 @@ table.grid thead tr > :first-child, table.grid tbody tr > :first-child {
 .split-doc canvas { max-width: 100%; height: auto; border: 1px solid var(--border); }
 @media (max-width: 60rem) { .split-on { grid-template-columns: minmax(0, 1fr); } .split-doc { position: static; max-height: none; } }
 @media print { .split-on { display: block; } .split-doc { position: static; max-height: none; } }
+
+/* B98: inline forms (no style attributes under the Content Security Policy, 11.1) */
+form.inline{display:inline}

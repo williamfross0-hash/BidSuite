@@ -49,7 +49,7 @@
     {% for g in grants %}
       <li>{{ g.designation }} <small>({{ g.source }})</small>
         {% if g.source == "Administrator" %}
-        <form method="post" style="display:inline">{% csrf_token %}<input type="hidden" name="action" value="revoke"><input type="hidden" name="grant" value="{{ g.pk }}"><button type="submit">Revoke</button></form>
+        <form method="post" class="inline">{% csrf_token %}<input type="hidden" name="action" value="revoke"><input type="hidden" name="grant" value="{{ g.pk }}"><button type="submit">Revoke</button></form>
         {% endif %}
       </li>
     {% empty %}<li>None</li>{% endfor %}

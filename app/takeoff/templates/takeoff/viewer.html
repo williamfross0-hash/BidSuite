@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><title>Take off {{ sheet }} – {{ bid.name }} – BidSuite</title>
-<style>
+<style nonce="{{ csp_nonce }}">
   #stage { position: relative; overflow: auto; max-height: 80vh; border: 1px solid var(--border, #888); }
   #stage canvas, #stage svg { position: absolute; left: 0; top: 0; }
   #stage svg { cursor: crosshair; }

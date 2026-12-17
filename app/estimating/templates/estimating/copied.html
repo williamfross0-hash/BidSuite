@@ -11,7 +11,7 @@
   {% for label, rows in groups %}
   <section><h3>{{ label }}</h3><ul>
     {% for r in rows %}<li>{{ r.table }} {{ r.row_key }} <strong>Not verified</strong> <small>CopiedFromBid {{ r.source_bid.bid_no }} v{{ r.source_version.seq }}{% if r.source_key %} · from {{ r.source_key }}{% endif %} · {{ r.created_at|date:"Y-m-d" }}</small>
-      <form method="post" style="display:inline">{% csrf_token %}<button name="row" value="{{ r.row_id }}">Confirm</button></form></li>{% endfor %}
+      <form method="post" class="inline">{% csrf_token %}<button name="row" value="{{ r.row_id }}">Confirm</button></form></li>{% endfor %}
   </ul></section>
   {% empty %}<p>No copied value is waiting to be confirmed on this bid.</p>{% endfor %}
   <section id="help"><h2>Help for this page</h2>

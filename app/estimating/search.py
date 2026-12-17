@@ -24,6 +24,7 @@ from dataclasses import dataclass
 from django.contrib.auth.models import AbstractBaseUser, AnonymousUser
 from django.db.models import Q
 from django.http import HttpRequest, HttpResponse
+from django.middleware.csp import get_nonce
 from django.urls import NoReverseMatch, reverse
 
 from app.core import help as helptopics
@@ -147,15 +148,23 @@ def search(user: AbstractBaseUser | AnonymousUser, query: str) -> list[Hit]:
     return sorted(hits, key=lambda h: KINDS.index(h.kind))  # stable within a kind
 
 
-def search_box_html() -> str:
-    """The search box, put at the top of every page (11.2a); Ctrl+K moves to it."""
+def _nonce(request: HttpRequest) -> str:
+    """The request's CSP nonce, generated now (a LazyNonce is falsy until first read)."""
+    nonce = get_nonce(request)
+    return "" if nonce is None else str(nonce)
+
+
+def search_box_html(nonce: str = "") -> str:
+    """The search box, put at the top of every page (11.2a); Ctrl+K moves to it. The
+    script carries the request's CSP nonce (B98, 11.1)."""
     return (
         f'<form id="site-search" role="search" method="get" action="{reverse("search")}">'
         '<label for="site-search-q">Find a bid, page, Item ID, RFI, supplier, document or '
         "form number <small>Ctrl+K</small></label> "
         '<input id="site-search-q" name="q" type="search" aria-keyshortcuts="Control+K"> '
         '<button type="submit">Find</button></form>'
-        "<script>document.addEventListener('keydown',function(e){"
+        f'<script nonce="{nonce}">'
+        "document.addEventListener('keydown',function(e){"
         "if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();"
         "document.getElementById('site-search-q').focus();}});</script>"
     )
@@ -186,7 +195,7 @@ class SearchBoxMiddleware:
         if start < 0:
             return response
         at = body.index(b">", start) + 1
-        response.content = body[:at] + search_box_html().encode() + body[at:]
+        response.content = body[:at] + search_box_html(_nonce(request)).encode() + body[at:]
         if response.has_header("Content-Length"):
             response["Content-Length"] = str(len(response.content))
         return response

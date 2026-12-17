@@ -9,8 +9,11 @@ Fail closed (B13a plan Q2): a scanner that cannot be reached, times out or answe
 anything but OK or FOUND raises ScanUnavailable, and the upload is refused.
 TODO(design): 4.4 does not give the clamd address; BIDSUITE_SCAN_ADDRESS defaults to
 "scan:3310" (clamd's usual port, Not verified for the clamav/clamav:stable image).
-TODO(design): 4C sets no upload size limit; clamd's own StreamMaxLength applies (value
-Not verified) and its "size limit exceeded" answer refuses the upload as ScanUnavailable.
+TODO(design): 4C sets no upload size limit; clamd's own StreamMaxLength applies. B98: the
+shipped clamav/clamav:stable image (ClamAV 1.5.5, tried 2026-12-17) answered "INSTREAM size
+limit exceeded" above about 100 MB; that answer raises ScanTooLarge so the person is told
+to split the file, not that the scanner is down (an early close with no answer stays
+ScanUnavailable).
 """
 
 import socket
@@ -26,6 +29,19 @@ DEFAULT_TIMEOUT_SECONDS = 120.0  # build choice: a large drawing set takes time 
 
 class ScanUnavailable(Exception):
     """The scanner could not give a verdict; the upload is refused (fail closed)."""
+
+
+class ScanTooLarge(ScanUnavailable):
+    """clamd refused the stream as larger than its StreamMaxLength (still fail closed)."""
+
+    def __init__(self) -> None:
+        super().__init__(TOO_LARGE)
+
+
+TOO_LARGE = (
+    "the file is larger than the malware scanner accepts; split it (for example a drawing "
+    "set into parts) and upload the parts"
+)
 
 
 @dataclass(frozen=True)
@@ -50,24 +66,37 @@ def scan_stream(chunks: Iterable[bytes]) -> ScanResult:
     try:
         with socket.create_connection((host, port), timeout=timeout) as sock:
             sock.sendall(b"zINSTREAM\0")
-            for chunk in chunks:
-                for start in range(0, len(chunk), CHUNK):
-                    part = chunk[start : start + CHUNK]
-                    sock.sendall(struct.pack(">I", len(part)) + part)
-            sock.sendall(struct.pack(">I", 0))
-            answer = b""
-            while not answer.endswith(b"\0"):
-                data = sock.recv(4096)
-                if not data:
-                    break
-                answer += data
+            try:
+                for chunk in chunks:
+                    for start in range(0, len(chunk), CHUNK):
+                        part = chunk[start : start + CHUNK]
+                        sock.sendall(struct.pack(">I", len(part)) + part)
+                sock.sendall(struct.pack(">I", 0))
+            except BrokenPipeError, ConnectionResetError:
+                pass  # clamd stopped reading (size limit); its answer, if any, says why
+            answer = _answer(sock)
     except OSError as error:
         raise ScanUnavailable(f"scanner not reachable: {error}") from error
     return parse_answer(answer.rstrip(b"\0").decode("utf-8", "replace").strip())
 
 
+def _answer(sock: socket.socket) -> bytes:
+    answer = b""
+    try:
+        while not answer.endswith(b"\0"):
+            data = sock.recv(4096)
+            if not data:
+                break
+            answer += data
+    except ConnectionResetError:
+        pass
+    return answer
+
+
 def parse_answer(text: str) -> ScanResult:
     """Read clamd's answer line. Anything but OK or FOUND is ScanUnavailable."""
+    if "size limit exceeded" in text:
+        raise ScanTooLarge()
     _, _, verdict = text.partition(": ")
     if verdict == "OK":
         return ScanResult(clean=True, signature="")

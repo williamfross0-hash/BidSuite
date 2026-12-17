@@ -7,6 +7,8 @@ Secrets are never written here. read_secret() takes them from a file named by
 import os
 from pathlib import Path
 
+from django.utils.csp import CSP
+
 from app.config.logforward import ForwardTarget, audit_logging
 from app.config.signin import SsoSettings
 
@@ -54,6 +56,8 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    # B98: the Content Security Policy (11.1, Django's built-in CSP support).
+    "django.middleware.csp.ContentSecurityPolicyMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -87,10 +91,30 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "app.core.signin.signin_context",
+                "django.template.context_processors.csp",  # B98: {{ csp_nonce }}
             ],
         },
     },
 ]
+
+# B98: Content Security Policy (design 11.1 "a Content Security Policy using Django's
+# built-in CSP support"). Pages load scripts, styles, images and the PDF.js worker from
+# BidSuite itself only; the few inline <script>/<style> blocks carry the request's nonce.
+# 'wasm-unsafe-eval': PDF.js decodes JBIG2 and JPEG 2000 drawings with WebAssembly. No
+# form-action: browsers apply it to the redirect to the SSO provider after a sign-in post.
+# TODO(design): 11.1 gives no policy text; this is the smallest policy the pages work with.
+SECURE_CSP = {
+    "default-src": [CSP.SELF],
+    "script-src": [CSP.SELF, CSP.NONCE, CSP.WASM_UNSAFE_EVAL],
+    "style-src": [CSP.SELF, CSP.NONCE],
+    "img-src": [CSP.SELF, "data:", "blob:"],
+    "font-src": [CSP.SELF, "data:"],
+    "worker-src": [CSP.SELF, "blob:"],
+    "connect-src": [CSP.SELF],
+    "object-src": [CSP.NONE],
+    "base-uri": [CSP.SELF],
+    "frame-ancestors": [CSP.NONE],
+}
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 LANGUAGE_CODE = "en-us"

@@ -2742,3 +2742,21 @@ Built: POST /bids/<id>/takeoff/sheets/<sheet>/scale-check/ (takeoff_scale_check)
 Viewer: a "Check the scale" section (not on not-to-scale sheets): pick the two ends of a written dimension in Scale mode, type the stated scale and the written value, Save; the page reloads with the tools open or the failure shown. The takeoff page links to the register.
 Tests: tests/test_b96_register.py (2).
 TODO(design): 8.1 step 3 gives no rule for editing register fields after TKO-01 proposes them; a person edits them here, change-logged.
+Follow-up: the viewer's "Taken off on this sheet" count and empty note follow new measurements without a reload.
+
+## B97 – Price approval by threshold tier (2026-12-17, found in the TODO sweep)
+Found: steps.approve_price checked only the Pricing Approver designation, so a bid priced in a higher tier could be approved at a lower level than the company threshold table requires (4D.2 3, 5.4).
+Built: app/estimating/pricetier.py required(bid) -> (designation or None, refusal). The bid price (markups.price_summary; a service quote's release.quote_price) picks the tier from typedsnapshots.bid_tiers via romplug._tier. approve_price now also needs that tier's designation on the bid (_may_act).
+Refusals: a bid with tiers and an Unknown price ("waits for a known bid price"); a price no tier covers.
+Tests: tests/test_b97_price_tier.py (2); regression run of 12 workflow and step files passed after the service-quote fix.
+TODO(design): no tiers on the bid (thresholds Unknown): the Pricing Approver alone, as romplug.required does; G-1 keeps the bid on HOLD.
+TODO(design): tiers with an Unknown price: refused rather than guessing the tier (5.1).
+
+## B98 – Security headers, Content Security Policy and upload size (2026-12-17, hardening)
+Built: Django 6's ContentSecurityPolicyMiddleware with SECURE_CSP (default, script, style, img, font, worker, connect, object 'none', base-uri, frame-ancestors 'none'); scripts and styles use the request nonce (grid, grid row, takeoff grid, viewer, the search box). No 'unsafe-inline'. Inline style attributes moved to the form.inline class.
+Search box: search._nonce(request) reads the LazyNonce so the header names it on every page (a LazyNonce is falsy until read).
+Scan: clamd's "INSTREAM size limit exceeded" (about 100 MB on ClamAV 1.5.5, tried 2026-12-17) raises ScanTooLarge; uploads and library uploads refuse with 413 and "split it", not 503.
+Caddy: Strict-Transport-Security max-age 31536000, Server header removed, request bodies up to 250MB (caddy validate passed on 2.11).
+Checked in headless Chrome: 23 user and admin pages with no policy violations; pdf.js still draws; Ctrl+K still works.
+Tests: tests/test_b98_headers.py (6).
+TODO(design): 11.1 names no header set or upload size; form-action is left out so SSO sign-in can redirect to the provider; HSTS preload and includeSubDomains are left off.

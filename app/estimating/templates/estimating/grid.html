@@ -52,7 +52,7 @@
   </form>
   <p id="cell-status" role="status"></p>
   </div>{% if split %}{% include "core/splitview.html" with part="doc" %}{% endif %}</div>
-  <script>(function(){var t=document.querySelector('#grid-filter table'),s=document.getElementById('cell-status');
+  <script nonce="{{ csp_nonce }}">(function(){var t=document.querySelector('#grid-filter table'),s=document.getElementById('cell-status');
   var cols=[].map.call(t.querySelectorAll('thead tr:first-child th'),function(h){return h.dataset.col||'';});
   var url='{% url "bid_grid_cell" bid.bid_id grid.key %}',token='{{ csrf_token }}';
   {% comment %}B83e: a document change waits for every cell save under way; if one of them is refused the page stays, with the fix beside the cell, so no typed change is lost by changing the document beside the grid.{% endcomment %}var pending=0,failed=false,waiting=null,pick=document.getElementById('doc-pick');
