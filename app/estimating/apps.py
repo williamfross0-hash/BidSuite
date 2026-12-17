@@ -31,6 +31,7 @@ class EstimatingConfig(AppConfig):
             participation,
             partyoutputs,
             phases,
+            postgates,
             pricingterms,
             qualifications,
             quotegrid,
@@ -78,6 +79,7 @@ class EstimatingConfig(AppConfig):
         releasegrid.load()  # T12 grid (B25a)
         packagegrid.load()  # T11 grid (B25b)
         costproposal.load()  # gate G-16 and its hold on steps 6 and 7 (B50)
+        postgates.load()  # gates G-9, G-14 and G-15 on the gate list (B100)
         scope.load()  # gate G-12 scope coverage and its hold on step 6 (B54a)
         scopeterms.load()  # release check 15, automatic part (B54b)
         scopegrids.load()  # the nine scope entry grids (B54c)

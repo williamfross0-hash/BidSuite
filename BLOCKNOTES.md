@@ -2770,3 +2770,10 @@ Built: manage.py seed_library --example-pack also runs seed_catalog (EXAMPLE ser
 Checked in headless Chrome on the demo: templates loaded, a 46 LF SAMPLE pipe run expanded into 5 lines, no policy violations.
 Tests: tests/test_b99_assemblies.py (3).
 TODO(design): 8.6 names no editor for the templates (Administrators here) and 1A does not say whether they load at install (loaded from this page, which records the person).
+
+## B100 – Gates G-9, G-14 and G-15 on the bid's gate list (2026-12-17, found in the TODO sweep)
+Found: the gate list showed G-9, G-14 and G-15 as "check not built yet", though the AI gateway (G-9), Purchasing's Initial Build (G-14) and package release (G-15) enforce them.
+Built: app/estimating/postgates.py (g9, g14, g15, load from EstimatingConfig.ready), registered with holds=False: none of the three blocks the bid's own READY (4D.5).
+G-9: Passed, with the reason that redaction authorizations are not built so the gateway refuses every redacted file. G-14: Passed before award; award.state reasons as Failed while the setup is open. G-15: package counts by status in one query; Not verified while any package is on HOLD (its failed checks are listed on the package).
+Tests: tests/test_b100_gates.py (2); test_b18b_evaluation, test_b49a_award and test_b59c_new_version still pass.
+TODO(design): 4D.5 gives no bid-level wording for these gates. G-8 (closeout deadlines unverified) is still not built.
