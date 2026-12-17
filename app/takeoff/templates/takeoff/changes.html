@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Sheet changes – {{ listed.new }} – {{ bid.name }} – BidSuite</title></head>
+<body>
+<main>
+  <h1>What changed on sheet {{ listed.new }} <small>8.3c sheet change list</small></h1>
+  <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small> ·
+    <a href="{% url 'takeoff_page' bid.bid_id %}">Takeoff</a></p>
+  <p id="sheets">Revision <strong>{{ listed.revision|default:"(no tag)" }}</strong>:
+    <a href="{% url 'takeoff_sheet_viewer' bid.bid_id listed.old.pk %}">{{ listed.old }}</a> (before) →
+    <a href="{% url 'takeoff_sheet_viewer' bid.bid_id listed.new.pk %}">{{ listed.new }}</a> (now)</p>
+  {% if listed.image_only %}<p id="image-only">One of the sheets is a scanned image with no text layer, so only the AI picture comparison (TKO-06) can list its changes. Run it on the AI page; its rows land here as Not verified.</p>{% endif %}
+  <p id="summary"><strong>{{ open }}</strong> of {{ rows|length }} change{{ rows|length|pluralize }} still to decide.
+    <small>Deciding a row never changes a takeoff line: every line on the revised sheet stays flagged for re-measure.</small></p>
+  {% if error %}<p role="alert" id="error">Not recorded: {{ error }}</p>{% endif %}
+{% if rows %}
+  <table id="changes">
+    <thead><tr><th>#</th><th>Found by</th><th>Change</th><th>Before</th><th>Now</th><th>Where</th><th>Item IDs nearby</th><th>Decision</th></tr></thead>
+    <tbody>
+{% for r in rows %}
+      <tr data-row="{{ r.pk }}" data-status="{{ r.status }}">
+        <td>{{ r.row_no }}</td>
+        <td>{% if r.source == "Image" %}AI picture comparison <small>TKO-06, Not verified until decided</small>{% else %}Text comparison <small>no AI</small>{% endif %}</td>
+        <td>{{ r.kind }}</td><td>{{ r.text_before }}</td><td>{{ r.text_after }}</td><td>{{ r.location }}</td>
+        <td>{{ r.item_ids|join:", " }}</td>
+        <td>{% if r.status == "Proposed" %}
+          <form method="post">{% csrf_token %}<input type="hidden" name="row" value="{{ r.pk }}">
+            <button type="submit" name="action" value="accept">Accept</button>
+            <button type="submit" name="action" value="dismiss">Dismiss</button></form>
+          <details><summary>Edit before accepting</summary>
+          <form method="post">{% csrf_token %}<input type="hidden" name="row" value="{{ r.pk }}">
+            <label>Change <select name="kind">{% for k in kinds %}<option{% if k == r.kind %} selected{% endif %}>{{ k }}</option>{% endfor %}</select></label>
+            <label>Before <input name="text_before" value="{{ r.text_before }}"></label>
+            <label>Now <input name="text_after" value="{{ r.text_after }}"></label>
+            <label>Where <input name="location" value="{{ r.location }}"></label>
+            <label>Item IDs <input name="item_ids" value="{{ r.item_ids|join:'; ' }}"></label>
+            <button type="submit" name="action" value="edit">Save the edit</button></form></details>
+        {% else %}<strong>{{ r.status }}</strong>{% if r.edited %} <small>as edited: {{ r.edited.kind }} “{{ r.edited.text_before }}” → “{{ r.edited.text_after }}”</small>{% endif %}
+          <br><small>{{ r.decided_by.username }} {{ r.decided_at|date:"Y-m-d H:i" }}</small>{% endif %}</td>
+      </tr>
+{% endfor %}
+    </tbody>
+  </table>
+{% else %}
+  <p id="no-changes">The text comparison found no changed words on this sheet.</p>
+{% endif %}
+</main>
+</body>
+</html>

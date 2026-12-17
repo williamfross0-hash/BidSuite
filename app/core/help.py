@@ -13,8 +13,7 @@ file in app/core, because library/ is not copied into the image yet (B14 Q10) an
 manifest holds files, not topics. seed_help adds only keys that are missing, so a changed
 shipped text reaches an existing install only as a new topic key or an Administrator's
 version.
-TODO(design): 6.3 names no Administrator page for Help topics: publish() is the service; no
-page is built.
+B91b: Administration -> Help topics (app.core.helpadminpages) publishes through publish().
 """
 
 from __future__ import annotations

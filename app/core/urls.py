@@ -7,6 +7,7 @@ from app.core import (
     cmmcpages,
     companypages,
     defaultspages,
+    helpadminpages,
     installsettingspages,
     librarypages,
     licencepages,
@@ -47,6 +48,12 @@ urlpatterns: list[URLPattern] = [
     ),
     # B15a: Company settings -> Defaults (4D.3, Appendix B)
     path("administration/company/defaults/", defaultspages.defaults_page, name="defaults"),
+    path("administration/help-topics/", helpadminpages.help_topics_page, name="help_topics_admin"),
+    path(  # B91b (6.3)
+        "administration/help-topics/<slug:key>/",
+        helpadminpages.help_topic_page,
+        name="help_topics_admin_one",
+    ),
     path(  # B89
         "administration/configuration-review/",
         defaultspages.config_review_page,

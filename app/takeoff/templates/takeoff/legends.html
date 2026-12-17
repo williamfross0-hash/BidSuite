@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Legends and schedules – {{ bid.name }} – BidSuite</title></head>
+<body>
+<main>
+  <h1>Legends and schedules <small>8.1 step 5, 8.3, 8.4a.3</small></h1>
+  <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> · <a href="{% url 'takeoff_page' bid.bid_id %}">Takeoff</a> ·
+    <a href="{% url 'takeoff_qa' bid.bid_id %}">Give legend and keynote dispositions on the QA page</a></p>
+  {% if error %}<p role="alert" id="error">Not saved: {{ error }}</p>{% endif %}
+  <h2>Schedule against plan count <small>8.3</small></h2>
+  <div id="cross-check">
+  {% if check.failures %}<p><strong>{{ check.failures|length }} to resolve</strong></p><ul class="failures">{% for f in check.failures %}<li>{{ f }}</li>{% endfor %}</ul>{% endif %}
+  {% if check.warnings %}<p>Differences an RFI names</p><ul class="warnings">{% for w in check.warnings %}<li>{{ w }}</li>{% endfor %}</ul>{% endif %}
+  {% if check.not_counted %}<p>Not counted</p><ul>{% for n in check.not_counted %}<li>{{ n }}</li>{% endfor %}</ul>{% endif %}
+  {% if not check.failures and not check.warnings %}<p class="ok">Every in-scope schedule quantity matches the plan count.</p>{% endif %}
+  </div>
+  <h2>Schedule rows</h2>
+  <table id="schedule-rows"><thead><tr><th>Sheet</th><th>Schedule</th><th>Tag</th><th>Quantity</th><th>Disposition</th></tr></thead><tbody>
+  {% for r in schedule_rows %}<tr data-tag="{{ r.tag }}"><td>{{ r.sheet.label }}</td><td>{{ r.title }}</td><td>{{ r.tag }}</td>
+    <td>{% if r.quantity.value is None %}Unknown{% else %}{{ r.quantity.value.normalize }}{% if r.quantity.marker.value == "Not verified" %} <small>Not verified</small>{% endif %}{% endif %}</td>
+    <td>{{ r.disposition }}{% if r.reason %} <small>{{ r.reason }}</small>{% endif %}
+      <form method="post" class="disposition">{% csrf_token %}<input type="hidden" name="action" value="disposition"><input type="hidden" name="row" value="{{ r.pk }}">
+        <select name="disposition">{% for d in dispositions %}<option{% if d == r.disposition %} selected{% endif %}>{{ d }}</option>{% endfor %}</select>
+        <input name="reason" placeholder="Reason (needed unless In scope)"> <button type="submit">Save</button></form></td></tr>
+  {% empty %}<tr><td colspan="5">No schedule rows yet.</td></tr>{% endfor %}
+  </tbody></table>
+  <h2>Legend, symbol-key and keynote rows</h2>
+  <table id="legend-rows"><thead><tr><th>Sheet</th><th>Kind</th><th>Tag</th><th>Description</th><th>Source</th></tr></thead><tbody>
+  {% for r in legend_rows %}<tr><td>{{ r.sheet.label }}</td><td>{{ r.kind }}</td><td>{{ r.tag }}</td><td>{{ r.description }}</td><td>{{ r.source }}</td></tr>
+  {% empty %}<tr><td colspan="5">No legend rows yet.</td></tr>{% endfor %}
+  </tbody></table>
+{% if sheets %}
+  <h2>Add a row read from a sheet</h2>
+  <form method="post" id="add-schedule">{% csrf_token %}<input type="hidden" name="action" value="schedule">
+    <p><label>Sheet <select name="sheet">{% for s in sheets %}<option value="{{ s.pk }}">{{ s.label }}</option>{% endfor %}</select></label>
+      <label>Schedule title <input name="title" required></label> <label>Tag <input name="tag" required></label>
+      <label>Quantity <input name="quantity" inputmode="decimal"></label> <small>blank = Unknown</small>
+      <label><input type="checkbox" name="not_verified"> Not verified</label> <button type="submit">Add schedule row</button></p></form>
+  <form method="post" id="add-legend">{% csrf_token %}<input type="hidden" name="action" value="legend">
+    <p><label>Sheet <select name="sheet">{% for s in sheets %}<option value="{{ s.pk }}">{{ s.label }}</option>{% endfor %}</select></label>
+      <label>Kind <select name="kind">{% for k in kinds %}<option>{{ k }}</option>{% endfor %}</select></label>
+      <label>Tag <input name="tag" required></label> <label>Description <input name="description" required></label>
+      <label>Where it is on the sheet <input name="source"></label> <button type="submit">Add legend row</button></p></form>
+{% else %}<p class="none">Register sheets on the Takeoff page first.</p>{% endif %}
+</main>
+</body>
+</html>

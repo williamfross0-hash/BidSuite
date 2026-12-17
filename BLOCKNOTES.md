@@ -2669,3 +2669,25 @@ Next: B87 (production AI gateway factory and the Administration -> AI connectors
 - AI second review (not a human review) of the installer diff: 0 high, 4 medium and 6 low findings, all fixed.
 - Known gaps: a kept token is not removed when a later run gives none; an expired token is replaced by hand (the message says how).
 - TODO(design): 4.5 says the repository is private but names no token type; fine-grained for files and classic for ghcr are taken from GitHub's documentation.
+
+## B91a – Pages for sheet changes, new files to register and submittal checks (8.3c, 7.8a, 9.6)
+- `takeoff_sheet_changes` (bids/<id>/takeoff/sheets/<sheet>/changes/): the change list of a revised sheet; accept, edit or dismiss each change (app.takeoff.changes.decide). The Takeoff page links "What changed" on revised sheets. 404 when the sheet is not a revision.
+- `bid_upload_checks` (bids/<id>/upload-checks/): "New files to register", the 7.8a upload checks; confirm with a document ID and marking, or dismiss with a reason. Linked beside the Document register.
+- `bid_submittal_checks` (bids/<id>/submittal-checks/): read-only; each current submittal with its 9.6 matrix and met / not met counts. New app/purchasing/urls.py.
+- Tests: tests/test_b91a_review_pages.py (3).
+- TODO(design): 8.3c, 7.8a and 9.6 name no pages; each opens from the bid or Takeoff page.
+
+## B91b – Help topics admin, qualifications draft page and the spec picker (6.3, 7.8 EST-22, 8.3d)
+- `help_topics_admin` and `help_topics_admin_one` (administration/help-topics/…): an Administrator publishes a topic or a new version (never an edit); earlier versions stay listed. Others get 403.
+- `bid_qualifications_draft` (bids/<id>/qualifications-draft/): read-only; the accepted EST-22 clarifications, then exclusions, with records and citations.
+- The manual takeoff line form offers the bid's spec register as a pick list (datalist) for Material/Spec Ref; typing stays possible.
+- Tests: tests/test_b91b_admin_and_drafts.py (3).
+- TODO(design): 6.3 and 7.8 name no pages; the draft page reads accepted Review rows (no record of its own).
+
+## B91c – PO packages and release, checkpoint summary and the Legends page (9.8, 5.3, 7.8 EST-14, 8.3, 8.4a.3)
+- `bid_packages` and `bid_package` (bids/<id>/packages/…): every package with its status in words and failing-check count; one package's 15 checks with marks (Not applicable / Confirmed, reason, evidence file), Move to Ready to release (G-15) and Record the release (issuance evidence file). Refusals are shown with the failed checks. Nothing is sent to a supplier.
+- `bid_checkpoint` (bids/<id>/checkpoint/): the latest EST-14 report in the five Estimating §5 parts, marked Not verified, with its missing inputs; run a new one on the AI page.
+- `takeoff_legends` (bids/<id>/takeoff/legends/): schedule rows (blank quantity = Unknown) with In scope / Out of scope / No quantity, legend rows, and the 8.3 cross-check. Legend dispositions stay on the QA page.
+- Tests: tests/test_b91c_packages_checkpoint_legends.py (3).
+- Known gaps: no undo of a check mark from the page (the service has none).
+- TODO(design): 9.8, 7.8 EST-14 and 8.4a.3 name no page layout.

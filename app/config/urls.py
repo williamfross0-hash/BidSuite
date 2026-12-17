@@ -52,4 +52,5 @@ urlpatterns: list[URLPattern | URLResolver] = [
     path("", include("app.forms.urls")),  # B31c: the bid's Forms page (7.10)
     path("", include("app.servicequote.urls")),  # B33c1: service-quote pages (7.11)
     path("", include("app.takeoff.urls")),  # B35a: takeoff measurements (8.1 step 6)
+    path("", include("app.purchasing.urls")),  # B91a: purchasing pages (Section 9)
 ]

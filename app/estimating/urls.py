@@ -22,6 +22,7 @@ from app.estimating import (
     reportpages,
     rompages,
     statepages,
+    uploadcheckpages,
     wagepages,
     workbookpages,
 )
@@ -155,6 +156,11 @@ urlpatterns: list[URLPattern] = [
         "bids/<uuid:bid_id>/quotes/rom/<str:rom_id>/plug/",
         plugpages.plug_dialog,
         name="bid_rom_plug",
+    ),
+    path(  # B91a (7.8a)
+        "bids/<uuid:bid_id>/upload-checks/",
+        uploadcheckpages.upload_checks_page,
+        name="bid_upload_checks",
     ),
     path("bids/<uuid:bid_id>/workbook/", workbookpages.workbook_page, name="bid_workbook"),
     path(

@@ -17,7 +17,7 @@
   <section id="measure">
     <h2>Measure on screen <small>8.1</small></h2>
 {% if sheets %}
-    <ul>{% for sheet, locked in sheets %}<li><a href="{% url 'takeoff_sheet_viewer' bid.bid_id sheet.pk %}">{{ sheet }}</a> {{ sheet.title }}{% if locked %} <small>Length, Area and Volume locked: {{ locked }}</small>{% endif %}</li>{% endfor %}</ul>
+    <ul>{% for sheet, locked in sheets %}<li><a href="{% url 'takeoff_sheet_viewer' bid.bid_id sheet.pk %}">{{ sheet }}</a> {{ sheet.title }}{% if sheet.pk in revised %} – <a href="{% url 'takeoff_sheet_changes' bid.bid_id sheet.pk %}">What changed</a>{% endif %}{% if locked %} <small>Length, Area and Volume locked: {{ locked }}</small>{% endif %}</li>{% endfor %}</ul>
 {% else %}
     <p>No drawing sheets are on the Sheet Register yet. Upload the drawings to the bid's Documents to measure on screen.</p>
 {% endif %}
@@ -58,7 +58,7 @@
     <p>No takeoff lines yet. Every quantity the bid prices comes from these lines: start with one of the three ways above.</p>
 {% endif %}
   </section>
-  <p><a href="{% url 'takeoff_qa' bid.bid_id %}">Takeoff QA checks</a> · <a href="{% url 'takeoff_intake' bid.bid_id %}">Takeoff intake</a></p>
+  <p><a href="{% url 'takeoff_qa' bid.bid_id %}">Takeoff QA checks</a> · <a href="{% url 'takeoff_legends' bid.bid_id %}" id="legends-link">Legends and schedules</a> · <a href="{% url 'takeoff_intake' bid.bid_id %}">Takeoff intake</a></p>
 </main>
 </body>
 </html>

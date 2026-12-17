@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Packages – {{ bid.name }} – BidSuite</title></head>
+<body>
+<main>
+  <h1>PO and subcontract packages <small>9.2b po_package, 9.8 release checklist</small></h1>
+  <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small></p>
+  <p>A package moves to Ready to release only when every release check passes or is Not applicable (gate G-15). Open a package to see its checks.</p>
+{% if rows %}
+  <table id="packages"><thead><tr><th>Package</th><th>Supplier or subcontractor</th><th>Status</th><th>Checks still failing</th></tr></thead><tbody>
+  {% for r in rows %}<tr data-package="{{ r.package.package_id }}"><td><a href="{% url 'bid_package' bid.bid_id r.package.package_id %}">{{ r.package.title|default:r.package.package_id }}</a> <small>{{ r.package.package_id }} · {{ r.package.kind }}</small></td>
+    <td>{{ r.package.recipient|default:"Unknown" }}</td>
+    <td>{{ r.words }} <small>{{ r.package.status }}</small></td>
+    <td>{% if r.open %}{{ r.failing }}{% else %}<small>Not applicable</small>{% endif %}</td></tr>{% endfor %}
+  </tbody></table>
+{% else %}
+  <p class="none">No packages yet. Packages are built when Purchasing starts on an awarded bid (9.4 Initial Build).</p>
+{% endif %}
+</main>
+</body>
+</html>

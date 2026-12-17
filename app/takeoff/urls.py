@@ -1,12 +1,14 @@
-"""Takeoff URLs (design Section 8; B35a, B35b, B67b, B37, B38b, B39a, B39b, B39c, B40)."""
+"""Takeoff URLs (design Section 8; B35a, B35b, B67b, B37, B38b, B39a, B39b, B39c, B40, B91a)."""
 
 from django.urls import URLPattern, path
 
 from app.takeoff import (
+    changepages,
     download,
     gridpages,
     importpages,
     intakepages,
+    legendpages,
     manualpages,
     pages,
     qapages,
@@ -28,6 +30,12 @@ urlpatterns: list[URLPattern] = [
         pages.viewer,
         name="takeoff_sheet_viewer",
     ),
+    path(
+        "bids/<uuid:bid_id>/takeoff/sheets/<int:sheet_id>/changes/",
+        changepages.change_list_page,
+        name="takeoff_sheet_changes",
+    ),
+    path("bids/<uuid:bid_id>/takeoff/legends/", legendpages.legends_page, name="takeoff_legends"),
     path("bids/<uuid:bid_id>/takeoff/qa/", qapages.qa_page, name="takeoff_qa"),
     path(
         "bids/<uuid:bid_id>/takeoff/workbook/download/",

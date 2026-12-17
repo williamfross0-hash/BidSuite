@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Upload checks – {{ bid.name }} – BidSuite</title></head>
+<body>
+<main>
+  <h1>New files to register <small>7.8a addendum and duplicate detection</small></h1>
+  <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small> ·
+    <a href="{% url 'bid_documents' bid.bid_id %}">Documents</a> ·
+    <a href="{% url 'bid_grid' bid.bid_id 'documents' %}">Document register</a> <small>T2</small></p>
+  <p id="summary"><strong>{{ waiting }}</strong> proposal{{ waiting|pluralize }} waiting for the Bid Coordinator.
+    <small>BidSuite checks every upload without AI. A duplicate is listed and never registered twice. A file that names an addendum, an amendment, an SF 30 or a new revision is proposed for the register; the Bid Coordinator registers or dismisses it.</small></p>
+  {% if error %}<p role="alert" id="error">Not recorded: {{ error }}</p>{% endif %}
+{% if rows %}
+  <table id="checks">
+    <thead><tr><th>Uploaded</th><th>File</th><th>Found</th><th>What BidSuite saw</th><th>Status</th><th>Decision</th></tr></thead>
+    <tbody>
+{% for r in rows %}
+      <tr data-check="{{ r.pk }}" data-kind="{{ r.kind }}" data-status="{{ r.status }}">
+        <td>{{ r.created_at|date:"Y-m-d H:i" }}</td><td>{{ r.file.name }}</td>
+        <td>{% if r.kind == "Duplicate" %}Same file as {{ r.doc_id }}{% elif r.kind == "Revision" %}New revision of {{ r.doc_id }}{% else %}Addendum or amendment{% endif %}</td>
+        <td>{{ r.found }}</td>
+        <td>{% if r.status == "Duplicate" %}Not registered (duplicate){% elif r.status == "Proposed" %}<strong>Waiting</strong>{% elif r.status == "Confirmed" %}Registered as {{ r.registered_doc_id }}{% else %}Dismissed: {{ r.reason }}{% endif %}
+          <small>{{ r.status }}</small>{% if r.decided_by %}<br><small>{{ r.decided_by.username }} {{ r.decided_at|date:"Y-m-d H:i" }}</small>{% endif %}</td>
+        <td>{% if r.status == "Proposed" %}
+          <form method="post">{% csrf_token %}<input type="hidden" name="check" value="{{ r.pk }}">
+            <label>New Doc ID <input name="doc_id" required></label>
+            <label>Marking <select name="marking">{% for m in markings %}<option>{{ m }}</option>{% endfor %}</select></label>
+            <button type="submit" name="action" value="confirm">Register in T2</button></form>
+          <form method="post">{% csrf_token %}<input type="hidden" name="check" value="{{ r.pk }}">
+            <label>Reason <input name="reason"></label>
+            <button type="submit" name="action" value="dismiss">Dismiss</button></form>
+        {% endif %}</td>
+      </tr>
+{% endfor %}
+    </tbody>
+  </table>
+{% else %}
+  <p id="no-checks">No upload to this bid has been a duplicate, an addendum or a revision yet.</p>
+{% endif %}
+</main>
+</body>
+</html>

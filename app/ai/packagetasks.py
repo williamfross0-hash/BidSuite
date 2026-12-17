@@ -28,9 +28,9 @@ nothing. "Affected requirements, items, forms" name no record to change: Review 
 TODO(design): 7.8 EST-13 "New addendum": no text extraction (B29a), so the addendum text is
 Unknown; the slot carries the offered change detail and the T2 Addendum rows. A button start
 names no addendum, so its gate slot stops the call.
-TODO(design): 7.8 EST-14 "Checkpoint summary report" has no page yet; the parts are the five
-named in Estimating §5 ("document register and revisions, open items and owners, current price
-and basis, approvals, and status"). T7 quotes are not sent (5.5).
+B91c: the EST-14 "Checkpoint summary report" page is draftpages.checkpoint_page; the parts
+are the five named in Estimating §5 ("document register and revisions, open items and owners,
+current price and basis, approvals, and status"). T7 quotes are not sent (5.5).
 """
 
 from __future__ import annotations

@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>{{ package.package_id }} – {{ bid.name }} – BidSuite</title></head>
+<body>
+<main>
+  <h1>{{ package.title|default:package.package_id }} <small>{{ package.package_id }} · {{ package.kind }}</small></h1>
+  <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> · <a href="{% url 'bid_packages' bid.bid_id %}">All packages</a></p>
+  <p id="status">Status: <strong>{{ words }}</strong> <small>{{ package.status }}</small> · Supplier or subcontractor: {{ package.recipient|default:"Unknown" }}</p>
+  {% if error %}<div role="alert" id="error"><p>Not done: {{ error }}</p>{% if failed %}<ul>{% for c in failed %}<li>{{ c }}</li>{% endfor %}</ul>{% endif %}</div>{% endif %}
+{% if hold %}
+  <form method="post" id="set-ready">{% csrf_token %}<input type="hidden" name="action" value="ready">
+    <button type="submit"{% if gate %} disabled{% endif %}>Move to Ready to release</button>
+    {% if gate %}<small>{{ gate|length }} check{{ gate|length|pluralize }} still failing (gate G-15)</small>{% endif %}</form>
+{% elif ready %}
+  <form method="post" id="release">{% csrf_token %}<input type="hidden" name="action" value="release">
+    <p>Record the release once you have issued the package. Choose the file that shows it was issued, for example the signed PO you sent.</p>
+    <label>Issuance evidence <select name="evidence" required><option value="">Choose a file</option>{% for f in files %}<option value="{{ f.file_id }}">{{ f.name }}</option>{% endfor %}</select></label>
+    <button type="submit">Record the release</button></form>
+{% endif %}
+  <h2>Release checks <small>9.8</small></h2>
+  <table id="checks"><thead><tr><th>No.</th><th>Check</th><th>Result</th><th>Why</th><th>Mark</th></tr></thead><tbody>
+  {% for c in checks %}<tr data-check="{{ c.check_no }}" data-result="{{ c.result }}"><td>{{ c.check_no }}</td><td>{{ c.title }}</td><td><strong>{{ c.result }}</strong></td>
+    <td>{{ c.reasons|join:"; " }}</td>
+    <td>{% if c.mark %}{{ c.mark }}{% endif %}{% if hold or ready %}
+      <form method="post" class="mark">{% csrf_token %}<input type="hidden" name="action" value="mark"><input type="hidden" name="check_no" value="{{ c.check_no }}">
+        <select name="how">{% for m in marks %}<option>{{ m }}</option>{% endfor %}</select>
+        <input name="reason" placeholder="Reason" required>
+        <select name="evidence"><option value="">No evidence file</option>{% for f in files %}<option value="{{ f.file_id }}">{{ f.name }}</option>{% endfor %}</select>
+        <button type="submit">Mark</button></form>{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="5">No checks yet.</td></tr>{% endfor %}
+  </tbody></table>
+</main>
+</body>
+</html>

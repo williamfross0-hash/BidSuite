@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Help topics – Administration – BidSuite</title></head>
+<body>
+<main>
+  <h1>Help topics <small>6.3 help_topic</small></h1>
+  <p><a href="{% url 'administration' %}">Administration</a> · <a href="{% url 'help' %}">Open Help as users see it</a></p>
+  <p>Each change is published as a new version; earlier versions are kept. The Help page and the Help assistant read only the newest version of each topic.</p>
+  {% if error %}<p role="alert" id="error">Not published: {{ error }}</p>{% endif %}
+  <table id="topics">
+    <thead><tr><th>Topic</th><th>Shown on</th><th>Version</th><th>Published</th><th></th></tr></thead>
+    <tbody>
+{% for t in topics %}
+      <tr data-key="{{ t.key }}"><td>{{ t.title }} <small>{{ t.key }}{% if t.glossary %} · glossary term{% endif %}</small></td>
+        <td>{{ t.page|default:"(no page)" }}</td><td>{{ t.version }}</td>
+        <td>{% if t.published_by %}{{ t.published_at|date:"Y-m-d" }}{% else %}Shipped with BidSuite{% endif %}</td>
+        <td><a href="{% url 'help_topics_admin_one' t.key %}">Change</a></td></tr>
+{% empty %}
+      <tr><td colspan="5">No Help topics yet. They are loaded at install.</td></tr>
+{% endfor %}
+    </tbody>
+  </table>
+  <h2>Add a topic</h2>
+  <form method="post" id="new-topic">{% csrf_token %}
+    <p><label>Key <input name="key" required pattern="[a-z0-9][a-z0-9-]{0,79}"></label> <small>lower-case letters, digits and hyphens; never changes</small></p>
+    <p><label>Title <input name="title" required></label></p>
+    <p><label>Page <input name="page"></label> <small>the page's name, for example bid_page; blank for none</small></p>
+    <p><label><input type="checkbox" name="glossary"> Glossary term</label></p>
+    <p><label>Text<br><textarea name="body" rows="8" cols="80" required></textarea></label></p>
+    <button type="submit">Publish</button>
+  </form>
+</main>
+</body>
+</html>

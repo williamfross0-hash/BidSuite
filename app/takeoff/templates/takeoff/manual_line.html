@@ -31,7 +31,8 @@
       {% if not packages %}<p>No quote packages yet: add them on the <a href="{% url 'takeoff_intake' bid.bid_id %}">takeoff intake</a>.</p>{% endif %}
       <label>Description <input name="description"{% if fix.field == "description" %} aria-invalid="true" aria-describedby="{{ fix.id }}"{% endif %} value="{{ v.description }}" required></label>{% if fix.field == "description" %}<span class="field-error" id="{{ fix.id }}" role="alert">{{ fix.text }}</span>{% endif %}
       {% if not line %}<label>Parent Item ID <input name="parent_item_id" value="{{ v.parent_item_id }}"></label>{% endif %}
-      {% for name, label, value in free_fields %}<label>{{ label }} <input name="{{ name }}" value="{{ value }}"{% if fix.field == name %} aria-invalid="true" aria-describedby="{{ fix.id }}"{% endif %}></label>{% if fix.field == name %}<span class="field-error" id="{{ fix.id }}" role="alert">{{ fix.text }}</span>{% endif %}
+      {% if spec_options %}<datalist id="spec-sections">{% for number, label in spec_options %}<option value="{{ number }}">{{ label }}</option>{% endfor %}</datalist>{% endif %}
+      {% for name, label, value in free_fields %}<label>{{ label }} <input name="{{ name }}" value="{{ value }}"{% if name == "material_spec" and spec_options %} list="spec-sections"{% endif %}{% if fix.field == name %} aria-invalid="true" aria-describedby="{{ fix.id }}"{% endif %}></label>{% if fix.field == name %}<span class="field-error" id="{{ fix.id }}" role="alert">{{ fix.text }}</span>{% endif %}
       {% endfor %}
     </fieldset>
     <fieldset>

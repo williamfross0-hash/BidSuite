@@ -26,7 +26,7 @@ from app.estimating.models import Bid
 from app.estimating.pages import _open_bid
 from app.rules.contracts import Marker
 from app.rules.tracked import Tracked
-from app.takeoff import aids, detail, intakepages
+from app.takeoff import aids, detail, intakepages, specs
 from app.takeoff.manual import entry_of, save_manual
 from app.takeoff.models import CONFIDENCE, METHODS, TEXT_COLUMNS, UNITS, DetailLine
 from app.takeoff.pages import CHOOSE, package_choices
@@ -166,6 +166,7 @@ def _context(
         "confidences": CONFIDENCE,
         "markers": QUANTITY_MARKERS,
         "free_fields": [(n, label, values.get(n, "")) for n, label in LABELS.items()],
+        "spec_options": specs.options(bid),  # B91a: Material/Spec Ref pick list (8.3d)
         "entry": None,
     }
     if line is not None:

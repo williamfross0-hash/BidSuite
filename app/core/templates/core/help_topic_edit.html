@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>{{ topic.title }} – Help topics – BidSuite</title></head>
+<body>
+<main>
+  <h1>{{ topic.title }} <small>{{ topic.key }}, version {{ topic.version }}</small></h1>
+  <p><a href="{% url 'help_topics_admin' %}">Help topics</a> · <a href="{% url 'help_topic' topic.key %}">See it as users do</a></p>
+  <h2>Publish a new version</h2>
+  <form method="post" action="{% url 'help_topics_admin' %}" id="new-version">{% csrf_token %}
+    <input type="hidden" name="key" value="{{ topic.key }}">
+    <p><label>Title <input name="title" value="{{ topic.title }}" required></label></p>
+    <p><label>Page <input name="page" value="{{ topic.page }}"></label></p>
+    <p><label><input type="checkbox" name="glossary"{% if topic.glossary %} checked{% endif %}> Glossary term</label></p>
+    <p><label>Text<br><textarea name="body" rows="12" cols="80" required>{{ topic.body }}</textarea></label></p>
+    <button type="submit">Publish version {{ topic.version|add:1 }}</button>
+  </form>
+  <h2>Versions</h2>
+  <ul id="versions">{% for v in versions %}<li>Version {{ v.version }}: {{ v.title }} – {% if v.published_by %}published {{ v.published_at|date:"Y-m-d H:i" }}{% else %}shipped with BidSuite{% endif %}</li>{% endfor %}</ul>
+</main>
+</body>
+</html>

@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Qualifications draft – {{ bid.name }} – BidSuite</title></head>
+<body>
+<main>
+  <h1>Clarifications and exclusions draft <small>7.8 EST-22</small></h1>
+  <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small> ·
+    <a href="{% url 'bid_ai' bid.bid_id %}">Draft more on the AI page</a> <small>the Bid Manager accepts each item; each cites the records it rests on</small></p>
+  <p>These are the items the Bid Manager accepted. They are a draft for the bid package: copy them into the package and change them there as needed. This page changes nothing.</p>
+  <h2 id="clarifications">Clarifications</h2>
+{% if clarifications %}
+  <ol>{% for r in clarifications %}<li class="item">{{ r.text }}
+    <br><small>Rests on: {% for c in r.records %}{{ c.record }} {{ c.record_id }}{% if not forloop.last %}; {% endif %}{% empty %}no record named{% endfor %}{% if r.citations %} · cited: {% for c in r.citations %}{{ c.document_id }}{% if c.page %} p.{{ c.page }}{% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}{% endif %}</small></li>{% endfor %}</ol>
+{% else %}<p class="none">No clarification accepted yet.</p>{% endif %}
+  <h2 id="exclusions">Exclusions</h2>
+{% if exclusions %}
+  <ol>{% for r in exclusions %}<li class="item">{{ r.text }}
+    <br><small>Rests on: {% for c in r.records %}{{ c.record }} {{ c.record_id }}{% if not forloop.last %}; {% endif %}{% empty %}no record named{% endfor %}{% if r.citations %} · cited: {% for c in r.citations %}{{ c.document_id }}{% if c.page %} p.{{ c.page }}{% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}{% endif %}</small></li>{% endfor %}</ol>
+{% else %}<p class="none">No exclusion accepted yet.</p>{% endif %}
+</main>
+</body>
+</html>

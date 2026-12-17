@@ -21,7 +21,7 @@ is treated as an unexplained difference.
 TODO(design): 8.3 "an open or answered RFI names the tag": T8 status is free text (7.4c),
 so any RFI of the bid whose Question, Location or Conflict Between has the tag as a whole
 word counts.
-TODO(design): the Legends page (8.4a.3) is not built; these are services only.
+B91c: the Legends page (8.4a.3) is app.takeoff.legendpages.
 """
 
 import re
