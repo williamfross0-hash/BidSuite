@@ -20,9 +20,12 @@ WORKDIR /srv/app
 # WeasyPrint (design 4.1, PDF reports and letters; block B62c): the Debian packages its
 # documentation lists for a pip install with wheels, plus one font so text can be drawn
 # (the slim image has none; TODO(design): 4.1 names no report typeface, 11.2a "one typeface").
+# Tesseract OCR (design 4.1, "Tesseract OCR from the distribution's packages"; block B108):
+# the AI text slots read scanned pages with it (app/ai/doctext.py), English only.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
        libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 fonts-dejavu-core \
+       tesseract-ocr tesseract-ocr-eng \
     && rm -rf /var/lib/apt/lists/*
 
 # Dependencies come only from the hashed uv.lock. The optional build secret

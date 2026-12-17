@@ -2824,3 +2824,9 @@ TODO(design): 4D.5 gives no bid-level wording for these gates.
 - Built: cuidesignation.lines(bid) printed after the Marking line on the estimate outputs' Read Me (outputs._read_me), the party PDF outputs' header (partyoutputs), the bid record pack (MANIFEST.csv head and MARKING.txt) and one-bid reports' Totals sheet (reports._sheets). With nothing recorded each line reads Unknown; a bid without CUI prints none.
 - Tests: tests/test_b107_designation_exports.py.
 - TODO(design): the purchasing workbook (eight sheets, no read-me sheet) and the ERP import file (its columns are the accounting system's) still carry only the banner; 4C gives no place for the block there. Multi-bid reports print only the combined banner.
+
+## B108 OCR for scanned pages in the AI text slots (4.1 Tesseract)
+- Built: doctext._ocr renders a page without a text layer at 300 dpi (pypdfium2) and reads it with the tesseract program (English); the text starts with OCR_MARK "[OCR text from a scanned page, Not verified]". Without tesseract, on error or with no text the page stays Unknown. At most OCR_MAX_PAGES (25) scanned pages per file. The Dockerfile installs tesseract-ocr and tesseract-ocr-eng.
+- Tests: tests/test_b108_ocr.py (the OCR test skips where tesseract is not installed, as on the CI runner).
+- TODO(design): 4.1 names Tesseract but no OCR step, language, resolution or page limit; these and running OCR each time a slot is built (no cache) are the build's.
+- Also fixed (CI on PR #194): test_b83c compares pages without the CSP nonce (B98); test_b91b/test_b91c store SAMPLE files under a temporary folder; test_b05b's Enclave check allows the shipped form library entries (B90).

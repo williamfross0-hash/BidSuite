@@ -4,10 +4,12 @@
 - the Material/Spec Ref pick list on the manual takeoff line form (8.3d; app.takeoff.specs).
 """
 
+from pathlib import Path
 from typing import Any
 
 import pytest
 from django.urls import reverse
+from pytest_django.fixtures import Settings
 from test_b17b_wizard import _client
 from test_b18a_steps import Team, _bid
 from test_b20a_estimate import team as team  # noqa: PLC0414
@@ -19,6 +21,12 @@ from app.estimating.models import Bid
 from app.takeoff.models import SpecSection
 
 pytestmark = pytest.mark.django_db
+
+
+@pytest.fixture(autouse=True)
+def _files_root(settings: Settings, tmp_path: Path) -> None:
+    """Stored SAMPLE files go to a temporary folder, never /srv/bidsuite (CI cannot write it)."""
+    settings.BIDSUITE_FILES_ROOT = str(tmp_path)
 
 
 def test_help_topics_admin_publishes_versions(team: Team) -> None:

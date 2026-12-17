@@ -5,8 +5,11 @@
 - the Legends page: schedule and legend rows and the 8.3 cross-check (app.takeoff.schedule).
 """
 
+from pathlib import Path
+
 import pytest
 from django.urls import reverse
+from pytest_django.fixtures import Settings
 from test_b17b_wizard import _client
 from test_b18a_steps import Team, _bid
 from test_b19a_grids import _file
@@ -26,6 +29,12 @@ from app.rules.status import PoStatus
 from app.takeoff.models import LegendRow, ScheduleRow
 
 pytestmark = pytest.mark.django_db
+
+
+@pytest.fixture(autouse=True)
+def _files_root(settings: Settings, tmp_path: Path) -> None:
+    """Stored SAMPLE files go to a temporary folder, never /srv/bidsuite (CI cannot write it)."""
+    settings.BIDSUITE_FILES_ROOT = str(tmp_path)
 
 
 def test_package_page_ready_and_release(team: Team) -> None:

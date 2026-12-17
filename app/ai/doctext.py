@@ -6,9 +6,12 @@ meeting-notes tasks, PUR-01 contract, SVC-01 RFQ) gave None, so the gate slots s
 each call. load() fills those registries with the PDF text layer read by pypdfium2
 (takeoff.analyzer.PdfiumReader, the same reader as the takeoff analyzer).
 
-- A page with no text layer (a scan) goes as Unknown with its page number: no OCR is run
-  here, so nothing is guessed from an image. A file that is not a PDF, is missing, differs
-  from its stored hash, or cannot be read gives no text (None = Unknown, 10.2a).
+- A page with no text layer (a scan) is read by Tesseract OCR (B108, design 4.1) when the
+  tesseract program is installed; its text starts with OCR_MARK so the model and the
+  reviewer see it came from an image (AI output is Not verified anyway, 5.5). Without
+  Tesseract, or when OCR finds nothing, the page goes as Unknown with its page number.
+- A file that is not a PDF, is missing, differs from its stored hash, or cannot be read
+  gives no text (None = Unknown, 10.2a).
 - One document's text (quote, award, notes, wage determination, addendum) is that file's
   pages, "[page N]" before each: nothing from another file goes with it (5.5: one
   supplier's quote never goes in a request about another).
@@ -18,18 +21,27 @@ each call. load() fills those registries with the PDF text layer read by pypdfiu
   is never silent; the gateway's pre-run token estimate and budgets still apply (10.5).
 
 TODO(design): 7.8 names the slots but no reader, page format or size limit: the text layer
-only, "[page N]" markers and MAX_CHARS are the build's. OCR for scanned pages (Tesseract,
-4.1) is not run here. EST-01 "title blocks" is read as the first page of each large-format
-sheet (wider or taller than 17 in, the drawing sizes), "first pages" as page 1 of every
-other file. EST-05 "solicitation, forms, addenda", PUR-01 "contract documents" and SVC-01
-"RFQ" are read as the full text of the bid's current non-drawing files.
+only, "[page N]" markers and MAX_CHARS are the build's. 4.1 names Tesseract but no OCR step:
+OCR runs here, at 300 dpi in English, on at most OCR_MAX_PAGES scanned pages per file (the
+rest stay Unknown), each time a slot is built (no cache). EST-01 "title blocks" is read as
+the first page of each large-format sheet (wider or taller than 17 in, the drawing sizes),
+"first pages" as page 1 of every other file. EST-05 "solicitation, forms, addenda", PUR-01
+"contract documents" and SVC-01 "RFQ" are read as the full text of the bid's current
+non-drawing files.
 """
 
 from __future__ import annotations
 
+import io
+import shutil
+import subprocess
 from collections.abc import Iterator
+from dataclasses import replace
 from decimal import Decimal
+from pathlib import Path
 from typing import TYPE_CHECKING
+
+import pypdfium2 as pdfium  # type: ignore[import-untyped]
 
 from app.ai.contracts import UNKNOWN_SLOT
 from app.core.models import BidFile
@@ -43,15 +55,56 @@ if TYPE_CHECKING:
 MAX_CHARS = 200_000
 DRAWING_PT = Decimal(17 * 72)  # 17 in: a page this wide or tall is a drawing sheet
 CUT = "[text cut at {n} characters]"
+OCR_MARK = "[OCR text from a scanned page, Not verified]"
+OCR_DPI = 300
+OCR_TIMEOUT = 120  # seconds for one page
+OCR_MAX_PAGES = 25  # scanned pages read by OCR per file; later ones stay Unknown
+
+
+def _ocr(path: Path, page: int) -> str | None:
+    """B108: Tesseract's text for one scanned page, or None (no Tesseract, no text, error)."""
+    exe = shutil.which("tesseract")
+    if exe is None:
+        return None
+    try:
+        pdf = pdfium.PdfDocument(path)
+        try:
+            image = pdf[page - 1].render(scale=OCR_DPI / 72).to_pil()
+        finally:
+            pdf.close()
+        png = io.BytesIO()
+        image.save(png, format="PNG")
+        done = subprocess.run(  # noqa: S603 (fixed arguments, the page image on stdin)
+            [exe, "stdin", "stdout", "-l", "eng"],
+            input=png.getvalue(),
+            capture_output=True,
+            timeout=OCR_TIMEOUT,
+            check=True,
+        )
+    except Exception:  # noqa: BLE001 (OCR failed: the page stays Unknown)
+        return None
+    text = done.stdout.decode("utf-8", "replace").strip()
+    return f"{OCR_MARK}\n{text}" if text else None
 
 
 def _pages(row: BidFile) -> list[PageText]:
     if not row.name.casefold().endswith(".pdf"):
         return []
     try:
-        return list(PdfiumReader().pages(_stored_path(row)))
+        path = _stored_path(row)
+        pages = list(PdfiumReader().pages(path))
     except Exception:  # noqa: BLE001 (any unreadable file: Unknown)
         return []  # unreadable: Unknown, never guessed
+    out: list[PageText] = []
+    tried = 0
+    for page in pages:
+        if not page.text_layer and tried < OCR_MAX_PAGES:
+            tried += 1
+            text = _ocr(path, page.page)
+            if text is not None:
+                page = replace(page, text=text, text_layer=True)
+        out.append(page)
+    return out
 
 
 def _is_drawing(pages: list[PageText]) -> bool:
