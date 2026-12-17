@@ -177,7 +177,10 @@ async function finish() {
   if (rows) {
     const tr = rows.insertRow();
     const q = `${data.quantity.value ?? data.quantity.marker} ${data.unit}`;
+    tr.dataset.item = data.item_id;
     [data.item_id, data.tool, data.package, data.tag, data.description, q].forEach((t) => { tr.insertCell().textContent = t; });
+    $("taken-count").textContent = String(rows.rows.length);
+    $("empty")?.remove();
   }
   say(`Saved ${data.item_id}: ${data.quantity.value ?? data.quantity.marker} ${data.unit}`);
   clear();

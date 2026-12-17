@@ -52,7 +52,7 @@
   <div id="stage"><canvas id="sheet"></canvas><svg id="overlay" role="img" aria-label="Measurements on the sheet"></svg></div>
 
   <section id="taken-off" aria-label="Taken off on this sheet">
-    <h2>Taken off on this sheet · {{ measurements|length }}</h2>
+    <h2>Taken off on this sheet · <span id="taken-count">{{ measurements|length }}</span></h2>
     {% if not measurements %}<p id="empty">Nothing is taken off on this sheet yet. Choose a tool and a package, then click on the sheet; each saved line gets its own Item ID and is highlighted here again.</p>{% endif %}
     <table><thead><tr><th>Item ID</th><th>Tool</th><th>Package</th><th>Tag</th><th>Description</th><th>Quantity</th></tr></thead>
       <tbody id="taken-rows">{% for m in measurements %}<tr data-item="{{ m.item_id }}"><td>{{ m.item_id }}</td><td>{{ m.tool }}</td><td>{{ m.package }}</td><td>{{ m.tag }}</td><td>{{ m.description }}</td><td>{% if m.quantity.value is None %}{{ m.quantity.marker }}{% else %}{{ m.quantity.value }}{% endif %} {{ m.unit }}</td></tr>{% endfor %}</tbody></table>
