@@ -12,13 +12,13 @@
   <div role="status" id="saved"><p>Saved {{ saved|length }} line{{ saved|length|pluralize }}:</p>
     <ul>{% for line in saved %}<li><a href="{% url 'takeoff_line' bid.bid_id line.item_id %}">{{ line.item_id }}</a> {{ line.description }}</li>{% endfor %}</ul></div>
   {% endif %}
-  {% include "core/splitview.html" with part="pick" %}
   <div class="split{% if split.chosen %} split-on{% endif %}"><div class="split-grid">
   <form method="post" id="grid-form">
     {% csrf_token %}
     <input type="hidden" name="rows" value="{{ rows }}">
     <p><button type="submit" name="action" value="save" id="save"><strong>Save rows</strong></button>
       <small>Each row is checked as it is saved, with the same checks as the workbook upload. A row with an error stays here with the bad cells marked; correct rows save and get their Item IDs.</small></p>
+    {% include "core/splitview.html" with part="pick" %}
     <p><small>Raw Quantity: a number, or Unknown with a Linked RFI ID (never blank or 0). Leave it blank to work it out from Formula or Dimensions (12'-6", 3 x 20', 4 x 3 x 0.5). Waste % as a fraction (0.05 = 5 %). With no Sheet, give a Source Document and a short Source Reason.</small></p>
     <table id="grid" class="grid">
       <thead><tr><th>#</th>{% for h in headers %}<th>{{ h }}</th>{% endfor %}<th>Row problems</th></tr></thead>
