@@ -68,12 +68,14 @@ def test_b95_takeoff_change_reaches_t5(team: Team, links: None) -> None:  # noqa
     """A saved T4 line's new quantity reaches the item's Takeoff-sourced T5 line (7.6)."""
     bid, run, _hidden = _bid(team)
     line = estimate.save_line(bid, run.item_id, estimate.LineInputs("Takeoff"), by=team.estimator)
-    assert line.qty.value == Decimal("15.75") and line.unit == "LF"
+    first: Tracked = getattr(line, "qty")  # noqa: B009
+    assert first.value == Decimal("15.75") and line.unit == "LF"
     change_line(run, by=team.manager, values={"raw_quantity": Tracked(Decimal(20), Marker.NONE)})
     again = EstimateLine.objects.get(bid=bid, item_id=run.item_id)
-    assert again.qty.value == Decimal("21.0000")  # 20 LF x 1.05
+    qty: Tracked = getattr(again, "qty")  # noqa: B009
+    assert qty.value == Decimal("21.0000")  # 20 LF x 1.05
     assert again.updated_by == team.manager
-    assert again.qty.source_ref == f"T4 Quantity with Waste, {run.item_id}"
+    assert qty.source_ref == f"T4 Quantity with Waste, {run.item_id}"
 
 
 def test_b95_item_id_fix_says_what_to_enter() -> None:
