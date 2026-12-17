@@ -2785,3 +2785,10 @@ TODO(design): 4D.5 gives no bid-level wording for these gates.
 - Links from the bid page, Reports and Administration. Templates estimating/company_records.html and bid_past_performance.html.
 - Tests: tests/test_b101_records.py (2).
 - Known gaps: no un-cite action (the design names none, TODO(design)); the evidence field is a name, not a file picker (TODO(design): 7.14 says "evidence" without naming the file link).
+
+## B102 Prime version chains on the New bid version page (design 7.4, AT-V1)
+- Before: versions.start_prime_chain was a service only, so per-prime outputs (scope letter, flowdown review, price-cut record) were always refused with "no version chain yet".
+- Built: the New bid version page (bid_new_version) lists each prime with its latest chain version and a "Start this prime's chain" button (POST action=start_chain, prime=<id>); the new-version form takes an optional prime to continue that prime's chain (new_version(prime=)).
+- outputs._version's refusal now points to the New bid version page.
+- Tests: tests/test_b102_prime_chains.py.
+- Gaps: TODO(design) from B60a stands (7.4 names no copy of the bid's Initial values into a new chain; bid-level readers use the bid's highest seq).

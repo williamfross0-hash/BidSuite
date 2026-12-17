@@ -387,9 +387,11 @@ def _version(bid: Bid, kind: str, prime: BidPrime | None) -> BidVersion:
     try:
         return bidrecords.latest(bid, prime)
     except bidrecords.RecordRefused as exc:
-        # TODO(design): 7.4 "one version chain per prime" names no start for a chain in
-        # the pages yet (B60a start_prime_chain is a service): refused until it exists.
-        raise OutputRefused(f"Prime {prime.prime_name} has no version chain yet.") from exc
+        # B102: the chain is started on the New bid version page.
+        raise OutputRefused(
+            f"Prime {prime.prime_name} has no version chain yet: start it on the New bid "
+            "version page."
+        ) from exc
 
 
 def generate(bid: Bid, kind: str, *, by: User, prime: BidPrime | None = None) -> BidOutput:
