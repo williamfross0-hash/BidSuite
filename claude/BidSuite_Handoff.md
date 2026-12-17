@@ -4,7 +4,7 @@ This note lives in the repository (moved here from the Bids project's files on 2
 by Bill's decision). Every block session reads it first and updates it on its block branch,
 so the next session can start from the repository alone.
 
-## Where the build stands (2026-12-17; B83e)
+## Where the build stands (2026-12-17; B47b1)
 
 - **One chain only (Bill, 2026-12-14 and 2026-12-15):** Bill stopped the other chain ("Nine
   Django apps with contracts") on 2026-12-15 ("Stop the old chain"). This chain took over its
@@ -73,8 +73,8 @@ so the next session can start from the repository alone.
   and skipped; bug fix: core_changelog.record_id widened to 255, migration core 0034,
   because on PostgreSQL no bid could be started; PR #188, main 366e5c4).
   **B47b:** decision (1) below was taken by Bill on 2026-12-17 ("Do both": the 24.04 install
-  with Sigstore's cosign package), so B47b1 builds the 24.04 half; (2) the offline bundle and
-  AT-I3 stay open. The 12.4 "Done when" (all eight tests on 26.04 and 24.04)
+  with Sigstore's cosign package) and built in B47b1; (2) the offline bundle and AT-I3 stay
+  open. The 12.4 "Done when" (all eight tests on 26.04 and 24.04)
   needs two decisions and installer code outside B47's folders: (1) where install.sh gets
   cosign on Ubuntu 24.04 (its archive has none; install.sh stops at step 2, B04 TODO(design);
   recommended: Sigstore's cosign release package pinned by SHA-256); (2) a block that builds
@@ -97,10 +97,15 @@ so the next session can start from the repository alone.
   makes a PO package; T1 flowdowns are not carried into the Flowdowns sheet; Initial Build does
   not map a quote's SVC- lines; a quote reaches SUBMITTED only through the full T12; practice
   bids cannot run the AT-UI4 cases).
-- **Next block:** B47b1 (Ubuntu 24.04 install: install.sh gets cosign from Sigstore's own
-  release package pinned by SHA-256; AT-I and AT-W tests on bare ubuntu:24.04 as B47a did on
-  26.04). The 12.4 table has no row after B85. What stays open: AT-I3 and the offline bundle
-  (needs its own installer block), AT-SC5, AT-SC7
+- **B47b1 (Ubuntu 24.04 install):** install.sh step 2 installs Sigstore's cosign 2.6.2 .deb
+  where Ubuntu's archive has none (24.04), refused unless its SHA-256 matches the pin
+  (amd64 and arm64 pins from the release's cosign_checksums.txt, read 2026-12-17). AT-I1 with
+  AT-W1 to AT-W4 on the installed stack, AT-I2 (install refusal) and AT-I4 now run on bare
+  ubuntu:24.04 too. TODO(design) items are in its BLOCKNOTES entry. Installer block: needs a
+  second reviewer.
+- **Next block:** none named. The 12.4 table has no row after B85. What stays open: AT-I3 and
+  the offline bundle bidsuite-offline-<version>.run (needs its own installer block; 4.2, 4.5),
+  AT-SC5, AT-SC7
   and AT-SC8 (8.4a / 9.1 Initial Build follow-ups, B54a; not built), the AT-UI4 pilot run by
   people, and the TODO(design) items in the B48 and B85 BLOCKNOTES entries.
 - **Open, not yet a block:** 7.13 Pricing, the bid version of kind Change priced through 7.5 /
@@ -264,18 +269,9 @@ so the next session can start from the repository alone.
 
 ## Next block prompt
 
-```
-Block B47b1 (Phase 7 Hardening, the Ubuntu 24.04 half of B47b). Bill chose on 2026-12-17
-("Do both") to have install.sh get cosign on Ubuntu 24.04 from Sigstore's own cosign release
-package, pinned by SHA-256 (B47a's recommendation; B04 TODO(design)). Read CLAUDE.md, this
-note, and the BLOCKNOTES entries B04, B05a, B06a, B47a and B83e. Design sections: 4.2, 4.5,
-11.3 AT-I and AT-W (sections/INDEX.md maps them).
-Build: install.sh step 2 on an Ubuntu release whose archive has no cosign installs Sigstore's
-cosign .deb for the host architecture from the pinned release, refusing it unless its SHA-256
-matches the pinned value (version and checksums Not verified until read from Sigstore's
-release; never guessed). Then run AT-I1, AT-I2, AT-I4 and AT-W1 to AT-W4 on barebones
-ubuntu:24.04 as B47a did on 26.04, and update tests/test_b47_platform.py so 24.04 is no
-longer "not reached". Out of scope: the offline bundle and AT-I3 (needs its own installer
-block); keep it listed as open. The installer block needs a second reviewer (say so in the
-PR). Merge once lint-and-test is green (Bill 2026-12-14). Never end on a CI wait.
-```
+None. B85 was the last 12.4 row, and Bill's two follow-ups (B83e picker fix, B47b1 Ubuntu
+24.04 install) are done. A new block starts only when Bill or the design owner names one: an
+installer block for the offline bundle and AT-I3 (4.2, 4.5), AT-SC5/7/8 (B54a follow-ups), or
+the TODO(design) items listed in BLOCKNOTES (B48, B85). Such a prompt follows the shape of
+earlier prompts in this note's git history (for example the B85 prompt at commit 67f0e00,
+or the B47b1 prompt at commit 28017d2).

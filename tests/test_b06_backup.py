@@ -1,6 +1,7 @@
 """B06a: install.sh step 8 and the bidsuite command (design 4.2 step 8, 4.4; B06 plan Q1-Q12).
 
 Done when: test_at_i4_backup_and_restore passes. Two separate barebones ubuntu:26.04 hosts
+(and, since B47b1, two ubuntu:24.04 hosts)
 are installed from B04's SAMPLE release (B05b's full release with the real app image), each
 with its own generated secrets. Host A gets SAMPLE records (an Administrator, an audit
 event, a bid file with its stored file), is backed up, and the backup and its key go to
@@ -15,6 +16,7 @@ import re
 import subprocess
 from pathlib import Path
 
+import pytest
 import test_b04_install as b04
 import test_b05a_wizard as b05a
 import test_b05b_start as b05b
@@ -129,9 +131,9 @@ ls -d /srv/bidsuite/files.before-restore-*
 """
 
 
-def _host(env: b04.Env, full: str, tmp: Path, post: str) -> str:
+def _host(env: b04.Env, full: str, tmp: Path, post: str, image: str) -> str:
     result = env.run(
-        "ubuntu:26.04",
+        image,
         release=full,
         stop_after="finish",
         options="--answers /opt/t/answers",
@@ -144,7 +146,8 @@ def _host(env: b04.Env, full: str, tmp: Path, post: str) -> str:
 
 
 @needs_docker
-def test_at_i4_backup_and_restore(env: b04.Env, full: str, tmp_path: Path) -> None:
+@pytest.mark.parametrize("image", ["ubuntu:26.04", "ubuntu:24.04"])  # 24.04: B47b1
+def test_at_i4_backup_and_restore(env: b04.Env, full: str, tmp_path: Path, image: str) -> None:
     t, xfer = tmp_path / "t", tmp_path / "xfer"
     t.mkdir()
     xfer.mkdir()
@@ -155,7 +158,7 @@ def test_at_i4_backup_and_restore(env: b04.Env, full: str, tmp_path: Path) -> No
     for path in t.iterdir():
         path.chmod(0o644)
 
-    a = _host(env, full, tmp_path, HOST_A)
+    a = _host(env, full, tmp_path, HOST_A, image)
     (tmp_path / "host-a.log").write_text(a, encoding="utf-8")  # to debug
     # Step 8: health check, command, service, sign-in address.
     assert "8 of 8: Finish" in a and "Health check passed" in a
@@ -187,7 +190,7 @@ def test_at_i4_backup_and_restore(env: b04.Env, full: str, tmp_path: Path) -> No
     triggers = dump_a.split("== triggers", 1)[1].split("== files", 1)[0]
     assert "core_auditevent" in triggers and "core_changelog" in triggers
 
-    b = _host(env, full, tmp_path, HOST_B)
+    b = _host(env, full, tmp_path, HOST_B, image)
     (tmp_path / "host-b.log").write_text(b, encoding="utf-8")
     before = (xfer / "b-before.txt").read_text(encoding="utf-8")
     assert before != dump_a and "sample-admin-a" not in before

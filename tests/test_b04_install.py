@@ -1,7 +1,8 @@
 """B04: install.sh part 1 (design 4.2 steps 1-4, 4.5) reaches image pull on barebones Ubuntu.
 
 Static checks need nothing. The container tests need a running Docker daemon. They run the
-stamped installer as root in the official ubuntu:26.04 and ubuntu:24.04 images, which lack
+stamped installer as root in the official ubuntu:26.04 and ubuntu:24.04 images (24.04 with
+Sigstore's real cosign package, B47b1), which lack
 python3, curl, gpg, ss, timedatectl and systemctl (a stand-in for the minimized Ubuntu
 Server install; the real minimized install is Not verified here). Full runs are privileged
 containers on their own network, so the Docker Engine the installer installs can run
@@ -40,6 +41,7 @@ TAG = "v0.0.0-sample"
 SAMPLE_REPO = "sample-org/bidsuite"
 IDENTITY = f"https://github.com/{SAMPLE_REPO}/.github/workflows/release.yml@refs/tags/{TAG}"
 INSTALLED = "bidsuite-b04-sample-installed:26.04"
+INSTALLED_2404 = "bidsuite-b04-sample-installed:24.04"  # B47b1
 # Signed files the release step downloads and verifies (B04; the last three since B05a).
 RELEASE_FILES = (
     "release-manifest.json",
@@ -83,6 +85,18 @@ def test_docker_key_fingerprint_and_signer_issuer_are_pinned() -> None:
     assert 'SIGNER_ISSUER="https://token.actions.githubusercontent.com"' in code
     assert code.count("--offline") == 2 and code.count("--certificate-identity ") == 2
     assert 'SUPPORTED_ARCHES="amd64 arm64"' in code and 'SUPPORTED_VERSIONS="26.04 24.04"' in code
+
+
+def test_sigstore_cosign_is_pinned_by_sha256() -> None:
+    """B47b1: Sigstore's cosign release package, one pinned SHA-256 per architecture."""
+    code = "\n".join(SOURCE_LINES)
+    assert 'COSIGN_VERSION="2.6.2"' in code
+    assert (
+        'COSIGN_URL="https://github.com/sigstore/cosign/releases/download/v$COSIGN_VERSION"' in code
+    )
+    assert re.search(r'COSIGN_SHA256_AMD64="[0-9a-f]{64}"', code)
+    assert re.search(r'COSIGN_SHA256_ARM64="[0-9a-f]{64}"', code)
+    assert 'sha256sum "$tmp/$deb"' in code and "cosign is not in this Ubuntu" in code
 
 
 def test_unstamped_installer_refuses() -> None:
@@ -222,9 +236,10 @@ class Env:
         extra: tuple[str, ...] = (),
         name: str | None = None,
         options: str = "",
+        installer: Path | None = None,
     ) -> subprocess.CompletedProcess[str]:
         mounts = [
-            f"-v={self.installer(release)}:/opt/bidsuite-install.sh:ro",
+            f"-v={installer or self.installer(release)}:/opt/bidsuite-install.sh:ro",
             f"-v={self.root / 'ca'}:/usr/local/share/ca-certificates/sample:ro",
             "--mount=type=volume,dst=/var/lib/docker",
         ]
@@ -402,14 +417,64 @@ def test_barebones_2604_reaches_image_pull(
     _assert_reached_image_pull(installed_2604, "26.04")
 
 
+# ---- Barebones Ubuntu 24.04 (B47b1): Sigstore's cosign package, pinned by SHA-256 -------
+COSIGN_DEB = re.compile(
+    r"cosign 2\.6\.2 installed from Sigstore's release package cosign_2\.6\.2_(amd64|arm64)\.deb "
+    r"\(SHA-256 checked\)\."
+)
+
+
+@pytest.fixture(scope="module")
+def installed_2404(env: Env) -> Iterator[subprocess.CompletedProcess[str]]:
+    name = f"bidsuite-b04-barebones-2404-{os.getpid()}"
+    try:
+        post = AFTER + "echo ---DPKG; dpkg-query -W -f='${Status} ${Version}\\n' cosign\n"
+        result = env.run("ubuntu:24.04", post=post, name=name)
+        if result.returncode == 0:
+            _run("docker", "commit", name, INSTALLED_2404, timeout=600)
+        yield result
+    finally:
+        _run("docker", "rm", "-f", "-v", name, timeout=300)
+
+
 @needs_docker
-def test_barebones_2404_stops_until_cosign_source_is_decided(env: Env) -> None:
-    # Ubuntu 24.04 has no cosign package; TODO(design) in install.sh step 2.
-    result = env.run("ubuntu:24.04", post="command -v docker || echo NO-DOCKER")
+def test_barebones_2404_reaches_image_pull(
+    installed_2404: subprocess.CompletedProcess[str],
+) -> None:
+    """24.04's archive has no cosign: step 2 installs Sigstore's package after checking its
+    SHA-256 (the download is the real release file, so a wrong pin fails here)."""
+    _assert_reached_image_pull(installed_2404, "24.04")
+    out = installed_2404.stdout
+    assert "is not in this Ubuntu release's archive; Sigstore's cosign 2.6.2" in out
+    assert COSIGN_DEB.search(out), out[-4000:]
+    assert "install ok installed 2.6.2" in out.split("---DPKG", 1)[1]
+
+
+def _bad_pin(env: Env) -> Path:
+    """A stamped installer whose pinned cosign checksums are wrong (SAMPLE zeros)."""
+    good = env.installer("good")
+    text = re.sub(
+        r'(COSIGN_SHA256_(AMD64|ARM64)=")[0-9a-f]{64}"', r'\g<1>' + "0" * 64 + '"',
+        good.read_text(encoding="utf-8"),
+    )  # fmt: skip
+    bad = env.root / "install-bad-cosign-pin.sh"
+    bad.write_text(text, encoding="utf-8")
+    return bad
+
+
+@needs_docker
+def test_barebones_2404_refuses_cosign_with_another_checksum(env: Env) -> None:
+    result = env.run(
+        "ubuntu:24.04",
+        installer=_bad_pin(env),
+        stop_after="packages",
+        post="dpkg -s cosign >/dev/null 2>&1 || echo NO-COSIGN; "
+        "command -v docker || echo NO-DOCKER",
+    )
     assert result.returncode == 1
-    assert "Preflight passed: Ubuntu 24.04" in result.stdout
-    assert "source of cosign here is not decided" in result.stderr
-    assert "NO-DOCKER" in result.stdout
+    assert re.search(r"cosign_2\.6\.2_\w+\.deb has SHA-256 [0-9a-f]{64}, expected 0{64}; "
+                     r"it was not installed", result.stderr), result.stderr[-3000:]  # fmt: skip
+    assert "NO-COSIGN" in result.stdout and "NO-DOCKER" in result.stdout
 
 
 RESTART = "rm -f /var/run/docker.pid /run/containerd/containerd.pid /var/log/sample-cosign.log"
@@ -439,6 +504,19 @@ def test_expired_component_stops_install(
     if installed_2604.returncode != 0:
         pytest.skip("26.04 install did not succeed")
     result = env.run(INSTALLED, release="expired", pre=f"{RESTART}; rm -rf /etc/bidsuite")
+    assert result.returncode == 1
+    assert "sample-proxy: past its supported-until date 2020-01-01" in result.stderr
+    assert "failed the end-of-life check" in result.stderr and "Pulled" not in result.stdout
+
+
+@needs_docker
+def test_expired_component_stops_install_2404(
+    env: Env, installed_2404: subprocess.CompletedProcess[str]
+) -> None:
+    """AT-I2 on 24.04 (B47b1): the same refusal on the installed 24.04 host."""
+    if installed_2404.returncode != 0:
+        pytest.skip("24.04 install did not succeed")
+    result = env.run(INSTALLED_2404, release="expired", pre=f"{RESTART}; rm -rf /etc/bidsuite")
     assert result.returncode == 1
     assert "sample-proxy: past its supported-until date 2020-01-01" in result.stderr
     assert "failed the end-of-life check" in result.stderr and "Pulled" not in result.stdout

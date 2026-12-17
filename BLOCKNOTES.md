@@ -2589,3 +2589,13 @@ Tests: tests/test_b83e_picker.py (show keeps rows, picker inside the form, docum
 Removes the standing follow-up "make sure the document picker gets fixed eventually" from the handoff note.
 TODO(design): choosing a document on the takeoff grid is a POST, so the browser's address keeps the earlier ?doc= until the next GET; a reload asks to send the form again. Filter, sort, saved-view and column forms on the register grids still reload the page (unsaved filter text is not kept), as before.
 Next: B47b1 (Ubuntu 24.04 install with Sigstore's cosign release package pinned by SHA-256; AT-I3 offline bundle stays open).
+
+## B47b1
+Built (Phase 7 Hardening, the Ubuntu 24.04 half of B47b; Bill's decision 2026-12-17, "Do both"): install.sh step 2 takes Sigstore's own cosign release package where Ubuntu's archive has none (24.04). No app code, no migration, contracts unchanged. Installer block: a second reviewer is needed.
+installer/install.sh: COSIGN_VERSION 2.6.2 (Ubuntu 26.04's own version), COSIGN_URL (github.com/sigstore/cosign releases), COSIGN_SHA256_AMD64 and _ARM64 copied from the release's cosign_checksums.txt (read 2026-12-17 on a GitHub Actions runner, which computed the same values from the downloaded files; the amd64 package installs /usr/bin/cosign). sigstore_cosign() downloads cosign_<version>_<arch>.deb after the base packages, refuses it unless its SHA-256 is the pinned one, and installs it with dpkg; 26.04 still uses Ubuntu's package.
+Tests: test_b04_install.py (test_sigstore_cosign_is_pinned_by_sha256; test_barebones_2404_reaches_image_pull with the real Sigstore download; test_barebones_2404_refuses_cosign_with_another_checksum; test_expired_component_stops_install_2404, AT-I2 on 24.04); test_at_i1_one_command_install (AT-I1 with AT-W1 to AT-W4 on the installed stack) and test_at_i4_backup_and_restore run on ubuntu:26.04 and ubuntu:24.04; test_b47_platform.py maps 24.04.
+Removed: test_barebones_2404_stops_until_cosign_source_is_decided (the B04 TODO(design) is decided).
+TODO(design): 4.5 pins come from Sigstore's own checksum file of the same release; checking that file's signature (or the .deb's) before pinning is not done. A newer cosign needs new pins in a reviewed change.
+TODO(design): AT-I2 update refusal on 24.04 is not run separately: update mode checks the release before any package step with the same script (run on 26.04, B06b).
+Still open: AT-I3 and the offline bundle bidsuite-offline-<version>.run (needs its own installer block). arm64 and a real minimized Ubuntu Server VM: Not verified (the arm64 pin is not exercised in CI).
+Next: none named. Open: AT-I3 offline bundle block, AT-SC5/7/8, AT-UI4 pilot, TODO(design) items of B48 and B85.
