@@ -2637,3 +2637,24 @@ Next: B87 (production AI gateway factory and the Administration -> AI connectors
   reads the answer and deletes the task row. DbKeyStore.reveal refuses outside the worker
   (BIDSUITE_PROCESS=worker). The web still holds ai_key to encrypt new keys.
 - Known gaps: scheduled backups still run on the host only (a backup stops web and worker).
+
+## B89 – Mail server, backup schedule and configuration review after install (4B, 4.4, 4D.3, 7.9c, 11.1)
+- Install settings → Email: security (STARTTLS, SSL/TLS, None), user name and password, plus a "Send test email" button. The password is sealed (app/core/secretbox.py, Fernet with the ai_key file), shown only as "set (hidden)", and recorded as "(set)" in the audit log. `installsettings.mail_backend(alias)` is now the only SMTP builder; deadlines, notify, reports and supplier mail use it.
+- Backups: the schedule is Nightly, Weekly (Sunday) or Off, at a time of day in settings.TIME_ZONE.
+  - Host side: bidsuite-backup.timer runs every 15 minutes and calls `bidsuite scheduled-backup`. That runs `manage.py backup_due --newest` and then `--record`.
+  - The second copy goes only to a root-owned folder that is mounted or holds a `.bidsuite-backups` marker. Folders under /srv/bidsuite and system folders are refused.
+  - A flock on /run/bidsuite.lock lets only one backup, restore or update run at a time. A failed run is retried no sooner than an hour later. A run needs twice the newest backup's size free.
+  - The last runs are listed on Administration → Backups.
+- Administration → Configuration review (/administration/configuration-review/) lists:
+  - every area you can change, with links;
+  - missing inputs and pending protected changes;
+  - what ships as Not verified;
+  - a flagged read-only section of Build rules, build choices and running versions.
+- Migration core 0035 adds the new install keys, Weekly and Off, and the SMTP security check.
+- AI second review (not a human review) of the installer diff: 2 high, 5 medium and 6 low findings. All are fixed except these:
+  - Old backups are never pruned. TODO(design): 4.4 gives no backup retention.
+  - The first timer check right after install may take a backup.
+- TODO(design):
+  - 4B and 7.9c give no TLS mode or SMTP authentication.
+  - 4.4 says the worker runs scheduled backups; here the host runs them.
+  - 4D.3 names no single review page.

@@ -47,6 +47,11 @@ urlpatterns: list[URLPattern] = [
     ),
     # B15a: Company settings -> Defaults (4D.3, Appendix B)
     path("administration/company/defaults/", defaultspages.defaults_page, name="defaults"),
+    path(  # B89
+        "administration/configuration-review/",
+        defaultspages.config_review_page,
+        name="config_review",
+    ),
     path(
         "administration/company/defaults/requests/",
         defaultspages.requests_page,

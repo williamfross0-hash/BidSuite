@@ -4,6 +4,7 @@
 #   bidsuite status                   containers and health, release, newest backup, free space
 #   bidsuite versions                 release, images by digest, components and supported-until
 #   bidsuite backup                   encrypted backup into /srv/bidsuite/backups (4.4)
+#   bidsuite scheduled-backup         a backup if the schedule set in the app says one is due (B89)
 #   bidsuite restore FILE [--key KEYFILE] [--yes]
 #   bidsuite update [--yes]           newest signed release: backup, migrate, start (B06b plan Q1-Q9)
 #   bidsuite rotate-ai-key            not in this release (B06 plan Q1: the AI connectors block)
@@ -12,8 +13,11 @@
 # (/srv/bidsuite/files) and backup.json (release, images, profile, sign-in mode, sha256 of
 # each part). Settings and secrets in /etc/bidsuite are never in a backup (Q5; 11.1).
 # Web and worker are stopped while a backup or restore runs (Q6).
-# TODO(design): 4.4 "worker ... scheduled backups" and "optionally to a second location set at
-#   install": no 4B schedule or second-location answer exists yet; backups run on demand only.
+# B89: bidsuite-backup.timer runs `bidsuite scheduled-backup` every 15 minutes. It asks the app
+#   (manage.py backup_due) whether the schedule set on Administration -> Install settings makes
+#   a backup due, runs one, copies it to the second location when that is a folder on this
+#   host, and reports the result back. TODO(design): 4.4 says the worker runs scheduled backups;
+#   the worker cannot stop itself or read the backup key, so the host runs them (plan Q4).
 set -euo pipefail
 umask 077
 
@@ -116,6 +120,75 @@ cmd_backup() {
   say "Copy $SECRETS_DIR/ai_key too: on another host, AI connector keys need it (or are re-entered)."
 }
 
+record() {   # record RESULT: keep a scheduled run's result in the app (Administration -> Backups)
+  compose exec -T web python manage.py backup_due --record "$1" >/dev/null ||
+    say "could not record the result in BidSuite" >&2
+}
+
+second_copy() {   # second_copy FILE LOCATION: prints what happened; returns 1 if not copied
+  local file="$1" loc="$2" real tmp
+  [[ "$loc" =~ ^/[A-Za-z0-9._/\ -]+$ ]] || { say "NOT copied: the second location is not a folder path on this host"; return 1; }
+  real=$(realpath -e -- "$loc" 2>/dev/null) && [[ -d "$real" ]] ||
+    { say "NOT copied: $loc is not a folder on this host"; return 1; }
+  case "$real/" in
+    "$DATA_DIR"/*|/|/etc/*|/usr/*|/bin/*|/sbin/*|/lib*|/boot/*|/proc/*|/sys/*|/dev/*|/run/*|/tmp/*|/var/tmp/*)
+      say "NOT copied: $real is not allowed as a second location"; return 1 ;;
+  esac
+  # Root writes there, so only root may be able to change the folder (no planted links).
+  [[ "$(stat -c '%u' "$real")" == 0 && ! -k "$real" && $(( 0$(stat -c '%a' "$real") & 022 )) == 0 ]] ||
+    { say "NOT copied: $real must be owned by root and not writable by group or others"; return 1; }
+  # A missing drive leaves an empty mount folder on the system disk: require a mount or a marker.
+  mountpoint -q "$real" || [[ -f "$real/.bidsuite-backups" ]] ||
+    { say "NOT copied: $real is not mounted (or put an empty .bidsuite-backups file in it)"; return 1; }
+  (( $(df -Pk "$real" | awk 'NR == 2 { print $4 }') > $(du -k "$file" | cut -f1) )) ||
+    { say "NOT copied: not enough free space in $real"; return 1; }
+  tmp=$(mktemp "$real/.bidsuite.XXXXXX") || { say "NOT copied: cannot write in $real"; return 1; }
+  if cat -- "$file" > "$tmp" && mv -f -- "$tmp" "$real/${file##*/}"; then
+    say "copied to $real"
+  else
+    rm -f -- "$tmp"
+    say "NOT copied to $real (copy failed)"; return 1
+  fi
+}
+
+cmd_scheduled_backup() {
+  need_root scheduled-backup
+  local newest stamp answer why location out rc file result copy size free
+  newest=$(find "$BACKUP_DIR" -maxdepth 1 -name 'bidsuite-*.tar.age' -printf '%T@ %s\n' 2>/dev/null |
+           sort -rn | awk 'NR == 1')
+  stamp=${newest%% *}
+  answer=$(compose exec -T web python manage.py backup_due --newest "${stamp:-none}") ||
+    die "could not ask BidSuite whether a backup is due (bidsuite status)"
+  why=$(sed -n 2p <<< "$answer")
+  location=$(sed -n '3s/^location=//p' <<< "$answer")
+  if [[ "$(sed -n 1p <<< "$answer")" != "due" ]]; then say "No backup due: $why"; return 0; fi
+  say "Backup due: $why"
+  # Refuse before stopping the app when the newest backup's size twice over is not free.
+  size=${newest##* }
+  [[ "$size" =~ ^[0-9]+$ ]] || size=0
+  free=$(( $(df -Pk "$BACKUP_DIR" | awk 'NR == 2 { print $4 }') * 1024 ))
+  if (( free < 2 * size )); then
+    result="failed: not enough free space in $BACKUP_DIR for another backup"
+    say "$result"; record "$result"; exit 1
+  fi
+  rc=0
+  out=$("$0" backup 2>&1) || rc=$?
+  say "$out"
+  if ((rc)); then
+    result="failed: $(grep -m1 '^STOPPED:' <<< "$out" | cut -c10- || true)"
+  else
+    file=$(sed -n 's/^Backup written: \(.*\) (.*$/\1/p' <<< "$out")
+    result="ok: ${file##*/}"
+    if [[ -n "$location" ]]; then
+      copy=$(second_copy "$file" "$location") || rc=1
+      result="$result; $copy"
+    fi
+  fi
+  say "$result"
+  record "$result"
+  ((rc == 0)) || exit 1
+}
+
 backup_value() { python3 -I -c 'import json, sys; v = json.load(open(sys.argv[1]))
 for k in sys.argv[2].split(".", 1): v = v[k]
 print(v)' "$WORK/backup.json" "$1"; }
@@ -205,19 +278,34 @@ cmd_update() {
   bash "$WORK/install.sh"
 }
 
+lock() {   # one backup, scheduled backup, restore or update at a time (B89)
+  [[ "${BIDSUITE_LOCKED:-}" == 1 ]] && return 0   # a child of the run that holds it
+  exec 9> /run/bidsuite.lock
+  if ! flock -n 9; then
+    if [[ "$1" == scheduled-backup ]]; then
+      say "Skipped: another backup, restore or update is running."
+      record "skipped: another backup, restore or update was running"; exit 0
+    fi
+    die "another bidsuite backup, restore or update is running; try again when it has finished"
+  fi
+  export BIDSUITE_LOCKED=1
+}
+
 main() {
   local cmd="${1:-}"
   (($#)) && shift
+  case "$cmd" in backup|scheduled-backup|restore|update) need_root "$cmd"; lock "$cmd" ;; esac
   case "$cmd" in
     status) cmd_status ;;
     versions) cmd_versions ;;
     backup) cmd_backup ;;
+    scheduled-backup) cmd_scheduled_backup ;;
     restore) cmd_restore "$@" ;;
     update) cmd_update "$@" ;;
     rotate-ai-key)
       say "bidsuite $cmd is not available in this release (design 4.2 step 8; B06 plan Q1)." >&2
       exit 2 ;;
-    *) sed -n '2,10p' "$0" >&2; exit 2 ;;
+    *) sed -n '2,11p' "$0" >&2; exit 2 ;;
   esac
 }
 

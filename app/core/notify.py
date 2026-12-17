@@ -27,17 +27,14 @@ from datetime import datetime, time, timedelta
 from uuid import UUID
 from zoneinfo import ZoneInfo, available_timezones
 
-from django.conf import settings as django_settings
 from django.contrib.auth.models import AbstractBaseUser, AnonymousUser
 from django.core.mail import EmailMessage
 from django.core.mail.backends.base import BaseEmailBackend
-from django.core.mail.backends.smtp import EmailBackend as SmtpBackend
 from django.db import IntegrityError, transaction
 from django.utils import timezone
-from django.utils.module_loading import import_string
 
 from app.core.audit import audit_context
-from app.core.installsettings import email_settings
+from app.core.installsettings import email_settings, mail_backend
 from app.core.models import Notification, User, UserPreference
 
 log = logging.getLogger("bidsuite.notifications")
@@ -205,12 +202,10 @@ def _deliver(
 
 
 def _backend(server: str, port: int | None) -> BaseEmailBackend:
-    """As deadlines._backend: SMTP gets the install's server and port (4B)."""
-    backend = import_string(django_settings.EMAIL_BACKEND)
-    if issubclass(backend, SmtpBackend):
-        return SmtpBackend(host=server, port=port, alias="notifications")
-    made: BaseEmailBackend = backend(alias="notifications")
-    return made
+    """The configured mail backend with the install's SMTP settings (4B; B89: security, user
+    name and password too). server and port are those of email_settings(), already read."""
+    del server, port
+    return mail_backend("notifications")
 
 
 def _email(rows: list[Notification], digest: datetime | None) -> str:

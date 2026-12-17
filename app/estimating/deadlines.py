@@ -30,17 +30,14 @@ from datetime import date, datetime, timedelta
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from django.conf import settings as django_settings
 from django.core.mail import EmailMessage
 from django.core.mail.backends.base import BaseEmailBackend
-from django.core.mail.backends.smtp import EmailBackend as SmtpBackend
 from django.db import IntegrityError, transaction
 from django.utils import timezone
-from django.utils.module_loading import import_string
 
 from app.core.audit import audit_context
 from app.core.contracts import Designation
-from app.core.installsettings import email_settings
+from app.core.installsettings import email_settings, mail_backend
 from app.core.models import User
 from app.estimating import steps
 from app.estimating.home import OPEN, reaches
@@ -113,14 +110,10 @@ def _text(event: CalendarEvent, point: str, due: datetime) -> str:
 
 
 def _backend(server: str, port: int | None) -> BaseEmailBackend:
-    """The configured mail backend; SMTP gets the install's server and port (4B). Created
-    with an alias, as Django 6.1 mailers do (no host/port for test or console backends).
-    TODO(design): 4B/7.9c state no SMTP TLS mode or authentication (B15d2)."""
-    backend = import_string(django_settings.EMAIL_BACKEND)
-    if issubclass(backend, SmtpBackend):
-        return SmtpBackend(host=server, port=port, alias="deadline-notifications")
-    made: BaseEmailBackend = backend(alias="deadline-notifications")
-    return made
+    """The configured mail backend with the install's SMTP settings (4B; B89: security, user
+    name and password too). server and port are those of email_settings(), already read."""
+    del server, port
+    return mail_backend("deadline-notifications")
 
 
 def _email(notice: DeadlineNotice) -> str:

@@ -17,6 +17,7 @@ from django.db import connection
 
 from app.config.signin import SignInPolicy, SsoSettings
 from app.core import defaults, installsettings
+from app.core.models import BackupSchedule
 from app.core.scan import ScanUnavailable, scan_address
 
 UNKNOWN = "Unknown"
@@ -168,6 +169,8 @@ def backup_facts() -> BackupFacts:
         row.value,
         defaults.lookup("PD-01").kind,
         str(row.effective_from),
-        stored.schedule,
+        stored.schedule
+        if stored.schedule == BackupSchedule.OFF
+        else f"{stored.schedule} at {stored.at} ({settings.TIME_ZONE})",
         stored.describe_location(),
     )

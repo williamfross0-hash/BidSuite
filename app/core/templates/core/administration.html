@@ -5,6 +5,9 @@
 <main>
   <h1>Administration</h1>
   <p>Signed in as an Administrator.</p>
+  <p><a href="{% url 'config_review' %}"><strong>Configuration review</strong></a>: every value
+    you can review and change after install, what ships as Not verified, and what is fixed
+    when BidSuite is built.</p>
   <nav><a href="{% url 'defaults' %}">Company settings: Defaults</a>
     · <a href="{% url 'business_units' %}">Business units</a>
     · <a href="{% url 'work_types' %}">Work types</a>

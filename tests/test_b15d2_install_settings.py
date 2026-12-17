@@ -190,7 +190,9 @@ def test_backups_page_shows_stored_location_and_schedule() -> None:
     admin, client = _signed_in("admin", Role.ADMINISTRATOR)
     body = client.get(reverse("backups")).content.decode()
     assert "None (backups stay in /srv/bidsuite/backups on the host)" in body
-    assert "Schedule: <strong>Nightly</strong>" in body and "not running yet" in body
+    # B89: scheduled backups run from the host's timer at the stored time.
+    assert "Schedule: <strong>Nightly at 02:00 (UTC)</strong>" in body
+    assert "No scheduled backup has run yet." in body
     inst.save_backup(admin, "Nightly", "/mnt/sample-second", "SAMPLE")
     body = client.get(reverse("backups")).content.decode()
-    assert "<strong>/mnt/sample-second</strong>" in body and "not running yet" in body
+    assert "<strong>/mnt/sample-second</strong>" in body

@@ -80,6 +80,7 @@ readonly IMAGE_KEYS="BIDSUITE_IMAGE_APP BIDSUITE_IMAGE_PROXY BIDSUITE_IMAGE_DB B
 # Step 8 (B06a, design owner 2026-11-28, B06 plan Q10-Q12).
 readonly COMMAND="/usr/local/sbin/bidsuite"
 readonly UNIT="/etc/systemd/system/bidsuite.service"
+readonly BACKUP_UNIT="/etc/systemd/system/bidsuite-backup"   # .service and .timer (B89)
 readonly SERVICES="proxy web worker db scan"
 # Update mode (B06b, design owner 2026-11-28, B06b plan Q1-Q9).
 readonly INSTALLED="$CONFIG_DIR/installed-release"
@@ -634,9 +635,38 @@ ExecStop=/usr/bin/docker compose --env-file $CONFIG_DIR/bidsuite.env -f $DEPLOY_
 WantedBy=multi-user.target
 UNIT
   chmod 0644 "$UNIT"
+  # B89: scheduled backups. The timer only asks the app whether a backup is due; the schedule
+  #   is set on Administration -> Install settings (Off stops them).
+  cat > "$BACKUP_UNIT.service" <<SERVICE
+[Unit]
+Description=BidSuite scheduled backup check (design 4.4)
+Requisite=bidsuite.service
+After=bidsuite.service
+
+[Service]
+Type=oneshot
+TimeoutStartSec=3h
+Nice=10
+IOSchedulingClass=idle
+ExecStart=$COMMAND scheduled-backup
+SERVICE
+  cat > "$BACKUP_UNIT.timer" <<TIMER
+[Unit]
+Description=Check every 15 minutes whether a BidSuite backup is due (design 4.4)
+
+[Timer]
+OnCalendar=*:0/15
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+TIMER
+  chmod 0644 "$BACKUP_UNIT.service" "$BACKUP_UNIT.timer"
   systemctl daemon-reload
   systemctl enable bidsuite.service || die "could not enable bidsuite.service"
-  say "Installed $COMMAND (status, versions, backup, restore, update) and $UNIT."
+  systemctl enable --now bidsuite-backup.timer || die "could not enable bidsuite-backup.timer"
+  say "Installed $COMMAND (status, versions, backup, scheduled-backup, restore, update), $UNIT"
+  say "and bidsuite-backup.timer (scheduled backups; the schedule is set in the app)."
   say ""
   [[ -z "$UPDATE_FROM" ]] || say "Updated $UPDATE_FROM to $RELEASE_TAG. The backup taken first: $TAKEN_BACKUP"
   say "BidSuite is ready. Sign in at: https://$site/"
@@ -651,6 +681,11 @@ main() {
     [[ -z "$ANSWERS_FILE$STOP_GIVEN" ]] || die "BidSuite $UPDATE_FROM is installed here: this is an update, which takes neither --answers nor --stop-after"
     [[ "$UPDATE_FROM" != "$RELEASE_TAG" ]] || die "this host already runs $RELEASE_TAG; nothing to update (B06b plan Q4)"
     [[ -x "$COMMAND" ]] || die "$COMMAND is missing; the update needs it for the backup first"
+    if [[ "${BIDSUITE_LOCKED:-}" != 1 ]]; then   # B89: no scheduled backup during an update
+      exec 9> /run/bidsuite.lock
+      flock -n 9 || die "a bidsuite backup, restore or update is running; try again when it has finished"
+      export BIDSUITE_LOCKED=1
+    fi
     steps="$UPDATE_STEPS"
   fi
   for s in $steps; do

@@ -1946,8 +1946,12 @@ class InstallSettingKey(models.TextChoices):
     SMTP_SERVER = "SMTP server", "SMTP server"  # blank = No email (4B default, plan Q2)
     SMTP_PORT = "SMTP port", "SMTP port"
     OUTBOUND_ADDRESS = "Outbound address", "Outbound address"  # 7.9c Administration -> Email
+    SMTP_SECURITY = "SMTP security", "SMTP security"  # B89; blank = None (plain SMTP)
+    SMTP_USERNAME = "SMTP user name", "SMTP user name"  # B89; blank = no sign-in
+    SMTP_PASSWORD = "SMTP password", "SMTP password"  # B89; ciphertext only (app.core.secretbox)
     BACKUP_SCHEDULE = "Backup schedule", "Backup schedule"
     BACKUP_LOCATION = "Second backup location", "Second backup location"  # 4.4; blank = none
+    BACKUP_TIME = "Backup time", "Backup time"  # B89; HH:MM, company time zone; blank = 02:00
 
 
 class ErpFormat(models.TextChoices):
@@ -1959,9 +1963,24 @@ class ErpFormat(models.TextChoices):
 
 
 class BackupSchedule(models.TextChoices):
-    """4B names one schedule, "nightly" (TODO(design): time of day, other frequencies)."""
+    """4B names one schedule, "nightly". B89 adds Weekly and Off so the schedule can be set
+    after install (TODO(design): 4B names no other frequency; B89 plan Q4)."""
 
     NIGHTLY = "Nightly", "Nightly"
+    WEEKLY = "Weekly (Sunday)", "Weekly (Sunday)"
+    OFF = (
+        "Off (backups only when an Administrator runs one)",
+        ("Off (backups only when an Administrator runs one)"),
+    )
+
+
+class SmtpSecurity(models.TextChoices):
+    """B89: how the connection to the SMTP server is protected (TODO(design): 4B and 7.9c
+    name no TLS mode; plan Q2)."""
+
+    STARTTLS = "STARTTLS", "STARTTLS (usually port 587)"
+    SSL = "SSL/TLS", "SSL/TLS (usually port 465)"
+    NONE = "None", "None (plain SMTP, usually port 25)"
 
 
 class InstallSetting(models.Model):
@@ -1993,6 +2012,11 @@ class InstallSetting(models.Model):
                 condition=~Q(key=InstallSettingKey.BACKUP_SCHEDULE)
                 | Q(value__in=BackupSchedule.values),
                 name="core_install_schedule",
+            ),
+            models.CheckConstraint(
+                condition=~Q(key=InstallSettingKey.SMTP_SECURITY)
+                | Q(value__in=["", *SmtpSecurity.values]),
+                name="core_install_smtp_security",
             ),
         ]
 

@@ -9,7 +9,7 @@ from django.http import HttpRequest, HttpResponse
 from django.shortcuts import render
 from django.views.decorators.http import require_GET
 
-from app.core import system
+from app.core import backupschedule, system
 from app.core.access import administrator_required
 
 
@@ -31,4 +31,5 @@ def system_page(request: HttpRequest) -> HttpResponse:
 @require_GET
 @administrator_required
 def backups_page(request: HttpRequest) -> HttpResponse:
-    return render(request, "core/backups.html", {"facts": system.backup_facts()})
+    context = {"facts": system.backup_facts(), "recent": backupschedule.recent()}
+    return render(request, "core/backups.html", context)
