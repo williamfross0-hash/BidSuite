@@ -12,7 +12,8 @@ from test_b58a_regulatory import _baseline, _verify
 from test_b61b_phases import _submitted
 from test_b62b_deadlines import _smtp_on
 
-from app.estimating import closeout, regulatory
+from app.estimating import closeout, postgates, regulatory
+from app.estimating.acceptance import Outcome
 from app.estimating.closeout import CloseoutRefused, DeadlineIn
 from app.estimating.models import CloseoutDeadline, CloseoutRecord, DeadlineNotice, Lesson
 from app.rules.contracts import Marker
@@ -54,6 +55,10 @@ def test_at_c8_closeout_deadlines(team: Team) -> None:
     assert closeout.day_count(rows["Protest"])[0] is Marker.NONE
     for kind in ("MistakeClaim", "Withdrawal"):
         assert closeout.day_count(rows[kind])[0] is Marker.NOT_VERIFIED
+    shown = postgates.g8(bid)  # B100: the gate list shows G-8 Not verified, holding nothing
+    assert shown.outcome is Outcome.NOT_VERIFIED
+    assert set(shown.reasons) == {"MistakeClaim: day count Not verified",
+                                  "Withdrawal: day count Not verified"}  # fmt: skip
     made = DeadlineNotice.objects.filter(bid=bid, point="not verified")
     assert {(n.event_id, n.recipient_id) for n in made} == {
         (f"closeout:{k}", p.pk)
