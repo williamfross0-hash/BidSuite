@@ -164,7 +164,9 @@ class ChangeLog(AppendOnly):
     source = models.CharField(max_length=40)
     bid_id = models.CharField(max_length=64, blank=True)
     record_type = models.CharField(max_length=100)
-    record_id = models.CharField(max_length=64)
+    # B47a fix: str(pk) of a composite primary key (bid, version, key) runs past 64
+    # characters; PostgreSQL refused those change rows (SQLite never checks lengths).
+    record_id = models.CharField(max_length=255)
 
     def __str__(self) -> str:
         return f"change {self.change_id}: {self.record_type} {self.record_id} {self.field}"
