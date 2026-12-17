@@ -2717,3 +2717,10 @@ Rules: Administrators only; local accounts only when the sign-in mode allows the
 Tests: tests/test_b93_accounts.py (2).
 AI second review (not a human review): 0 high, 5 medium, 8 low. Fixed: an SSO account can be enabled again here (its groups are re-checked at sign-in); no password or authenticator reset of a break-glass account or of yourself; the last-Administrator check locks the rows; CSV cells that start like a formula are prefixed with '; case-insensitive duplicate names; name length; reasons on every reset; disable, password and MFA resets end the account's sessions; redirect after each action; CSV not cached; designations of a disabled account not listed. Left for a design decision: the Administrator knows the password they set (no forced change at first sign-in).
 TODO(design): 11.1 gives no length for the flag period (no default; set after install). 11.1 does not say whether a new or reset password must be changed at first sign-in (not forced; MFA enrolment is).
+
+## B94 – Landing after sign-in and a worker that waits for migrations (2026-12-17, found in the demo run and CI)
+Built: after sign-in people land on My Bids (LOGIN_REDIRECT_URL "home"); an Administrator who opens Home is sent to Administration instead of a bare 403 (4A: no bid pages). A local account with no authenticator app is still sent to enrol first (app.core.signin).
+Worker: run_worker waits (5-second checks) until the database is reachable and every migration is applied, so a stack started before the installer runs migrate stays healthy instead of crashing on missing tables (CI test_b02_stack); a lost connection in a scheduled run is retried at the next run.
+Public: app.core.management.commands.run_worker.migrations_pending(), wait_for_migrations().
+Tests: tests/test_b94_landing.py (3), tests/test_b88_worker.py::test_b88_worker_waits_for_migrations.
+Demo found it: a local run on PostgreSQL 18 with SAMPLE accounts in headless Chrome (screenshots in the project files, not in the repo).

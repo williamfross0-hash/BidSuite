@@ -15,6 +15,7 @@ from django.views.decorators.http import require_http_methods
 
 from app.core import notify
 from app.core import walkthroughs as wt
+from app.core.access import is_administrator
 from app.core.models import User
 from app.estimating import deadlines, home, practice, reports, search
 from app.estimating.models import LATE_CHANGE_CHOICES
@@ -24,6 +25,8 @@ from app.estimating.pages import _paths, _signed_in_user
 @require_http_methods(["GET"])
 def my_bids(request: HttpRequest) -> HttpResponse:
     """My Bids (AT-E18, AT-UI1): each open bid on one row, items waiting on me first."""
+    if request.user.is_authenticated and is_administrator(request.user):
+        return redirect("administration")  # B94: Administrators have no bid pages (4A)
     user = _signed_in_user(request)
     if isinstance(user, HttpResponse):
         return user

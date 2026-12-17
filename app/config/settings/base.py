@@ -104,8 +104,10 @@ STATIC_URL = "static/"
 AUTHENTICATION_BACKENDS = ["app.core.signin.LocalAccountBackend"]
 AUTH_PASSWORD_VALIDATORS = [{"NAME": "app.core.signin.PasswordRuleValidator"}]
 LOGIN_URL = "account_login"
-# TODO(design): no home page exists yet; after sign-in people land on the MFA page.
-LOGIN_REDIRECT_URL = "mfa_index"
+# B94: after sign-in people land on My Bids (Home, 7.9); Administrators, who cannot open
+# bid pages (4A), are sent on to Administration. A local account with no authenticator
+# app is still sent to enrol first (app.core.signin).
+LOGIN_REDIRECT_URL = "home"
 ACCOUNT_ADAPTER = "app.core.signin.AccountAdapter"
 ACCOUNT_LOGIN_METHODS = {"username"}
 ACCOUNT_SIGNUP_FIELDS = ["username*", "password1*"]
