@@ -2748,9 +2748,10 @@ Follow-up: the viewer's "Taken off on this sheet" count and empty note follow ne
 Found: steps.approve_price checked only the Pricing Approver designation, so a bid priced in a higher tier could be approved at a lower level than the company threshold table requires (4D.2 3, 5.4).
 Built: app/estimating/pricetier.py required(bid) -> (designation or None, refusal). The bid price (markups.price_summary; a service quote's release.quote_price) picks the tier from typedsnapshots.bid_tiers via romplug._tier. approve_price now also needs that tier's designation on the bid (_may_act).
 Refusals: a bid with tiers and an Unknown price ("waits for a known bid price"); a price no tier covers.
-Tests: tests/test_b97_price_tier.py (2); regression run of 12 workflow and step files passed after the service-quote fix.
+Tests: tests/test_b97_price_tier.py (3); regression run of 12 workflow and step files passed after the service-quote fix.
 TODO(design): no tiers on the bid (thresholds Unknown): the Pricing Approver alone, as romplug.required does; G-1 keeps the bid on HOLD.
 TODO(design): tiers with an Unknown price: refused rather than guessing the tier (5.1).
+AI second review (not a human review): 0 high, 3 medium, 3 low. Fixed: the tier follows the cent-rounded price; a service quote with no strategy is Unknown, not an error. Left as TODO(design): no-tier bids, Not verified prices, the tier not named on the ApprovalRecord, approvals not reopened by price changes outside 7.3's list.
 
 ## B98 – Security headers, Content Security Policy and upload size (2026-12-17, hardening)
 Built: Django 6's ContentSecurityPolicyMiddleware with SECURE_CSP (default, script, style, img, font, worker, connect, object 'none', base-uri, frame-ancestors 'none'); scripts and styles use the request nonce (grid, grid row, takeoff grid, viewer, the search box). No 'unsafe-inline'. Inline style attributes moved to the form.inline class.

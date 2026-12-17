@@ -13,6 +13,9 @@ Approver alone, and G-1 keeps the bid on HOLD for materiality Unknown.
 TODO(design): with tiers on the bid and a bid price that is Unknown (or holds Unknown
 items), the tier cannot be chosen without guessing; price approval is refused until the
 price is known (5.1 "Unknown never becomes zero").
+TODO(design): a Not verified price still picks its tier; the ApprovalRecord does not name
+the tier, and a later price change outside 7.3's clearing list does not reopen the approval
+(AI second review of B97, not a human review, medium findings 2, 3 and 6).
 """
 
 from __future__ import annotations
@@ -27,8 +30,12 @@ def _price(bid: Bid) -> Tracked:
     """The bid price: a service quote's own quote price (7.11), else the T6 bid price."""
     if hasattr(bid, "service_quote"):
         from app.servicequote import release  # service quotes price by their own strategy
+        from app.servicequote.contracts import QuoteRefused
 
-        return release.quote_price(bid).price
+        try:
+            return release.quote_price(bid).price
+        except QuoteRefused as error:  # e.g. no pricing strategy chosen yet
+            return Tracked.unknown(f"quote price: {error}")
     return markups.price_summary(bid).price
 
 
@@ -37,7 +44,7 @@ def required(bid: Bid) -> tuple[str | None, str]:
     tiers = typedsnapshots.bid_tiers(bid)
     if not tiers:
         return None, ""
-    price = _price(bid)
+    price = _price(bid).to_cents()  # the tier follows the price the approver sees (5.1)
     if price.value is None:
         return None, (
             "price approval waits for a known bid price to choose the approval threshold "

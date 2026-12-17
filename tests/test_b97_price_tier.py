@@ -66,3 +66,16 @@ def test_no_tiers_and_unknown_price(team: Team, monkeypatch: pytest.MonkeyPatch)
         steps.approve_price(priced.bid_id, _ok(team.pricing, PA))  # type: ignore[attr-defined]
     _price(monkeypatch, Tracked(Decimal("250"), Marker.NONE))
     assert steps.approve_price(priced.bid_id, _ok(team.pricing, PA)).ok  # type: ignore[attr-defined]
+
+
+@pytest.mark.usefixtures("scope_map")
+def test_tier_follows_the_cent_rounded_price(
+    team: Team,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """AI second review of B97 (not a human review), low finding 4: 999.995 shows as
+    $1,000.00, so it needs the $1,000 tier's approver."""
+    _company_tiers(team, PA, BM)
+    bid = _to_review(team, "SAMPLE-B97-4")
+    _price(monkeypatch, Tracked(Decimal("999.995"), Marker.NONE))
+    assert pricetier.required(bid) == (BM, "")  # type: ignore[arg-type]
