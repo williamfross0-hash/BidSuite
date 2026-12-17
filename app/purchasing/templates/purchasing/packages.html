@@ -14,8 +14,16 @@
     <td>{% if r.open %}{{ r.failing }}{% else %}<small>Not applicable</small>{% endif %}</td></tr>{% endfor %}
   </tbody></table>
 {% else %}
-  <p class="none">No packages yet. Packages are built when Purchasing starts on an awarded bid (9.4 Initial Build).</p>
+  <p class="none">No packages yet. When Purchasing starts on an awarded bid, each subcontract and supplier package of the awarded scope becomes a package here; you can also add one.</p>
 {% endif %}
+  <h2>Add a package</h2>
+  {% if error %}<p role="alert" id="error">Not added: {{ error }}</p>{% endif %}
+  <form method="post" id="add-package">{% csrf_token %}
+    <p><label>Package ID <input name="package_id" required></label>
+      <label>Kind <select name="kind">{% for k in kinds %}<option>{{ k }}</option>{% endfor %}</select></label>
+      <label>Title <input name="title"></label> <label>Supplier or subcontractor <input name="recipient"></label>
+      <button type="submit">Add package</button></p>
+  </form>
 </main>
 </body>
 </html>

@@ -14,8 +14,11 @@ dismissed TKO-04 candidate's reason and changes no answer.
 
 TODO(design): 8.4a.3 rule 3 "Taken off items must have a performer (7.4f, G-12)": the
 performer lives on the step 4 scope assignment (app.estimating); not checked here.
-TODO(design): 8.4a.3 "Out of scope … citing the scope exclusion or the intake answer": no
-exclusion link exists on takeoff packages; the reason is free text that must not be blank.
+B92b (AT-SC5, 7.4f F-8 "Every easy-to-miss answer 'Out of scope' links to an exclusion"): an
+Out of scope answer also records a disclosed exclusion EM-<package>-<code> with the answer's
+reason (owner Estimator), so it appears on the bid's exclusion list.
+TODO(design): 7.4f F-8 names no owner for that exclusion (Estimator used) and no rule for a later
+answer that is no longer Out of scope; the exclusion stays (exclusions are never deleted).
 TODO(design): a legend or symbol-key row counts as taken off when a Count measurement with
 its tag exists on the bid (8.1 step 6 tags); keynotes always need a disposition. Schedule
 entries are left to the 8.4 schedule cross-check (B68b ScheduleRow dispositions).
@@ -137,11 +140,27 @@ def answer(
     row.checked_by, row.checked_at, row.updated_by = by, timezone.now(), by
     row.ai_proposal_id = ai_proposal_id
     row.save()
+    if value == "OutOfScope":
+        _exclusion(bid, package, category, reason, by)
     held = set(row.items.values_list("item_id", flat=True))
     for item_id in linked:
         if item_id not in held:
             EasyItem.objects.create(answer=row, bid=bid, item_id=item_id, created_by=by)
     return row
+
+
+def _exclusion(bid: Bid, package: str, category: EasyCategory, reason: str, by: User) -> None:
+    """The disclosed exclusion an Out of scope answer links to (7.4f F-8; AT-SC5)."""
+    from app.estimating import scope  # noqa: PLC0415 (keeps takeoff import-light)
+    from app.estimating.grids import GridInputError  # noqa: PLC0415
+
+    try:
+        scope.add_exclusion(
+            bid, f"EM-{package}-{category.code}", f"{category.label} ({package})", reason,
+            "Estimator", by=by,
+        )  # fmt: skip
+    except GridInputError as exc:
+        raise ChecklistRefused(str(exc)) from exc
 
 
 def dismiss(

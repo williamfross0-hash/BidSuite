@@ -5,11 +5,12 @@ B52b and B53a built the services (app.purchasing.releasechecks, app.purchasing.r
 buyout workbook was their only screen. These pages show them:
 
 - packages_page: every package of the bid with its 5.3 status in words and how many of its
-  9.8 checks still fail.
+  9.8 checks still fail; a person adds a package here (B92a, packages.add_package).
 - package_page: one package's 15 checks, each worked out now, with the person's mark. A
   person marks a check Not applicable or Confirmed with a reason (and an evidence file where
   9.8 asks for one), moves the package to READY FOR AUTHORIZED RELEASE (gate G-15), and
-  releases it with the uploaded issuance evidence (5.3). The services refuse what the design
+  releases it with the uploaded issuance evidence (5.3), and puts items in it while it is on
+  hold (B92a). The services refuse what the design
   refuses; the page shows their reasons.
 
 Nothing is sent to a supplier here: releasing records that the package was issued, with the
@@ -23,18 +24,23 @@ from typing import Any
 
 from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
-from django.views.decorators.http import require_GET, require_http_methods
+from django.views.decorators.http import require_http_methods
 
 from app.core.access import person_id
 from app.estimating.home import current_files
 from app.estimating.pages import _open_bid
+from app.purchasing import packages, releasechecks
 from app.purchasing import release as releasing
-from app.purchasing import releasechecks
-from app.purchasing.contracts import PurchasingStartRefused
-from app.purchasing.models import CheckMark, PoPackage
+from app.purchasing.contracts import PackageKind, PurchasingStartRefused
+from app.purchasing.models import CheckMark, PoPackage, PurchasingItem
 from app.rules.status import PoStatus
 
-REFUSED = (releasing.ReleaseRefused, releasechecks.ReleaseCheckRefused, PurchasingStartRefused)
+REFUSED = (
+    releasing.ReleaseRefused,
+    releasechecks.ReleaseCheckRefused,
+    PurchasingStartRefused,
+    packages.PackageRefused,
+)
 WORDS = {
     PoStatus.HOLD.value: "On hold until its checks pass",
     PoStatus.READY.value: "Ready to release",
@@ -44,19 +50,32 @@ WORDS = {
 }
 
 
-@require_GET
+@require_http_methods(["GET", "POST"])
 def packages_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
     opened = _open_bid(request, bid_id)
     if isinstance(opened, HttpResponse):
         return opened
-    _user, bid = opened
+    user, bid = opened
+    error = ""
+    if request.method == "POST":  # B92a: a person adds a package
+        post = request.POST
+        try:
+            made = packages.add_package(
+                bid.bid_id, post.get("package_id", ""), post.get("kind", ""),
+                by=person_id(user), title=post.get("title", ""),
+                recipient=post.get("recipient", ""),
+            )  # fmt: skip
+            return redirect("bid_package", bid_id=bid.bid_id, package_id=made.package_id)
+        except REFUSED as refused:
+            error = str(refused)
     rows = []
     for package in PoPackage.objects.filter(bid=bid).order_by("package_id"):
         open_ = package.status in (PoStatus.HOLD.value, PoStatus.READY.value)
         failing = len(releasing.gate(bid.bid_id, package.package_id)) if open_ else 0
         rows.append({"package": package, "words": WORDS.get(package.status, package.status),
                      "failing": failing, "open": open_})  # fmt: skip
-    return render(request, "purchasing/packages.html", {"bid": bid, "rows": rows})
+    context = {"bid": bid, "rows": rows, "error": error, "kinds": [k.value for k in PackageKind]}
+    return render(request, "purchasing/packages.html", context, status=400 if error else 200)
 
 
 def _act(bid_id: uuid.UUID, package_id: str, by: str, post: Any) -> None:
@@ -70,6 +89,8 @@ def _act(bid_id: uuid.UUID, package_id: str, by: str, post: Any) -> None:
             by=by, reason=post.get("reason", ""),
             evidence_file_id=post.get("evidence", "") or None,
         )  # fmt: skip
+    elif action == "item":  # B92a
+        packages.put_in_package(bid_id, post.get("item_id", ""), package_id, by=by)
     elif action == "ready":
         releasing.set_ready(bid_id, package_id, by=by)
     elif action == "release":
@@ -109,5 +130,8 @@ def package_page(request: HttpRequest, bid_id: uuid.UUID, package_id: str) -> Ht
         "checks": checks, "gate": gate, "error": error, "failed": failed,
         "files": current_files(bid), "hold": package.status == PoStatus.HOLD.value,
         "ready": package.status == PoStatus.READY.value, "marks": [m.value for m in CheckMark],
+        "items": PurchasingItem.objects.filter(bid=bid, package_id=package_id).order_by("item_id"),
+        "loose": PurchasingItem.objects.filter(bid=bid, active=True, package_id__isnull=True)
+        .order_by("item_id"),
     }  # fmt: skip
     return render(request, "purchasing/package.html", context, status=400 if error else 200)

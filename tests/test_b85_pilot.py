@@ -39,8 +39,6 @@ PILOT_CASES = (
 
 # 11.3 IDs with no named test yet, and why (BLOCKNOTES B85). Shrink this as they are built.
 KNOWN_OPEN = {
-    "AT-SC5": "moved to the takeoff 8.4a block (B54a); not built",
-    "AT-SC7": "moved to a purchasing 9.1 Initial Build block (B54a, B42); not built",
     "AT-SC8": "needs the WT-1 to WT-3 fixtures (Appendix A); not built",
     "AT-UI4": "run by people at the pilot (tests/pilot/AT-UI4_pilot_checklist.md)",
 }

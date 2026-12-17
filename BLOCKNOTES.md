@@ -2691,3 +2691,18 @@ Next: B87 (production AI gateway factory and the Administration -> AI connectors
 - Tests: tests/test_b91c_packages_checkpoint_legends.py (3).
 - Known gaps: no undo of a check mark from the page (the service has none).
 - TODO(design): 9.8, 7.8 EST-14 and 8.4a.3 name no page layout.
+
+## B92a
+Built (Bill's Dec 17 finish list, workflow gaps; design 9.1, 9.2b, 7.4f, 7.11; AT-SC7): app/purchasing/packages.py; initialbuild.py, releasepages.py and the two package templates changed. No migration, contracts unchanged.
+Initial Build (start_purchasing) now carries the awarded version's scope assignments into purchasing: Subcontract → responsibility Subcontractor and a Subcontract PoPackage named for the trade package; Supplier → Contractor and a PO package; Self-perform → Contractor; Owner-furnished → Owner-furnished (packages.carry_scope). Service-quote lines (SVC- Item IDs, 7.11) now come into Purchasing with their part, quantity and line total as basis.
+packages.add_package(bid_id, package_id, kind, by=, title=, recipient=) and put_in_package(bid_id, item_id, package_id, by=): a person adds a PO or Subcontract package and moves items into it while it and the item's current package are on hold. Pages: "Add a package" on bids/<uuid>/packages/; "Items in this package" with an add-item form on bids/<uuid>/packages/<id>/.
+Tests: tests/test_b92a_packages.py (test_at_sc7_carried_to_purchasing, test_person_adds_package_and_items). AT-SC7 removed from test_b85_pilot KNOWN_OPEN.
+TODO(design): 9.1 names no PO package for Self-perform lines and no unit for SVC lines (left blank, Unknown).
+TODO(design): flowdowns at Initial Build: the design names no filter for which T1 rows are flowdown seeds (PUR-02 extracts clauses); not built.
+
+## B92b
+Built (AT-SC5, 7.4f F-8; 7.4 allowance in_gmp): app/takeoff/checklist.py, app/estimating/scope.py, app/estimating/scopegrids.py. No migration.
+An easy-to-miss "Out of scope" answer also records a disclosed exclusion EM-<package>-<code> (owner Estimator, the answer's reason), so it appears on the bid's exclusion list; answering again updates it. scope.add_allowance takes in_gmp (None = Unknown); the Allowances grid has an "In GMP (Y/N)" column, so allowances now count toward the GMP Allowances line.
+Tests: tests/test_b92b_out_of_scope.py (test_at_sc5_out_of_scope_disclosed), tests/test_b92b_allowance.py. AT-SC5 removed from KNOWN_OPEN.
+TODO(design): 7.4f F-8 names no owner for that exclusion and no rule when a later answer is no longer Out of scope (the exclusion stays; exclusions are never deleted).
+Not built, design silent (left as B48 TODOs): an SF 30 upload making an addendum record (receive_modification records the Wage change), row-level reopen of compliance rows, a Phase 2 technical/price volume separation check. 7.13 change pricing already exists (changeorders.py).

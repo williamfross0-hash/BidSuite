@@ -202,7 +202,9 @@ def add_allowance(
     *,
     by: User,
     item_id: str | None = None,
+    in_gmp: bool | None = None,
 ) -> Allowance:
+    """in_gmp: None is Unknown (7.4 allowance in_gmp boolean, nullable; B92b)."""
     values = {
         "version": latest_version(bid),
         "item_id": item_id,
@@ -210,6 +212,7 @@ def add_allowance(
         "basis": basis,
         "owner": owner,
         "amount": amount,
+        "in_gmp": in_gmp,
     }
     row: Allowance = _save(Allowance, bid, by, {"allowance_id": allowance_id}, values)
     return row

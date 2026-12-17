@@ -17,6 +17,11 @@
     <label>Issuance evidence <select name="evidence" required><option value="">Choose a file</option>{% for f in files %}<option value="{{ f.file_id }}">{{ f.name }}</option>{% endfor %}</select></label>
     <button type="submit">Record the release</button></form>
 {% endif %}
+  <h2>Items in this package</h2>
+  <ul id="items">{% for i in items %}<li>{{ i.item_id }} {{ i.description }} <small>{{ i.responsibility|default:"responsibility not set" }}</small></li>{% empty %}<li>No items yet.</li>{% endfor %}</ul>
+  {% if hold and loose %}<form method="post" id="add-item">{% csrf_token %}<input type="hidden" name="action" value="item">
+    <label>Add an item <select name="item_id">{% for i in loose %}<option value="{{ i.item_id }}">{{ i.item_id }} {{ i.description }}</option>{% endfor %}</select></label>
+    <button type="submit">Add to package</button></form>{% endif %}
   <h2>Release checks <small>9.8</small></h2>
   <table id="checks"><thead><tr><th>No.</th><th>Check</th><th>Result</th><th>Why</th><th>Mark</th></tr></thead><tbody>
   {% for c in checks %}<tr data-check="{{ c.check_no }}" data-result="{{ c.result }}"><td>{{ c.check_no }}</td><td>{{ c.title }}</td><td><strong>{{ c.result }}</strong></td>

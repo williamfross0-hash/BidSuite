@@ -10,8 +10,8 @@ show the latest bid version only. Nothing is deleted (records are never deleted)
 TODO(design): 7.4f, 7.4 and 7.4e give these tables no Word or Product 3 template: the
 headers are their field names, and the download-log template IDs are the section numbers.
 TODO(design): make_or_buy_approval_id and released_by_approval_id reference approval_record
-(not built): typed text. Allowance in_gmp and approval_id are not on the grid (not taken by
-scope.add_allowance; approval_record not built).
+(not built): typed text. Allowance approval_id is not on the grid. Allowance in_gmp is the
+"In GMP (Y/N)" column (B92b); blank is Unknown.
 TODO(design): 7.4e does not say whether a quote_distribution row for an earlier package
 revision may change: it is kept as sent (edits refused); the current revision gets its own
 row. Package revisions are read-only here (scopeterms.issue_revision issues them).
@@ -225,7 +225,12 @@ def _save_allowance(bid: Bid, user: User, row_id: str, v: dict[str, Any], row: A
         v["amount"],
         by=user,
         item_id=v["item_id"],
+        in_gmp=None if not v["in_gmp"] else v["in_gmp"] == "Y",
     )
+
+
+def _gmp(row: Any) -> str:
+    return "" if row.in_gmp is None else ("Y" if row.in_gmp else "N")
 
 
 ALLOWANCES = Grid(
@@ -241,6 +246,7 @@ ALLOWANCES = Grid(
         Column("basis", "Basis", required=True),
         Column("amount", "Amount", "tracked"),
         Column("owner", "Owner", required=True),
+        Column("in_gmp", "In GMP (Y/N)", "choice", YN, read=_gmp),
     ),
 )
 
