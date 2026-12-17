@@ -12,6 +12,7 @@ from test_b60a_bid_records import _sub_bid
 from test_b61b_phases import _submitted
 from test_b63a_closeout import _dates
 
+from app.ai import dataapproval
 from app.core.access import revoke_designation
 from app.core.models import ChangeLog, DesignationGrant, User
 from app.estimating import closeout, copyfrom, evaluation, revision, steps
@@ -122,7 +123,7 @@ def test_at_e14_copy_resets_progress(team: Team) -> None:
         # No data-handling approval of its own yet: uploads (and AI) stay refused.
         hook = EstimatingBidFiles()
         assert hook.approval(str(new.bid_id)) is None
-        assert hook.data_state(str(new.bid_id)) is None
+        assert not dataapproval.decision(new).allowed  # B86: the new bid's own gate is closed
 
         assert _footprint(source) == before  # the past bid is not changed in any way
         record = copyfrom.copied_from(new)

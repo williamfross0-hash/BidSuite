@@ -2,14 +2,9 @@
 bid's files (4A: the bid's creator and team; Administrators refused until the 4A
 read-only view, as on every bid page).
 
-TODO(design): app/config/settings/base.py still names B13a's NoBids default
-(BIDSUITE_BID_FILES), and app/config/ is outside B62a's allowed folders: until a reviewed
-change sets BIDSUITE_BID_FILES = "app.estimating.bidfiles.EstimatingBidFiles", the
-Documents page refuses every real bid (tests set it).
-TODO(design): 4C / 5.5 data state and data-approval record for uploads: step 0's
-approval is a StepApproval, not a B09 DataApprovalRecord, and the bid's information
-categories are not mapped to a BidDataState yet; both return None here, so uploads stay
-refused (as with NoBids) until the data-gate block supplies them.
+B86: the bid's data state and data-approval record (5.5) come from app.ai.dataapproval
+(the bid's categories, its connector and the C1 to C7 ticks; the Compliance Officer's
+approval), so uploads go ahead once the bid's data handling is approved and not stale.
 """
 
 import uuid
@@ -20,6 +15,14 @@ from app.core.access import can_open_bid
 from app.estimating.bids import DbBidTeam
 from app.estimating.models import Bid
 from app.rules.datagate import BidDataState, DataApprovalRecord
+
+
+def _bid(bid_ref: str) -> Bid | None:
+    try:
+        bid_id = uuid.UUID(bid_ref)
+    except ValueError:
+        return None
+    return Bid.objects.filter(bid_id=bid_id).first()
 
 
 class EstimatingBidFiles:
@@ -36,7 +39,13 @@ class EstimatingBidFiles:
         return can_open_bid(user, str(creator), bid_ref, DbBidTeam())
 
     def data_state(self, bid_ref: str) -> BidDataState | None:
-        return None
+        from app.ai import dataapproval
+
+        bid = _bid(bid_ref)
+        return None if bid is None else dataapproval.state(bid)
 
     def approval(self, bid_ref: str) -> DataApprovalRecord | None:
-        return None
+        from app.ai import dataapproval
+
+        bid = _bid(bid_ref)
+        return None if bid is None else dataapproval.record(bid)

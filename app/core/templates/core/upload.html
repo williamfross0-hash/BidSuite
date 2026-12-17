@@ -8,7 +8,9 @@
   {% if refused %}
   <p role="alert">You cannot add files to this bid.</p>
   {% else %}
-  {% if error %}<p role="alert">Upload refused: {{ error }}</p>{% endif %}
+  {% if error %}<p role="alert">Upload refused: {{ error }}</p>
+  {% if gate_closed %}<p>Uploads open once the bid's data handling is approved:
+    <a href="/bids/{{ bid_ref }}/data-handling/">Data handling</a>.</p>{% endif %}{% endif %}
   {% if stored %}<p role="status">Stored {{ stored.name }} as revision {{ stored.revision }}
     (SHA-256 {{ stored.sha256 }}).</p>{% endif %}
   <form method="post" enctype="multipart/form-data">

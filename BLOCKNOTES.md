@@ -2600,3 +2600,13 @@ TODO(design): 4.5 pins come from Sigstore's own checksum file of the same releas
 TODO(design): AT-I2 update refusal on 24.04 is not run separately: update mode checks the release before any package step with the same script (run on 26.04, B06b).
 Still open: AT-I3 and the offline bundle bidsuite-offline-<version>.run (needs its own installer block). arm64 and a real minimized Ubuntu Server VM: Not verified (the arm64 pin is not exercised in CI).
 Next: none named. Open: AT-I3 offline bundle block, AT-SC5/7/8, AT-UI4 pilot, TODO(design) items of B48 and B85.
+
+## B86
+Built (Bill's 2026-12-17 go-ahead to finish the build; work order item 1): uploads to real bids. The bid's 5.5 data-approval record is now stored (resolves B27a Q3 and the B13a/B62a/B47a TODO "uploads stay refused until the data-gate block").
+Models (app/ai/models.py, migration ai 0006): BidAiChoice (bid_ai_connector, the 10.0 connector chosen for the bid; none = the install default), BidDataTicks (bid_data_ticks, C1 to C7 ticked by a bid-team member), BidDataApproval (bid_data_approval: categories, connector, ticks, ticker, approver, designation, date, fingerprint). All append-only by use, change-logged.
+app/ai/dataapproval.py: state(), record(), decision(), install_policy(), DbDataGate (DataGateSource for the production gateway), choose_connector(), save_ticks(), approve() (Compliance Officer only; every required statement ticked).
+app/estimating/bidfiles.py: data_state() and approval() read app.ai.dataapproval, so app.core.files.store_upload admits a file once the approval is current.
+Page: /bids/<uuid>/data-handling/ (bid_data_handling, app/ai/datapages.py, ai/data_handling.html): what is open and why not, the categories, the connector, the ticks and Approve. Bid team and Compliance Officers open it. Linked from the bid page; the upload page links it when the gate refuses.
+Tests: tests/test_b86_data_handling.py; tests/test_b84a_copy.py now checks the copied bid's gate is closed.
+TODO(design): 5.5 install-time policy read from the security profile (Enclave: every category; Standard: Proprietary quotes and FCI). C1 to C7 wording is 5.5's until a company setting holds it. The connector choice is per bid, not per bid version (10.0).
+Next: B87 (production AI gateway factory and the Administration -> AI connectors page).

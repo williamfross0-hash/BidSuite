@@ -1,0 +1,48 @@
+{% load ui %}<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Data handling – {{ bid.name }} – BidSuite</title></head>
+<body>
+<main>
+  <h1>Data handling <small>{{ bid.bid_no }} · 5.5</small></h1>
+  <nav aria-label="Bid">{% if team %}<a href="{% url 'bid_page' bid.bid_id %}">Back to the bid</a> · <a href="{% url 'bid_documents' bid.bid_id %}">Documents</a> · <a href="{% url 'bid_ai' bid.bid_id %}">AI tasks</a>{% else %}<a href="{% url 'home' %}">Home</a>{% endif %}</nav>
+  {% if error %}<p role="alert" class="error">Not saved: {{ error }}</p>{% endif %}
+  <section id="gate-status" aria-label="What is open">
+    <h2>What is open on this bid</h2>
+    <p id="upload-status">File uploads: {% if upload_open %}<strong>Open</strong>{% else %}<strong>Closed</strong>{% endif %}</p>
+    {% if upload_reasons %}<ul>{% for r in upload_reasons %}<li>{{ r }}</li>{% endfor %}</ul>{% endif %}
+    <p id="ai-status">AI tasks: {% if ai_open %}<strong>Open</strong>{% else %}<strong>Closed</strong>{% endif %}</p>
+    {% if ai_reasons %}<ul>{% for r in ai_reasons %}<li>{{ r }}</li>{% endfor %}</ul>{% endif %}
+  </section>
+  <section id="categories" aria-label="Information categories">
+    <h2>Information categories <small>recorded at bid start</small></h2>
+    {% if categories %}<p>{{ categories|join:", " }}</p>{% else %}<p>No sensitive category is recorded on this bid (proprietary quotes, FCI, CUI and export-controlled were all left unticked).</p>{% endif %}
+  </section>
+  <section id="connector" aria-label="AI connector">
+    <h2>AI connector <small>10.0</small></h2>
+    <p>This bid uses: {% if current %}<strong>{{ current.name }}</strong> ({{ current.service }}, {{ current.model }}){% if current.cui_itar_mark %} · marked for CUI/ITAR{% endif %}{% if uses_default %} <small>the install default</small>{% endif %}{% else %}<strong>No AI connector</strong> <small>AI tasks stay closed; manual entry, calculations, QA and exports still work</small>{% endif %}</p>
+    {% if restricted %}<p>This bid holds CUI or export-controlled information, so AI needs a connector marked for CUI/ITAR.</p>{% endif %}
+    {% if team %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="connector">
+      <label>Connector <select name="connector"><option value="default"{% if uses_default %} selected{% endif %}>The install default</option>{% for c in connectors %}<option value="{{ c.pk }}"{% if not uses_default and current and current.pk == c.pk %} selected{% endif %}>{{ c.name }} – {{ c.service }}{% if c.cui_itar_mark %} (CUI/ITAR){% endif %}</option>{% endfor %}</select></label>
+      <button type="submit">Use this connector</button>
+      <small>Changing the connector makes an earlier approval stale.</small></form>{% endif %}
+  </section>
+  <section id="statements" aria-label="Compliance statements">
+    <h2>Compliance statements <small>C1 to C7</small></h2>
+    {% if ticks_row %}<p><small>Last ticked by {{ ticks_row.ticked_by.username }}, {{ ticks_row.at|date:"Y-m-d H:i e" }}</small></p>{% endif %}
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="ticks">
+      {% for s in statements %}<p><label><input type="checkbox" name="tick" value="{{ s.id }}"{% if s.ticked %} checked{% endif %}{% if not team %} disabled{% endif %}> <strong>{{ s.id }}</strong> {{ s.text }}</label></p>{% endfor %}
+      {% if team %}<button type="submit">Save the ticks</button>{% endif %}
+    </form>
+  </section>
+  <section id="approval" aria-label="Data approval">
+    <h2>Data approval <small>Compliance Officer</small></h2>
+    {% if approval %}<p>Last approved {{ approval.on|date:"Y-m-d" }} by {{ approval.approver.username }} ({{ approval.designation }}).{% if not upload_open %} <strong>It no longer matches the bid</strong> and needs approving again.{% endif %}</p>
+    {% else %}<p>Not approved yet.</p>{% endif %}
+    {% if officer %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="approve">
+      <button type="submit" class="primary"{% if missing %} disabled title="Statements still to tick: {{ missing|join:', ' }}"{% endif %}>Approve the data handling</button>
+      {% if missing %}<small>Still to tick: {{ missing|join:", " }}</small>{% endif %}</form>
+    {% else %}<p><small>A person with the Compliance Officer designation approves.</small></p>{% endif %}
+  </section>
+</main>
+</body>
+</html>
