@@ -45,19 +45,26 @@ headers and the scanner size limit; B99 assembly templates page and expanding a 
 example service catalog at install; B100 gates G-8, G-9, G-14, G-15 on the gate list.
 AI second reviews (not human reviews) are listed in BLOCKNOTES (B90, B93, B97).
 
-Still open (class A gaps, in order of use): AI document text extraction is not built; the
-per-prime chains and past performance pages; rotate an AI key in place; the CUI
-designation block on exports; release check 4's qualification setting; step 10 deadline
-timed notices; offline bundle (B90b, needs a release.yml change that only a person can
-merge: the merge API refuses workflow changes from this token).
+Also built on the branch (local commits after PR #194's head 321478c, to go in the next PR):
+B101 past performance and credentials pages; B102 per-prime version chains; B103 CUI
+designation block (Data handling page, Bid Raw Data, takeoff workbook); B104 qualification
+requirements by package type (release check 4); B105 24-hour and 1-hour closeout deadline
+notices; B106 AI tasks read the PDF text layer of the bid's files. Rotating an AI key in
+place already exists (B87, connectors page action "rotate").
+
+Still open: OCR for scanned pages (no text layer goes as Unknown); the CUI designation block
+on the purchasing workbook, ERP file, PDF outputs, record pack and reports; the ITAR/EAR
+notice (no export-control class field); offline bundle (B90b, needs a release.yml change
+that only a person can merge: the merge API refuses workflow changes from this token).
 Musts for Bill: merge the release.yml change and cut the first v* release; create a
 fine-grained Contents read-only token (and a read:packages token for ghcr); enter CMMC and
 threshold values after install; give Faradex AI's address if it is used; run the Killercoda
 install test (needs his sign-in).
 
 Resume prompt: "Continue the BidSuite finish list from claude/BidSuite_Handoff.md
-'Progress on the finish list': check PR #194's CI, merge when green (Bill: 'Yes, merge them
-all'), then take the next open gap. Never end on a CI wait."
+'Progress on the finish list': merge PR #194 when its CI is green (Bill: 'Yes, merge them
+all'); restart claude/project-thread-95stgu from main with B99 to B106 on it, open a PR, merge
+when green; then take the next open gap and run the final demo. Never end on a CI wait."
 
 ## Where the build stands (2026-12-17; B47b1)
 
