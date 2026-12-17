@@ -2777,3 +2777,11 @@ Built: app/estimating/postgates.py (g8, g9, g14, g15, load from EstimatingConfig
 G-8: Not verified while a closeout deadline's day count is Not verified (AT-C8 test extended). G-9: Passed, with the reason that redaction authorizations are not built so the gateway refuses every redacted file. G-14: Passed before award; award.state reasons as Failed while the setup is open. G-15: package counts by status in one query; Not verified while any package is on HOLD (its failed checks are listed on the package).
 Tests: tests/test_b100_gates.py (2), AT-C8 extended; test_b18b_evaluation (G-8 now Passed with no deadlines), test_b49a_award and test_b59c_new_version pass.
 TODO(design): 4D.5 gives no bid-level wording for these gates.
+
+## B101 Company records page and past performance on a bid (design 7.14, 4D.3)
+- Before: past-performance records and company credentials (bonds, licences, surety letters) had services but no page, so nobody could enter them.
+- Built app/estimating/recordpages.py: `company_records_page` at /company-records/ (name `company_records`; Bid Manager or Administrator, else 403) adds a past-performance record or a credential, and replaces one through `replaces` (the old row is superseded, never deleted). `bid_past_performance` at /bids/<id>/past-performance/ (name `bid_past_performance`; bid team) cites a current record as the next PP-### package item.
+- A blank contract value stays Unknown, never zero; a rating needs its evidence named (pastperformance.record rules).
+- Links from the bid page, Reports and Administration. Templates estimating/company_records.html and bid_past_performance.html.
+- Tests: tests/test_b101_records.py (2).
+- Known gaps: no un-cite action (the design names none, TODO(design)); the evidence field is a name, not a file picker (TODO(design): 7.14 says "evidence" without naming the file link).

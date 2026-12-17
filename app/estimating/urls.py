@@ -18,6 +18,7 @@ from app.estimating import (
     pages,
     plugpages,
     pricingpages,
+    recordpages,
     regpages,
     reportpages,
     rompages,
@@ -36,6 +37,12 @@ urlpatterns: list[URLPattern] = [
     path("help/walkthroughs/<slug:key>/", homepages.walkthrough, name="walkthrough"),  # B82c2
     path("search/", homepages.search_page, name="search"),  # B83a (11.2a "Find anything")
     path("reports/", reportpages.reports_page, name="reports"),  # B62c (7.9b)
+    path("company-records/", recordpages.company_records_page, name="company_records"),  # B101
+    path(
+        "bids/<uuid:bid_id>/past-performance/",
+        recordpages.bid_past_performance,
+        name="bid_past_performance",
+    ),  # B101 (7.14)
     path("reports/schedules/", reportpages.schedules_page, name="report_schedules"),  # B62d
     path(
         "reports/schedules/<uuid:schedule_id>/",
