@@ -45,6 +45,7 @@ from django.utils import timezone
 from openpyxl.utils import get_column_letter
 
 from app.core.costcodes import cost_codes
+from app.estimating import cuidesignation
 from app.estimating.models import Bid
 from app.estimating.rawdata import banner
 from app.exports.contracts import Sheet, WorkbookMeta
@@ -191,7 +192,7 @@ def export_workbook(bid: Bid, username: str, report: qa.QaReport | None = None) 
     meta = WorkbookMeta(kind=KIND, bid_ref=str(bid.bid_id), bid_no=bid.bid_no, version=None,
                         exported_at=timezone.now(), exported_by=username)  # fmt: skip
     return _write(meta, sheets, (detail_live, packages_live), _lists(bid, lines), banner(bid),
-                  prints)  # fmt: skip
+                  prints, tuple(cuidesignation.lines(bid)))  # fmt: skip
 
 
 def blank_workbook() -> bytes:
@@ -216,6 +217,7 @@ def _write(
     lists: tuple[tuple[str, tuple[str, ...]], ...],
     marking: str,
     prints: tuple[tuple[str, str], ...],
+    designation: tuple[tuple[str, str], ...] = (),
 ) -> bytes:
     live = LiveBook(
         lists=lists,
@@ -223,7 +225,7 @@ def _write(
                 "qa-checks": workbooksheets.qa_live(sheets[-1]),
                 **{s.key: LiveSheet(read_only=True) for s in sheets if s.key in
                    workbooksheets.READ_ONLY}},
-        front=(workbooksheets.instructions(marking),),
+        front=(workbooksheets.instructions(marking, designation),),
         banner=marking.upper(),
         protect=True,
         filters=True,

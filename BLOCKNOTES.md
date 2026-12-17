@@ -2792,3 +2792,10 @@ TODO(design): 4D.5 gives no bid-level wording for these gates.
 - outputs._version's refusal now points to the New bid version page.
 - Tests: tests/test_b102_prime_chains.py.
 - Gaps: TODO(design) from B60a stands (7.4 names no copy of the bid's Initial values into a new chain; bid-level readers use the bid's highest seq).
+
+## B103 CUI designation indicator on exports (4C marking)
+- Before: a CUI bid's exports carried the banner only; the guide's designation block (Controlled by, category, dissemination, POC) was a TODO(design) in workbook.py, handoff.py and evalreport.py.
+- Built: model CuiDesignation (migration 0062; append-only, a change supersedes the old row; source required) and app/estimating/cuidesignation.py (`record`, `current`, `lines`, `text`, `holds_cui`). The Data handling page (bid_data_handling, action=designation) shows and records it on a CUI bid.
+- Printed under the Marking line on Bid Raw Data's Read Me and on the takeoff workbook's Instructions sheet. With nothing recorded every line reads Unknown, never left out.
+- Tests: tests/test_b103_cui_designation.py (2).
+- Gaps: the purchasing workbook, ERP file, PDF outputs, record pack and reports still print only the banner (use cuidesignation.lines there next); the banner wording stays 4C's category names (the guide's CUI//SP-CTI form needs registry codes; TODO(design)); the ITAR/EAR notice is not built (no export-control class field; TODO(design)).
