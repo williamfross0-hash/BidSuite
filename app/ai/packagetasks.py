@@ -25,9 +25,10 @@ the scope letter from records, so an accepted draft stays a Review row.
 TODO(design): 7.8 EST-13 "steps to reopen": proposed only. Reopening is the 7.3 action of
 the person who records the change (ChangeEvent.steps_reopened); accepting a Step row reopens
 nothing. "Affected requirements, items, forms" name no record to change: Review rows only.
-TODO(design): 7.8 EST-13 "New addendum": no text extraction (B29a), so the addendum text is
-Unknown; the slot carries the offered change detail and the T2 Addendum rows. A button start
-names no addendum, so its gate slot stops the call.
+TODO(design): 7.8 EST-13 "New addendum": the addendum text comes from ai.doctext (B106; PDF
+text layer only, no OCR) and is Unknown without one; the slot also carries the offered change
+detail and the T2 Addendum rows. A button start names no addendum, so its gate slot stops
+the call.
 B91c: the EST-14 "Checkpoint summary report" page is draftpages.checkpoint_page; the parts
 are the five named in Estimating §5 ("document register and revisions, open items and owners,
 current price and basis, approvals, and status"). T7 quotes are not sent (5.5).
@@ -40,7 +41,7 @@ from typing import TYPE_CHECKING, Any
 
 from pydantic import ValidationError
 
-from app.ai import esttasks, tasks
+from app.ai import doctext, esttasks, tasks
 from app.ai.contracts import CATEGORY_ORDER, AiInput, AiTask
 from app.ai.esttemplates import ASSET, CHECKPOINT_ASSET, EST_12, EST_13, EST_14
 from app.ai.midtasks import ESTIMATOR
@@ -188,7 +189,10 @@ def input_13(bid: Bid) -> AiInput:
             "detail": change.detail,
             "steps_reopened": change.steps_reopened,
             "documents": _rows(docs, ("doc_id", "title", "revision", "issue_date")),
-            "text": None,  # no text extraction yet (Unknown)
+            # B106: the addendum documents' text layer (doctext); None = Unknown
+            "text": [{"doc_id": d.doc_id, "text": doctext.document_text(bid, d)} for d in docs]
+            if any(doctext.document_text(bid, d) for d in docs)
+            else None,
         }
     lines = EstimateLine.objects.filter(bid=bid).order_by("item_id")
     forms = PackageItem.objects.filter(bid=bid, version=version).order_by("pkg_item_id")

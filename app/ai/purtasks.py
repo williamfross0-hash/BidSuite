@@ -27,8 +27,8 @@ sent as Unknown (4D.7 2).
 TODO(design): 9.1 "until Purchasing staff accept it": no designation is "Purchasing staff".
 Built: the Estimator designation (a User-role bid-team member, as B42a lets the bid's team
 start Purchasing) starts and accepts; steps () = any step's accountable designation.
-TODO(design): no block extracts text from bid files yet (B29a, B33b): TEXT_SOURCES["contract"]
-gives None, so the contract gate slot stops the call until the extraction block fills it.
+B106: ai.doctext fills TEXT_SOURCES["contract"] from the PDF text layer of the bid's files;
+with no text (scanned or non-PDF files, no OCR) the contract gate slot stops the call.
 TODO(design): 7.8 gives no max_category per task: the highest; the 5.5 gate and the
 connector's CUI/ITAR mark decide (as B29a, B33b). 7.8 names no event that offers PUR-01 or
 PUR-02: they start from their buttons only.

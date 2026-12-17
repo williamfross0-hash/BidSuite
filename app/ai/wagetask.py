@@ -9,8 +9,9 @@ governs."
 - Offer, never a call: a T2 row of type "Wage determination" or "State rate sheet" offers
   EST-18 (offer_on_document, apps.py; source document:<bid>:<doc_id>). A button start names
   no document, so the gate slot "determination" is Unknown and stops the call (as EST-08).
-- Input: the bid, the offered T2 row, its text (WAGE_TEXT; None = Unknown until an
-  extraction block fills it, as midtasks.QUOTE_TEXT) and the decisions already recorded.
+- Input: the bid, the offered T2 row, its text (WAGE_TEXT, filled by ai.doctext,
+  B106; None = Unknown without a PDF text layer, as midtasks.QUOTE_TEXT) and the decisions
+  already recorded.
 - Accepting a row (Contracts Lead, row by row): the row's decision (identifier / Mod) is
   found on the latest version or recorded through wagedecisions.add_decision (status
   Proposed), then its classification through wagedecisions.add_rate. A base rate or fringe

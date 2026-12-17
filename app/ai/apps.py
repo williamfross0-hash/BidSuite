@@ -25,7 +25,8 @@ B80a: TKO-05 (spectask.load), started from the AI page on a chosen T2 document. 
 (sheetchangetask.load), offered when a sheet is replaced by a revision; each proposed row also
 lands as a sheet_change row (sheetchangetask.land). B81c: PUR-08 (submittaltask.load), started
 from the AI page on a file attached to a submittal; its gateway scope check is registered there.
-B87: the production gateway factory (app.ai.production.install) when the settings ask."""
+B87: the production gateway factory (app.ai.production.install) when the settings ask.
+B106: doctext.load() fills the text registries from the bid's PDF files."""
 
 from django.apps import AppConfig
 from django.db.models.signals import post_save
@@ -42,6 +43,7 @@ class AiConfig(AppConfig):
             awardtask,
             changetask,
             costtask,
+            doctext,
             drafttasks,
             esttasks,
             latetasks,
@@ -87,6 +89,7 @@ class AiConfig(AppConfig):
         spectask.load()
         sheetchangetask.load()
         submittaltask.load()
+        doctext.load()  # B106: text from the bid's files for the task slots
         post_save.connect(
             tasks.offer_on_change, sender="estimating.ChangeEvent", dispatch_uid="ai_offer_est13"
         )

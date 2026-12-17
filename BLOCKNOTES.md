@@ -2812,3 +2812,10 @@ TODO(design): 4D.5 gives no bid-level wording for these gates.
 - Built: closeout.run(now) makes the 24-hour and 1-hour notices (in-app, and email when SMTP is set) for each closeout_deadline with a known future due time, once each (deadline_notice key, event_id "closeout:<kind>"), to the deadline's owner, or to the bid's Contracts Leads when it has none. send_deadline_notifications calls it, so the worker runs it on its schedule.
 - Tests: tests/test_b105_closeout_notices.py.
 - TODO(design): 11.6 names the points for T3 events; using them for closeout deadlines (no lead-days point: closeout_deadline has no lead time) and the Contracts Lead stand-in are the build's. A validity extension does not move the Validity deadline. Report A3 still does not read closeout_deadline.
+
+## B106 Text from the bid's files for the AI tasks (7.8, 10.2a)
+- Before: every "text from the bid's files" slot gave None, so EST-01, EST-05, EST-08, EST-13, the award, notes and wage-determination tasks, PUR-01 and SVC-01 stopped at their gate slot in production.
+- Built: app/ai/doctext.py reads the PDF text layer with takeoff.analyzer.PdfiumReader (`title_blocks`, `first_pages`, `documents`, `file_text`, `document_text`); `load()` (from AiConfig.ready) puts them in esttasks/purtasks/svctask TEXT_SOURCES and the AWARD_TEXT, QUOTE_TEXT, NOTES_TEXT and WAGE_TEXT registries. The EST-13 addendum slot now carries each addendum's text.
+- Rules: a page with no text layer goes as Unknown with its page number (no OCR, nothing guessed); a non-PDF, missing or hash-mismatched file gives None; one document's slot holds only that file; cuts at MAX_CHARS (200,000) say so.
+- Tests: tests/test_b106_doctext.py (3).
+- TODO(design): no OCR for scanned pages (Tesseract is in 4.1 but no step says when it runs); "title blocks" = page 1 of sheets larger than 17 in, "first pages" = page 1 of other files, and the 200,000-character cut are the build's.

@@ -15,11 +15,11 @@ minutes or site-visit notes offer EST-20".
   (origin Estimating) through the grid; it must still answer a line of the panel and cite a
   T2 document of the bid.
 - EST-20 is offered when a T2 row of a notes type is added (offer_on_notes; source
-  document:<bid>:<doc_id>). The notes text comes from NOTES_TEXT (None = Unknown until an
-  extraction block fills it; the gate slot "notes" stops the call). An accepted row, which must
-  cite a notes document of the bid, becomes a T8 RFI, a 7.4f qualification of kind
-  Assumption, a T3 calendar event or a T1 row (Applicability Not verified), each through its
-  own service, so every register rule applies as to a typed row.
+  document:<bid>:<doc_id>). The notes text comes from NOTES_TEXT (filled by ai.doctext, B106;
+  None = Unknown when the PDF has no text layer; the gate slot "notes" stops the call). An
+  accepted row, which must cite a notes document of the bid, becomes a T8 RFI, a 7.4f
+  qualification of kind Assumption, a T3 calendar event or a T1 row (Applicability Not
+  verified), each through its own service, so every register rule applies as to a typed row.
 - Nothing here sets a status, an approval, a selection or a price.
 
 TODO(design): 7.8 EST-19 "recorded conflict, Unknown or missing input": the Missing Inputs

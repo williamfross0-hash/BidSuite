@@ -6,11 +6,12 @@ written to the bid's register through the grid engine (B19a/B19b grids.save_row)
 the Review panel decision (tasks.WRITERS), so every T1/T2/T8 rule applies to them as to a
 typed row and a refused row leaves the decision undone.
 
-TODO(design): 7.8 EST-01 "extracted title blocks, first pages" and EST-05 "Solicitation,
-forms, addenda": no block extracts text from bid files yet (no PDF text or OCR step), so
-TEXT_SOURCES give None and those slots go as Unknown (10.2a). EST-05's solicitation slot is
-a gate input: with no text the call stops and raises the Missing Inputs entry. The
-extraction block fills TEXT_SOURCES.
+B106: ai.doctext fills TEXT_SOURCES from the PDF text layer of the bid's current files
+(title blocks = page 1 of drawing-size sheets; first pages and solicitation = other PDFs).
+TODO(design): 7.8 EST-01 / EST-05: scanned pages without a text layer are not OCRed here
+(Tesseract is named in 4.1 but no step defines when OCR runs), so they go as Unknown
+(10.2a). EST-05's solicitation slot is a gate input: with no text the call stops and raises
+the Missing Inputs entry.
 TODO(design): 7.8 EST-05 "(chunked)": no chunk size or checkpoint rule exists here (11.6
 background jobs, not built); EST-05 runs as one call.
 TODO(design): 7.8 gives no max_category per task: both take the bid's documents, so the
