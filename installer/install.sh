@@ -16,11 +16,19 @@
 #          (default: finish; not in update mode)
 #          --answers FILE   unattended install: flat 'key: value' answers (installer/answers.py;
 #                           not in update mode: the installed answers are kept)
+#          --github-token-file FILE   private repository (B90): a token that can read the
+#                           repository's release files (fine-grained, Contents: Read-only)
+#          --ghcr-token-file FILE     private images: a classic token with read:packages only
+#                           (GitHub Packages takes classic tokens only); not needed when
+#                           the images are public
+#          --ghcr-user NAME           the GitHub user the image token belongs to
+#          Without the options, a run on a terminal asks for the tokens when a download is
+#          refused. They are kept in /etc/bidsuite/secrets (root 0400) for bidsuite update.
 #
 # Never calls wget and never uses Docker's convenience script (design 4.2, CLAUDE.md 3).
-# TODO(design): 4.5 "private GitHub repository": downloading release files and pulling
-#   ghcr.io packages of a private repository needs a GitHub token; how the installer gets
-#   one is not stated. No sign-in is done here.
+# B90: a private repository's release files come through the GitHub REST API with a token, and
+#   its images from ghcr.io after a docker login with a token, in a temporary DOCKER_CONFIG.
+#   TODO(design): 4.5 does not say how the installer gets a token (B90 plan Q1).
 # shellcheck disable=SC1091  # /etc/os-release is the host's own file, read at run time
 set -euo pipefail
 umask 077
@@ -98,10 +106,16 @@ UPDATE_FROM=""     # the installed release tag in update mode
 UPDATE_BACKUP=""   # set once the pre-update backup exists and web/worker are stopped (Q5)
 SAVED=""           # the settings saved before an update rewrote them
 TAKEN_BACKUP=""    # the pre-update backup, for the update log once the rollback is off
+GH_TOKEN_FILE=""   # B90: --github-token-file, or the one kept from the install
+GHCR_TOKEN_FILE="" # B90: --ghcr-token-file (default: GH_TOKEN_FILE)
+GHCR_USER=""       # B90: --ghcr-user
+AUTH_DIR=""        # B90: 0700 temporary folder for request headers and DOCKER_CONFIG
+TOKENS_TYPED=""    # B90: 1 when a token was typed at the prompt, not given as a file
 
 on_exit() {
   local rc=$?
   [[ -z "$WORK_DIR" ]] || rm -rf "$WORK_DIR"
+  [[ -z "$AUTH_DIR" ]] || rm -rf "$AUTH_DIR"
   if ((rc != 0)) && [[ -n "$UPDATE_BACKUP" ]]; then roll_back; fi
   exit "$rc"
 }
@@ -120,7 +134,14 @@ parse_args() {
       --answers)
         [[ $# -ge 2 && -f "$2" && -r "$2" ]] || die "--answers needs a readable answers file"
         ANSWERS_FILE=$(realpath "$2"); shift 2 ;;
-      -h|--help) sed -n '2,15p' "$0" 2>/dev/null || true; exit 0 ;;
+      --github-token-file|--ghcr-token-file)
+        [[ $# -ge 2 && -f "$2" && -r "$2" ]] || die "$1 needs a readable file"
+        if [[ "$1" == --github-token-file ]]; then GH_TOKEN_FILE=$(realpath "$2"); else GHCR_TOKEN_FILE=$(realpath "$2"); fi
+        shift 2 ;;
+      --ghcr-user)
+        [[ $# -ge 2 && "$2" =~ ^[A-Za-z0-9-]{1,39}$ ]] || die "--ghcr-user needs a GitHub user name"
+        GHCR_USER="$2"; shift 2 ;;
+      -h|--help) sed -n '2,26p' "$0" 2>/dev/null || true; exit 0 ;;
       *) die "unknown option: $1" ;;
     esac
   done
@@ -286,9 +307,151 @@ host_packages() {
 }
 
 # ---- Step 3 ------------------------------------------------------------------------------
+# ---- B90: private repository -----------------------------------------------------------------
+GITHUB_RELEASE_RE='^https://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)/releases/download/([A-Za-z0-9_.+-]+)$'
+
+auth_dir() {
+  [[ -n "$AUTH_DIR" ]] || AUTH_DIR=$(mktemp -d)
+  chmod 0700 "$AUTH_DIR"
+}
+
+read_token() {  # read_token FILE: the token, checked; the file may end in a newline
+  local t
+  t=$(head -c 400 "$1" | tr -d '\r\n')
+  [[ "$t" =~ ^[A-Za-z0-9_]{20,255}$ ]] || die "the token in $1 does not look like a GitHub token"
+  printf '%s' "$t"
+}
+
+can_ask() {  # a terminal to ask on, and nothing that says the run is unattended
+  [[ -z "$ANSWERS_FILE$UPDATE_FROM" ]] && { : > /dev/tty; } 2>/dev/null
+}
+
+ask_github_token() {  # on a terminal: the token for the release files; never echoed
+  local t
+  can_ask || die "the release download was refused: for a private repository give --github-token-file FILE (and --ghcr-token-file FILE, --ghcr-user NAME for private images)"
+  auth_dir
+  say "The release download was refused: the repository may be private."
+  printf 'GitHub token that can read the release files (fine-grained, Contents: Read-only): ' > /dev/tty
+  read -rs t < /dev/tty; printf '\n' > /dev/tty
+  printf '%s\n' "$t" > "$AUTH_DIR/github_token"; GH_TOKEN_FILE="$AUTH_DIR/github_token"
+  TOKENS_TYPED=1
+}
+
+ask_ghcr_token() {  # on a terminal: the classic read:packages token and its user, for images
+  local t
+  can_ask || die "ghcr.io refused the image pull: for private images give --ghcr-token-file FILE and --ghcr-user NAME"
+  auth_dir
+  printf 'Classic GitHub token with read:packages only, for the images: ' > /dev/tty
+  read -rs t < /dev/tty; printf '\n' > /dev/tty
+  printf '%s\n' "$t" > "$AUTH_DIR/ghcr_token"; GHCR_TOKEN_FILE="$AUTH_DIR/ghcr_token"
+  if [[ -z "$GHCR_USER" ]]; then
+    printf 'GitHub user name of that token: ' > /dev/tty
+    read -r GHCR_USER < /dev/tty
+  fi
+  TOKENS_TYPED=1
+}
+
+check_ghcr_user() {
+  [[ "$GHCR_USER" =~ ^[A-Za-z0-9][A-Za-z0-9-]{0,38}$ ]] || die "the image token's user name is not a GitHub user name"
+}
+
+kept_tokens() {  # update mode: the tokens kept by the install, unless given again
+  [[ -n "$GH_TOKEN_FILE" || ! -r "$SECRETS_DIR/github_token" ]] || GH_TOKEN_FILE="$SECRETS_DIR/github_token"
+  [[ -n "$GHCR_TOKEN_FILE" || ! -r "$SECRETS_DIR/ghcr_token" ]] || GHCR_TOKEN_FILE="$SECRETS_DIR/ghcr_token"
+  [[ -n "$GHCR_USER" || ! -r "$SECRETS_DIR/ghcr_user" ]] || GHCR_USER=$(head -n 1 "$SECRETS_DIR/ghcr_user")
+  [[ -z "$GHCR_USER" ]] || check_ghcr_user
+}
+
+keep_one() {  # keep_one NAME VALUE: a root 0400 file in the secrets folder, replaced whole
+  if ! { printf '%s\n' "$2" > "$SECRETS_DIR/$1.new" && chmod 0400 "$SECRETS_DIR/$1.new" &&
+    mv -f "$SECRETS_DIR/$1.new" "$SECRETS_DIR/$1"; }; then
+    die "could not keep the $1"
+  fi
+}
+
+keep_tokens() {  # finish: keep the tokens for bidsuite update (root 0400)
+  local tok kept=""
+  if [[ -n "$GH_TOKEN_FILE" && "$GH_TOKEN_FILE" != "$SECRETS_DIR/github_token" ]]; then
+    tok=$(read_token "$GH_TOKEN_FILE") || exit 1
+    keep_one github_token "$tok"; kept=1
+  fi
+  if [[ -n "$GHCR_TOKEN_FILE" && "$GHCR_TOKEN_FILE" != "$SECRETS_DIR/ghcr_token" ]]; then
+    tok=$(read_token "$GHCR_TOKEN_FILE") || exit 1
+    keep_one ghcr_token "$tok"; kept=1
+  fi
+  [[ -z "$GHCR_USER" ]] || keep_one ghcr_user "$GHCR_USER"
+  [[ -n "$kept" ]] || return 0
+  say "GitHub tokens kept in $SECRETS_DIR (root only) for bidsuite update."
+  [[ -n "$TOKENS_TYPED" ]] || say "You can now delete the token files you gave the installer."
+}
+
+api_fetch() {  # api_fetch NAME DEST_DIR: a release asset through the REST API with the token
+  local owner repo tag id tok
+  [[ "$RELEASE_BASE_URL" =~ $GITHUB_RELEASE_RE ]] || die "a token works only for a github.com release"
+  owner=${BASH_REMATCH[1]} repo=${BASH_REMATCH[2]} tag=${BASH_REMATCH[3]}
+  auth_dir
+  tok=$(read_token "$GH_TOKEN_FILE") || exit 1
+  # The token goes in a header file, never on a command line.
+  printf 'Authorization: Bearer %s\nX-GitHub-Api-Version: 2022-11-28\n' "$tok" > "$AUTH_DIR/headers"
+  if [[ ! -s "$AUTH_DIR/release.json" ]]; then
+    curl -fsSL --proto '=https' --tlsv1.2 --retry 3 -H @"$AUTH_DIR/headers" \
+      -H 'Accept: application/vnd.github+json' \
+      "https://api.github.com/repos/$owner/$repo/releases/tags/$tag" -o "$AUTH_DIR/release.json" ||
+      die "GitHub refused the token for release $tag of $owner/$repo (a fine-grained token may have expired; give a new one with --github-token-file)"
+  fi
+  id=$(python3 -I -c 'import json, sys
+for a in json.load(open(sys.argv[1], encoding="utf-8")).get("assets", []):
+    if a.get("name") == sys.argv[2] and isinstance(a.get("id"), int): print(a["id"])' "$AUTH_DIR/release.json" "$1")
+  [[ "$id" =~ ^[0-9]+$ ]] || die "release $tag has no file named $1"
+  curl -fsSL --proto '=https' --tlsv1.2 --retry 3 -H @"$AUTH_DIR/headers" \
+    -H 'Accept: application/octet-stream' \
+    "https://api.github.com/repos/$owner/$repo/releases/assets/$id" -o "$2/$1" ||
+    die "could not download $1 from release $tag"
+}
+
+ghcr_login() {  # before pulls: sign in to ghcr.io in a temporary DOCKER_CONFIG
+  local tok
+  [[ -n "$GHCR_TOKEN_FILE" ]] || return 0
+  [[ -n "$GHCR_USER" ]] || die "give --ghcr-user NAME, the GitHub user the image token belongs to"
+  check_ghcr_user
+  tok=$(read_token "$GHCR_TOKEN_FILE") || exit 1
+  auth_dir
+  # Keep root's own Docker sign-ins (Docker Hub limits) by starting from a copy of them.
+  install -d -m 0700 "$AUTH_DIR/docker"
+  [[ ! -r "${HOME:-/root}/.docker/config.json" ]] ||
+    install -m 0600 "${HOME:-/root}/.docker/config.json" "$AUTH_DIR/docker/config.json"
+  export DOCKER_CONFIG="$AUTH_DIR/docker"
+  printf '%s' "$tok" | docker login ghcr.io --username="$GHCR_USER" --password-stdin >/dev/null ||
+    die "ghcr.io refused the image token (a classic token with read:packages is needed)"
+}
+
+ghcr_logout() {  # after pulls: the image token leaves the disk as soon as it is not needed
+  [[ -n "${DOCKER_CONFIG:-}" ]] || return 0
+  docker logout ghcr.io >/dev/null 2>&1 || true
+  rm -rf "$DOCKER_CONFIG"
+  unset DOCKER_CONFIG
+}
+
+pull() {  # pull REF: a private ghcr.io image asks for the image token once, then retries
+  docker pull -q "$1" >/dev/null && return 0
+  [[ "$1" == ghcr.io/* && -z "$GHCR_TOKEN_FILE" ]] || die "could not pull $1"
+  say "ghcr.io refused $1: the images may be private."
+  ask_ghcr_token
+  ghcr_login
+  docker pull -q "$1" >/dev/null || die "could not pull $1"
+}
+
 fetch() {  # fetch NAME DEST_DIR
-  curl -fsSL --proto '=https' --tlsv1.2 --retry 3 "$RELEASE_BASE_URL/$1" -o "$2/$1" ||
-    die "could not download $RELEASE_BASE_URL/$1"
+  local code
+  if [[ -n "$GH_TOKEN_FILE" ]]; then api_fetch "$1" "$2"; return; fi
+  code=$(curl -sSL --proto '=https' --tlsv1.2 --retry 3 -w '%{http_code}' "$RELEASE_BASE_URL/$1" -o "$2/$1") || code=000
+  [[ "$code" == 200 ]] && return 0
+  rm -f "$2/$1"
+  # Only a refusal points to a private repository; any other failure stops as before.
+  [[ "$code" =~ ^(401|403|404)$ && "$RELEASE_BASE_URL" =~ $GITHUB_RELEASE_RE ]] ||
+    die "could not download $RELEASE_BASE_URL/$1 (HTTP $code)"
+  ask_github_token
+  api_fetch "$1" "$2"
 }
 
 verify_blob() {  # verify_blob DIR FILE
@@ -356,6 +519,7 @@ images() {
   step "4 of 8: Images by digest (design 4.2 step 4)"
   local dir="$RELEASE_DIR/$RELEASE_TAG" refs name ref
   refs=$(image_refs "$dir/release-manifest.json") || die "could not read image references"
+  ghcr_login   # B90: private images
   while read -r name ref; do
     if [[ "$ref" == "$APP_IMAGE@"* ]]; then
       # Only BidSuite's image is signed; third-party images are pinned by digest in the
@@ -367,7 +531,7 @@ images() {
         "$ref" >/dev/null || die "signature check failed for image $ref"
       say "Signature verified: $ref"
     fi
-    docker pull -q "$ref" >/dev/null || die "could not pull $ref"
+    pull "$ref"
     say "Pulled $name: $ref"
     case "$name" in   # compose.yaml takes each image by digest (B05a)
       bidsuite-app) IMAGE_ARGS+=(--image "BIDSUITE_IMAGE_APP=$ref") ;;
@@ -376,6 +540,7 @@ images() {
       clamav) IMAGE_ARGS+=(--image "BIDSUITE_IMAGE_SCAN=$ref") ;;
     esac
   done <<< "$refs"
+  ghcr_logout
 }
 
 # ---- Step 5 ------------------------------------------------------------------------------
@@ -442,6 +607,12 @@ seed_library() {
   else
     manage seed_library || die "seeding the Master Library failed"
   fi
+  # B90: the form library register (7.10, 4C). Seeding again adds nothing. On an update a row
+  #   the new release words differently is refused; the update goes on and says so.
+  if ! manage seed_forms; then
+    [[ -n "$UPDATE_FROM" ]] || die "seeding the form library failed"
+    say "WARNING: the form library was not reseeded; the rows already seeded are kept."
+  fi
 }
 
 start_and_seed() {
@@ -457,9 +628,7 @@ start_and_seed() {
   # Q14: migrations in a one-off web container before the stack starts.
   compose run --rm --no-deps -T web python manage.py migrate --noinput || die "database migrations failed"
   compose up -d --no-build --wait --wait-timeout 900 || die "the stack did not become healthy (docker compose ps)"
-  seed_library
-  # TODO(design): 4.2 step 7 also "loads the A3 step definitions" and seeds the form library
-  #   (4C); neither exists yet. The blocks that own them add the steps.
+  seed_library   # the A3 step definitions come with migration estimating 0005 (B90 checked)
   if [[ "$mode" != sso ]]; then   # Q9: no local first Administrator in sso mode
     file="$SECRETS_DIR/first_admin_password"
     name=$(answers_py get --answers "$CONFIG_DIR/answers" first_admin_username)
@@ -611,6 +780,7 @@ finish() {
   printf 'LATEST_URL=%s\nSIGNER_RE=^%s@refs/tags/v.+$\n' "$RELEASE_LATEST_URL" \
     "$(sed 's/[].^$*+?(){}|[\\]/\\&/g' <<< "${SIGNER_IDENTITY%@refs/tags/*}")" > "$SOURCE"
   chmod 0600 "$SOURCE"
+  keep_tokens
   if [[ -n "$UPDATE_FROM" ]]; then
     TAKEN_BACKUP="$UPDATE_BACKUP"
     UPDATE_BACKUP=""   # the new release runs: no rollback from here on
@@ -687,6 +857,7 @@ main() {
       export BIDSUITE_LOCKED=1
     fi
     steps="$UPDATE_STEPS"
+    kept_tokens
   fi
   for s in $steps; do
     case "$s" in

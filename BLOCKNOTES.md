@@ -2658,3 +2658,14 @@ Next: B87 (production AI gateway factory and the Administration -> AI connectors
   - 4B and 7.9c give no TLS mode or SMTP authentication.
   - 4.4 says the worker runs scheduled backups; here the host runs them.
   - 4D.3 names no single review page.
+
+## B90 – Install from the private repository, and the form library at install (4.2 steps 3, 4 and 7, 4.5, 7.10)
+- install.sh takes `--github-token-file FILE` (fine-grained, Contents: Read-only) for release files, and `--ghcr-token-file FILE` with `--ghcr-user NAME` (classic, read:packages only; GitHub Packages takes classic tokens only) for private images.
+- Without the options, a run on a terminal asks for a token only when GitHub refuses a download (HTTP 401, 403 or 404) or ghcr.io refuses a pull. Other failures stop as before. An unattended run (`--answers`, update mode, no terminal) stops and names the options instead.
+- Tokens never go on a command line: a header file in a 0700 temp folder for the REST API (release by tag, then the asset id with Accept: application/octet-stream), and `docker login --password-stdin` in a temporary DOCKER_CONFIG that is logged out and removed after the pulls.
+- The tokens are kept as root 0400 files in /etc/bidsuite/secrets (github_token, ghcr_token, ghcr_user); `bidsuite update` uses github_token to fetch the newest release's files.
+- `seed_library` now also runs `manage seed_forms` (stops the install on failure; a warning on update).
+- Tests: tests/test_b90_private_release.py (6 tests, fake curl and docker; no network).
+- AI second review (not a human review) of the installer diff: 0 high, 4 medium and 6 low findings, all fixed.
+- Known gaps: a kept token is not removed when a later run gives none; an expired token is replaced by hand (the message says how).
+- TODO(design): 4.5 says the repository is private but names no token type; fine-grained for files and classic for ghcr are taken from GitHub's documentation.

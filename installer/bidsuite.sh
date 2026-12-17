@@ -245,7 +245,29 @@ cmd_restore() {
 
 # B06b plan Q1/Q3: fetch the newest release's install.sh, check its signature offline against
 # the installed trusted root, and run it; it updates this host (see install.sh, update mode).
-# TODO(design): 4.5 "private GitHub repository": downloads need a token; how is not decided.
+# B90: a private repository is read with the token the install kept in $SECRETS_DIR/github_token.
+latest_asset() {  # latest_asset URL NAME: a private repository's newest release file (B90)
+  local id api tok
+  [[ "$1" =~ ^https://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)/releases/latest/download$ ]] ||
+    die "the kept GitHub token works only for a github.com release"
+  api="https://api.github.com/repos/${BASH_REMATCH[1]}/${BASH_REMATCH[2]}/releases"
+  tok=$(head -c 400 "$SECRETS_DIR/github_token" | tr -d '\r\n')
+  [[ "$tok" =~ ^[A-Za-z0-9_]{20,255}$ ]] ||
+    die "$SECRETS_DIR/github_token does not hold a GitHub token: put a new one there (one line, root 0400) or run the new install.sh with --github-token-file"
+  printf 'Authorization: Bearer %s\nX-GitHub-Api-Version: 2022-11-28\n' "$tok" > "$WORK/headers"
+  [[ -s "$WORK/release.json" ]] ||
+    curl -fsSL --proto '=https' --tlsv1.2 --retry 3 -H @"$WORK/headers" -H 'Accept: application/vnd.github+json' \
+      "$api/latest" -o "$WORK/release.json" ||
+      die "GitHub refused the kept token ($SECRETS_DIR/github_token; a fine-grained token may have expired: put a new one there, one line, root 0400); nothing was changed"
+  id=$(python3 -I -c 'import json, sys
+for a in json.load(open(sys.argv[1], encoding="utf-8")).get("assets", []):
+    if a.get("name") == sys.argv[2] and isinstance(a.get("id"), int): print(a["id"])' "$WORK/release.json" "$2")
+  [[ "$id" =~ ^[0-9]+$ ]] || die "the newest release has no $2; nothing was changed"
+  curl -fsSL --proto '=https' --tlsv1.2 --retry 3 -H @"$WORK/headers" -H 'Accept: application/octet-stream' \
+    "$api/assets/$id" -o "$WORK/$2" ||
+    die "could not download $2; nothing was changed"
+}
+
 cmd_update() {
   need_root update
   local yes="" url re tag f
@@ -267,6 +289,7 @@ cmd_update() {
   cd /   # the update rewrites /etc/bidsuite/deploy; a shell may be sitting in it
   WORK=$(mktemp -d)
   for f in install.sh install.sh.sigstore.json; do
+    if [[ -r "$SECRETS_DIR/github_token" ]]; then latest_asset "$url" "$f"; continue; fi   # B90
     curl -fsSL --proto '=https' --tlsv1.2 --retry 3 "$url/$f" -o "$WORK/$f" ||
       die "could not download $url/$f; nothing was changed"
   done
