@@ -56,7 +56,15 @@ def upload(request: HttpRequest, bid_ref: str) -> HttpResponse:
         )
     except UploadRefused as refused:
         return render(
-            request, "core/upload.html", {**context, "error": refused.reason}, status=refused.status
+            request,
+            "core/upload.html",
+            {
+                **context,
+                "error": refused.reason,
+                "gate_closed": refused.reason
+                in ("the bid has no data state", "data approval missing or stale"),
+            },
+            status=refused.status,
         )
     return render(request, "core/upload.html", {**context, "stored": row}, status=201)
 

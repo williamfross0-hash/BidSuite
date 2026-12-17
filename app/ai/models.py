@@ -444,3 +444,92 @@ class EvaluationBid(models.Model):
 
     def delete(self, *args: Any, **kwargs: Any) -> tuple[int, dict[str, int]]:
         raise AiCallLogRefused("the evaluation bid record is never deleted")
+
+
+class BidAiChoice(models.Model):
+    """10.0 "the choice is recorded on the bid": the AI connector chosen for a bid (block
+    B86). Never deleted; the newest row is the choice. connector None = the install's
+    default connector.
+
+    TODO(design): 10.0 records the choice "on the bid version"; kept per bid (the data
+    approval, 5.5, is per bid too), so a new version keeps the choice.
+    """
+
+    choice_id = models.BigAutoField(primary_key=True)
+    bid = models.ForeignKey("estimating.Bid", on_delete=models.PROTECT, related_name="+")
+    connector = models.ForeignKey(
+        AiConnector, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    chosen_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
+    )
+    at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        db_table = "bid_ai_connector"
+        ordering = ["-at", "-choice_id"]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} connector {self.connector_id or 'default'}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class BidDataTicks(models.Model):
+    """5.5: the compliance statements C1 to C7 a bid-team member ticked (block B86). Never
+    deleted; the newest row holds the bid's current ticks."""
+
+    ticks_id = models.BigAutoField(primary_key=True)
+    bid = models.ForeignKey("estimating.Bid", on_delete=models.PROTECT, related_name="+")
+    ticks = models.JSONField(default=list)
+    ticked_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
+    )
+    at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        db_table = "bid_data_ticks"
+        ordering = ["-at", "-ticks_id"]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} ticks {','.join(self.ticks)}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class BidDataApproval(models.Model):
+    """5.5 data-approval record (block B86; B27a Q3 "where the record is stored"): what the
+    Compliance Officer approved, with the fingerprint of categories, connector and ticks.
+    Never deleted; the newest row is the bid's record. A later change to the categories,
+    the connector or the ticks makes it stale (app.rules.datagate)."""
+
+    approval_id = models.BigAutoField(primary_key=True)
+    bid = models.ForeignKey("estimating.Bid", on_delete=models.PROTECT, related_name="+")
+    categories = models.JSONField(default=list)
+    connector_id = models.TextField(blank=True, default="")  # "" = no connector
+    ticks = models.JSONField(default=list)
+    ticked_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
+    )
+    approver = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
+    )
+    designation = models.TextField()
+    on = models.DateField()
+    fingerprint = models.CharField(max_length=64)
+    at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        db_table = "bid_data_approval"
+        ordering = ["-at", "-approval_id"]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} data approval {self.on}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)

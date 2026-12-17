@@ -4,6 +4,34 @@ This note lives in the repository (moved here from the Bids project's files on 2
 by Bill's decision). Every block session reads it first and updates it on its block branch,
 so the next session can start from the repository alone.
 
+## Finish the build (Bill, 2026-12-17; thread cmsg_01QBARyc7yFrtVpAPLcAofnbM1Jg92ZvqR6dAqAdyTZjMr)
+
+Bill's goal: finish BidSuite to ready-for-deployment, with full testing and a demo. The session
+makes every build decision itself (Bill: "use your best judgement"), records each under
+DECISIONS below, and asks Bill only for absolute musts. No spending money. Work order:
+1 uploads to real bids (B86, done), 2 background worker, 3 AI connectors page and production
+gateway (all major providers; Faradex AI as a Not verified preset), 4 configuration review
+(every seeded value and threshold editable with an audit trail; rebuild-only items read-only
+in their own flagged section), mail server, backup schedule and other post-install settings,
+5 installer: seed_forms, private-release token, offline bundle AT-I3, 6 missing pages,
+7 workflow gaps and unbuilt features, 8 small fixes and the TODO(design) sweep; then a
+Killercoda install test and a demo saved to the project's bidsuite-demo folder.
+
+### DECISIONS (2026-12-17)
+
+- D1 (B86): the 5.5 data-approval record is stored in app.ai (BidDataApproval) with the
+  bid's connector choice (BidAiChoice) and ticks (BidDataTicks). The install-time AI policy
+  follows the security profile: Enclave allows AI for every category (CUI and
+  export-controlled still need a marked connector), Standard for Proprietary quotes and FCI.
+- D2: AI provider types stay the ten 10.0 types. Mistral and Faradex AI are presets of
+  "Other OpenAI-compatible". Faradex: no public API documentation and no CUI statement were
+  found on faradex.ai on 2026-12-17, so its preset leaves the address blank and is marked
+  Not verified; the CUI/ITAR mark is only ever set by the Compliance Officer with a basis.
+- D3: the repository stays private; the installer asks for a read-only GitHub token to
+  pull releases; the offline bundle is the second path.
+- D4: second reviews for installer, sign-in and rules-engine changes are an independent AI
+  review pass, logged in the PR as "AI second review (not a human review)".
+
 ## Where the build stands (2026-12-17; B47b1)
 
 - **One chain only (Bill, 2026-12-14 and 2026-12-15):** Bill stopped the other chain ("Nine
