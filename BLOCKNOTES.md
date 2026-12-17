@@ -2610,3 +2610,18 @@ Page: /bids/<uuid>/data-handling/ (bid_data_handling, app/ai/datapages.py, ai/da
 Tests: tests/test_b86_data_handling.py; tests/test_b84a_copy.py now checks the copied bid's gate is closed.
 TODO(design): 5.5 install-time policy read from the security profile (Enclave: every category; Standard: Proprietary quotes and FCI). C1 to C7 wording is 5.5's until a company setting holds it. The connector choice is per bid, not per bid version (10.0).
 Next: B87 (production AI gateway factory and the Administration -> AI connectors page).
+
+## B87 (production AI gateway and Administration -> AI connectors; design 10.0, 10.1, 10.4, 10.5)
+- app/ai/production.py: build() is the real Gateway (provider clients, every task template from the
+  TEMPLATES/TEMPLATE modules, DbRoleTable, DbDataGate from B86, DbBudgetGuard, uncited numbers
+  Not verified for every task, TKO-03 recount); clients(); install() registers it from
+  AiConfig.ready() when settings.BIDSUITE_AI_PRODUCTION_GATEWAY (True in base, False in test).
+- /administration/ai-connectors/ (ai_connectors, app/ai/connectorpages.py): add (presets for the ten
+  types plus Mistral, xAI, DeepSeek and Faradex AI as "Other OpenAI-compatible"; every preset address
+  Not verified; Faradex has no public API address, so blank), test, enable, disable, default,
+  replace key and test, remove; Enclave: CUI/ITAR basis (Administrator), confirm (Compliance Officer).
+- Installer: answers.py make_ai_key writes /etc/bidsuite/secrets/ai_key (Fernet, owner 10001, 0400,
+  kept on rerun; `answers.py ai-key` on update); compose mounts it as BIDSUITE_AI_KEY_FILE.
+- AI second review (not a human review) of the installer diff: 4 findings, all fixed.
+- Known gaps: AI calls and test calls still run in the web process (B88 moves them to the worker);
+  TODO(design) no redaction authorization table (redacted files refused); timeout 120 s Setting.

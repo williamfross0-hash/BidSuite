@@ -408,8 +408,8 @@ make_secrets() {
   step "6 of 8: Secrets (design 4.2 step 6)"
   answers_py secrets --answers "$CONFIG_DIR/answers" --dir "$SECRETS_DIR" \
     --app-uid "$APP_UID" --db-uid "$DB_UID" || die "could not write the secrets"
-  # TODO(design): 4.2 step 6 "stores each AI connector key encrypted (Section 10)": no AI
-  #   connector table exists yet; the AI connectors block adds it.
+  # 4.2 step 6 "stores each AI connector key encrypted (Section 10)": answers.py writes ai_key,
+  #   the key that encrypts each connector key in the database (B87).
   # B06 plan Q4: the age identity that backups are encrypted to; kept on a rerun.
   if [[ ! -e "$SECRETS_DIR/backup_key" ]]; then
     age-keygen -o "$SECRETS_DIR/backup_key" 2>/dev/null || die "could not make the backup key"
@@ -417,6 +417,8 @@ make_secrets() {
   fi
   say "Backups are encrypted to $SECRETS_DIR/backup_key. Copy that file somewhere safe, apart from"
   say "the backups: a restore on another host needs it."
+  say "AI connector keys are encrypted with $SECRETS_DIR/ai_key. Copy it somewhere safe too: a"
+  say "restore on another host needs it, or each AI connector key must be entered again."
   say "Secrets are in $SECRETS_DIR (root-only folder). Delete any password or secret file you"
   say "gave in the answers once the install has finished."
 }
@@ -533,14 +535,16 @@ backup_before_update() {   # Q8: a backup before every update; then the settings
 update_start() {   # design 4.3: "bidsuite update takes a backup first, then migrates"
   step "7 of 8: Migrations and start (update from $UPDATE_FROM)"
   check_digests
+  # B87: a release from before the AI key file gets one; an existing file is kept.
+  answers_py ai-key --dir "$SECRETS_DIR" --app-uid "$APP_UID" || die "could not write the AI key file"
   compose up -d --no-build --wait db || die "the database did not start"
   compose run --rm --no-deps -T web python manage.py migrate --noinput || die "database migrations failed"
   compose up -d --no-build --wait --wait-timeout 900 || die "the stack did not become healthy (docker compose ps)"
   seed_library
   # TODO(design): 4.3 "a lockfile that is out of date (uv lock --check)": the host has no uv or
   #   pyproject; the check runs in the release pipeline before signing (B06b plan Q9).
-  # TODO(design): a release that adds secrets (for example AI connector keys, 4.2 step 6) adds
-  #   its own update step; step 6 is not rerun (Q6).
+  # A release that adds a secret adds its own update step (step 6 is not rerun, Q6): B87's
+  #   ai_key is written above, before the stack starts.
 }
 
 roll_back() {   # Q5: put back the saved settings, then restore the pre-update backup

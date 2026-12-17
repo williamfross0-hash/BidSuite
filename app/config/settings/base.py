@@ -138,3 +138,7 @@ BIDSUITE_FILES_ROOT = os.environ.get("BIDSUITE_FILES_ROOT", "/srv/bidsuite/files
 BIDSUITE_SCAN_ADDRESS = os.environ.get("BIDSUITE_SCAN_ADDRESS", "scan:3310")
 BIDSUITE_SCAN_TIMEOUT_SECONDS = 120.0
 BIDSUITE_BID_FILES = "app.estimating.bidfiles.EstimatingBidFiles"
+# B87: AiConfig.ready() registers the production AI gateway (app.ai.production). Tests set
+# False and register their own fake gateways. TODO(design): 10.1 names no request timeout.
+BIDSUITE_AI_PRODUCTION_GATEWAY = True
+BIDSUITE_AI_TIMEOUT_SECONDS = 120

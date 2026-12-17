@@ -6,6 +6,7 @@ temporary folders and SAMPLE secrets, and removes everything afterwards.
 Set BIDSUITE_SKIP_STACK=1 to skip the stack test.
 """
 
+import base64
 import json
 import os
 import secrets
@@ -111,6 +112,7 @@ def test_secrets_arrive_as_files_only(config: dict[str, Any]) -> None:
         "postgres_password",
         "db_postgres_password",  # B05a: the database's own copy (owner 999 when installed)
         "sso_client_secret",  # B05a: /dev/null unless sso or both mode
+        "ai_key",  # B87: encrypts AI connector keys
     }
 
 
@@ -218,6 +220,8 @@ def stack(tmp_path_factory: pytest.TempPathFactory) -> Iterator[dict[str, str]]:
         (root / name).mkdir()
     # SAMPLE secrets, generated per run and deleted with the temporary folder.
     (root / "secrets" / "django_secret_key").write_text(secrets.token_urlsafe(48), "utf-8")
+    ai_key = base64.urlsafe_b64encode(secrets.token_bytes(32)).decode()  # B87 (Fernet key)
+    (root / "secrets" / "ai_key").write_text(ai_key, "utf-8")
     password = secrets.token_urlsafe(48)
     for name in ("postgres_password", "db_postgres_password"):  # one copy per reader (B05a)
         (root / "secrets" / name).write_text(password, encoding="utf-8")

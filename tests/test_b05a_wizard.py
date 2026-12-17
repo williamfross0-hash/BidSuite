@@ -392,14 +392,15 @@ echo ---FIRST; run /opt/answers/standard
 stat -c '%a %u %n' /etc/bidsuite /etc/bidsuite/secrets /etc/bidsuite/secrets/* \
   /etc/bidsuite/bidsuite.env /etc/bidsuite/app.env /etc/bidsuite/answers /etc/bidsuite/deploy/*
 sha256sum /etc/bidsuite/secrets/django_secret_key /etc/bidsuite/secrets/postgres_password \
-  /etc/bidsuite/secrets/db_postgres_password | cut -c1-64 > /tmp/first
+  /etc/bidsuite/secrets/db_postgres_password /etc/bidsuite/secrets/ai_key | cut -c1-64 > /tmp/first
 cmp -s /etc/bidsuite/secrets/postgres_password /etc/bidsuite/secrets/db_postgres_password \
   && echo SAME-DB-PASSWORD
 echo ---SECOND; run /opt/answers/standard
 sha256sum /etc/bidsuite/secrets/django_secret_key /etc/bidsuite/secrets/postgres_password \
-  /etc/bidsuite/secrets/db_postgres_password | cut -c1-64 | cmp -s - /tmp/first && echo KEPT
+  /etc/bidsuite/secrets/db_postgres_password /etc/bidsuite/secrets/ai_key | cut -c1-64 \
+  | cmp -s - /tmp/first && echo KEPT
 echo ---LOG; cat /tmp/run.log
-for f in django_secret_key postgres_password; do
+for f in django_secret_key postgres_password ai_key; do
   grep -qF -- "$(cat /etc/bidsuite/secrets/$f)" /tmp/run.log /etc/bidsuite/*.env \
     /etc/bidsuite/answers && echo "LEAK $f"
 done
@@ -454,6 +455,7 @@ def test_steps_5_and_6_write_settings_and_secrets_on_the_host(tmp_path: Path) ->
     assert modes[f"{secrets}/db_postgres_password"] == ("400", "999")
     assert modes[f"{secrets}/first_admin_password"] == ("400", "0")
     assert modes[f"{secrets}/backup_key"] == ("400", "0")  # B06a
+    assert modes[f"{secrets}/ai_key"] == ("400", "10001")  # B87
     assert f"{secrets}/sso_client_secret" not in modes  # local mode
     for name in ("bidsuite.env", "app.env", "answers"):
         assert modes[f"/etc/bidsuite/{name}"] == ("600", "0")

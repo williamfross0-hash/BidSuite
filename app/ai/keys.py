@@ -5,8 +5,8 @@ and stored on the connector row; it is decrypted only when a call is made, and o
 last four characters are ever shown again. Nothing here logs a key.
 
 TODO(design): 10.1 names no file path: the path comes from the environment variable
-BIDSUITE_AI_KEY_FILE (B27 plan Q4); the installer block writes the file. With no file,
-keys can be neither stored nor read (fail closed).
+BIDSUITE_AI_KEY_FILE (B27 plan Q4); the installer writes /etc/bidsuite/secrets/ai_key
+(B87). With no file, keys can be neither stored nor read (fail closed).
 TODO(design): 10.1 / CLAUDE.md "decrypted only inside the worker": the process is not
 checked here; only the gateway's provider clients call reveal().
 """

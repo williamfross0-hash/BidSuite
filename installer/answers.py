@@ -19,6 +19,7 @@ passwords are never printed and never written to the answers or settings files.
 """
 
 import argparse
+import base64
 import os
 import re
 import secrets
@@ -470,6 +471,22 @@ def env_files(
     return tuple(head + "".join(f"{k}='{s}'\n" for k, s in d.items()) for d in (compose, app))  # type: ignore[return-value]
 
 
+def make_ai_key(folder: Path, app_uid: int) -> str:
+    """B87: the AI connector key file (design 10.1 "Key storage"): a Fernet key (32 random
+    bytes, URL-safe base64) that encrypts each AI connector's key in the database. Kept when
+    it exists, because the stored connector keys were encrypted with it."""
+    target = folder / "ai_key"
+    if target.exists():
+        if not target.read_text(encoding="utf-8").strip():
+            raise Stop([f"{target} is empty; restore it from your safe copy or delete it"])
+        os.chown(target, app_uid, app_uid)
+        target.chmod(0o400)
+        return "Kept the existing ai_key"
+    key = base64.urlsafe_b64encode(secrets.token_bytes(32)).decode()
+    write_private(target, key, app_uid, 0o400)
+    return f"Created ai_key (owner {app_uid}, mode 0400)"
+
+
 def make_secrets(v: dict[str, str], folder: Path, app_uid: int, db_uid: int) -> list[str]:
     """Step 6: secrets from the OS random source (secrets module = os.urandom) into a
     root-only folder. Each file is 0400 and owned by the container user that reads it,
@@ -495,6 +512,7 @@ def make_secrets(v: dict[str, str], folder: Path, app_uid: int, db_uid: int) -> 
         )
     else:
         report.append("Kept the existing database password")
+    report.append(make_ai_key(folder, app_uid))
     if v["signin_mode"] != "local":
         write_private(
             folder / "sso_client_secret",
@@ -515,7 +533,8 @@ def make_secrets(v: dict[str, str], folder: Path, app_uid: int, db_uid: int) -> 
 
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="answers.py")
-    ap.add_argument("command", choices=("check", "wizard", "env", "secrets", "get", "password"))
+    commands = ("check", "wizard", "env", "secrets", "get", "password", "ai-key")
+    ap.add_argument("command", choices=commands)
     ap.add_argument("key", nargs="?")
     ap.add_argument("--length", type=int, default=24)
     for opt in (
@@ -574,6 +593,10 @@ def main(argv: list[str]) -> int:
             if out.exists():
                 raise Stop([f"{out} exists; it is kept (seal and delete it once recorded)"])
             write_private(out, make_password(max(a.length, PASSWORD_FLOOR)) + "\n", mode=0o400)
+        elif a.command == "ai-key":  # B87: an update from a release without the AI key file
+            if a.dir is None or a.app_uid is None:
+                raise Stop(["ai-key needs --dir and --app-uid"])
+            print(make_ai_key(Path(a.dir), a.app_uid))
         else:
             values = check(parse(Path(a.answers).read_text(encoding="utf-8")))
             print("\n".join(make_secrets(values, Path(a.dir), a.app_uid, a.db_uid)))

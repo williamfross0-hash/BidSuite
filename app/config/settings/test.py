@@ -38,3 +38,5 @@ BIDSUITE_SIGNIN = SignInPolicy(
     local_accounts_confirmed=False,
 )
 SESSION_COOKIE_AGE = BIDSUITE_SIGNIN.session_end_minutes * 60
+# B87: each test registers its own fake AI gateway (app.ai.tasks.set_gateway_factory).
+BIDSUITE_AI_PRODUCTION_GATEWAY = False

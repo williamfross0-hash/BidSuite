@@ -113,6 +113,7 @@ cmd_backup() {
   say "Backup written: $out ($(du -h "$out" | cut -f1))"
   say "It is encrypted to $BACKUP_KEY. Keep a copy of that key file somewhere safe and apart"
   say "from the backups: a restore on another host needs it (bidsuite restore FILE --key KEYFILE)."
+  say "Copy $SECRETS_DIR/ai_key too: on another host, AI connector keys need it (or are re-entered)."
 }
 
 backup_value() { python3 -I -c 'import json, sys; v = json.load(open(sys.argv[1]))

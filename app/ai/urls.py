@@ -6,6 +6,7 @@ from django.urls import URLPattern, path
 
 from app.ai.cfgpages import company_setup_ai
 from app.ai.chatpages import ask_ai, ask_ai_conversation
+from app.ai.connectorpages import ai_connectors
 from app.ai.datapages import bid_data_handling
 from app.ai.helppages import help_page, help_topic
 from app.ai.pages import bid_ai
@@ -22,4 +23,5 @@ urlpatterns: list[URLPattern] = [
     path(
         "administration/company/generate-with-ai/", company_setup_ai, name="company_setup_ai"
     ),  # B29c CFG-01
+    path("administration/ai-connectors/", ai_connectors, name="ai_connectors"),  # B87 (10.0)
 ]
