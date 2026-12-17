@@ -47,7 +47,7 @@ def templates() -> dict[str, PromptTemplate]:
         module = import_module(f"app.ai.{name}")
         many = getattr(module, "TEMPLATES", None)
         if isinstance(many, dict):
-            found.update(many)
+            found |= many
         one = getattr(module, "TEMPLATE", None)
         if one is not None:
             found[one.template_id] = one

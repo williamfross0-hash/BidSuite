@@ -13,10 +13,14 @@ period is the install setting "Account flag days" (blank = not set, nothing flag
 TODO(design): 11.1 gives no length for the period without sign-in; it is an install setting
 an Administrator sets after install (no default).
 TODO(design): 11.1 does not say whether a new or reset password must be changed at first
-sign-in; the Administrator gives it to the person, who signs in with it and enrols MFA.
-TODO(design): SSO accounts come and go with their groups (11.1); this page can disable one
-but not enable it again (it is enabled again only through SSO, B11b). Break-glass accounts
-are managed by the installer: the page refuses to disable them.
+sign-in. The Administrator who sets it knows it, and whoever signs in first enrols the
+authenticator app; the audit event records that an Administrator set the credential.
+SSO accounts: an Administrator may disable and enable one here; at its next sign-in the
+SSO groups, role and MFA claim are checked again (B11b), and leaving the groups disables it.
+Break-glass accounts are managed by the installer: this page refuses to disable them or to
+reset their password or authenticator. Self-service password and authenticator changes are
+on the person's own MFA page, not here. Disabling an account or resetting its authenticator
+ends its open sessions. AI second review (not a human review) findings fixed in B93.
 """
 
 from dataclasses import dataclass
@@ -24,9 +28,10 @@ from datetime import datetime, timedelta
 
 from allauth.mfa.models import Authenticator
 from django.contrib.auth.password_validation import validate_password
+from django.contrib.sessions.models import Session
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from app.core import installsettings
@@ -42,6 +47,8 @@ from app.core.models import (
 )
 
 USERNAME_CHARS = frozenset("abcdefghijklmnopqrstuvwxyz0123456789.-_")
+FORMULA_START = ("=", "+", "-", "@", "\t", "\r")
+MAX_NAME = 150
 
 
 def _admin(by: User) -> None:
@@ -56,6 +63,30 @@ def _event(by: User, account: User, change: str, **detail: str) -> None:
         person=by.pk,
         detail={"change": change, "account": str(account.pk), **detail},
     )
+
+
+def _reason(reason: str) -> str:
+    reason = reason.strip()
+    if not reason:
+        raise NotPermitted("give a reason")
+    return reason
+
+
+def _not_self_or_glass(by: User, account: User, what: str) -> None:
+    if account.pk == by.pk:
+        raise NotPermitted(f"change your own {what} on your own account page, not here")
+    if account.break_glass:
+        raise NotPermitted("break-glass accounts are managed by the installer")
+
+
+def end_sessions(account: User) -> int:
+    """Sign the account out everywhere (database sessions)."""
+    ended = 0
+    for session in Session.objects.filter(expire_date__gt=timezone.now()).iterator():
+        if str(session.get_decoded().get("_auth_user_id", "")) == str(account.pk):
+            session.delete()  # not change-logged: a session, not a record
+            ended += 1
+    return ended
 
 
 def _password(password: str, user: User) -> None:
@@ -81,12 +112,17 @@ def create_local(
     username = username.strip().lower()
     if not username or not set(username) <= USERNAME_CHARS or len(username) > 150:
         raise NotPermitted("user name: letters, numbers, dots, dashes and underscores only")
+    if username.startswith(FORMULA_START):
+        raise NotPermitted("user name: start with a letter or a number")
     if username.startswith("sso-"):
         raise NotPermitted("user names starting with sso- are kept for SSO accounts")
-    if User.objects.filter(username=username).exists():
+    if User.objects.filter(username__iexact=username).exists():
         raise NotPermitted("an account with this user name already exists")
     if role not in (Role.USER.value, Role.ADMINISTRATOR.value):
         raise NotPermitted("choose the role User or Administrator")
+    name = name.strip()
+    if len(name) > 2 * MAX_NAME or name.startswith(FORMULA_START):
+        raise NotPermitted(f"full name: up to {2 * MAX_NAME} characters, starting with a letter")
     email = email.strip()
     if email:
         try:
@@ -94,21 +130,25 @@ def create_local(
         except ValidationError:
             raise NotPermitted("enter a valid email address or leave it blank") from None
     user = User(username=username, email=email, role=role, account_kind=AccountKind.LOCAL)
-    user.first_name, _, user.last_name = name.strip().partition(" ")
+    user.first_name, _, user.last_name = name.partition(" ")
+    if len(user.first_name) > MAX_NAME or len(user.last_name) > MAX_NAME:
+        raise NotPermitted(f"full name: each part up to {MAX_NAME} characters")
     _password(password, user)
     user.set_password(password)
-    with transaction.atomic(), audit_context(person=person_id(by), reason="account created"):
-        user.save()
-        _event(by, user, "local account created", role=role)
+    try:
+        with transaction.atomic(), audit_context(person=person_id(by), reason="account created"):
+            user.save()
+            _event(by, user, "local account created", role=role,
+                   credential="password set by an Administrator")  # fmt: skip
+    except IntegrityError:
+        raise NotPermitted("an account with this user name already exists") from None
     return user
 
 
 def set_active(by: User, account: User, active: bool, reason: str) -> None:
     """Disable (never delete) or enable an account, with a reason."""
     _admin(by)
-    reason = reason.strip()
-    if not reason:
-        raise NotPermitted("give a reason")
+    reason = _reason(reason)
     if account.is_active == active:
         raise NotPermitted("the account is already " + ("enabled" if active else "disabled"))
     if not active:
@@ -116,36 +156,50 @@ def set_active(by: User, account: User, active: bool, reason: str) -> None:
             raise NotPermitted("you cannot disable your own account")
         if account.break_glass:
             raise NotPermitted("break-glass accounts are managed by the installer")
-        others = User.objects.filter(role=Role.ADMINISTRATOR.value, is_active=True)
-        if account.role == Role.ADMINISTRATOR.value and others.exclude(pk=account.pk).count() < 1:
-            raise NotPermitted("the last active Administrator cannot be disabled")
-    elif account.account_kind == AccountKind.SSO:
-        raise NotPermitted("an SSO account is enabled again through its SSO groups")
-    account.is_active = active
     with transaction.atomic(), audit_context(person=person_id(by), reason=reason):
+        if not active and account.role == Role.ADMINISTRATOR.value:
+            # Lock the active Administrators so two cannot disable each other at once.
+            admins = list(
+                User.objects.select_for_update()
+                .filter(role=Role.ADMINISTRATOR.value, is_active=True, locked_at__isnull=True)
+                .exclude(pk=account.pk)
+            )
+            if not admins:
+                raise NotPermitted("the last active Administrator cannot be disabled")
+        account.is_active = active
         account.save(update_fields=["is_active"])
         _event(by, account, "account enabled" if active else "account disabled", reason=reason)
+    if not active:
+        end_sessions(account)
 
 
-def reset_password(by: User, account: User, password: str) -> None:
+def reset_password(by: User, account: User, password: str, reason: str) -> None:
     _admin(by)
+    reason = _reason(reason)
     if account.account_kind != AccountKind.LOCAL:
         raise NotPermitted("SSO accounts sign in through the provider; no password here")
+    _not_self_or_glass(by, account, "password")
     _password(password, account)
     account.set_password(password)
-    with transaction.atomic(), audit_context(person=person_id(by), reason="password reset"):
+    with transaction.atomic(), audit_context(person=person_id(by), reason=reason):
         account.save(update_fields=["password"])
-        _event(by, account, "password reset")
+        _event(by, account, "password reset", reason=reason,
+               credential="password set by an Administrator")  # fmt: skip
+    end_sessions(account)
 
 
-def reset_mfa(by: User, account: User) -> int:
-    """Remove the account's authenticator app; it enrols again at next sign-in."""
+def reset_mfa(by: User, account: User, reason: str) -> int:
+    """Remove the account's authenticator app; it enrols again at next sign-in. Its open
+    sessions end."""
     _admin(by)
+    reason = _reason(reason)
     if account.account_kind != AccountKind.LOCAL:
         raise NotPermitted("SSO accounts use the provider's MFA")
-    with transaction.atomic():
-        removed, _ = Authenticator.objects.filter(user=account).delete()
-        _event(by, account, "MFA reset", removed=str(removed))
+    _not_self_or_glass(by, account, "authenticator app")
+    with transaction.atomic(), audit_context(person=person_id(by), reason=reason):
+        removed, _ = Authenticator.objects.filter(user=account).delete()  # not change-logged: audit
+        _event(by, account, "MFA reset", reason=reason, removed=str(removed))
+    end_sessions(account)
     return int(removed)
 
 
@@ -175,5 +229,6 @@ def review(now: datetime | None = None) -> list[ReviewRow]:
     for user in User.objects.order_by("username"):
         since = user.last_login or user.date_joined
         flagged = bool(days and user.is_active and since < now - timedelta(days=days))
-        rows.append(ReviewRow(user, user.last_login, tuple(held.get(user.pk, ())), flagged))
+        designations = tuple(held.get(user.pk, ())) if user.is_active else ()
+        rows.append(ReviewRow(user, user.last_login, designations, flagged))
     return rows

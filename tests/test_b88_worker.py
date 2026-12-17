@@ -109,3 +109,16 @@ def test_b88_run_worker_once() -> None:
     out = io.StringIO()
     call_command("run_worker", "--once", stdout=out)
     assert "Scheduled reports: ok" in out.getvalue()
+
+
+def test_b88_worker_waits_for_migrations(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The worker waits, not crashes, on a database the installer has not migrated yet."""
+    import threading
+
+    from app.core.management.commands import run_worker
+
+    assert run_worker.migrations_pending() is False  # the test database is migrated
+    answers = iter([True, True, False])
+    monkeypatch.setattr(run_worker, "migrations_pending", lambda: next(answers))
+    run_worker.wait_for_migrations(threading.Event(), seconds=0)
+    assert next(answers, "done") == "done"

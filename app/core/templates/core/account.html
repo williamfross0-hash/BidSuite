@@ -22,19 +22,23 @@
     {% endif %}
   </section>
 
-  {% if is_local %}
+  {% if can_reset %}
   <section id="password">
     <h2>Reset password and MFA</h2>
     <form method="post">
       {% csrf_token %}<input type="hidden" name="action" value="password">
       <label>New password <input name="password" type="password" required autocomplete="new-password"></label>
+      <label>Reason <input name="reason" required></label>
       <button type="submit">Reset password</button>
     </form>
     <form method="post">
       {% csrf_token %}<input type="hidden" name="action" value="mfa">
+      <label>Reason <input name="reason" required></label>
       <button type="submit">Reset authenticator app</button>
     </form>
   </section>
+  {% elif is_local %}
+  <p>{% if account.break_glass %}Break-glass accounts are managed by the installer.{% else %}Change your own password and authenticator app on your own account page.{% endif %}</p>
   {% endif %}
 
   <section id="designations">

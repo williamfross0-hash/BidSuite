@@ -18,7 +18,7 @@
         <td>{{ r.account.role }}</td>
         <td>{% if not r.account.is_active %}Disabled{% elif r.account.locked_at %}Locked{% else %}Active{% endif %}{% if r.flagged %} – <strong>Flagged: no sign-in for {{ flag_days }} days</strong>{% endif %}</td>
         <td>{% if r.last_sign_in %}{{ r.last_sign_in|date:"Y-m-d H:i" }}{% else %}Never{% endif %}</td>
-        <td>{{ r.designations|join:", "|default:"None" }}</td>
+        <td>{% if r.account.is_active %}{{ r.designations|join:", "|default:"None" }}{% else %}None while disabled{% endif %}</td>
       </tr>
     {% endfor %}
     </tbody>

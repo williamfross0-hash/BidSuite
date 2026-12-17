@@ -259,6 +259,10 @@ def _build_app(root: Path) -> str:
                 "example": example,
             }
         )
+    # B90: the install seeds the form library register (library/forms), whose files must be
+    # Master Library entries, so the real entries (files already in the image) stay listed.
+    shipped = json.loads((REPO / "library" / "manifest.json").read_text("utf-8"))["entries"]
+    entries += shipped
     (lib / "manifest.json").write_text(json.dumps({"entries": entries}), encoding="utf-8")
     (root / "sample-app" / "Dockerfile").write_text(
         "FROM bidsuite-b05b-app:sample\nCOPY library /srv/app/library\n", encoding="utf-8"

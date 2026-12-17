@@ -92,7 +92,7 @@ def _forget(result: TaskResult[Any, Any]) -> None:
     from django_tasks_db.models import DBTaskResult
 
     if isinstance(result.task.get_backend(), DatabaseBackend):
-        DBTaskResult.objects.filter(pk=result.id).delete()
+        DBTaskResult.objects.filter(pk=result.id).delete()  # not change-logged: queue row
 
 
 def _wait(result: TaskResult[Any, Any], timeout_s: int) -> ProviderResult:

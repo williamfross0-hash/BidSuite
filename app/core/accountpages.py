@@ -14,6 +14,7 @@ from django.contrib.auth.views import redirect_to_login
 from django.core.exceptions import PermissionDenied
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods
 
@@ -65,7 +66,23 @@ def accounts_page(request: HttpRequest) -> HttpResponse:
     return redirect("account_detail", account_id=made.pk)
 
 
-def _one_context(account: User, error: str = "", done: str = "") -> dict[str, object]:
+DONE = {
+    "disabled": "Account disabled; its open sessions were ended.",
+    "enabled": "Account enabled.",
+    "unlocked": "Account unlocked.",
+    "password": "Password reset; give it to the person safely.",  # pragma: allowlist secret
+    "mfa": "Authenticator removed; the person enrols again at next sign-in.",
+    "granted": "Designation granted.",
+    "revoked": "Designation revoked.",
+}
+
+
+def _cell(value: str) -> str:
+    """A text cell a spreadsheet will not run as a formula (CSV injection)."""
+    return "'" + value if value.startswith(accounts.FORMULA_START) else value
+
+
+def _one_context(account: User, me: User, error: str = "", done: str = "") -> dict[str, object]:
     grants = DesignationGrant.objects.filter(user=account, revoked_at__isnull=True)
     held = {g.designation for g in grants}
     return {
@@ -73,6 +90,9 @@ def _one_context(account: User, error: str = "", done: str = "") -> dict[str, ob
         "grants": grants.order_by("designation"),
         "can_grant": [d.value for d in Designation if d.value not in held],
         "is_local": account.account_kind == "Local",
+        "can_reset": account.account_kind == "Local"
+        and not account.break_glass
+        and account.pk != me.pk,
         "error": error,
         "done": done,
     }
@@ -85,39 +105,43 @@ def account_page(request: HttpRequest, account_id: int) -> HttpResponse:
         return me
     account = get_object_or_404(User, pk=account_id)
     if request.method == "GET":
-        return render(request, "core/account.html", _one_context(account))
+        done = DONE.get(request.GET.get("done", ""), "")
+        return render(request, "core/account.html", _one_context(account, me, done=done))
     post, action, done = request.POST, request.POST.get("action", ""), ""
+    reason = post.get("reason", "")
     try:
         if action in ("disable", "enable"):
-            accounts.set_active(me, account, action == "enable", post.get("reason", ""))
-            done = f"Account {action}d."
+            accounts.set_active(me, account, action == "enable", reason)
+            done = f"{action}d"
         elif action == "unlock":
             unlock_account(me, account)
-            done = "Account unlocked."
+            done = "unlocked"
         elif action == "password":
-            accounts.reset_password(me, account, post.get("password", ""))
-            done = "Password reset. Give it to the person by a safe route."
+            accounts.reset_password(me, account, post.get("password", ""), reason)
+            done = "password"
         elif action == "mfa":
-            accounts.reset_mfa(me, account)
-            done = "Authenticator removed; the person enrols again at next sign-in."
+            accounts.reset_mfa(me, account, reason)
+            done = "mfa"
         elif action == "grant":
             value = post.get("designation", "")
             if value not in {d.value for d in Designation}:
                 raise NotPermitted("choose a designation")
             grant_designation(me, account, Designation(value))
-            done = f"{value} granted."
+            done = "granted"
         elif action == "revoke":
-            grant = get_object_or_404(DesignationGrant, pk=post.get("grant", "0"), user=account)
+            grant_id = post.get("grant", "")
+            if not grant_id.isdecimal():
+                raise NotPermitted("choose a designation to revoke")
+            grant = get_object_or_404(DesignationGrant, pk=int(grant_id), user=account)
             revoke_designation(me, grant)
-            done = f"{grant.designation} revoked."
+            done = "revoked"
         else:
             raise NotPermitted("unknown action")
     except NotPermitted as refused:
         account.refresh_from_db()
-        return render(request, "core/account.html", _one_context(account, str(refused)),
+        return render(request, "core/account.html", _one_context(account, me, str(refused)),
                       status=400)  # fmt: skip
-    account.refresh_from_db()
-    return render(request, "core/account.html", _one_context(account, done=done))
+    return redirect(reverse("account_detail", args=[account.pk]) + f"?done={done}")
 
 
 @require_GET
@@ -137,7 +161,7 @@ def account_review_csv(request: HttpRequest) -> HttpResponse:
     for r in rows:
         a = r.account
         writer.writerow([
-            a.username, a.get_full_name(), a.account_kind, a.role,
+            _cell(a.username), _cell(a.get_full_name()), a.account_kind, a.role,
             "Yes" if a.is_active else "No", "Yes" if a.locked_at else "No",
             r.last_sign_in.isoformat(timespec="minutes") if r.last_sign_in else "Never",
             "; ".join(r.designations), "Yes" if r.flagged else "No",
@@ -147,4 +171,5 @@ def account_review_csv(request: HttpRequest) -> HttpResponse:
     response = HttpResponse(out.getvalue(), content_type="text/csv; charset=utf-8")
     name = f"bidsuite-account-review-{timezone.localdate().isoformat()}.csv"
     response["Content-Disposition"] = f'attachment; filename="{name}"'
+    response["Cache-Control"] = "no-store"
     return response

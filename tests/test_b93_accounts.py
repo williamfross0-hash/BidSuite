@@ -38,32 +38,54 @@ def test_b93_admin_creates_and_manages_an_account() -> None:
     assert new.check_password(NEW)
     assert client.post(reverse("accounts"), form | {"password": NEW}).status_code == 400
     url = reverse("account_detail", args=[new.pk])
-    assert client.post(url, {"action": "grant", "designation": "Bid Manager"}).status_code == 200
+    assert client.post(url, {"action": "grant", "designation": "Bid Manager"}).status_code == 302
     grant = DesignationGrant.objects.get(user=new, revoked_at__isnull=True)
     assert grant.designation == "Bid Manager"
-    assert client.post(url, {"action": "revoke", "grant": grant.pk}).status_code == 200
+    assert client.post(url, {"action": "revoke", "grant": "x"}).status_code == 400
+    assert client.post(url, {"action": "revoke", "grant": grant.pk}).status_code == 302
     assert not DesignationGrant.objects.filter(user=new, revoked_at__isnull=True).exists()
-    weak = {"action": "password", "password": "weak"}  # pragma: allowlist secret
+    weak = {"action": "password", "password": "weak", "reason": "x"}  # pragma: allowlist secret
     assert client.post(url, weak).status_code == 400
-    assert client.post(url, {"action": "password", "password": NEW + "x"}).status_code == 200
+    reset = {"action": "password", "password": NEW + "x", "reason": "SAMPLE forgot"}
+    assert client.post(url, reset).status_code == 302
     new.refresh_from_db()
     assert new.check_password(NEW + "x")
     assert client.post(url, {"action": "disable", "reason": ""}).status_code == 400
-    assert client.post(url, {"action": "disable", "reason": "SAMPLE left"}).status_code == 200
+    assert client.post(url, {"action": "disable", "reason": "SAMPLE left"}).status_code == 302
+    assert b"open sessions were ended" in client.get(url + "?done=disabled").content
     new.refresh_from_db()
     assert not new.is_active
-    assert client.post(url, {"action": "enable", "reason": "SAMPLE back"}).status_code == 200
+    assert client.post(url, {"action": "enable", "reason": "SAMPLE back"}).status_code == 302
     own = reverse("account_detail", args=[admin.pk])
     assert b"cannot disable your own" in client.post(own, {"action": "disable",
                                                             "reason": "x"}).content  # fmt: skip
-    # MFA reset removes the authenticator; the person enrols again at next sign-in.
+    # MFA reset removes the authenticator and ends the person's sessions.
+    user_client = _client(user, user_secret)
+    assert user_client.get(reverse("preferences")).status_code == 200
     assert Authenticator.objects.filter(user=user).exists()
-    accounts.reset_mfa(admin, user)
+    accounts.reset_mfa(admin, user, "SAMPLE lost phone")
     assert not Authenticator.objects.filter(user=user).exists()
+    assert user_client.get(reverse("preferences")).status_code == 302  # signed out
+    with pytest.raises(NotPermitted, match="own"):
+        accounts.reset_mfa(admin, admin, "SAMPLE")
+    glass, _ = _account("b93-glass", role=Role.ADMINISTRATOR, break_glass=True)
+    with pytest.raises(NotPermitted, match="installer"):
+        accounts.reset_password(admin, glass, NEW, "SAMPLE")
+    with pytest.raises(NotPermitted, match="start with"):
+        accounts.create_local(admin, username="-sample", name="", email="", role="User",
+                              password=NEW)  # fmt: skip
+    with pytest.raises(NotPermitted, match="already exists"):
+        accounts.create_local(admin, username="SAMPLE-B93-NEW", name="", email="",
+                              role="User", password=NEW)  # fmt: skip
+    # Last active Administrator: other_admin can be disabled, then admin cannot be.
+    accounts.set_active(admin, other_admin, False, "SAMPLE")
+    User.objects.filter(pk=glass.pk).update(is_active=False)  # SAMPLE: no break-glass left
+    other_admin.is_active = True
+    with pytest.raises(NotPermitted, match="last active"):
+        accounts.set_active(other_admin, admin, False, "SAMPLE")
     with pytest.raises(NotPermitted):
         accounts.create_local(user, username="sample-x", name="", email="", role="User",
                               password=NEW)  # fmt: skip
-    assert other_admin.is_active
     changes = [e.detail for e in AuditEvent.objects.filter(kind="Account change")]
     assert {"local account created", "account disabled", "password reset", "MFA reset"} <= {
         d.get("change") for d in changes
@@ -89,6 +111,7 @@ def test_b93_flagged_after_period_and_review_export() -> None:
     assert response.status_code == 200
     text = response.content.decode()
     assert text.startswith("User name,Name,Kind,Role,Active,Locked,Last sign-in (UTC)")
+    assert response["Cache-Control"] == "no-store"
     idle_line = next(line for line in text.splitlines() if line.startswith("sample-b93-idle,"))
     assert idle_line.endswith(",Yes")
     assert DownloadLog.objects.filter(file_ref="account-review", outcome="Allowed").exists()
