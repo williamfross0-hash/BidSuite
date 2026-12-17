@@ -1,7 +1,7 @@
 """Block B70b: teaming and confidentiality agreements (design 7.14; AT-TM1). SAMPLE data only."""
 
 from dataclasses import replace
-from datetime import timedelta
+from datetime import date, timedelta
 from decimal import Decimal
 
 import pytest
@@ -27,12 +27,17 @@ from app.rules.tracked import Tracked, TrackedDate
 
 pytestmark = pytest.mark.django_db
 
-TODAY = timezone.localdate()
+
+def today() -> date:
+    """The date now, read per call (a run may cross midnight UTC)."""
+    return timezone.localdate()
+
+
 TA, NDA = "Teaming agreement", "NDA"
 
 
 def _day(days: int) -> TrackedDate:
-    return TrackedDate(TODAY + timedelta(days=days), Marker.NONE, source_ref="SAMPLE agreement")
+    return TrackedDate(today() + timedelta(days=days), Marker.NONE, source_ref="SAMPLE agreement")
 
 
 def _pct(text: str) -> Tracked:
@@ -89,7 +94,7 @@ def test_at_tm1_teaming_record(team: Team) -> None:  # noqa: F811
     flags = teaming.expired(bid)
     assert [f.record_id for f in flags] == [nda.pk]
     assert flags[0].text == (
-        f"NDA with SAMPLE Supplier expired on {(TODAY - timedelta(days=1)).isoformat()} "
+        f"NDA with SAMPLE Supplier expired on {(today() - timedelta(days=1)).isoformat()} "
         "while the bid is open"
     )
     page = _client(by, team.estimator_secret).get(f"/bids/{bid.bid_id}/").content.decode()

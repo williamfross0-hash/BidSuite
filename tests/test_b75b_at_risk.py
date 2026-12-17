@@ -18,7 +18,7 @@ from test_b45b_costrules import _d
 from test_b49a_award import _award_doc, _awarded
 from test_b49c_handoff import _records
 from test_b52a_award import _formal, _tiers
-from test_b52b_release import TODAY, _window
+from test_b52b_release import _window, today
 from test_b61b_phases import _submitted
 
 from app.core.contracts import Designation
@@ -101,11 +101,11 @@ def _checks_ready(team: Team, bid: Bid, by: str, vendor_id: str, pkg: str) -> No
     """Every 9.8 check but 1, 2, 11 (the at-risk package's own) passes or is Not applicable."""
     _window(team)
     record_sam_check(bid.bid_id, vendor_id, registration="Active", exclusion="None",
-                     checked=TODAY - timedelta(days=2), by=by)  # fmt: skip
+                     checked=today() - timedelta(days=2), by=by)  # fmt: skip
     need(bid.bid_id, pkg, QualificationKind.INSURANCE, by=by, basis="Company setting: SAMPLE")
     cert = _file(bid, "SAMPLE-COI.pdf", team.estimator)
-    day = TrackedDate(TODAY - timedelta(days=30), Marker.NONE, source_ref="SAMPLE certificate")
-    end = TrackedDate(TODAY + timedelta(days=300), Marker.NONE, source_ref="SAMPLE certificate")
+    day = TrackedDate(today() - timedelta(days=30), Marker.NONE, source_ref="SAMPLE certificate")
+    end = TrackedDate(today() + timedelta(days=300), Marker.NONE, source_ref="SAMPLE certificate")
     add_qualification(bid.bid_id, vendor_id, QualificationKind.INSURANCE, by=by, issued=day,
                       expires=end, evidence_file_id=str(cert.file_id), checked=True)  # fmt: skip
     fld = add_flowdown(bid.bid_id, pkg, "SAMPLE-CLAUSE-1", by=by,
@@ -143,7 +143,7 @@ def _accept_setup(bid: Bid, team: Team) -> None:
 
 
 def _row(bid: Bid, no: int) -> tuple[Result, tuple[str, ...]]:
-    row = checklist(bid.bid_id, PKG, TODAY)[no - 1]
+    row = checklist(bid.bid_id, PKG, today())[no - 1]
     return row.result, row.reasons
 
 
@@ -213,9 +213,9 @@ def test_at_p27_at_risk_purchase(team: Team) -> None:
     for no in (1, 2):
         with pytest.raises(ReleaseCheckRefused, match="at risk"):
             mark(bid.bid_id, PKG, no, CheckMark.NOT_APPLICABLE, by=by, reason="SAMPLE")
-    assert set_ready(bid.bid_id, PKG, by=by, today=TODAY).status == PoStatus.READY.value
+    assert set_ready(bid.bid_id, PKG, by=by, today=today()).status == PoStatus.READY.value
     issued = _file(bid, "SAMPLE-PO-issued.pdf", team.estimator)
-    done = release(bid.bid_id, PKG, by=by, evidence_file_id=str(issued.file_id), today=TODAY)
+    done = release(bid.bid_id, PKG, by=by, evidence_file_id=str(issued.file_id), today=today())
     assert done.status == PoStatus.RELEASED.value  # released before the award setup, within the cap
 
     # At award: the setup is accepted, the package is normal and checks 1 and 2 run.
@@ -249,7 +249,7 @@ def test_b75b_release_only_within_the_cap(team: Team) -> None:
     _sourced(bid, item, by, price="10.00")  # 4.2 units: the package is worth more than 20
     _checks_ready(team, bid, by, add_vendor_id(bid), PKG)
     with pytest.raises(ReleaseRefused) as refused:
-        set_ready(bid.bid_id, PKG, by=by, today=TODAY)
+        set_ready(bid.bid_id, PKG, by=by, today=today())
     assert any("At-risk cap" in c and "above" in c for c in refused.value.checks)
     assert PoPackage.objects.get(bid=bid, package_id=PKG).status == PoStatus.HOLD.value
 

@@ -13,7 +13,7 @@ from test_b18a_steps import Team
 from test_b19a_grids import _file
 from test_b20a_estimate import team  # noqa: F401
 from test_b52a_award import PKG, _package
-from test_b52b_release import TODAY, _ready_package, _row, _vendor
+from test_b52b_release import _ready_package, _row, _vendor, today
 
 from app.core import timing
 from app.core.access import grant_designation
@@ -52,7 +52,7 @@ def _clean(people: Team, no: str) -> tuple[Bid, str]:
     bid, by, fld = _ready_package(people, no)
     set_applies(bid.bid_id, fld, FlowdownApplies.YES, by=by, rationale="SAMPLE: applies",
                 acceptance_evidence="SAMPLE-ACCEPTANCE-1")  # fmt: skip
-    assert gate(bid.bid_id, PKG, TODAY) == []
+    assert gate(bid.bid_id, PKG, today()) == []
     return bid, by
 
 
@@ -66,22 +66,22 @@ def test_at_p21_consent_to_subcontract(team: Team) -> None:  # noqa: F811
     with pytest.raises(ConsentRefused, match="give the basis"):
         set_requirement(bid.bid_id, PKG, by=by, required=False, basis=" ")
     with pytest.raises(ConsentRefused, match="no recorded"):
-        attach_letter(bid.bid_id, PKG, by=by, evidence_file_id="1", obtained_on=TODAY)
+        attach_letter(bid.bid_id, PKG, by=by, evidence_file_id="1", obtained_on=today())
     set_requirement(bid.bid_id, PKG, by=by, required=True, kind=ConsentKind.CONSENT,
                     basis="SAMPLE subcontracts clause, T1 SAMPLE")  # fmt: skip
     result, reasons = _row(bid, 12)
     assert result is Result.FAIL and "no consent letter or notice attached" in reasons[0]
-    assert gate(bid.bid_id, PKG, TODAY)[0].startswith("Check 12 ")  # a mark cannot hide it
+    assert gate(bid.bid_id, PKG, today())[0].startswith("Check 12 ")  # a mark cannot hide it
     with pytest.raises(ReleaseCheckRefused, match="check 12 fails"):
         mark(bid.bid_id, PKG, 12, CheckMark.NOT_APPLICABLE, by=by, reason="SAMPLE")
     with pytest.raises(ReleaseRefused, match="gate G-15"):
-        set_ready(bid.bid_id, PKG, by=by, today=TODAY)
+        set_ready(bid.bid_id, PKG, by=by, today=today())
     with pytest.raises(ConsentRefused, match="current file of this bid"):
-        attach_letter(bid.bid_id, PKG, by=by, evidence_file_id="999999", obtained_on=TODAY)
+        attach_letter(bid.bid_id, PKG, by=by, evidence_file_id="999999", obtained_on=today())
     letter = _file(bid, "SAMPLE-CONSENT.pdf", team.estimator)
-    attach_letter(bid.bid_id, PKG, by=by, evidence_file_id=str(letter.file_id), obtained_on=TODAY)
+    attach_letter(bid.bid_id, PKG, by=by, evidence_file_id=str(letter.file_id), obtained_on=today())
     assert _row(bid, 12) == (Result.PASS, ())
-    assert set_ready(bid.bid_id, PKG, by=by, today=TODAY).status == PoStatus.READY.value
+    assert set_ready(bid.bid_id, PKG, by=by, today=today()).status == PoStatus.READY.value
 
 
 def test_b75a_consent_not_required_and_unrecorded(team: Team) -> None:  # noqa: F811
@@ -125,11 +125,11 @@ def test_at_p25_ethics_concern(team: Team) -> None:  # noqa: F811
     assert [c.concern_id for c in visible(bid.bid_id, str(reviewer.pk))] == ["ECN-0001"]
     assert visible(bid.bid_id, by) == []  # the buyer, a team member, sees none
     assert visible(bid.bid_id, str(team.admin.pk)) == []
-    lines = gate(bid.bid_id, PKG, TODAY)
+    lines = gate(bid.bid_id, PKG, today())
     assert lines == ["an Ethics concern naming the package is open; the Ethics Reviewer decides"]
     assert "ECN-0001" not in lines[0] and "relative" not in lines[0]
     with pytest.raises(ReleaseRefused, match="gate G-15"):
-        set_ready(bid.bid_id, PKG, by=by, today=TODAY)
+        set_ready(bid.bid_id, PKG, by=by, today=today())
 
     with pytest.raises(ConcernRefused, match="only the Ethics Reviewer"):
         decide(bid.bid_id, "ECN-0001", by=by, decision="SAMPLE")
@@ -140,8 +140,8 @@ def test_at_p25_ethics_concern(team: Team) -> None:  # noqa: F811
     with pytest.raises(ConcernRefused, match="already decided"):
         decide(bid.bid_id, "ECN-0001", by=str(reviewer.pk), decision="SAMPLE again")
     assert EthicsConcern.objects.filter(bid=bid).count() == 1  # kept
-    assert gate(bid.bid_id, PKG, TODAY) == []
-    assert set_ready(bid.bid_id, PKG, by=by, today=TODAY).status == PoStatus.READY.value
+    assert gate(bid.bid_id, PKG, today()) == []
+    assert set_ready(bid.bid_id, PKG, by=by, today=today()).status == PoStatus.READY.value
 
 
 def test_b75a_ethics_concern_on_quote_and_package(team: Team) -> None:  # noqa: F811
@@ -161,17 +161,17 @@ def test_b75a_ethics_concern_on_quote_and_package(team: Team) -> None:  # noqa: 
     assert packages_named(on_quote) == {item.package_id} == {PKG}
     assert packages_named(on_package) == {"PO-SAMPLE-2"}
     line = "an Ethics concern naming the package is open; the Ethics Reviewer decides"
-    assert line in gate(bid.bid_id, PKG, TODAY)  # the quote's package
-    assert line in gate(bid.bid_id, "PO-SAMPLE-2", TODAY)  # the package named directly
+    assert line in gate(bid.bid_id, PKG, today())  # the quote's package
+    assert line in gate(bid.bid_id, "PO-SAMPLE-2", today())  # the package named directly
 
 
 def test_at_p26_sam_recheck_setting_missing(team: Team) -> None:  # noqa: F811
     """AT-P26: with the re-check window unset, gate G-15 lists "company setting missing" and
     no package can be released."""
     bid, _item, by = _package(team, "SAMPLE-B75A-P26")
-    assert timing.check3_setting(TODAY) == timing.SETTING_MISSING
+    assert timing.check3_setting(today()) == timing.SETTING_MISSING
     assert _row(bid, 3) == (Result.FAIL, ("company setting missing",))
-    assert any("company setting missing" in line for line in gate(bid.bid_id, PKG, TODAY))
+    assert any("company setting missing" in line for line in gate(bid.bid_id, PKG, today()))
     with pytest.raises(ReleaseRefused, match="gate G-15") as refused:
         set_ready(bid.bid_id, PKG, by=by, today=timezone.localdate())
     assert any("company setting missing" in line for line in refused.value.checks)

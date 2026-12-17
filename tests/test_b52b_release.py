@@ -6,7 +6,7 @@ Done when (B52b part of Step 67 B52): AT-P13 (test_at_p13_release_checklist), AT
 passes. SAMPLE data only.
 """
 
-from datetime import timedelta
+from datetime import date, timedelta
 
 import pytest
 from django.utils import timezone
@@ -44,11 +44,15 @@ from app.rules.categories import InformationCategory
 from app.rules.status import PoStatus
 
 pytestmark = pytest.mark.django_db
-TODAY = timezone.localdate()
+
+
+def today() -> date:
+    """The date now, read per call (a run may cross midnight UTC)."""
+    return timezone.localdate()
 
 
 def _window(people: Team, days: str = "30") -> None:
-    if timing.check3_setting(TODAY) == timing.SETTING_MISSING:
+    if timing.check3_setting(today()) == timing.SETTING_MISSING:
         timing.save_setting(people.admin, TimingKey.SAM_RECHECK, days, "SAMPLE window")
 
 
@@ -65,14 +69,14 @@ def _ready_package(people: Team, no: str) -> tuple[Bid, str, str]:
     _window(people)
     vendor = _vendor(bid)
     record_sam_check(bid.bid_id, vendor, registration="Active", exclusion="None",
-                     checked=TODAY - timedelta(days=2), by=by)  # fmt: skip
+                     checked=today() - timedelta(days=2), by=by)  # fmt: skip
     prepare(bid.bid_id, PKG, by=by, basis=AwardBasis.LOWEST, price_method=PriceMethod.COMPETITION)
     approve(bid.bid_id, PKG, by=str(people.pricing.pk))
     need(bid.bid_id, PKG, QualificationKind.INSURANCE, by=by, basis="Company setting: SAMPLE")
     cert = _file(bid, "SAMPLE-COI.pdf", people.estimator)
     add_qualification(bid.bid_id, vendor, QualificationKind.INSURANCE, by=by,
-                      issued=_day(TODAY - timedelta(days=30)),
-                      expires=_day(TODAY + timedelta(days=300)),
+                      issued=_day(today() - timedelta(days=30)),
+                      expires=_day(today() + timedelta(days=300)),
                       evidence_file_id=str(cert.file_id), checked=True)  # fmt: skip
     fld = add_flowdown(bid.bid_id, PKG, "SAMPLE-CLAUSE-1", by=by,
                        recipient_type=RecipientType.SUBCONTRACTOR)  # fmt: skip
@@ -94,32 +98,32 @@ def _ready_package(people: Team, no: str) -> tuple[Bid, str, str]:
 
 
 def _row(bid: Bid, no: int) -> tuple[Result, tuple[str, ...]]:
-    row = checklist(bid.bid_id, PKG, TODAY)[no - 1]
+    row = checklist(bid.bid_id, PKG, today())[no - 1]
     return row.result, row.reasons
 
 
 def test_at_p13_release_checklist(team: Team) -> None:  # noqa: F811
     bid, by, fld = _ready_package(team, "SAMPLE-B52B-P13")
     assert PoReleaseCheck.objects.filter(bid=bid, package_id=PKG).count() == 15  # seeded
-    results = {r.check_no: r.result for r in checklist(bid.bid_id, PKG, TODAY)}
+    results = {r.check_no: r.result for r in checklist(bid.bid_id, PKG, today())}
     assert results[5] is Result.FAIL and results[6] is Result.NOT_APPLICABLE  # no CUI/FCI
     assert all(r is not Result.FAIL for n, r in results.items() if n != 5)
-    assert gate(bid.bid_id, PKG, TODAY) == [
+    assert gate(bid.bid_id, PKG, today()) == [
         f"Check 5 Flowdowns listed, with recipient acceptance evidence: Fail "
         f"({fld} SAMPLE-CLAUSE-1: no recipient acceptance evidence)"
     ]
 
     with pytest.raises(ReleaseRefused, match="gate G-15") as refused:
-        set_ready(bid.bid_id, PKG, by=by, today=TODAY)  # one failed check
-    assert refused.value.checks == gate(bid.bid_id, PKG, TODAY)
+        set_ready(bid.bid_id, PKG, by=by, today=today())  # one failed check
+    assert refused.value.checks == gate(bid.bid_id, PKG, today())
     assert PoPackage.objects.get(bid=bid, package_id=PKG).status == PoStatus.HOLD.value
     with pytest.raises(ReleaseCheckRefused, match="check 5 fails"):
         mark(bid.bid_id, PKG, 5, CheckMark.NOT_APPLICABLE, by=by, reason="SAMPLE")
 
     set_applies(bid.bid_id, fld, FlowdownApplies.YES, by=by, rationale="SAMPLE: applies",
                 acceptance_evidence="SAMPLE-ACCEPTANCE-1")  # fmt: skip
-    assert gate(bid.bid_id, PKG, TODAY) == []
-    assert set_ready(bid.bid_id, PKG, by=by, today=TODAY).status == PoStatus.READY.value
+    assert gate(bid.bid_id, PKG, today()) == []
+    assert set_ready(bid.bid_id, PKG, by=by, today=today()).status == PoStatus.READY.value
 
 
 def test_b52b_marks_are_guarded(team: Team) -> None:  # noqa: F811
@@ -147,14 +151,14 @@ def test_at_p14_qualification_expiry(team: Team) -> None:  # noqa: F811
     need(bid.bid_id, PKG, QualificationKind.INSURANCE, by=by, basis="Company setting: SAMPLE")
     cert = _file(bid, "SAMPLE-COI.pdf", team.estimator)
     add_qualification(bid.bid_id, _vendor(bid), QualificationKind.INSURANCE, by=by,
-                      issued=_day(TODAY - timedelta(days=400)),
-                      expires=_day(TODAY - timedelta(days=1)),
+                      issued=_day(today() - timedelta(days=400)),
+                      expires=_day(today() - timedelta(days=1)),
                       evidence_file_id=str(cert.file_id), checked=True)  # fmt: skip
     result, reasons = _row(bid, 4)
     assert result is Result.FAIL
     assert reasons == (f"SAMPLE Mech Sub LLC: Insurance certificate or endorsement Expired "
-                       f"(expired {(TODAY - timedelta(days=1)).isoformat()})",)  # fmt: skip
-    assert any(f.startswith("Check 4 ") for f in gate(bid.bid_id, PKG, TODAY))
+                       f"(expired {(today() - timedelta(days=1)).isoformat()})",)  # fmt: skip
+    assert any(f.startswith("Check 4 ") for f in gate(bid.bid_id, PKG, today()))
 
 
 def test_at_p15_award_record(team: Team) -> None:  # noqa: F811
@@ -175,26 +179,26 @@ def test_at_p15_award_record(team: Team) -> None:  # noqa: F811
 
 def test_at_p17_sam_recheck(team: Team) -> None:  # noqa: F811
     bid, _item, by = _package(team, "SAMPLE-B52B-P17")
-    if timing.check3_setting(TODAY) == timing.SETTING_MISSING:  # AT-P26: listed, not silent
+    if timing.check3_setting(today()) == timing.SETTING_MISSING:  # AT-P26: listed, not silent
         assert _row(bid, 3) == (Result.FAIL, ("company setting missing",))
         with pytest.raises(ReleaseCheckRefused, match="applies to every package"):
             mark(bid.bid_id, PKG, 3, CheckMark.NOT_APPLICABLE, by=by, reason="SAMPLE")
     _window(team, "30")
-    window = timing.check3_setting(TODAY)
+    window = timing.check3_setting(today())
     assert isinstance(window, int)
     vendor = _vendor(bid)
     assert _row(bid, 3) == (Result.FAIL, ("SAMPLE Mech Sub LLC: SAM.gov exclusion not checked",))
-    old = TODAY - timedelta(days=window + 1)
+    old = today() - timedelta(days=window + 1)
     record_sam_check(bid.bid_id, vendor, registration="Active", exclusion="None",
                      checked=old, by=by)  # fmt: skip
     assert _row(bid, 3) == (Result.FAIL, (
         f"SAMPLE Mech Sub LLC: SAM.gov checked {old.isoformat()}, older than the "
         f"{window}-day re-check window",))  # fmt: skip
     record_sam_check(bid.bid_id, vendor, registration="Active", exclusion="None",
-                     checked=TODAY, by=by)  # fmt: skip
+                     checked=today(), by=by)  # fmt: skip
     assert _row(bid, 3) == (Result.PASS, ())
     record_sam_check(bid.bid_id, vendor, registration="Active", exclusion="Excluded",
-                     checked=TODAY, by=by)  # fmt: skip
+                     checked=today(), by=by)  # fmt: skip
     assert _row(bid, 3) == (Result.FAIL, ("SAMPLE Mech Sub LLC: excluded in SAM.gov",))
 
 
@@ -205,7 +209,7 @@ def test_at_p18_cui_subcontract(team: Team) -> None:  # noqa: F811
                                created_by=team.estimator)  # fmt: skip
     assert _row(bid, 6) == (Result.FAIL, (
         "SAMPLE Mech Sub LLC: no recorded CMMC status and assessment evidence",))  # fmt: skip
-    assert any(f.startswith("Check 6 ") for f in gate(bid.bid_id, PKG, TODAY))
+    assert any(f.startswith("Check 6 ") for f in gate(bid.bid_id, PKG, today()))
     with pytest.raises(ReleaseCheckRefused, match="current file of this bid"):
         record_cmmc(bid.bid_id, _vendor(bid), "SAMPLE Level 2 (C3PAO)", by=by,
                     evidence_file_id="999999")  # fmt: skip
@@ -218,4 +222,4 @@ def test_at_p18_cui_subcontract(team: Team) -> None:  # noqa: F811
     PoPackage.objects.filter(bid=bid, package_id=PKG).update(kind="PO")
     assert _row(bid, 6) == (Result.NOT_APPLICABLE, ("a PO, not a subcontract (9.4)",))
     with pytest.raises(ReleaseCheckRefused, match="not a package"):
-        checklist(bid.bid_id, "PO-NONE", TODAY)
+        checklist(bid.bid_id, "PO-NONE", today())

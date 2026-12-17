@@ -4,7 +4,7 @@ tests/test_b15c1_thresholds.py::test_at_c13_thresholds_before_production. SAMPLE
 order names and SAMPLE intervals only; no real FASCSA order or regulation reading is asserted.
 """
 
-from datetime import timedelta
+from datetime import date, timedelta
 
 import pytest
 from django.utils import timezone
@@ -22,7 +22,11 @@ from app.estimating.models import FASCSA_FOUND, FASCSA_NONE, Bid, ComplianceReq
 from app.purchasing.releasechecks import Result, checklist, fascsa_due, record_fascsa_search
 
 pytestmark = pytest.mark.django_db
-TODAY = timezone.localdate()
+
+
+def today() -> date:
+    """The date now, read per call (a run may cross midnight UTC)."""
+    return timezone.localdate()
 
 
 def _line(bid: Bid) -> tuple[Outcome, tuple[str, ...]]:
@@ -41,7 +45,7 @@ def _seed_verified(bid: Bid, people: Team, *, applies: str = "Yes", days: str = 
 def _representation(bid: Bid, people: Team, *, completed: bool) -> None:
     extra = (
         {"applicability": "Applicable", "reviewer": str(people.lead.pk),
-         "review_date": TODAY.isoformat()}
+         "review_date": today().isoformat()}
         if completed
         else {}
     )  # fmt: skip
@@ -81,20 +85,20 @@ def test_at_p22_fascsa_screen(team: Team) -> None:  # noqa: F811
     grids.save_row(grids.GRIDS["compliance"], bid, team.estimator,
                    {"obligation": row.obligation, "applicability": "Applicable",
                     "reviewer": str(team.lead.pk),
-                    "review_date": TODAY.isoformat()}, row)  # fmt: skip
+                    "review_date": today().isoformat()}, row)  # fmt: skip
     assert _line(bid)[1] == ('no SAM.gov search for "FASCSA order" recorded',)
 
     with pytest.raises(grids.GridInputError) as refused:
-        fascsa.record_search(bid, by=team.estimator, searched_on=TODAY, result=FASCSA_FOUND)
+        fascsa.record_search(bid, by=team.estimator, searched_on=today(), result=FASCSA_FOUND)
     assert set(refused.value.errors) == {"order_ref"}
-    found = fascsa.record_search(bid, by=team.estimator, searched_on=TODAY,
+    found = fascsa.record_search(bid, by=team.estimator, searched_on=today(),
                                  result=FASCSA_FOUND, order_ref="SAMPLE-ORDER-1")  # fmt: skip
     assert found.search_id == "FS-0001"
     assert _line(bid) == (
         Outcome.FAILED,
-        (f"FS-0001 on {TODAY.isoformat()} found FASCSA order SAMPLE-ORDER-1",),
+        (f"FS-0001 on {today().isoformat()} found FASCSA order SAMPLE-ORDER-1",),
     )
-    fascsa.record_search(bid, by=team.estimator, searched_on=TODAY, result=FASCSA_NONE,
+    fascsa.record_search(bid, by=team.estimator, searched_on=today(), result=FASCSA_NONE,
                          evidence_file_id=str(evidence.file_id))  # fmt: skip
     assert _line(bid) == (Outcome.PASSED, ())
     release.record_check(bid, fascsa.CHECK_ID, result="Pass", by=team.estimator,
@@ -107,23 +111,23 @@ def test_at_p22_fascsa_screen(team: Team) -> None:  # noqa: F811
     _seed_verified(pbid, team)
 
     def check15() -> tuple[Result, tuple[str, ...]]:
-        row = checklist(pbid.bid_id, PKG, TODAY)[14]
+        row = checklist(pbid.bid_id, PKG, today())[14]
         return row.result, row.reasons
 
     assert check15() == (Result.FAIL, ("no FASCSA search recorded for the package",))
-    old = TODAY - timedelta(days=91)
+    old = today() - timedelta(days=91)
     record_fascsa_search(pbid.bid_id, PKG, by=by, searched_on=old, result=FASCSA_NONE)
     assert check15() == (
         Result.FAIL,
         (f"FASCSA search {old.isoformat()}, older than the 90-day interval the clause states",),
     )
-    assert [p for p, _why in fascsa_due(pbid.bid_id, TODAY)] == [PKG]
-    record_fascsa_search(pbid.bid_id, PKG, by=by, searched_on=TODAY - timedelta(days=5),
+    assert [p for p, _why in fascsa_due(pbid.bid_id, today())] == [PKG]
+    record_fascsa_search(pbid.bid_id, PKG, by=by, searched_on=today() - timedelta(days=5),
                          result=FASCSA_NONE)  # fmt: skip
     assert check15() == (Result.PASS, ())
-    assert fascsa_due(pbid.bid_id, TODAY) == []
+    assert fascsa_due(pbid.bid_id, today()) == []
     with pytest.raises(Exception, match="not a package of this bid"):
-        record_fascsa_search(pbid.bid_id, "PKG-NONE", by=by, searched_on=TODAY,
+        record_fascsa_search(pbid.bid_id, "PKG-NONE", by=by, searched_on=today(),
                              result=FASCSA_NONE)  # fmt: skip
 
 
@@ -136,10 +140,10 @@ def test_b73c_fascsa_not_applicable(team: Team) -> None:  # noqa: F811
     assert _line(commercial) == (Outcome.PASSED, ())
 
     pbid, _item, _by = _package(team, "SAMPLE-B73C-NA")
-    assert checklist(pbid.bid_id, PKG, TODAY)[14].result is Result.NOT_VERIFIED
+    assert checklist(pbid.bid_id, PKG, today())[14].result is Result.NOT_VERIFIED
     _seed_verified(pbid, team, applies="No")
     assert _line(pbid) == (Outcome.PASSED, ())
-    row = checklist(pbid.bid_id, PKG, TODAY)[14]
+    row = checklist(pbid.bid_id, PKG, today())[14]
     assert row.result is Result.NOT_APPLICABLE
 
     other, _item, _by = _package(team, "SAMPLE-B73C-NV")
@@ -148,6 +152,6 @@ def test_b73c_fascsa_not_applicable(team: Team) -> None:  # noqa: F811
         if check.subject_type == "Clause":
             _verify(check, team)
     assert fascsa.interval_days(other)[0] is None
-    row = checklist(other.bid_id, PKG, TODAY)[14]
+    row = checklist(other.bid_id, PKG, today())[14]
     assert row.result is Result.NOT_VERIFIED
     assert row.reasons[0].startswith(f"{fascsa.INTERVAL}: Not verified")

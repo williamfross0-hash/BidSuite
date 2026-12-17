@@ -8,7 +8,7 @@ from test_b18a_steps import Team
 from test_b19a_grids import _file
 from test_b20a_estimate import team  # noqa: F401
 from test_b52a_award import PKG
-from test_b52b_release import TODAY
+from test_b52b_release import today
 from test_b53a_release_plan import _ready
 
 from app.estimating.models import Bid
@@ -34,7 +34,7 @@ def _released(people: Team, no: str) -> tuple[Bid, str, str]:
     """B53a _ready + release by the estimator; returns (bid, releaser, the package's line)."""
     bid, by = _ready(people, no)
     issued = _file(bid, "SAMPLE-PO-issued.pdf", people.estimator)
-    release(bid.bid_id, PKG, by=by, evidence_file_id=str(issued.file_id), today=TODAY)
+    release(bid.bid_id, PKG, by=by, evidence_file_id=str(issued.file_id), today=today())
     line = PurchasingItem.objects.filter(bid=bid, package_id=PKG).values_list("item_id", flat=True)
     assert len(line) == 1
     return bid, by, line[0]

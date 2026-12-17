@@ -8,7 +8,7 @@ from test_b18a_steps import Team
 from test_b19a_grids import _file
 from test_b20a_estimate import team  # noqa: F401
 from test_b52a_award import PKG
-from test_b52b_release import TODAY
+from test_b52b_release import today
 from test_b53b_closeout import _evidence, _released
 
 from app.purchasing import changeorders, closeout
@@ -90,7 +90,7 @@ def test_b53b2_change_order_rerelease(team: Team) -> None:  # noqa: F811
                 rationale="SAMPLE: applies to the change")  # fmt: skip
     issued = _evidence(bid, team, "SAMPLE-CO-1-issued.pdf")
     with pytest.raises(ChangeOrderRefused, match="gate G-15") as refused:
-        changeorders.rerelease(bid.bid_id, "CO-0001", by=by, evidence_file_id=issued, today=TODAY)
+        changeorders.rerelease(bid.bid_id, "CO-0001", by=by, evidence_file_id=issued, today=today())
     assert len(refused.value.checks) == 1 and refused.value.checks[0].startswith("Check 5 ")
     assert not ChangeOrderRelease.objects.filter(bid=bid).exists()
 
@@ -100,18 +100,18 @@ def test_b53b2_change_order_rerelease(team: Team) -> None:  # noqa: F811
 
     with pytest.raises(ChangeOrderRefused, match="current file of this bid"):
         changeorders.rerelease(bid.bid_id, "CO-0001", by=by, evidence_file_id="999999",
-                               today=TODAY)  # fmt: skip
+                               today=today())  # fmt: skip
     set_applies(bid.bid_id, fld.flowdown_id, FlowdownApplies.YES, by=by,
                 rationale="SAMPLE: applies",
                 acceptance_evidence="SAMPLE-ACCEPTANCE-CO1")  # fmt: skip
     again = changeorders.rerelease(bid.bid_id, "CO-0001", by=by, evidence_file_id=issued,
-                                   today=TODAY)  # fmt: skip
+                                   today=today())  # fmt: skip
     assert again.created_by_id == team.manager.pk
     assert changeorders.open_change_orders(bid.bid_id, PKG) == []
     assert not any("change order" in r for r in closeout.problems(bid.bid_id, PKG))
     with pytest.raises(ChangeOrderRefused, match="already re-released"):
         changeorders.rerelease(bid.bid_id, "CO-0001", by=by, evidence_file_id=issued,
-                               today=TODAY)  # fmt: skip
+                               today=today())  # fmt: skip
 
     # The re-releaser joins the releaser in the 9.8 receipt separation.
     with pytest.raises(CloseoutRefused, match="released a package cannot record receipt"):
@@ -225,4 +225,4 @@ def test_b53b2_rerelease_file_must_be_of_bid(team: Team) -> None:  # noqa: F811
     foreign = str(_file(other, "SAMPLE-other-issued.pdf", team.manager).file_id)
     with pytest.raises(ChangeOrderRefused, match="current file of this bid"):
         changeorders.rerelease(bid.bid_id, "CO-0001", by=by, evidence_file_id=foreign,
-                               today=TODAY)  # fmt: skip
+                               today=today())  # fmt: skip
