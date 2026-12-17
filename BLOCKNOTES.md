@@ -2761,3 +2761,12 @@ Caddy: Strict-Transport-Security max-age 31536000, Server header removed, reques
 Checked in headless Chrome: 23 user and admin pages with no policy violations; pdf.js still draws; Ctrl+K still works.
 Tests: tests/test_b98_headers.py (6).
 TODO(design): 11.1 names no header set or upload size; form-action is left out so SSO sign-in can redirect to the provider; HSTS preload and includeSubDomains are left off.
+
+## B99 – Assembly templates page, expanding a run, the example service catalog at install (2026-12-17, found in the TODO sweep)
+Found: nothing outside tests called assemblies.seed_templates/add_component/change_component/expand or servicequote.catalog.seed_catalog, so no company could load or edit the 8.6 templates, no run could be expanded, and the example pack's service catalog never loaded.
+Built: app/takeoff/assemblypages.py. /administration/company/assemblies/ (takeoff_assemblies, Administrators): "Load the 8.6 templates" (once per template ID), change a component's wording, unit and "copies the run", add a component; refusals beside the form (400). Linked from Administration.
+Built: POST /bids/<id>/takeoff/lines/<item_id>/expand/ (takeoff_line_expand, bid team) and an "Expand this run into its components" form on a run's line page (none on a component line); the page says which component lines were added or why not.
+Built: manage.py seed_library --example-pack also runs seed_catalog (EXAMPLE service steps); without the pack it adds none.
+Checked in headless Chrome on the demo: templates loaded, a 46 LF SAMPLE pipe run expanded into 5 lines, no policy violations.
+Tests: tests/test_b99_assemblies.py (3).
+TODO(design): 8.6 names no editor for the templates (Administrators here) and 1A does not say whether they load at install (loaded from this page, which records the person).

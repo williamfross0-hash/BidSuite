@@ -1,8 +1,10 @@
-"""Takeoff URLs (design Section 8; B35a, B35b, B67b, B37, B38b, B39a to B39c, B40, B91a, B96)."""
+"""Takeoff URLs (design Section 8; B35a, B35b, B67b, B37, B38b, B39a to B39c, B40, B91a, B96,
+B99)."""
 
 from django.urls import URLPattern, path
 
 from app.takeoff import (
+    assemblypages,
     changepages,
     download,
     gridpages,
@@ -73,6 +75,16 @@ urlpatterns: list[URLPattern] = [
         "bids/<uuid:bid_id>/takeoff/lines/<str:item_id>/",
         manualpages.line_form,
         name="takeoff_line",
+    ),
+    path(
+        "bids/<uuid:bid_id>/takeoff/lines/<str:item_id>/expand/",
+        assemblypages.expand_line,
+        name="takeoff_line_expand",
+    ),
+    path(
+        "administration/company/assemblies/",
+        assemblypages.templates_page,
+        name="takeoff_assemblies",
     ),
     path("bids/<uuid:bid_id>/takeoff/intake/", intakepages.intake_page, name="takeoff_intake"),
     path(

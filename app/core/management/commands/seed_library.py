@@ -1,6 +1,8 @@
 """manage.py seed_library [--example-pack] [--source DIR]: seed the Master Library at
 install (design 4C, 1A example pack; B14). The installer (B05) calls it. B82a: it also adds
-the shipped Help topics and glossary (6.3 help_topic) that are missing."""
+the shipped Help topics and glossary (6.3 help_topic) that are missing. B99: with --example-pack
+it also adds the EXAMPLE service catalog steps (7.11, servicequote.catalog.seed_catalog),
+which nothing called before."""
 
 from pathlib import Path
 from typing import Any
@@ -31,3 +33,7 @@ class Command(BaseCommand):
         with audit_context(source="system", reason="seed Help topics"):
             topics = seed_help()
         self.stdout.write(f"Help: {topics} topic(s) added.")
+        from app.servicequote.catalog import seed_catalog  # the app registry is ready here
+
+        steps = seed_catalog(example_pack=options["example_pack"])
+        self.stdout.write(f"Service catalog: {steps} example step(s) added.")

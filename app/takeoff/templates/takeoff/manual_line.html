@@ -17,6 +17,19 @@
     <dt>Quantity with Waste</dt><dd>{% if quantity_with_waste.value is None %}Unknown{% else %}{{ quantity_with_waste.value }}{% endif %}</dd>
     <dt>Rounded Purchase Quantity</dt><dd>{% if purchase_quantity.value is None %}Unknown{% else %}{{ purchase_quantity.value }}{% endif %}</dd>
   </dl>
+  {% if expanded %}<p role="status" id="expanded">Component lines added: {{ expanded }}. Lines that start Unknown are counted from the drawing.</p>{% endif %}
+  {% if expand_error %}<p role="alert" id="expand-error">Not expanded: {{ expand_error }}</p>{% endif %}
+  {% if assembly_templates %}
+  <form method="post" action="{% url 'takeoff_line_expand' bid.bid_id line.item_id %}" id="expand-form">
+    {% csrf_token %}
+    <label>Expand this run into its components <small>8.6</small>
+      <select name="template" required>
+        <option value="">- Choose an assembly -</option>
+        {% for t in assembly_templates %}<option value="{{ t.template_id }}">{{ t.name }}</option>{% endfor %}
+      </select></label>
+    <button type="submit">Expand</button>
+  </form>
+  {% endif %}
   {% endif %}
   <form method="post" id="line-form">
     {% csrf_token %}

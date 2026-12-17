@@ -26,7 +26,7 @@ from app.estimating.models import Bid
 from app.estimating.pages import _open_bid
 from app.rules.contracts import Marker
 from app.rules.tracked import Tracked
-from app.takeoff import aids, detail, intakepages, specs
+from app.takeoff import aids, assemblypages, detail, intakepages, specs
 from app.takeoff.manual import entry_of, save_manual
 from app.takeoff.models import CONFIDENCE, METHODS, TEXT_COLUMNS, UNITS, DetailLine
 from app.takeoff.pages import CHOOSE, package_choices
@@ -174,6 +174,7 @@ def _context(
             "entry": entry_of(line),
             "quantity_with_waste": detail.quantity_with_waste(line),
             "purchase_quantity": detail.purchase_quantity(line),
+            "assembly_templates": assemblypages.expand_choices(line),  # B99 (8.6)
         }
     return context | extra
 
@@ -220,8 +221,9 @@ def line_form(request: HttpRequest, bid_id: uuid.UUID, item_id: str = "") -> Htt
             raise Http404
     if request.method == "GET":
         saved = request.GET.get("saved") == "1"
+        expanded = {k: request.GET.get(k, "") for k in ("expanded", "expand_error")}
         return render(request, "takeoff/manual_line.html",
-                      _context(bid, line, _form(line), saved=saved))  # fmt: skip
+                      _context(bid, line, _form(line), saved=saved, **expanded))  # fmt: skip
     try:
         saved_line = _save(bid, user, request.POST, line)
     except ValueError as e:
