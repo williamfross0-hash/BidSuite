@@ -15,8 +15,12 @@ records the extension as its approver (as for WITHDRAWN, 5.3).
 TODO(design): a deadline with an Unknown due time gets no G-8 notice (deadline_notice needs
 a due time); the page still shows it Unknown and its day count Not verified. The email
 subject is B62b's "Lead time Not verified"; the text names the day count.
-TODO(design): 11.6 timed notices for step 10 deadlines (lead time, 24 h, 1 h) and report A3
-do not read closeout_deadline yet (B62b, B62c follow-ups).
+B105: run() gives each step 10 deadline with a known due time the 11.6 timed notices (24 hours
+and 1 hour before; closeout_deadline has no lead time, so no lead-days point) to its owner,
+or to the bid's Contracts Leads when it has no owner; send_deadline_notifications calls it.
+TODO(design): 11.6 names the points for T3 events; reading them for closeout_deadline, and
+the Contracts Lead as the stand-in owner, are the build's. Report A3 still does not read
+closeout_deadline. A validity extension does not move the Validity deadline's due time.
 TODO(design): WITHDRAWN is recorded after transitions.withdraw() (5.3 evidence there).
 Who records the result: the bid team, as transitions.record_outcome. Lessons and debriefs:
 the bid team. A result is recorded once; 4D.4 F gives no correction path.
@@ -25,10 +29,11 @@ the bid team. A result is recorded once; 4D.4 F gives no correction path.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from django.db import IntegrityError, transaction
+from django.utils import timezone
 
 from app.core.audit import audit_context
 from app.core.contracts import Designation
@@ -280,3 +285,52 @@ def record_extension(
 def local(at: datetime | None, tz: str) -> str:
     """A due time in the bid's time zone, or Unknown."""
     return "Unknown" if at is None else at.astimezone(ZoneInfo(tz)).strftime("%Y-%m-%d %H:%M")
+
+
+def _timed_text(deadline: CloseoutDeadline, point: str, due: datetime) -> str:
+    bid = deadline.bid
+    return (
+        f"{deadlines.POINT_WORDS[point]}: {KIND_WORDS[deadline.kind]} on bid {bid.bid_no} "
+        f"{bid.name} is due {deadlines._local(due, bid.due_tz)}."
+    )
+
+
+def run(now: datetime | None = None) -> list[DeadlineNotice]:
+    """B105 (11.6): the 24-hour and 1-hour notices before each step 10 deadline, once each
+    (the deadline_notice key), in-app and by email when SMTP is set. A late run sends only
+    the latest point passed, as deadlines.run."""
+    now = now or timezone.now()
+    made: list[DeadlineNotice] = []
+    rows = CloseoutDeadline.objects.filter(due__gt=now).select_related("bid", "owner")
+    with audit_context(person="", source="system", reason="closeout deadline notice (11.6)"):
+        for deadline in rows.order_by("bid__bid_no", "kind"):
+            due = deadline.due
+            if due is None:
+                continue
+            passed = [
+                p for p, at in ((deadlines.DAY, due - timedelta(hours=24)),
+                                (deadlines.HOUR, due - timedelta(hours=1))) if at <= now
+            ]  # fmt: skip
+            if not passed:
+                continue
+            point = passed[-1]
+            people = [deadline.owner] if deadline.owner else _contracts_leads(deadline.bid)
+            for person in people:
+                if not home.reaches(deadline.bid, person):
+                    continue
+                keys = {"bid": deadline.bid, "event_id": f"closeout:{deadline.kind}",
+                        "point": point, "recipient": person, "due_at": due}  # fmt: skip
+                if DeadlineNotice.objects.filter(**keys).exists():
+                    continue
+                notice = DeadlineNotice(**keys, due_tz=deadline.bid.due_tz,
+                                        not_verified=False,
+                                        text=_timed_text(deadline, point, due))  # fmt: skip
+                try:
+                    with transaction.atomic():
+                        notice.save()
+                except IntegrityError:  # made by another run first
+                    continue
+                notice.email = deadlines._email(notice)
+                notice.save(update_fields=["email"])
+                made.append(notice)
+    return made

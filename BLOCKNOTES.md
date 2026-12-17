@@ -2806,3 +2806,9 @@ TODO(design): 4D.5 gives no bid-level wording for these gates.
 - packages.add_package and packages carried from the awarded scope record the current needs (basis "Company setting: qualification requirements by package type").
 - Tests: tests/test_b104_qualification_requirements.py.
 - TODO(design): 9.7 gives no default, so nothing is required until an Administrator ticks a box; a later change does not remove needs already recorded on a package.
+
+## B105 Timed notices before step 10 closeout deadlines (11.6, 4D.6)
+- Before: protest, mistake-claim, withdrawal and validity deadlines notified only when their day count was Not verified (G-8); no reminder came before they ran out.
+- Built: closeout.run(now) makes the 24-hour and 1-hour notices (in-app, and email when SMTP is set) for each closeout_deadline with a known future due time, once each (deadline_notice key, event_id "closeout:<kind>"), to the deadline's owner, or to the bid's Contracts Leads when it has none. send_deadline_notifications calls it, so the worker runs it on its schedule.
+- Tests: tests/test_b105_closeout_notices.py.
+- TODO(design): 11.6 names the points for T3 events; using them for closeout deadlines (no lead-days point: closeout_deadline has no lead time) and the Contracts Lead stand-in are the build's. A validity extension does not move the Validity deadline. Report A3 still does not read closeout_deadline.
