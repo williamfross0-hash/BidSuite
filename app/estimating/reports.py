@@ -39,6 +39,7 @@ from app.core.access import DbRoleTable
 from app.core.audit import record_download
 from app.core.contracts import Designation
 from app.core.models import User
+from app.estimating import cuidesignation
 from app.estimating.grids import tracked_text
 from app.estimating.models import Bid, BidCategory, BidTeamMember, ReportRun, ReportSchedule
 from app.exports.contracts import Sheet, WorkbookMeta
@@ -211,6 +212,8 @@ def total_text(t: Total) -> str:
 
 def _sheets(table: ReportTable) -> tuple[Sheet, ...]:
     summary = [("Marking", table.marking)] if table.marking else []
+    if table.marking and len(table.bids) == 1:  # B107: one bid's designation indicator (4C)
+        summary += cuidesignation.lines(table.bids[0])
     summary += [*table.totals, ("Restricted bids", str(table.restricted))]
     summary += [("Filters", table.filters_text), *(("Note", n) for n in table.notes)]
     return (

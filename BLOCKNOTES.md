@@ -2819,3 +2819,8 @@ TODO(design): 4D.5 gives no bid-level wording for these gates.
 - Rules: a page with no text layer goes as Unknown with its page number (no OCR, nothing guessed); a non-PDF, missing or hash-mismatched file gives None; one document's slot holds only that file; cuts at MAX_CHARS (200,000) say so.
 - Tests: tests/test_b106_doctext.py (3).
 - TODO(design): no OCR for scanned pages (Tesseract is in 4.1 but no step says when it runs); "title blocks" = page 1 of sheets larger than 17 in, "first pages" = page 1 of other files, and the 200,000-character cut are the build's.
+
+## B107 CUI designation indicator on more exports (4C; B103 gap)
+- Built: cuidesignation.lines(bid) printed after the Marking line on the estimate outputs' Read Me (outputs._read_me), the party PDF outputs' header (partyoutputs), the bid record pack (MANIFEST.csv head and MARKING.txt) and one-bid reports' Totals sheet (reports._sheets). With nothing recorded each line reads Unknown; a bid without CUI prints none.
+- Tests: tests/test_b107_designation_exports.py.
+- TODO(design): the purchasing workbook (eight sheets, no read-me sheet) and the ERP import file (its columns are the accounting system's) still carry only the banner; 4C gives no place for the block there. Multi-bid reports print only the combined banner.

@@ -33,7 +33,7 @@ from collections.abc import Sequence
 from django.template.loader import render_to_string
 from django.utils import timezone
 
-from app.estimating import ethics, outputs, pricing, pricingterms, strategies
+from app.estimating import cuidesignation, ethics, outputs, pricing, pricingterms, strategies
 from app.estimating.contracts import BidRole
 from app.estimating.models import (
     Allowance,
@@ -127,6 +127,7 @@ def record_html(
             ("Bid version", ctx.version_words),
             *header,
             ("Marking", ctx.marking or "No CUI, FCI or export-controlled category"),
+            *cuidesignation.lines(ctx.bid),  # B107: the designation indicator (4C)
             ("Generated", f"{timezone.localtime(ctx.at):%d %b %Y %H:%M %Z} by {_name(ctx.by)}"),
         ],
         "sections": sections,
