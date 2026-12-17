@@ -78,7 +78,7 @@ def _not_built(bid: Bid) -> bool:
 
 
 # Named outputs (start_after "output:<key>"). The block that builds an output registers
-# its probe; until then the output does not exist.
+# its probe; until then the output does not exist. scope.load() registers both (B95).
 OUTPUT_PROBES: dict[str, Callable[[Bid], bool]] = {
     "scope_map": _not_built,
     "preliminary_scope_map": _not_built,

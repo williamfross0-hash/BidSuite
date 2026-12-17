@@ -2724,3 +2724,13 @@ Worker: run_worker waits (5-second checks) until the database is reachable and e
 Public: app.core.management.commands.run_worker.migrations_pending(), wait_for_migrations().
 Tests: tests/test_b94_landing.py (3), tests/test_b88_worker.py::test_b88_worker_waits_for_migrations.
 Demo found it: a local run on PostgreSQL 18 with SAMPLE accounts in headless Chrome (screenshots in the project files, not in the repo).
+
+## B95 – Takeoff quantities reach the estimate; G-12 condition 6 (2026-12-17, found in the demo run)
+Found: nothing in production registered estimate.register_quantity_lookup, scope.register_takeoff_check or the steps "scope_map"/"preliminary_scope_map" outputs (only tests did), so every T5 line with Quantity Source "Takeoff" showed Unknown quantity, G-12 never checked the easy-to-miss answers, step 5 could never start on a priced bid (so price approval was unreachable) and no trade package revision could be released.
+Built: app/takeoff/estimatelinks.py (quantity: T4 Quantity with Waste and Unit by Item ID, source "T4 Quantity with Waste, <Item ID>"; scope_problems: an Out of scope answer needs its disclosed exclusion EM-<package>-<code>, every item a Taken off answer links needs a performer other than Unknown; on_line_saved; load), called from EstimatingConfig.ready().
+Built: estimate.refresh_takeoff_quantity(bid, item_id, by): a saved T4 line works its item's Takeoff-sourced T5 line out again from the line's own inputs (change-logged, revision bumped), as the workbook's INDEX/MATCH would; a refusal leaves the line as it was. One extra query per T4 save when there is no such T5 line.
+Built: scope.has_scope_map (a 7.4f scope assignment with a performer other than Unknown on the latest version) and scope.has_preliminary_scope_map (a trade package with a scope description), registered by scope.load(); tests that stubbed only the preliminary map now stub scope_map False too.
+Pages: the register grid's formula text folds under "Formula, not typed" (headers were very tall); the Item ID fix message says what an Item ID looks like.
+Tests: tests/test_b95_takeoff_links.py (5), tests/test_b95_scope_map.py (1).
+TODO(design): 7.3b names no record for either scope map and does not say how much must exist before step 5 starts (G-12 checks completeness before step 6).
+TODO(design): the refresh is made in the name of the person who changed the T4 line, who may not be on the bid team; 7.6 names no person for a formula's recalculation.

@@ -349,6 +349,38 @@ def gate(bid: Bid) -> TestResult:
     return TestResult.failed(reasons) if reasons else TestResult.passed()
 
 
+def has_scope_map(bid: Bid) -> bool:
+    """7.3b output "scope_map" (B95): step 4 has produced a scope map, read as at least one
+    7.4f scope assignment with a performer other than Unknown on the latest version.
+    TODO(design): 7.3b does not say how much of the scope map must exist before step 5 starts;
+    G-12 checks it is complete before step 6 is accepted."""
+    version = latest_version(bid)
+    return (
+        version is not None
+        and ScopeAssignment.objects.filter(bid_id=bid.pk, version=version)
+        .exclude(performer="Unknown")
+        .exists()
+    )
+
+
+def has_preliminary_scope_map(bid: Bid) -> bool:
+    """7.3b output "preliminary_scope_map" (B95): the scope written at step 2 from the
+    specification sections and the bid form, read as at least one 7.4f trade package with a
+    scope description on the latest version. TODO(design): 7.3b names no record for the
+    preliminary scope map; a package with a title only is not one (AT-E12)."""
+    version = latest_version(bid)
+    return (
+        version is not None
+        and TradePackage.objects.filter(bid_id=bid.pk, version=version)
+        .exclude(scope_description="")
+        .exists()
+    )
+
+
 def load() -> None:
+    from app.estimating import steps  # noqa: PLC0415 (steps imports the gate registry)
+
     evaluation.register(evaluation.Kind.GATE, GATE_ID, gate, name="Scope coverage", holds=True)
     acceptance.register_guard(HELD_STEP, GATE_ID, problems)
+    steps.register_output("scope_map", has_scope_map)  # step 5 start (7.3b, AT-E5)
+    steps.register_output("preliminary_scope_map", has_preliminary_scope_map)

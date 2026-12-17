@@ -12,8 +12,8 @@ by zero is Unknown, Not applicable adds nothing to a sum and is refused as a fac
 
 Base rate, fringe and burden % come from the bid rate table (typedsnapshots.bid_rates), never
 the company rate card; each keeps the table row's source and as-of (7.6). A Takeoff quantity
-is T4 Quantity with Waste, looked up and never retyped: register_quantity_lookup() is for the
-takeoff block; until then it is Unknown.
+is T4 Quantity with Waste, looked up and never retyped: app.takeoff.estimatelinks registers it
+(B95); with no takeoff line it is Unknown.
 
 TODO(design): 7.6 "Calculated quantity with its formula and source": the formula and source
 are the quantity's own source text (no column in 7.4), required.
@@ -51,7 +51,7 @@ from app.rules.tracked import Marker, NotApplicableFactor, Total, Tracked, total
 
 TOTAL_LABEL = "Estimate direct cost (T5)"
 ONE = Tracked(Decimal(1), Marker.NONE)
-NO_TAKEOFF = "no T4 takeoff line for this item (takeoff not built yet)"
+NO_TAKEOFF = "no T4 takeoff line for this item"
 OWNER_QTY = "Owner quantity is used only on the bid form (T10), never to cost the work (7.6)"
 NO_WAGE_DECISION = "no wage decision cited (7.4b T5)"
 
@@ -265,6 +265,11 @@ def save_line(bid: Bid, item_id: str, inputs: LineInputs, *, by: User) -> Estima
     _check_texts(inputs.texts)
     if inputs.business_unit and not BusinessUnit.objects.filter(code=inputs.business_unit):
         raise GridInputError({"business_unit": "not a business unit"})
+    return _store(bid, item, inputs, by)
+
+
+def _store(bid: Bid, item: Item, inputs: LineInputs, by: User) -> EstimateLine:
+    item_id = item.item_id
     qty, unit = cost_quantity(bid, item, inputs)
     texts = {k: inputs.texts.get(k, "") for k in TEXT_COLUMNS}
     calc = compute(qty, inputs, line_rate(bid, texts["wage_class"], texts["wage_decision"]))
@@ -298,6 +303,34 @@ def save_line(bid: Bid, item_id: str, inputs: LineInputs, *, by: User) -> Estima
         setattr(line, k, t)
     line.save()
     return line
+
+
+def refresh_takeoff_quantity(bid: Bid, item_id: str, *, by: User) -> EstimateLine | None:
+    """B95: a changed T4 line reaches the item's Takeoff-sourced T5 line, as the T5 formula
+    H = INDEX(T4!S, ...) does in the workbook (7.4b, 7.6): the line is worked out again from
+    its own inputs (change-logged, bid revision bumped). None when there is no such line or
+    the item is no longer Active; a refusal leaves the line as it was."""
+    line = EstimateLine.objects.filter(bid=bid, item_id=item_id, quantity_source="Takeoff").first()
+    item = Item.objects.filter(bid=bid, item_id=item_id).first()
+    if line is None or item is None or item.status != ItemStatus.ACTIVE:
+        return None
+    inputs = LineInputs(
+        quantity_source="Takeoff",
+        **{name: getattr(line, name) for name in INPUT_COLUMNS},
+        texts={k: getattr(line, k) for k in TEXT_COLUMNS},
+        business_unit=line.business_unit_id,
+        estimator=line.estimator,
+        mat_asof=line.mat_asof,
+        equip_owned=line.equip_owned,
+    )
+    try:
+        with transaction.atomic():
+            return _store(bid, item, inputs, by)
+    except GridInputError:
+        return None
+
+
+INPUT_COLUMNS = ("prod_rate", "mat_unit_cost", "equip_hours", "equip_rate", "sub_cost", "odc")
 
 
 def lines(bid: Bid) -> list[EstimateLine]:
