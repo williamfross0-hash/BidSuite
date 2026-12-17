@@ -2,7 +2,7 @@
 "email settings", "backups and restore"; B15d2).
 
 Administrators only. GET shows each answer in effect today and every version; POST saves one
-section (ERP export, Email or Backups) with a reason.
+section (ERP export, Email, Backups or Accounts) with a reason.
 """
 
 from django.conf import settings
@@ -41,6 +41,7 @@ def _context() -> dict[str, object]:
         "security_choices": SmtpSecurity.choices,
         "histories": _histories(),
         "time_zone": settings.TIME_ZONE,
+        "flag_days": inst.current(InstallSettingKey.ACCOUNT_FLAG_DAYS),
     }
 
 
@@ -73,6 +74,8 @@ def install_settings_page(request: HttpRequest) -> HttpResponse:
             context = _context()
             context["test_result"] = result
             return render(request, "core/install_settings.html", context)
+        elif section == "accounts":
+            inst.save_account_flag(request.user, post.get("flag_days", ""), reason)
         elif section == "backup":
             inst.save_backup(
                 request.user,

@@ -2706,3 +2706,13 @@ An easy-to-miss "Out of scope" answer also records a disclosed exclusion EM-<pac
 Tests: tests/test_b92b_out_of_scope.py (test_at_sc5_out_of_scope_disclosed), tests/test_b92b_allowance.py. AT-SC5 removed from KNOWN_OPEN.
 TODO(design): 7.4f F-8 names no owner for that exclusion and no rule when a later answer is no longer Out of scope (the exclusion stays; exclusions are never deleted).
 Not built, design silent (left as B48 TODOs): an SF 30 upload making an addendum record (receive_modification records the Wage change), row-level reopen of compliance rows, a Phase 2 technical/price volume separation check. 7.13 change pricing already exists (changeorders.py).
+
+## CI fix (2026-12-17, not a design block): runs that cross midnight UTC
+tests/test_b52b_release.py, test_b73a_thresholds.py, test_b73c_fascsa.py and test_b70b_teaming.py read TODAY once at import, so a run crossing midnight UTC compared yesterday's date with records stamped today (about 20 release tests failed). Each now has today(), read per call; the nine files that imported TODAY from test_b52b_release import today. Tests only.
+
+## B93 – Accounts (4A "Manage users", 11.1 account controls)
+Built: app/core/accounts.py (create_local, set_active, reset_password, reset_mfa, flag_days, review), app/core/accountpages.py, templates core/accounts.html and core/account.html; install setting "Account flag days" (migration core 0036) with save_account_flag and an Accounts section on Install settings; link on Administration and on Configuration review.
+URLs: administration/accounts/ (accounts: the account-review report, Add a local account), administration/accounts/<id>/ (account_detail: disable/enable with reason, unlock, reset password, reset authenticator app, grant/revoke designations), administration/accounts/review.csv (account_review_csv, download logged).
+Rules: Administrators only; local accounts only when the sign-in mode allows them; passwords by the 11.1 rule; never deleted; cannot disable yourself, a break-glass account or the last active Administrator; an SSO account can be disabled here but is enabled again only through SSO; every change is an "Account change" audit event without the password. An active account is flagged when it has not signed in (since creation, if never) for the set number of days; blank = not set, nothing flagged.
+Tests: tests/test_b93_accounts.py (2).
+TODO(design): 11.1 gives no length for the flag period (no default; set after install). 11.1 does not say whether a new or reset password must be changed at first sign-in (not forced; MFA enrolment is).

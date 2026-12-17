@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>{{ account.username }} – Accounts – BidSuite</title></head>
+<body>
+<main>
+  <h1>{{ account.username }} <small>{{ account.account_kind }} account, {{ account.role }}</small></h1>
+  <p><a href="{% url 'accounts' %}">Accounts</a></p>
+  {% if error %}<p role="alert" id="error">Not done: {{ error }}</p>{% endif %}
+  {% if done %}<p role="status" id="done">{{ done }}</p>{% endif %}
+  <p>Status: <strong>{% if not account.is_active %}Disabled{% elif account.locked_at %}Locked after failed sign-ins{% else %}Active{% endif %}</strong>.
+    Last sign-in: {% if account.last_login %}{{ account.last_login|date:"Y-m-d H:i" }}{% else %}never{% endif %}.</p>
+
+  <section id="status-actions">
+    <h2>Disable or enable</h2>
+    <form method="post">
+      {% csrf_token %}<input type="hidden" name="action" value="{% if account.is_active %}disable{% else %}enable{% endif %}">
+      <label>Reason <input name="reason" required></label>
+      <button type="submit">{% if account.is_active %}Disable account{% else %}Enable account{% endif %}</button>
+    </form>
+    {% if account.locked_at %}
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="unlock"><button type="submit">Unlock account</button></form>
+    {% endif %}
+  </section>
+
+  {% if is_local %}
+  <section id="password">
+    <h2>Reset password and MFA</h2>
+    <form method="post">
+      {% csrf_token %}<input type="hidden" name="action" value="password">
+      <label>New password <input name="password" type="password" required autocomplete="new-password"></label>
+      <button type="submit">Reset password</button>
+    </form>
+    <form method="post">
+      {% csrf_token %}<input type="hidden" name="action" value="mfa">
+      <button type="submit">Reset authenticator app</button>
+    </form>
+  </section>
+  {% endif %}
+
+  <section id="designations">
+    <h2>Designations</h2>
+    {% if account.role != "User" %}<p>Designations go to User accounts only (4A).</p>
+    {% elif not is_local %}<p>This SSO account gets its designations from its SSO groups.</p>{% endif %}
+    <ul>
+    {% for g in grants %}
+      <li>{{ g.designation }} <small>({{ g.source }})</small>
+        {% if g.source == "Administrator" %}
+        <form method="post" style="display:inline">{% csrf_token %}<input type="hidden" name="action" value="revoke"><input type="hidden" name="grant" value="{{ g.pk }}"><button type="submit">Revoke</button></form>
+        {% endif %}
+      </li>
+    {% empty %}<li>None</li>{% endfor %}
+    </ul>
+    {% if account.role == "User" and is_local and account.is_active %}
+    <form method="post">
+      {% csrf_token %}<input type="hidden" name="action" value="grant">
+      <label>Designation <select name="designation">{% for d in can_grant %}<option>{{ d }}</option>{% endfor %}</select></label>
+      <button type="submit">Grant designation</button>
+    </form>
+    {% endif %}
+  </section>
+</main>
+</body>
+</html>

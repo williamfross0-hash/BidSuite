@@ -17,7 +17,7 @@ change-log source "SSO groups".
 TODO(design): 11.1 "disabling a user in Entra ID ends their BidSuite access at next
 sign-in": groups are read only at sign-in; a session already open runs until its idle or
 end time (no background sync with the provider, accepted proposal B11b Q8).
-TODO(design): 11.1 "flagged after a set period without sign-in": not built (later block).
+B93: 11.1 "flagged after a set period without sign-in" is on Administration -> Accounts.
 """
 
 import hashlib

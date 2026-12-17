@@ -33,7 +33,8 @@
     · <a href="{% url 'form_mapper' %}">Form mapper</a>
     · <a href="{% url 'install_settings' %}">Install settings (ERP export, email, backup schedule)</a>
     · <a href="{% url 'grid_views_shared' %}">Shared grid views</a>
-    · <a href="{% url 'help_topics_admin' %}">Help topics</a></nav>
+    · <a href="{% url 'help_topics_admin' %}">Help topics</a>
+    · <a href="{% url 'accounts' %}" id="accounts-link">Accounts (users, designations, account review)</a></nav>
   <section>
     <h2>Instance mode: {{ mode.mode }}</h2>
     {% if missing %}

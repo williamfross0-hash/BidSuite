@@ -59,7 +59,7 @@
     <p>Schedule: <strong>{{ backup.schedule }}</strong> at <strong>{{ backup.at }}</strong>
       ({{ time_zone }}). Second location (optional, 4.4):
       <strong>{{ backup.describe_location }}</strong>.</p>
-    <p>The host's backup timer checks every hour and runs a backup when one is due by this
+    <p>The host's backup timer checks every 15 minutes and runs a backup when one is due by this
       schedule. A backup stops the web and worker containers for a short time. See
       <a href="{% url 'backups' %}">Backups</a> and the backup targets
       (<a href="{% url 'default_detail' 'PD-01' %}">PD-01</a>).</p>
@@ -71,6 +71,20 @@
       <label>Second location <input name="location" maxlength="255" value="{{ backup.location }}"></label>
       <label>Reason <input name="reason" required></label>
       <button type="submit">Save backup settings</button>
+    </form>
+  </section>
+
+  <section id="accounts">
+    <h2>Accounts</h2>
+    <p>Days without sign-in before an account is flagged on the
+      <a href="{% url 'accounts' %}">Accounts</a> page (11.1):
+      <strong>{% if flag_days %}{{ flag_days }} days{% else %}not set{% endif %}</strong>.
+      Your SSP may give this period; BidSuite has no default.</p>
+    <form method="post">
+      {% csrf_token %}<input type="hidden" name="section" value="accounts">
+      <label>Days <input name="flag_days" inputmode="numeric" value="{{ flag_days }}"></label>
+      <label>Reason <input name="reason" required></label>
+      <button type="submit">Save account setting</button>
     </form>
   </section>
 

@@ -1953,6 +1953,8 @@ class InstallSettingKey(models.TextChoices):
     BACKUP_SCHEDULE = "Backup schedule", "Backup schedule"
     BACKUP_LOCATION = "Second backup location", "Second backup location"  # 4.4; blank = none
     BACKUP_TIME = "Backup time", "Backup time"  # B89; HH:MM, company time zone; blank = 02:00
+    # B93 (11.1 "flagged after a set period without sign-in"); whole days; blank = not set.
+    ACCOUNT_FLAG_DAYS = "Account flag days", "Account flag days"
 
 
 class ErpFormat(models.TextChoices):

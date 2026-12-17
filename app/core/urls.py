@@ -3,6 +3,7 @@
 from django.urls import URLPattern, path, re_path
 
 from app.core import (
+    accountpages,
     certificationpages,
     cmmcpages,
     companypages,
@@ -49,6 +50,17 @@ urlpatterns: list[URLPattern] = [
     # B15a: Company settings -> Defaults (4D.3, Appendix B)
     path("administration/company/defaults/", defaultspages.defaults_page, name="defaults"),
     path("administration/help-topics/", helpadminpages.help_topics_page, name="help_topics_admin"),
+    path("administration/accounts/", accountpages.accounts_page, name="accounts"),  # B93 (4A)
+    path(
+        "administration/accounts/review.csv",
+        accountpages.account_review_csv,
+        name="account_review_csv",
+    ),  # fmt: skip
+    path(
+        "administration/accounts/<int:account_id>/",
+        accountpages.account_page,
+        name="account_detail",
+    ),  # fmt: skip
     path(  # B91b (6.3)
         "administration/help-topics/<slug:key>/",
         helpadminpages.help_topic_page,

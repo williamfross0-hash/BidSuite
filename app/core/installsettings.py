@@ -218,6 +218,15 @@ def _save(user: AnyUser, reason: str, action: str, values: dict[str, str]) -> li
     return saved
 
 
+def save_account_flag(user: AnyUser, days: str, reason: str) -> list[InstallSetting]:
+    """B93: days without sign-in before an account is flagged (11.1); blank = not set."""
+    days = days.strip()
+    if days and (not days.isdigit() or not 1 <= int(days) <= 3650):
+        raise SettingRefused("enter whole days from 1 to 3650, or leave it blank")
+    value = str(int(days)) if days else ""
+    return _save(user, reason, "account flag period saved", {K.ACCOUNT_FLAG_DAYS: value})
+
+
 def save_erp(user: AnyUser, choice: str, reason: str) -> list[InstallSetting]:
     if choice not in ErpFormat.values:
         raise SettingRefused("choose Generic CSV or Generic accounting export")

@@ -55,7 +55,9 @@ AREAS: tuple[tuple[str, str, str, tuple[str, ...]], ...] = (
      "cmmc", ()),
     ("Timing settings", "Notice lead times and re-check windows", "timing", ()),
     ("ROM settings", "Rough order of magnitude factors", "rom_settings", ()),
-    ("Install settings", "Email server and test email, backup schedule, ERP export format",
+    ("Accounts", "Local accounts, designations, account-review report", "accounts", ()),
+    ("Install settings", "Email server and test email, backup schedule, ERP export format, "
+     "account flag period",
      "install_settings", ()),
     ("AI connectors", "AI services, their keys and addresses (Not verified)", "ai_connectors", ()),
 )  # fmt: skip
