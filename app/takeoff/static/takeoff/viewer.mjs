@@ -1,6 +1,7 @@
 // BidSuite takeoff viewer (design 8.1 step 6, 8.3a rows 1-3; B35b).
 // Renders one sheet with PDF.js, draws Count, Length, Area (with Add deduction) and Volume,
-// and saves each measurement through the B35a endpoint. Geometry is sent in PDF points; the
+// and saves each measurement through the B35a endpoint. Check scale (B96, 8.1 step 4) picks
+// the two ends of a written dimension and records the check through the scale-check endpoint. Geometry is sent in PDF points; the
 // server recomputes every quantity in Decimal (the readout here is a display aid only).
 const cfg = JSON.parse(document.getElementById("viewer-config").textContent);
 const $ = (id) => document.getElementById(id);
@@ -113,9 +114,11 @@ async function render() {
 function clear() { state.current = []; state.outline = null; state.deductions = []; redraw(); }
 
 function choose(tool) {
-  if (cfg.locked_because && tool !== "Count") { say(`Locked: ${cfg.locked_because}`); return; }
+  if (cfg.locked_because && !["Count", "Scale"].includes(tool)) { say(`Locked: ${cfg.locked_because}`); return; }
   state.tool = tool;
   document.querySelectorAll("[data-tool]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.tool === tool)));
+  $("scale-pick")?.setAttribute("aria-pressed", String(tool === "Scale"));
+  if (tool === "Scale") say("Click the two ends of a written dimension, then enter the stated scale and the written value.");
   clear();
 }
 
@@ -138,8 +141,25 @@ function geometry() {
   return { outline: fix(state.outline || state.current), deductions };
 }
 
+async function saveScale() {
+  // 8.1 step 4: the server works out pass or fail against the bid's tolerance.
+  if (state.current.length !== 2) { say("Pick the two ends of a written dimension first."); return; }
+  const [a, b] = state.current.map((p) => [p[0].toFixed(3), p[1].toFixed(3)]);
+  const body = { first: a, second: b, stated_scale: $("stated-scale").value.trim(), written_value: $("written-value").value.trim() };
+  const csrf = document.querySelector("[name=csrfmiddlewaretoken]").value;
+  const answer = await fetch(cfg.scale_check_url, {
+    method: "POST", credentials: "same-origin",
+    headers: { "Content-Type": "application/json", "X-CSRFToken": csrf }, body: JSON.stringify(body),
+  });
+  const data = await answer.json();
+  if (answer.status !== 201) { say(`Scale check not recorded: ${data.error}`); return; }
+  say(`Scale check ${data.result}.${data.scaled_tools_open ? " Length, Area and Volume are open." : ` Still locked: ${data.locked_because}.`} Reloading the sheet…`);
+  window.location.reload();  // the lock and the scale readout change
+}
+
 async function finish() {
   if (!state.tool) { say("Choose a tool first."); return; }
+  if (state.tool === "Scale") { saveScale(); return; }
   const body = {
     tool: state.tool, geometry: geometry(), package: $("package").value,
     description: $("description").value, tag: $("tag").value.trim(),
@@ -172,6 +192,7 @@ svg.addEventListener("click", (e) => {
   if (e.shiftKey && prev) {  // Shift draws straight lines
     if (Math.abs(x - prev[0]) >= Math.abs(y - prev[1])) y = prev[1]; else x = prev[0];
   }
+  if (state.tool === "Scale" && state.current.length >= 2) state.current = [];  // start again
   state.current.push([x, y]);
   redraw();
 });
@@ -193,6 +214,8 @@ stage.addEventListener("wheel", (e) => {
 document.querySelectorAll("[data-tool]").forEach((b) => b.addEventListener("click", () => choose(b.dataset.tool)));
 $("deduct").addEventListener("click", addDeduction);
 $("finish").addEventListener("click", finish);
+$("scale-pick")?.addEventListener("click", () => choose("Scale"));
+$("scale-save")?.addEventListener("click", saveScale);
 $("show-taken").addEventListener("change", redraw);  // 8.3a "Show taken off"
 $("tag").addEventListener("input", redraw);
 

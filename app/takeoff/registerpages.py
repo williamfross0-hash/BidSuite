@@ -1,0 +1,167 @@
+"""The Sheet Register page and the viewer's scale check (design 8.1 steps 3 and 4, 8.3; B96).
+
+    /bids/<bid_id>/takeoff/register/                         GET, POST
+    /bids/<bid_id>/takeoff/sheets/<sheet_id>/scale-check/    POST (JSON, from the viewer)
+
+Before B96 no page called register.register_file, register.record_scale_check or
+aids.mark_revision (only tests and the AI evaluation kit did), so drawings uploaded to a bid
+never reached the Sheet Register, no sheet could pass a scale check, and the Length, Area and
+Volume tools stayed locked everywhere.
+
+The register page lists the bid's current PDF documents not yet on the register, each with
+Add to the Sheet Register (the analyzer adds one sheet per page, 8.1 step 3); every sheet on
+the register with its sheet number, title, discipline, revision and date for a person to
+fill (TKO-01 proposes them, 8.1 step 3), its scale state, a link to the viewer, and "This
+sheet replaces" for a revised sheet (8.3: the old sheet's lines move with their Item IDs and
+are flagged for re-measure). Every form posts an "action"; a refusal is shown beside it.
+
+The scale check endpoint takes the two picked ends in PDF points, the stated scale and the
+written value, and records pass or fail against the bid's tolerance (intake.scale_check_input,
+register.record_scale_check). Only the bid team opens either (4A, _open_bid).
+
+TODO(design): 8.1 step 3 gives no rule for editing register fields after TKO-01; a person
+edits them here (change-logged). The date is a calendar date or blank for Unknown.
+"""
+
+import json
+import uuid
+from datetime import date
+from decimal import Decimal, InvalidOperation
+from typing import Any
+from urllib.parse import urlencode
+
+from django.db.models import QuerySet
+from django.http import HttpRequest, HttpResponse, JsonResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_http_methods, require_POST
+
+from app.core.models import BidFile, User
+from app.estimating.models import Bid
+from app.estimating.pages import _open_bid
+from app.rules.contracts import Marker
+from app.rules.tracked import TrackedDate
+from app.takeoff import aids, intake, register
+from app.takeoff.contracts import Point
+from app.takeoff.models import Sheet
+
+TEXT_FIELDS = ("sheet_number", "title", "discipline", "revision")
+ENTERED = "entered on the Sheet Register page"
+
+
+class Refused(ValueError):
+    """A register entry that cannot be read; the message says what to enter."""
+
+
+def unregistered(bid: Bid) -> QuerySet[BidFile]:
+    """The bid's current PDF documents with no sheet on the register yet."""
+    registered = Sheet.objects.filter(bid=bid).values_list("bid_file_id", flat=True)
+    return (
+        BidFile.objects.filter(bid_ref=str(bid.bid_id), superseded=False, name__iendswith=".pdf")
+        .exclude(pk__in=registered)
+        .order_by("name", "revision")
+    )
+
+
+def _sheet(bid: Bid, raw: str) -> Sheet:
+    sheet = Sheet.objects.filter(bid=bid, pk=int(raw) if raw.isdecimal() else -1).first()
+    if sheet is None:
+        raise Refused("choose a sheet of this bid's register")
+    return sheet
+
+
+def _date(text: str) -> TrackedDate:
+    text = text.strip()
+    if not text:
+        return TrackedDate.unknown("not entered")
+    try:
+        return TrackedDate(date.fromisoformat(text), Marker.NONE, source_ref=ENTERED)
+    except ValueError:
+        raise Refused("Date: enter a date as YYYY-MM-DD, or leave it blank for Unknown") from None
+
+
+def _do(action: str, bid: Bid, user: User, p: Any) -> str:
+    """Run one posted action; returns a short note for the page."""
+    if action == "add":
+        raw = p.get("file", "")
+        row = unregistered(bid).filter(pk=int(raw) if raw.isdecimal() else -1).first()
+        if row is None:
+            raise Refused("choose a current PDF of this bid that is not on the register yet")
+        sheets = register.register_file(bid, row, user)
+        return f"{row.name}: {len(sheets)} sheet(s) added to the register."
+    sheet = _sheet(bid, p.get("sheet", ""))
+    if action == "edit":
+        for name in TEXT_FIELDS:
+            setattr(sheet, name, p.get(name, "").strip())
+        setattr(sheet, "sheet_date", _date(p.get("sheet_date", "")))  # noqa: B010
+        sheet.updated_by = user
+        sheet.save()
+        return f"Sheet {sheet} saved."
+    if action == "revision":
+        old = _sheet(bid, p.get("replaces", ""))
+        moved = aids.mark_revision(old, sheet, p.get("revision_tag", ""), by=user)
+        return f"{sheet} replaces {old}: {len(moved)} line(s) moved and flagged for re-measure."
+    raise Refused("unknown action")
+
+
+def _context(bid: Bid) -> dict[str, Any]:
+    sheets = [(s, register.lock_reason(s)) for s in aids.register_sheets(bid.bid_id)]
+    return {"bid": bid, "files": unregistered(bid), "sheets": sheets}
+
+
+@require_http_methods(["GET", "POST"])
+def register_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
+    opened = _open_bid(request, bid_id)
+    if isinstance(opened, HttpResponse):
+        return opened
+    user, bid = opened
+    if request.method == "GET":
+        return render(request, "takeoff/register.html",
+                      _context(bid) | {"note": request.GET.get("saved", "")})  # fmt: skip
+    action = request.POST.get("action", "")
+    try:
+        note = _do(action, bid, user, request.POST)
+    except (Refused, register.RegisterRefused, aids.AidRefused) as e:
+        context = _context(bid) | {"error": str(e), "error_for": action,
+                                   "error_sheet": request.POST.get("sheet", "")}  # fmt: skip
+        return render(request, "takeoff/register.html", context, status=400)
+    return redirect(f"{request.path}?{urlencode({'saved': note})}")
+
+
+def _point(raw: object) -> Point:
+    if not isinstance(raw, list | tuple) or len(raw) != 2:
+        raise Refused("pick the two ends of a written dimension")
+    try:
+        x, y = (Decimal(str(v)) for v in raw)
+    except InvalidOperation:
+        raise Refused("a picked point is not a number") from None
+    if not (x.is_finite() and y.is_finite()):
+        raise Refused("a picked point is not a number")
+    return Point(x, y)
+
+
+@require_POST
+def scale_check(request: HttpRequest, bid_id: uuid.UUID, sheet_id: int) -> HttpResponse:
+    """Record one scale check (8.1 step 4): JSON {first: [x, y], second: [x, y],
+    stated_scale, written_value}; answers the result and whether the tools are open."""
+    opened = _open_bid(request, bid_id)
+    if isinstance(opened, HttpResponse):
+        return opened
+    user, bid = opened
+    sheet = get_object_or_404(Sheet, pk=sheet_id, bid=bid, replaced_by__isnull=True)
+    try:
+        body = json.loads(request.body or b"{}")
+        if not isinstance(body, dict):
+            raise Refused("the request is not a JSON object")
+        ends = [_point(body.get("first")), _point(body.get("second"))]
+        entry = intake.scale_check_input(
+            bid, ends, stated_scale=str(body.get("stated_scale", "")).strip(),
+            written_value=str(body.get("written_value", "")).strip(),
+        )  # fmt: skip
+        row = register.record_scale_check(sheet, entry, user)
+    except (Refused, intake.IntakeRefused, ValueError) as e:
+        return JsonResponse({"error": str(e)}, status=400)
+    reason = register.lock_reason(sheet)
+    return JsonResponse(
+        {"result": row.result, "scaled_tools_open": reason == "", "locked_because": reason},
+        status=201,
+    )

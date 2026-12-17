@@ -16,6 +16,14 @@
   {% if locked_because %}<section id="hold-reasons" aria-label="Hold reasons"><h2>Length, Area and Volume are locked · 1 <small>scale lock · 8.1 step 4</small></h2>
     <ul><li>{{ locked_because }}. Only written dimensions are allowed on this sheet; a passing scale check clears it.</li></ul></section>{% endif %}
   <p id="message" role="status"></p>
+  {% if not sheet.not_to_scale %}<section id="scale-check" aria-label="Scale check">
+    <h2>Check the scale <small>8.1 step 4</small></h2>
+    <p><button type="button" id="scale-pick" aria-pressed="false">Pick the two ends of a written dimension</button> <small>then enter what the drawing says</small></p>
+    <label>Stated scale <input id="stated-scale" size="14" placeholder="1/4&quot; = 1'-0&quot;"></label>
+    <label>Written value <input id="written-value" size="10" placeholder="12'-6&quot;"></label>
+    <button type="button" id="scale-save">Record the scale check</button>
+    {% if scales_found %}<small>Scales written on this sheet: {{ scales_found|join:", " }}</small>{% endif %}
+  </section>{% endif %}
 
   <section id="main-action" aria-label="Main action">
     {% csrf_token %}

@@ -2734,3 +2734,11 @@ Pages: the register grid's formula text folds under "Formula, not typed" (header
 Tests: tests/test_b95_takeoff_links.py (5), tests/test_b95_scope_map.py (1).
 TODO(design): 7.3b names no record for either scope map and does not say how much must exist before step 5 starts (G-12 checks completeness before step 6).
 TODO(design): the refresh is made in the name of the person who changed the T4 line, who may not be on the bid team; 7.6 names no person for a formula's recalculation.
+
+## B96 – Sheet Register page and the viewer's scale check (2026-12-17, found in the TODO sweep)
+Found: no page called register.register_file, register.record_scale_check or aids.mark_revision (only tests and the AI evaluation kit), so drawings uploaded to a bid never became sheets, no sheet could pass a scale check, and Length, Area and Volume stayed locked everywhere.
+Built: app/takeoff/registerpages.py. /bids/<id>/takeoff/register/ (takeoff_register): lists the bid's current PDFs not yet on the register with "Add to the Sheet Register" (one sheet per page, 8.1 step 3); per sheet its scale state, the scales written on it, a viewer link, an edit form (sheet number, title, discipline, revision, date; blank date = Unknown) and "This sheet replaces" (8.3, aids.mark_revision). Refusals show beside the form (400).
+Built: POST /bids/<id>/takeoff/sheets/<sheet>/scale-check/ (takeoff_scale_check), JSON {first, second, stated_scale, written_value} → intake.scale_check_input + register.record_scale_check; answers {result, scaled_tools_open, locked_because} (201) or {error} (400). Replaced sheets are 404. Bid team only (_open_bid).
+Viewer: a "Check the scale" section (not on not-to-scale sheets): pick the two ends of a written dimension in Scale mode, type the stated scale and the written value, Save; the page reloads with the tools open or the failure shown. The takeoff page links to the register.
+Tests: tests/test_b96_register.py (2).
+TODO(design): 8.1 step 3 gives no rule for editing register fields after TKO-01 proposes them; a person edits them here, change-logged.

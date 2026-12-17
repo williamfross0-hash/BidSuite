@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Sheet Register – {{ bid.name }} – BidSuite</title></head>
+<body>
+<main>
+  <h1>Sheet Register <small>8.1 steps 3 and 4</small></h1>
+  <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small> · <a href="{% url 'takeoff_page' bid.bid_id %}">Takeoff</a></p>
+  {% if note %}<p role="status" id="note">{{ note }}</p>{% endif %}
+  {% if error %}<p role="alert" id="error" data-for="{{ error_for }}">Not saved: {{ error }}</p>{% endif %}
+
+  <section id="add">
+    <h2>Drawings not on the register yet · {{ files|length }}</h2>
+{% if files %}
+    <p>Each page of a PDF becomes one sheet. The program reads the scales written on it and whether it is vector or raster; you fill the sheet number, title and the rest below.</p>
+    <ul>{% for f in files %}<li><form method="post" class="add-file">{% csrf_token %}<input type="hidden" name="action" value="add"><input type="hidden" name="file" value="{{ f.file_id }}">
+      {{ f.name }} <small>revision {{ f.revision }}</small> <button type="submit"{% if forloop.first %} id="main-action"{% endif %}>Add to the Sheet Register</button></form></li>{% endfor %}</ul>
+{% else %}
+    <p>Every current PDF of this bid is on the register. To add drawings, upload them on the bid's <a href="{% url 'bid_page' bid.bid_id %}">Documents</a> first.</p>
+{% endif %}
+  </section>
+
+  <section id="sheets">
+    <h2>Sheets · {{ sheets|length }}</h2>
+{% if not sheets %}
+    <p>No sheets yet.</p>
+{% endif %}
+{% for sheet, locked in sheets %}
+    <article id="sheet-{{ sheet.pk }}">
+      <h3>{{ sheet }} <small>{{ sheet.label }} · page {{ sheet.page }} · {{ sheet.kind }}</small></h3>
+      <p>Scale: {% if locked %}<strong>Length, Area and Volume locked</strong> <small>{{ locked }}</small>{% else %}<strong>Scale check passed</strong>{% endif %}
+        {% if sheet.scales_found %}<small>Scales written on the sheet: {{ sheet.scales_found|join:", " }}</small>{% endif %}
+        · <a href="{% url 'takeoff_sheet_viewer' bid.bid_id sheet.pk %}">Open the viewer{% if locked and not sheet.not_to_scale %} to check the scale{% endif %}</a></p>
+      <form method="post">{% csrf_token %}<input type="hidden" name="action" value="edit"><input type="hidden" name="sheet" value="{{ sheet.pk }}">
+        <label>Sheet number <input name="sheet_number" value="{{ sheet.sheet_number }}" size="8"></label>
+        <label>Title <input name="title" value="{{ sheet.title }}"></label>
+        <label>Discipline <input name="discipline" value="{{ sheet.discipline }}" size="12"></label>
+        <label>Revision <input name="revision" value="{{ sheet.revision }}" size="5"></label>
+        <label>Date <input name="sheet_date" type="date" value="{{ sheet.sheet_date.value|date:'Y-m-d' }}"> <small>blank = Unknown</small></label>
+        <button type="submit">Save</button>
+      </form>
+      {% if sheets|length > 1 %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="revision"><input type="hidden" name="sheet" value="{{ sheet.pk }}">
+        <label>This sheet replaces <select name="replaces" required><option value="">- Choose the old sheet -</option>{% for other, _ in sheets %}{% if other.pk != sheet.pk %}<option value="{{ other.pk }}">{{ other }} ({{ other.label }})</option>{% endif %}{% endfor %}</select></label>
+        <label>New revision tag <input name="revision_tag" size="5" required></label>
+        <button type="submit">Mark as the revision</button> <small>the old sheet's lines move here with their Item IDs and are flagged for re-measure; the old sheet leaves the register (8.3)</small>
+      </form>{% endif %}
+      {% if error and error_sheet == sheet.pk|stringformat:"d" %}<p role="alert" class="field-error">{{ error }}</p>{% endif %}
+    </article>
+{% endfor %}
+  </section>
+</main>
+</body>
+</html>
