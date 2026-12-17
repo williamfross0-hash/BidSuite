@@ -32,6 +32,33 @@ Killercoda install test and a demo saved to the project's bidsuite-demo folder.
 - D4: second reviews for installer, sign-in and rules-engine changes are an independent AI
   review pass, logged in the PR as "AI second review (not a human review)".
 
+### Progress on the finish list (2026-12-17, PR #194 on claude/project-thread-95stgu)
+
+Built on the branch, each with tests and a BLOCKNOTES entry: B87 AI connectors page and
+production gateway (ten 10.0 types; presets incl. Mistral and Faradex AI, Not verified);
+B88 background worker (run_worker); B89 mail server, backup schedule and the configuration
+review page; B90 private-release install with a read-only token and seed_forms at install;
+B91a to B91c missing pages; B92a/B92b workflow gaps (AT-SC5, AT-SC7); B93 Accounts page;
+B94 landing and worker start-up fix; B95 takeoff quantities reach the estimate; B96 Sheet
+Register page and scale check; B97 price approval by threshold tier; B98 CSP, security
+headers and the scanner size limit; B99 assembly templates page and expanding a run, the
+example service catalog at install; B100 gates G-8, G-9, G-14, G-15 on the gate list.
+AI second reviews (not human reviews) are listed in BLOCKNOTES (B90, B93, B97).
+
+Still open (class A gaps, in order of use): AI document text extraction is not built; the
+per-prime chains and past performance pages; rotate an AI key in place; the CUI
+designation block on exports; release check 4's qualification setting; step 10 deadline
+timed notices; offline bundle (B90b, needs a release.yml change that only a person can
+merge: the merge API refuses workflow changes from this token).
+Musts for Bill: merge the release.yml change and cut the first v* release; create a
+fine-grained Contents read-only token (and a read:packages token for ghcr); enter CMMC and
+threshold values after install; give Faradex AI's address if it is used; run the Killercoda
+install test (needs his sign-in).
+
+Resume prompt: "Continue the BidSuite finish list from claude/BidSuite_Handoff.md
+'Progress on the finish list': check PR #194's CI, merge when green (Bill: 'Yes, merge them
+all'), then take the next open gap. Never end on a CI wait."
+
 ## Where the build stands (2026-12-17; B47b1)
 
 - **One chain only (Bill, 2026-12-14 and 2026-12-15):** Bill stopped the other chain ("Nine
