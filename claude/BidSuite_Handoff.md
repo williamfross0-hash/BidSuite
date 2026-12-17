@@ -45,26 +45,27 @@ headers and the scanner size limit; B99 assembly templates page and expanding a 
 example service catalog at install; B100 gates G-8, G-9, G-14, G-15 on the gate list.
 AI second reviews (not human reviews) are listed in BLOCKNOTES (B90, B93, B97).
 
-Also built on the branch (local commits after PR #194's head 321478c, to go in the next PR):
-B101 past performance and credentials pages; B102 per-prime version chains; B103 CUI
-designation block (Data handling page, Bid Raw Data, takeoff workbook); B104 qualification
-requirements by package type (release check 4); B105 24-hour and 1-hour closeout deadline
-notices; B106 AI tasks read the PDF text layer of the bid's files. Rotating an AI key in
-place already exists (B87, connectors page action "rotate").
+Also on PR #194 (pushed 2026-12-17, head after 31f64d4): B101 past performance and
+credentials pages; B102 per-prime version chains; B103 and B107 CUI designation block
+(Data handling page, Bid Raw Data, takeoff workbook, estimate outputs, party PDFs, record
+pack, one-bid reports); B104 qualification requirements by package type (release check 4);
+B105 24-hour and 1-hour closeout deadline notices; B106 AI tasks read the PDF text layer;
+B108 Tesseract OCR for scanned pages (Dockerfile installs tesseract-ocr). CI fixes for the 5
+failures on run 50163927198 are in 31f64d4. Rotating an AI key in place exists (B87).
+Demo screenshots 01 to 43 are in /mnt/project-files/bidsuite-demo.
 
-Still open: OCR for scanned pages (no text layer goes as Unknown); the CUI designation block
-on the purchasing workbook, ERP file, PDF outputs, record pack and reports; the ITAR/EAR
-notice (no export-control class field); offline bundle (B90b, needs a release.yml change
-that only a person can merge: the merge API refuses workflow changes from this token).
+Still open: the CUI designation block on the purchasing workbook and ERP file (4C gives no
+place; TODO(design)); the ITAR/EAR notice (no export-control class field; TODO(design));
+offline bundle (B90b, needs a release.yml change that only a person can merge: the merge API
+refuses workflow changes from this token); about 900 TODO(design) notes in BLOCKNOTES.
 Musts for Bill: merge the release.yml change and cut the first v* release; create a
 fine-grained Contents read-only token (and a read:packages token for ghcr); enter CMMC and
 threshold values after install; give Faradex AI's address if it is used; run the Killercoda
 install test (needs his sign-in).
 
 Resume prompt: "Continue the BidSuite finish list from claude/BidSuite_Handoff.md
-'Progress on the finish list': merge PR #194 when its CI is green (Bill: 'Yes, merge them
-all'); restart claude/project-thread-95stgu from main with B99 to B106 on it, open a PR, merge
-when green; then take the next open gap and run the final demo. Never end on a CI wait."
+'Progress on the finish list': if PR #194 is open, check its CI and merge when green (Bill:
+'Yes, merge them all'); then take the next open gap. Never end on a CI wait."
 
 ## Where the build stands (2026-12-17; B47b1)
 
