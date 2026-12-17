@@ -55,16 +55,20 @@
   <script>(function(){var t=document.querySelector('#grid-filter table'),s=document.getElementById('cell-status');
   var cols=[].map.call(t.querySelectorAll('thead tr:first-child th'),function(h){return h.dataset.col||'';});
   var url='{% url "bid_grid_cell" bid.bid_id grid.key %}',token='{{ csrf_token }}';
+  {% comment %}B83e: a document change waits for every cell save under way; if one of them is refused the page stays, with the fix beside the cell, so no typed change is lost by changing the document beside the grid.{% endcomment %}var pending=0,failed=false,waiting=null,pick=document.getElementById('doc-pick');
+  function settle(){if(pending>0||!waiting){return;}var f=waiting;waiting=null;
+  if(failed){s.textContent='The document was not changed because a cell was not saved: see the fix beside it, then press Show again.';return;}f.submit();}
+  if(pick){pick.addEventListener('submit',function(e){if(pending>0){e.preventDefault();failed=false;waiting=pick;s.textContent='Saving your change first…';}});}
   t.querySelectorAll('tbody tr[data-row]').forEach(function(tr){var raw=JSON.parse(tr.dataset.raw);
   [].forEach.call(tr.cells,function(td,i){var col=cols[i];if(!col){return;}td.tabIndex=0;td.contentEditable='true';
   td.addEventListener('focus',function(){td.dataset.shown=td.textContent;td.textContent=raw[col];});
   td.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();td.blur();}});
   td.addEventListener('blur',function(){var v=td.textContent;if(v===raw[col]){td.textContent=td.dataset.shown;return;}
-  var b=new URLSearchParams({row:tr.dataset.row,column:col,value:v,row_version:tr.dataset.version});
+  var b=new URLSearchParams({row:tr.dataset.row,column:col,value:v,row_version:tr.dataset.version});pending++;
   fetch(url,{method:'POST',headers:{'X-CSRFToken':token},body:b}).then(function(r){
-  if(r.status===409){return r.text().then(function(h){document.open();document.write(h);document.close();});}
+  if(r.status===409){waiting=null;return r.text().then(function(h){document.open();document.write(h);document.close();});}
   return r.json().then(function(j){if(r.ok){raw[col]=v;tr.dataset.version=j.version;td.textContent=j.text;s.textContent='Saved';var o=document.getElementById(fid(tr));if(o){o.parentNode.removeChild(o);}td.removeAttribute('aria-invalid');td.removeAttribute('aria-describedby');}
-  else{td.textContent=td.dataset.shown;fix(tr,td,j.error);}});});});});});
+  else{failed=true;td.textContent=td.dataset.shown;fix(tr,td,j.error);}});}).catch(function(){failed=true;s.textContent='Your change was not saved: check the connection, then leave the cell again to save it.';}).then(function(){pending--;settle();});});});});
   function fid(tr){return 'fix-'+tr.dataset.row.replace(/[^A-Za-z0-9_-]/g,'_');}
   function fix(tr,td,text){var id=fid(tr),old=document.getElementById(id);if(old){old.parentNode.removeChild(old);}
   var row=document.createElement('tr'),cell=document.createElement('td');row.id=id;cell.colSpan=tr.cells.length;cell.className='field-error';cell.setAttribute('role','alert');

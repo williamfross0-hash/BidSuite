@@ -2579,3 +2579,13 @@ Gap (7.11 "SVC- lines flow into Purchasing"): Initial Build maps takeoff and est
 TODO(design): AT-UI4 asks for SAMPLE bids "from start to release", but practice bids (11.2a) can never be released and the practice samples have no Defense bid or service quote: the pilot runs the five cases as ordinary SAMPLE bids on a pilot install (checklist Q1).
 Pilot and AT-UI4 results: Not verified until people run the checklist and the Bid Manager accepts.
 Next: none in 12.4; B47b waits on two decisions.
+
+## B83e
+Built (Bill's follow-up to B83d2b2, 2026-12-16 and 2026-12-17; design 11.2a "Split view", "Autosave and drafts"): picking a document beside a grid no longer loses typed work. No models, no migration, contracts unchanged.
+Takeoff grid (app/takeoff/gridpages.py, takeoff/grid.html): the picker is drawn inside the grid's POST form, after Save rows (Enter in a cell still saves). Its Show button is POST action "show": the chosen document opens and every typed row is drawn again as typed, unsaved and unmarked. Every POST (save, paste, show) takes the document from the posted picker; a POST without a doc field keeps ?doc= from its URL (B83d2b2).
+app/core/splitview.py: split_view(..., posted=False); core/splitview.html draws the in-form picker (div #doc-pick, button #doc-show) when posted, the GET form otherwise.
+Quote leveling and compliance (estimating/grid.html): cells save themselves on leaving the cell (B83b), so the GET picker stays; the page now holds a document change until every cell save under way is done, and stays put (the fix beside the cell) when one is refused or the connection fails.
+Tests: tests/test_b83e_picker.py (show keeps rows, picker inside the form, document follows every post, register grids wait for cell saves; the waiting script was also run against a stubbed page in Node during the block, not in CI).
+Removes the standing follow-up "make sure the document picker gets fixed eventually" from the handoff note.
+TODO(design): choosing a document on the takeoff grid is a POST, so the browser's address keeps the earlier ?doc= until the next GET; a reload asks to send the form again. Filter, sort, saved-view and column forms on the register grids still reload the page (unsaved filter text is not kept), as before.
+Next: B47b1 (Ubuntu 24.04 install with Sigstore's cosign release package pinned by SHA-256; AT-I3 offline bundle stays open).

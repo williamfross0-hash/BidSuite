@@ -4,7 +4,7 @@ This note lives in the repository (moved here from the Bids project's files on 2
 by Bill's decision). Every block session reads it first and updates it on its block branch,
 so the next session can start from the repository alone.
 
-## Where the build stands (2026-12-17; B85)
+## Where the build stands (2026-12-17; B83e)
 
 - **One chain only (Bill, 2026-12-14 and 2026-12-15):** Bill stopped the other chain ("Nine
   Django apps with contracts") on 2026-12-15 ("Stop the old chain"). This chain took over its
@@ -72,7 +72,9 @@ so the next session can start from the repository alone.
   tests/test_b47_platform.py maps every AT-I and AT-W test to where it runs; AT-I3 named
   and skipped; bug fix: core_changelog.record_id widened to 255, migration core 0034,
   because on PostgreSQL no bid could be started; PR #188, main 366e5c4).
-  **B47b is not startable yet:** the 12.4 "Done when" (all eight tests on 26.04 and 24.04)
+  **B47b:** decision (1) below was taken by Bill on 2026-12-17 ("Do both": the 24.04 install
+  with Sigstore's cosign package), so B47b1 builds the 24.04 half; (2) the offline bundle and
+  AT-I3 stay open. The 12.4 "Done when" (all eight tests on 26.04 and 24.04)
   needs two decisions and installer code outside B47's folders: (1) where install.sh gets
   cosign on Ubuntu 24.04 (its archive has none; install.sh stops at step 2, B04 TODO(design);
   recommended: Sigstore's cosign release package pinned by SHA-256); (2) a block that builds
@@ -95,8 +97,10 @@ so the next session can start from the repository alone.
   makes a PO package; T1 flowdowns are not carried into the Flowdowns sheet; Initial Build does
   not map a quote's SVC- lines; a quote reaches SUBMITTED only through the full T12; practice
   bids cannot run the AT-UI4 cases).
-- **Next block:** none. The 12.4 table has no row after B85. What stays open: B47b (waits on
-  the two decisions above), the takeoff picker fix (standing follow-up below), AT-SC5, AT-SC7
+- **Next block:** B47b1 (Ubuntu 24.04 install: install.sh gets cosign from Sigstore's own
+  release package pinned by SHA-256; AT-I and AT-W tests on bare ubuntu:24.04 as B47a did on
+  26.04). The 12.4 table has no row after B85. What stays open: AT-I3 and the offline bundle
+  (needs its own installer block), AT-SC5, AT-SC7
   and AT-SC8 (8.4a / 9.1 Initial Build follow-ups, B54a; not built), the AT-UI4 pilot run by
   people, and the TODO(design) items in the B48 and B85 BLOCKNOTES entries.
 - **Open, not yet a block:** 7.13 Pricing, the bid version of kind Change priced through 7.5 /
@@ -190,14 +194,15 @@ so the next session can start from the repository alone.
   gives one example); the line form marks one field at a time; other pages (bid start,
   Defaults, ROM, purchasing forms) still list their refusals.
   B83d2b2 follow-ups (TODO(design)): a file named *.pdf is drawn, any other is a link; the
-  picker lists every current file (no category filter); picking a document on the takeoff
-  grid is a GET, so rows typed and not saved are lost; a refused ?doc= keeps status 200.
-- **Standing follow-up (Bill, 2026-12-16: "make sure the document picker gets fixed
-  eventually"):** on the takeoff grid, picking a document in the split view reloads the page
-  (a GET), so rows typed but not yet saved are lost (B83d2b2 TODO(design)). Fix it in a later
-  block so unsaved rows survive, for example by saving first or by changing the picker
-  without a full reload. Every next-block prompt carries this line until a block fixes it;
-  the block that fixes it removes it here and says so in its BLOCKNOTES entry.
+  picker lists every current file (no category filter); a refused ?doc= keeps status 200.
+  (Picking a document on the takeoff grid lost unsaved rows: fixed in B83e.)
+- **B83e (document picker keeps unsaved rows; Bill's follow-up, done):** Bill asked on
+  2026-12-16 "make sure the document picker gets fixed eventually" and on 2026-12-17 "Do both"
+  (picker fix and the Ubuntu 24.04 install). On the takeoff grid the picker is now inside the
+  grid's POST form: Show (action "show") changes the document and draws every typed row again,
+  unsaved. Quote leveling and compliance keep their GET picker, which now waits for cell saves
+  under way and stays put if one is refused. tests/test_b83e_picker.py. The standing
+  follow-up is closed. TODO(design) items are in its BLOCKNOTES entry.
 - **GitHub budget (Bill, 2026-12-14):** stop when the GitHub Actions budget is reached. If a
   run does not start or fails for a spending limit or billing, stop, push, update this note
   and report; do not retry.
@@ -259,8 +264,18 @@ so the next session can start from the repository alone.
 
 ## Next block prompt
 
-None. B85 was the last 12.4 row. A new block starts only when Bill or the design owner names
-one: B47b once its two decisions are made, a block that fixes the takeoff document picker, or
-a block for the TODO(design) items listed in BLOCKNOTES (B48, B85). Such a prompt follows the
-shape of earlier prompts in this note's git history (for example the B85 prompt at commit
-67f0e00).
+```
+Block B47b1 (Phase 7 Hardening, the Ubuntu 24.04 half of B47b). Bill chose on 2026-12-17
+("Do both") to have install.sh get cosign on Ubuntu 24.04 from Sigstore's own cosign release
+package, pinned by SHA-256 (B47a's recommendation; B04 TODO(design)). Read CLAUDE.md, this
+note, and the BLOCKNOTES entries B04, B05a, B06a, B47a and B83e. Design sections: 4.2, 4.5,
+11.3 AT-I and AT-W (sections/INDEX.md maps them).
+Build: install.sh step 2 on an Ubuntu release whose archive has no cosign installs Sigstore's
+cosign .deb for the host architecture from the pinned release, refusing it unless its SHA-256
+matches the pinned value (version and checksums Not verified until read from Sigstore's
+release; never guessed). Then run AT-I1, AT-I2, AT-I4 and AT-W1 to AT-W4 on barebones
+ubuntu:24.04 as B47a did on 26.04, and update tests/test_b47_platform.py so 24.04 is no
+longer "not reached". Out of scope: the offline bundle and AT-I3 (needs its own installer
+block); keep it listed as open. The installer block needs a second reviewer (say so in the
+PR). Merge once lint-and-test is green (Bill 2026-12-14). Never end on a CI wait.
+```

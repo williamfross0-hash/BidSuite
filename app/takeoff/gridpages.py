@@ -10,7 +10,10 @@ checks every filled row, saves the correct ones and keeps the others with their 
 marked (status 400 while any row is kept). Only the bid team opens the page.
 
 Split view (11.2a; B83d2b2): ?doc=<file ID> shows one of the bid's current files beside the
-grid (app.core.splitview). The grid form has no action, so a POST keeps ?doc= in its URL.
+grid (app.core.splitview). B83e: the picker sits inside the grid form, so choosing a document
+is POST action "show", which draws the typed rows again and saves nothing (no row is lost).
+A POST takes the document from its own doc field (sent with every action); a POST without
+one keeps ?doc= from its URL.
 """
 
 import uuid
@@ -78,10 +81,15 @@ def grid_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
     if isinstance(opened, HttpResponse):
         return opened
     user, bid = opened
-    split = splitview.split_view(str(bid.bid_id), request.GET.get("doc", ""))
+    doc = request.GET.get("doc", "")
+    if request.method == "POST":
+        doc = request.POST.get("doc", doc)
+    split = splitview.split_view(str(bid.bid_id), doc, posted=True)
     if request.method == "GET":
         return render(request, "takeoff/grid.html", _context(bid, [], split=split))
     rows = posted_rows(request.POST)
+    if request.POST.get("action") == "show":  # B83e: change the document, keep the rows
+        return render(request, "takeoff/grid.html", _context(bid, rows[:MAX_ROWS], split=split))
     if request.POST.get("action") == "paste":
         rows += grid.paste(request.POST.get("paste", ""), start=len(rows) + 1)
         return render(request, "takeoff/grid.html", _context(bid, rows[:MAX_ROWS], split=split))
