@@ -532,7 +532,9 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--image", action="append", default=[])
     ap.add_argument("--app-uid", type=int)
     ap.add_argument("--db-uid", type=int)
-    a = ap.parse_args(argv)
+    # Intermixed parsing: "get --answers FILE key" puts the key after an option, which
+    # Python 3.12's argparse (Ubuntu 24.04) refuses with plain parse_args (B47b1).
+    a = ap.parse_intermixed_args(argv)
     try:
         if a.command == "check":
             values = check(parse(Path(a.answers).read_text(encoding="utf-8")))

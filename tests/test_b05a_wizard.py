@@ -495,3 +495,14 @@ def test_barebones_install_reaches_secrets(env: b04.Env, tmp_path: Path) -> None
     assert f"\n{len(b04.RELEASE_FILES) + 1}\n" in state  # every signed file + the app image
     assert "BIDSUITE_IMAGE_APP='sample-registry.test:" in state and "@sha256:" in state
     assert SAMPLE_PASSWORD not in out
+
+
+def test_get_reads_a_key_given_after_the_answers_option(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """install.sh step 7 runs "get --answers FILE key"; Python 3.12 on 24.04 parses it (B47b1)."""
+    (tmp_path / "answers").write_text(
+        answers.dump(answers.check(_sample(tmp_path))), encoding="utf-8"
+    )
+    assert answers.main(["get", "--answers", str(tmp_path / "answers"), "security_profile"]) == 0
+    assert capsys.readouterr().out.strip() == "Standard"
