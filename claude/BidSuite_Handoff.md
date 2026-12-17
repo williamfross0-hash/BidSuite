@@ -4,7 +4,7 @@ This note lives in the repository (moved here from the Bids project's files on 2
 by Bill's decision). Every block session reads it first and updates it on its block branch,
 so the next session can start from the repository alone.
 
-## Where the build stands (2026-12-17; B48)
+## Where the build stands (2026-12-17; B85)
 
 - **One chain only (Bill, 2026-12-14 and 2026-12-15):** Bill stopped the other chain ("Nine
   Django apps with contracts") on 2026-12-15 ("Stop the old chain"). This chain took over its
@@ -86,10 +86,19 @@ so the next session can start from the repository alone.
   record or gateway; step 2 reopens whole, not per compliance row; the SF 30 upload makes no
   addendum for a wage change; no check that Phase 2 technical and price volumes are
   separate; no service sets an allowance's in_gmp).
-- **Next block:** B85 (end-to-end tests AT-E29 and AT-E30, full regression run of every 11.3
-  family except AT-I and AT-W, pilot checklist and AT-UI4 preparation). Its full prompt is at
-  the end of this note. After B85 the 12.4 table has no further row; B47b waits on two
-  decisions (above).
+- **B85 (end-to-end tests AT-E29 and AT-E30, traceability, pilot checklist):** tests only,
+  tests/test_b85_workflows.py (test_at_e29_state_public_works_bid_to_initial_build,
+  test_at_e30_defense_subcontract_service_quote), tests/test_b85_pilot.py (pilot cases start;
+  every 11.3 ID has a named test except AT-SC5, AT-SC7, AT-SC8 and AT-UI4) and
+  tests/pilot/AT-UI4_pilot_checklist.md (run by people; Not verified). Branch
+  `claude/project-thread-5jj3lq`. TODO(design) items are in its BLOCKNOTES entry (no service
+  makes a PO package; T1 flowdowns are not carried into the Flowdowns sheet; Initial Build does
+  not map a quote's SVC- lines; a quote reaches SUBMITTED only through the full T12; practice
+  bids cannot run the AT-UI4 cases).
+- **Next block:** none. The 12.4 table has no row after B85. What stays open: B47b (waits on
+  the two decisions above), the takeoff picker fix (standing follow-up below), AT-SC5, AT-SC7
+  and AT-SC8 (8.4a / 9.1 Initial Build follow-ups, B54a; not built), the AT-UI4 pilot run by
+  people, and the TODO(design) items in the B48 and B85 BLOCKNOTES entries.
 - **Open, not yet a block:** 7.13 Pricing, the bid version of kind Change priced through 7.5 /
   7.5b with steps 6 and 7 approvals. No 12.4 test names it; fit it into a later block.
   B76b follow-up (TODO(design)): whether a supplier flagged for review (under_review) should
@@ -250,20 +259,8 @@ so the next session can start from the repository alone.
 
 ## Next block prompt
 
-```
-You are coding block B85 – End-to-end tests AT-E29 and AT-E30; full regression run of every 11.3 test family except AT-I and AT-W; pilot checklist and AT-UI4 preparation – of BidSuite Web (repository williamfross0-hash/bidsuite). It is the last 12.4 row of Phase 7 – Hardening; depends on B48 (merged); design sections 11.3 AT-E tests (AT-E29, AT-E30; docs/design/sections/11.3_AT-E.md) and 11.4 Phase 7 (docs/design/sections/11.4.md). Done when (12.4): AT-E29 and AT-E30 pass; every other test still passes; pilot bids ready for AT-UI4.
-
-Start:
-1. Read CLAUDE.md and claude/BidSuite_Handoff.md and the BLOCKNOTES entries of B48 (the end-to-end walks and their stand-ins), B51a/B51b (state and local), B70 to B73 (set-aside, flowdowns, CMMC, bid guarantee), B33 (service quotes), B49 to B53 (award setup, Initial Build, release), B82b1/B82b2 (practice bids) and B84 (bid copy). Find which AT-E29, AT-E30 and AT-UI4 tests already exist (grep tests/ for at_e29, at_e30, at_ui4) and which services each step uses.
-2. If B48's PR (named in its report) is not yet in main, merge it once its lint-and-test check is green, with a merge commit titled "Merge <branch> (PR #<n>): <PR title>". If BLOCKNOTES.md or this note conflicts, keep both BLOCKNOTES entries in order and keep this note's newer "Where the build stands". If a check failed, fix it on that branch first. If a run did not start or failed because of a GitHub spending limit or billing, stop: update this note with a resume prompt, push, and report that the budget was reached. Leave PR #109 alone.
-3. Build B85 only, on the branch your session is given (or block/B85 from main), and name it in the PR. Keep it within the 12.1 size limit; if it needs more, split (B85a, B85b, ...) before coding and write the next part's prompt. Suggested split: B85a AT-E29 (state public bid end to end), B85b AT-E30 (defense subcontract service quote), B85c the regression report and the pilot checklist.
-
-Goal: AT-E29 and AT-E30 are each one named test (CLAUDE.md 7), written from their 11.3 text, walking BidSuite's own services and pages on SAMPLE bids, as B48 did for AT-E1 to AT-E3. AT-E29: a SAMPLE state public works bid with a state wage determination, a state certification, a participation goal and an owner bid-bond form runs from intake to release, AWARDED, award setup with the contract's bond forms, and Initial Build; release checks 6 and 18 and the contract-terms checklist are evaluated; checks 7 to 9 show N/A with reasons. AT-E30: a SAMPLE service quote to a defense prime (funding_source FederalSubcontract, DFARS clauses in the prime's RFQ) gets bid type Defense; the CMMC release inputs and the T12-S CMMC item apply; the prime's flowdowns become T1 rows and, at award, reach the Flowdowns sheet in Purchasing. Where a step has no service yet, mark it TODO(design) and say which step stops the test rather than inventing one. The full regression run: the CI lint-and-test job already runs every test; record in BLOCKNOTES which 11.3 families have no named test yet (a short traceability list), without adding app code. Pilot and AT-UI4: 11.4 names a pilot on one closed construction bid and one closed service quote and the bid-team task test on a SAMPLE bid of each bid type; prepare SAMPLE pilot bids (practice bids, B82b) and a written pilot checklist under tests or docs as the 12.4 row allows; the pilot itself is run by people and stays Not verified.
-Allowed folders: tests (and tests fixtures), plus BLOCKNOTES.md and claude/BidSuite_Handoff.md. A missing service or page is TODO(design), not app code in this block.
-Design text: read only the sections named above and the 12.4 row B85. Never open SDD_v10.1.md.
-Contracts unchanged: app/ai/contracts.py, app/purchasing/contracts.py, app/estimating/contracts.py, app/core/contracts.py, app/forms/contracts.py.
-Questions: do not stop to ask. Where the design is silent, take the smallest option that fits, mark TODO(design), list it in BLOCKNOTES and the PR (Bill's standing decision, 2026-12-14). SAMPLE data only.
-Deliver: ruff check, ruff format, mypy as in .github/workflows/ci.yml; makemigrations --check (DJANGO_SETTINGS_MODULE=app.config.settings.test); BLOCKNOTES entry of 15 lines or fewer ending "Next: <the next block>" (none in 12.4 after B85: say "Next: none in 12.4; B47b waits on two decisions"); update claude/BidSuite_Handoff.md (where the build stands, open PRs, and the next block's full prompt if any); push; open a PR into main with gh api REST (GraphQL and gh pr are refused); wait for lint-and-test (runs take 45 to 90 minutes) in the same turn, never ending the turn on a wait; merge it when green (Bill's standing approval); read the job log if it fails and fix on the branch; re-run once only for network refusals or the known midnight-UTC test pattern. Report the PR number, head SHA, CI result, every TODO(design) choice, and the next full prompt in a code block.
-Use synthetic SAMPLE data only. Mark anything you cannot confirm from the design as Unknown or Not verified. In new tests, take dates in the bid's time zone (a CI run can cross midnight UTC). Read-only Administration pages are tested to hold no form: keep new forms off them.
-Standing follow-up (Bill, 2026-12-16), not this block's scope unless it is the block that fixes it: on the takeoff grid, picking a document in the split view reloads the page and loses rows typed but not saved (B83d2b2 TODO(design)); a later block fixes it so unsaved rows survive (save first, or change the picker without a full reload). Carry this line into the next block's prompt until it is fixed.
-```
+None. B85 was the last 12.4 row. A new block starts only when Bill or the design owner names
+one: B47b once its two decisions are made, a block that fixes the takeoff document picker, or
+a block for the TODO(design) items listed in BLOCKNOTES (B48, B85). Such a prompt follows the
+shape of earlier prompts in this note's git history (for example the B85 prompt at commit
+67f0e00).
