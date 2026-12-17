@@ -1,13 +1,15 @@
 """B47: platform acceptance tests AT-I1 to AT-I4 and AT-W1 to AT-W4 (design 11.3, 4.2).
 
 Done when (12.4 row B47): AT-I1 to AT-I4 and AT-W1 to AT-W4 pass on Ubuntu 26.04 and 24.04.
-That is not reached in this block (B47a); see PLATFORM for what runs where and why.
+B47a ran them on 26.04; B47b1 adds 24.04 (install.sh takes Sigstore's cosign package there,
+pinned by SHA-256). AT-I3 stays open (no offline bundle); see PLATFORM.
 
 - PLATFORM maps each test ID to the named tests that carry it, the hosts they run on and
   what is still missing. test_platform_map_is_complete keeps it true: every mapped test
   exists, and every test_at_i*/test_at_w* in tests/ is mapped.
 - AT-W1 to AT-W4 also run on an installed stack: tests/b47_installed_atw.py is run in the
-  installed web container by test_at_i1_one_command_install (barebones ubuntu:26.04). The
+  installed web container by test_at_i1_one_command_install (barebones ubuntu:26.04 and,
+  since B47b1, ubuntu:24.04). The
   same checks run here on the test database (SQLite, SAMPLE clamd), so a change that breaks
   them is seen in seconds rather than after an install.
 - Container hosts are the official ubuntu:26.04 and ubuntu:24.04 images on the CI runner's
@@ -40,24 +42,25 @@ clamd = b13a.clamd  # SAMPLE clamd: FOUND for the anti-virus test file, else OK
 APP = "app (CI runner, test database)"
 HOST_2604 = "barebones ubuntu:26.04 container"
 INSTALLED_2604 = "installed stack on barebones ubuntu:26.04 (AT-I1 run)"
-STOP_2404 = (
-    "24.04: blocked. install.sh stops at step 2 because Ubuntu 24.04's archive has no cosign "
-    "and where the installer gets cosign there is TODO(design) (B04, 4.2, 4.5); "
-    "test_b04_install.py::test_barebones_2404_stops_until_cosign_source_is_decided"
-)
+HOST_2404 = "barebones ubuntu:24.04 container"  # B47b1
+INSTALLED_2404 = "installed stack on barebones ubuntu:24.04 (AT-I1 run)"  # B47b1
+BOTH = f"{HOST_2604} and {HOST_2404}"
+INSTALLED_BOTH = f"{INSTALLED_2604} and {INSTALLED_2404}"
 # test ID -> ((module, named test, where it runs), ...), what is missing ("" = nothing)
 PLATFORM: dict[str, tuple[tuple[tuple[str, str, str], ...], str]] = {
     "AT-I1": (
-        (("test_b05b_start", "test_at_i1_one_command_install", HOST_2604),),
-        STOP_2404,
+        (("test_b05b_start", "test_at_i1_one_command_install", BOTH),),
+        "",
     ),
     "AT-I2": (
         (
             ("test_b03_release", "test_at_i2_end_of_life_refusal", APP),
             ("test_b04_install", "test_expired_component_stops_install", HOST_2604),
+            ("test_b04_install", "test_expired_component_stops_install_2404", HOST_2404),
             ("test_b06b_update", "test_at_i2_update_refuses_end_of_life", HOST_2604),
         ),
-        STOP_2404,
+        "update refusal on 24.04 not run: update mode checks the release (step 3) before any "
+        "package step, with the same script on both releases (B47b1 TODO(design))",
     ),
     "AT-I3": (
         (("test_b47_platform", "test_at_i3_offline_bundle", "nowhere (skipped)"),),
@@ -65,37 +68,43 @@ PLATFORM: dict[str, tuple[tuple[tuple[str, str, str], ...], str]] = {
         "(bidsuite-offline-<version>.run, 4.2, 4.5): TODO(design)",
     ),
     "AT-I4": (
-        (("test_b06_backup", "test_at_i4_backup_and_restore", "two " + HOST_2604 + "s"),),
-        STOP_2404,
+        (
+            (
+                "test_b06_backup",
+                "test_at_i4_backup_and_restore",
+                f"two {HOST_2604}s, two {HOST_2404}s",
+            ),
+        ),
+        "",
     ),
     "AT-W1": (
         (
             ("test_b10_accounts", "test_at_w1_role_separation", APP),
-            ("test_b05b_start", "test_at_i1_one_command_install", INSTALLED_2604),
+            ("test_b05b_start", "test_at_i1_one_command_install", INSTALLED_BOTH),
         ),
-        STOP_2404,
+        "",
     ),
     "AT-W2": (
         (
             ("test_b13b_downloads", "test_at_w2_download_control", APP),
-            ("test_b05b_start", "test_at_i1_one_command_install", INSTALLED_2604),
+            ("test_b05b_start", "test_at_i1_one_command_install", INSTALLED_BOTH),
         ),
-        STOP_2404,
+        "",
     ),
     "AT-W3": (
         (
             ("test_b14_library", "test_at_w3_template_copy", APP),
-            ("test_b05b_start", "test_at_i1_one_command_install", INSTALLED_2604),
+            ("test_b05b_start", "test_at_i1_one_command_install", INSTALLED_BOTH),
         ),
-        STOP_2404,
+        "",
     ),
     "AT-W4": (
         (
             ("test_b13a_upload", "test_at_w4_upload_scan", APP),
             ("test_b13a_upload", "test_at_w4_real_clamav", "clamav/clamav:stable container"),
-            ("test_b05b_start", "test_at_i1_one_command_install", INSTALLED_2604),
+            ("test_b05b_start", "test_at_i1_one_command_install", INSTALLED_BOTH),
         ),
-        STOP_2404,
+        "",
     ),
 }
 PLATFORM_IDS = tuple(f"AT-I{n}" for n in range(1, 5)) + tuple(f"AT-W{n}" for n in range(1, 5))

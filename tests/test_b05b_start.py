@@ -3,7 +3,7 @@
 Done when: test_at_i1_one_command_install passes on a barebones ubuntu:26.04 (healthy
 stack, sign-in page, seeded Master Library, install log listing every package the
 installer added) and the Enclave break-glass part of AT-G1 passes (the same container,
-reinstalled with Enclave answers). Ubuntu 24.04 stays Not verified (B05 Q2).
+reinstalled with Enclave answers). B47b1: the same test runs on barebones ubuntu:24.04 too.
 
 The barebones run reuses B04's SAMPLE release server and registry with a fuller SAMPLE
 release: the real app image built from the Dockerfile with a SAMPLE library layered on
@@ -345,7 +345,8 @@ grep -A3 '^Accounts' /var/log/bidsuite/install.log
 
 
 @needs_docker
-def test_at_i1_one_command_install(env: b04.Env, full: str, tmp_path: Path) -> None:
+@pytest.mark.parametrize("image", ["ubuntu:26.04", "ubuntu:24.04"])  # 24.04: B47b1
+def test_at_i1_one_command_install(env: b04.Env, full: str, tmp_path: Path, image: str) -> None:
     folder = tmp_path / "sample-answers"
     folder.mkdir()
     pw = "/opt/sample-answers/sample_admin_password"
@@ -360,7 +361,7 @@ def test_at_i1_one_command_install(env: b04.Env, full: str, tmp_path: Path) -> N
     for path in folder.iterdir():
         path.chmod(0o644)
     result = env.run(
-        "ubuntu:26.04",
+        image,
         release=full,
         stop_after="start",
         options="--answers /opt/sample-answers/answers",

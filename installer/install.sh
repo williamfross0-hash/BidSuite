@@ -37,9 +37,18 @@ readonly SUPPORTED_VERSIONS="26.04 24.04"                               # design
 readonly SUPPORTED_ARCHES="amd64 arm64"                                 # design 4.1
 # Base packages the installer needs (design 4.2 names CA certificates, curl, tzdata;
 # python3-minimal runs release_manifest.py check; gpg checks Docker's key; cosign is
-# Ubuntu's own package, 2.6.2 on 26.04 when checked 2026-11-26; age encrypts backups, B06 plan
-# Q3: 1.2.1 on 26.04 and 1.1.1 on 24.04 when checked 2026-11-28).
+# Ubuntu's own package, 2.6.2 on 26.04 when checked 2026-11-26 (Sigstore's on 24.04, below);
+# age encrypts backups, B06 plan Q3: 1.2.1 on 26.04 and 1.1.1 on 24.04 when checked 2026-11-28).
 readonly BASE_PACKAGES="ca-certificates curl tzdata python3-minimal gpg cosign unattended-upgrades age"
+# Where Ubuntu's archive has no cosign (24.04), step 2 installs Sigstore's own cosign release
+# package instead, pinned by SHA-256 (decided by Bill, 2026-12-17; B47b1). Same version as
+# Ubuntu 26.04's package. The checksums are copied from that release's cosign_checksums.txt,
+# read 2026-12-17 on a GitHub Actions runner, which computed the same values from the
+# downloaded .deb files; not verified against a source outside that release.
+readonly COSIGN_VERSION="2.6.2"
+readonly COSIGN_URL="https://github.com/sigstore/cosign/releases/download/v$COSIGN_VERSION"
+readonly COSIGN_SHA256_AMD64="9b0b70c5f79d266da9e2c33ca4de3094ca85e60c8e403b575a5c40f3ba54eb21"  # pragma: allowlist secret (public checksum)
+readonly COSIGN_SHA256_ARM64="d854e2f2ac50f1f4d13b47be686b7e05e02122886399f50eaeafdc00a5733327"  # pragma: allowlist secret (public checksum)
 # Conflicting unofficial packages, from docs.docker.com/engine/install/ubuntu (2026-11-26).
 readonly CONFLICTING="docker.io docker-compose docker-compose-v2 docker-doc docker-buildx podman-docker containerd runc"
 readonly DOCKER_PACKAGES="docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin"
@@ -82,6 +91,7 @@ STOP_GIVEN=""
 ANSWERS_FILE=""
 IMAGE_ARGS=()
 MISSING_PACKAGES=""
+COSIGN_FROM_SIGSTORE=""   # set in step 2 when the Ubuntu archive has no cosign (24.04)
 WORK_DIR=""
 UPDATE_FROM=""     # the installed release tag in update mode
 UPDATE_BACKUP=""   # set once the pre-update backup exists and web/worker are stopped (Q5)
@@ -193,16 +203,41 @@ apt_get() {
 
 dpkg_list() { dpkg-query -W -f='${db:Status-Abbrev} ${Package}\n' | awk '$1 == "ii" { print $2 }' | sort -u; }
 
+# Sigstore's cosign .deb for this host, refused unless its SHA-256 is the pinned one (B47b1).
+sigstore_cosign() {
+  local arch want deb tmp sum
+  arch=$(dpkg --print-architecture)
+  case "$arch" in
+    amd64) want="$COSIGN_SHA256_AMD64" ;;
+    arm64) want="$COSIGN_SHA256_ARM64" ;;
+    *) die "no pinned cosign package for $arch" ;;
+  esac
+  [[ "$want" =~ ^[0-9a-f]{64}$ ]] || die "this install.sh has no pinned SHA-256 for Sigstore's cosign package"
+  deb="cosign_${COSIGN_VERSION}_${arch}.deb"
+  tmp=$(mktemp -d)
+  curl -fsSL --proto '=https' --tlsv1.2 --retry 3 "$COSIGN_URL/$deb" -o "$tmp/$deb" ||
+    { rm -rf "$tmp"; die "could not download $COSIGN_URL/$deb"; }
+  sum=$(sha256sum "$tmp/$deb" | awk '{ print $1 }')
+  if [[ "$sum" != "$want" ]]; then
+    rm -rf "$tmp"
+    die "Sigstore's $deb has SHA-256 $sum, expected $want; it was not installed"
+  fi
+  DEBIAN_FRONTEND=noninteractive dpkg -i "$tmp/$deb" || { rm -rf "$tmp"; die "could not install $deb"; }
+  rm -rf "$tmp"
+  say "cosign $COSIGN_VERSION installed from Sigstore's release package $deb (SHA-256 checked)."
+}
+
 host_packages() {
   step "2 of 8: Host packages and Docker Engine (design 4.2 step 2)"
   local p remove=() codename arch tmp fpr
   apt_get update
-  # Ubuntu 24.04's archive has no cosign package (checked 2026-11-26); stop before
-  # changing anything rather than fetch an unpinned binary.
+  # Ubuntu 24.04's archive has no cosign package (checked 2026-11-26): take Sigstore's
+  # release package, pinned by SHA-256, once curl is installed (B47b1).
   if [[ " $MISSING_PACKAGES " == *" cosign "* ]] && ! apt-cache show cosign >/dev/null 2>&1; then
-    # TODO(design): 4.2 accepts 24.04 and 4.5 requires cosign verify, but where the
-    #   installer gets cosign when the Ubuntu archive has none is not stated.
-    die "cosign is not in this Ubuntu release's archive; the source of cosign here is not decided (design 4.5). Nothing was changed."
+    COSIGN_FROM_SIGSTORE=1
+    # shellcheck disable=SC2086  # word splitting of the package list is intended
+    MISSING_PACKAGES=$(printf '%s\n' $MISSING_PACKAGES | grep -vx cosign | tr '\n' ' ' || true)
+    say "cosign is not in this Ubuntu release's archive; Sigstore's cosign $COSIGN_VERSION package is used instead."
   fi
   install -d -m 0700 "$LOG_DIR"
   # Q15: the package state before the installer changed anything (kept across reruns).
@@ -212,6 +247,7 @@ host_packages() {
     # shellcheck disable=SC2086  # word splitting of the package list is intended
     apt_get install --no-install-recommends $MISSING_PACKAGES
   fi
+  [[ -z "$COSIGN_FROM_SIGSTORE" ]] || sigstore_cosign
   # Unattended security upgrades: Ubuntu's own periodic switch (the default
   # unattended-upgrades configuration takes the security pocket).
   printf 'APT::Periodic::Update-Package-Lists "1";\nAPT::Periodic::Unattended-Upgrade "1";\n' \
