@@ -87,7 +87,12 @@ def timeout_seconds() -> int:
 
 
 def clients() -> dict[Service, ProviderClient]:
-    """The provider clients for the gateway and the connectors page's test calls."""
+    """The provider clients for the gateway and the connectors page's test calls: in
+    production the web hands each call to the worker (B88, app.ai.relay)."""
+    from app.ai import relay
+
+    if relay.relay_on() and not relay.in_worker():
+        return relay.relay_clients()
     return provider_clients()
 
 

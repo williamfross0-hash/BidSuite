@@ -2625,3 +2625,15 @@ Next: B87 (production AI gateway factory and the Administration -> AI connectors
 - AI second review (not a human review) of the installer diff: 4 findings, all fixed.
 - Known gaps: AI calls and test calls still run in the web process (B88 moves them to the worker);
   TODO(design) no redaction authorization table (redacted files refused); timeout 120 s Setting.
+
+## B88 (background worker; design 4.1, 4.4; CLAUDE.md 5 "decrypted only inside the worker")
+- django-tasks-db 0.13.0 (TASKS default = DatabaseBackend; tests use the immediate backend).
+- run_worker (app/core/management/commands/run_worker.py): db_worker plus a schedule thread running
+  app.core.jobs.run_due every BIDSUITE_SCHEDULE_MINUTES (5, TODO(design) no interval in 7.9c/11.6):
+  deadline notices and digests, supplier reminders, scheduled reports, task-row cleanup; one failing
+  job never stops the others. `run_worker --once` runs the jobs once. Compose worker runs it.
+- app/ai/relay.py: in production (BIDSUITE_AI_IN_WORKER, prod only) the web's provider clients are
+  RelayClients: each call is a provider_call task run by the worker; the web waits (timeout + 30 s),
+  reads the answer and deletes the task row. DbKeyStore.reveal refuses outside the worker
+  (BIDSUITE_PROCESS=worker). The web still holds ai_key to encrypt new keys.
+- Known gaps: scheduled backups still run on the host only (a backup stops web and worker).

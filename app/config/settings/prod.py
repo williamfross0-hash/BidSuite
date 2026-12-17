@@ -52,3 +52,5 @@ SOCIALACCOUNT_PROVIDERS = provider_settings(BIDSUITE_SSO)
 BIDSUITE_LOG_FORWARD_TARGET = load_forward(os.environ)
 LOGGING = audit_logging(BIDSUITE_LOG_FORWARD_TARGET)
 # TODO(design): HSTS (11.1 "Transport and browser") is not set here; the proxy block decides.
+# B88: AI calls run in the worker container (app.ai.relay); keys are decrypted there only.
+BIDSUITE_AI_IN_WORKER = True

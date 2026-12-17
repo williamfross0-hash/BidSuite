@@ -6,7 +6,7 @@ B81a: also the 7.8a quote validity notices (quotevalidity.run).
 B83d1: also "Waiting on you" notifications (home.notify_waiting, at once) and the daily
 digests of ordinary notifications (app.core.notify.run, 11.2a).
 
-TODO(design): how the worker runs this on a schedule (deploy/) is not built.
+B88: the worker runs this every BIDSUITE_SCHEDULE_MINUTES (run_worker, app.core.jobs).
 """
 
 from typing import Any

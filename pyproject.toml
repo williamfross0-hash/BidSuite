@@ -8,6 +8,7 @@ dependencies = [
     "defusedxml>=0.7,<0.8",
     "django>=6.1,<6.2",
     "django-allauth[mfa,socialaccount]==65.23.0",
+    "django-tasks-db==0.13.0",
     "gunicorn>=27,<28",
     "openai>=3.65,<4",
     "openpyxl==3.1.5",

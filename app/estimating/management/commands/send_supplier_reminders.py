@@ -3,8 +3,8 @@ whose time came and cancel those whose invitation is marked Quoted or Declined (
 text is now refused), through suppliermail.send_due. Safe to rerun: a reminder that went or
 was cancelled is never picked again. Without an email server, due reminders wait.
 
-TODO(design): how the worker runs this on a schedule (deploy/) is not built (as B62b's
-send_deadline_notifications); 7.9c names no interval.
+B88: the worker runs this every BIDSUITE_SCHEDULE_MINUTES (run_worker, app.core.jobs);
+TODO(design): 7.9c names no interval.
 """
 
 from typing import Any

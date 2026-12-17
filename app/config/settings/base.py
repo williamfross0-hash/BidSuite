@@ -39,6 +39,9 @@ INSTALLED_APPS = [
     "app.purchasing",
     "app.ai",
     "app.exports",
+    # Background jobs (design 4.1, B88): django.tasks with the django-tasks-db backend; the
+    # worker container runs app.core's run_worker (db_worker plus the schedule).
+    "django_tasks_db",
     # Sign-in (B11a; design 4.1 "django-allauth with its mfa and socialaccount parts").
     # After app.core so BidSuite's templates override allauth's.
     "allauth",
@@ -141,4 +144,10 @@ BIDSUITE_BID_FILES = "app.estimating.bidfiles.EstimatingBidFiles"
 # B87: AiConfig.ready() registers the production AI gateway (app.ai.production). Tests set
 # False and register their own fake gateways. TODO(design): 10.1 names no request timeout.
 BIDSUITE_AI_PRODUCTION_GATEWAY = True
+# B88: in production every AI call runs in the worker (app.ai.relay); keys are read there only.
+BIDSUITE_AI_IN_WORKER = False
+TASKS = {"default": {"BACKEND": "django_tasks_db.DatabaseBackend"}}
+# B88: how often the worker runs the scheduled jobs (app.core.jobs). TODO(design): 7.9c and
+# 11.6 name no interval; every job is safe to rerun.
+BIDSUITE_SCHEDULE_MINUTES = 5
 BIDSUITE_AI_TIMEOUT_SECONDS = 120
