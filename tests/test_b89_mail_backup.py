@@ -29,7 +29,7 @@ from app.core.secretbox import KEY_FILE_ENV
 pytestmark = pytest.mark.django_db
 K = InstallSettingKey
 ROOT = Path(__file__).resolve().parents[1]
-SAMPLE_PASSWORD = "SAMPLE-smtp-pass-1"  # noqa: S105 (made up for this test)
+SAMPLE_PASSWORD = "SAMPLE-smtp-pass-1"  # noqa: S105 (made up for this test)  # pragma: allowlist secret
 SMTP = "django.core.mail.backends.smtp.EmailBackend"
 
 

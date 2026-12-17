@@ -8,7 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 INSTALL = ROOT / "installer" / "install.sh"
-SAMPLE_TOKEN = "github_pat_SAMPLE0000000000000000000000"  # noqa: S105 (made up)
+SAMPLE_TOKEN = "github_pat_SAMPLE0000000000000000000000"  # noqa: S105 (made up)  # pragma: allowlist secret
 FAKES = r"""
 curl() {  # records its arguments; answers like the GitHub REST API
   printf '%s\n' "curl $*" >> "$LOG"

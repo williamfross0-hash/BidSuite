@@ -31,7 +31,7 @@ from app.core.access import grant_designation
 from app.core.contracts import Designation, Role
 
 pytestmark = pytest.mark.django_db
-SECRET_KEY = "sk-SAMPLE-not-a-real-key-1234"  # noqa: S105 (SAMPLE, not a key)
+SECRET_KEY = "sk-SAMPLE-not-a-real-key-1234"  # noqa: S105 (SAMPLE, not a key)  # pragma: allowlist secret
 
 
 @pytest.fixture

@@ -1948,7 +1948,8 @@ class InstallSettingKey(models.TextChoices):
     OUTBOUND_ADDRESS = "Outbound address", "Outbound address"  # 7.9c Administration -> Email
     SMTP_SECURITY = "SMTP security", "SMTP security"  # B89; blank = None (plain SMTP)
     SMTP_USERNAME = "SMTP user name", "SMTP user name"  # B89; blank = no sign-in
-    SMTP_PASSWORD = "SMTP password", "SMTP password"  # B89; ciphertext only (app.core.secretbox)
+    # B89: SMTP password: ciphertext only (app.core.secretbox).
+    SMTP_PASSWORD = "SMTP password", "SMTP password"  # pragma: allowlist secret
     BACKUP_SCHEDULE = "Backup schedule", "Backup schedule"
     BACKUP_LOCATION = "Second backup location", "Second backup location"  # 4.4; blank = none
     BACKUP_TIME = "Backup time", "Backup time"  # B89; HH:MM, company time zone; blank = 02:00
