@@ -25,7 +25,10 @@ from pathlib import Path
 import b47_installed_atw as atw
 import pytest
 import test_b13a_upload as b13a
+from django.apps import apps
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import models
+from django.db.models.functions import Length
 from pytest_django.fixtures import Settings as SettingsWrapper
 
 from app.core.contracts import Role
@@ -148,3 +151,20 @@ def test_b47_installed_atw_checks_on_the_test_database(
 
     assert atw.run_all("testserver") == dict.fromkeys(("AT-W1", "AT-W3", "AT-W2", "AT-W4"), "PASS")
     assert atw.EICAR in clamd.received  # AT-W4 went through the scanner
+    # PostgreSQL refuses text longer than a varchar column; SQLite stores it. On the
+    # installed run (CI, 2026-12-17) AT-W3 failed on change-log rows whose record_id (the
+    # str of a composite key) ran past 64 characters. Check every text column here too.
+    assert _too_long() == []
+
+
+def _too_long() -> list[str]:
+    found = []
+    for model in apps.get_models():
+        if model._meta.managed is False or model._meta.proxy:
+            continue
+        for column in model._meta.concrete_fields:
+            if isinstance(column, models.CharField) and column.max_length:
+                over = model._default_manager.annotate(_n=Length(column.attname))
+                if over.filter(_n__gt=column.max_length).exists():
+                    found.append(f"{model._meta.label}.{column.name} > {column.max_length}")
+    return found

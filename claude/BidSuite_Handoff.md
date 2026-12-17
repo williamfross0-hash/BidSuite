@@ -70,7 +70,8 @@ so the next session can start from the repository alone.
 - **B47 is split (Phase 7 – Hardening):** B47a (tests only: tests/b47_installed_atw.py runs
   AT-W1 to AT-W4 on the installed barebones ubuntu:26.04 stack inside AT-I1's run;
   tests/test_b47_platform.py maps every AT-I and AT-W test to where it runs; AT-I3 named
-  and skipped) is on branch `claude/project-thread-tnhkdc` (PR named in its report), merged into main once
+  and skipped; bug fix: core_changelog.record_id widened to 255, migration core 0034,
+  because on PostgreSQL no bid could be started) is on branch `claude/project-thread-tnhkdc` (PR named in its report), merged into main once
   lint-and-test is green (Bill's standing approval 2026-12-14).
   **B47b is not startable yet:** the 12.4 "Done when" (all eight tests on 26.04 and 24.04)
   needs two decisions and installer code outside B47's folders: (1) where install.sh gets
