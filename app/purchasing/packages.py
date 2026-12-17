@@ -35,6 +35,7 @@ from django.db import transaction
 from app.core.audit import audit_context
 from app.core.models import User
 from app.estimating.models import AwardSetup, Bid, ScopeAssignment, TradePackage
+from app.purchasing import qualrequirements
 from app.purchasing.contracts import PackageKind, Responsibility
 from app.purchasing.flowdowns import _open
 from app.purchasing.models import PoPackage, PurchasingItem
@@ -59,9 +60,11 @@ def _package(bid: Bid, package_id: str, kind: PackageKind, user: User) -> PoPack
         return found
     trade = TradePackage.objects.filter(bid=bid, package_id=package_id).order_by("-version")
     title = trade.values_list("title", flat=True).first() or ""
-    return PoPackage.objects.create(
+    made = PoPackage.objects.create(
         bid=bid, package_id=package_id, kind=kind.value, title=title, created_by=user
     )
+    qualrequirements.needs_for(made, user)  # B104: 9.7 company setting
+    return made
 
 
 def carry_scope(bid: Bid, user: User, rows: list[PurchasingItem]) -> int:
@@ -112,10 +115,12 @@ def add_package(
     with transaction.atomic(), audit_context(person=by, source=SOURCE):
         if PoPackage.objects.filter(bid=bid, package_id=package_id).exists():
             raise PackageRefused(f"{package_id} is already a package of this bid")
-        return PoPackage.objects.create(
+        made = PoPackage.objects.create(
             bid=bid, package_id=package_id, kind=kind, title=title.strip(),
             recipient=recipient.strip(), created_by=user,
         )  # fmt: skip
+        qualrequirements.needs_for(made, user)  # B104: 9.7 company setting
+        return made
 
 
 def put_in_package(bid_id: uuid.UUID, item_id: str, package_id: str, *, by: str) -> PurchasingItem:

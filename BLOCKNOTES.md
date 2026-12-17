@@ -2799,3 +2799,10 @@ TODO(design): 4D.5 gives no bid-level wording for these gates.
 - Printed under the Marking line on Bid Raw Data's Read Me and on the takeoff workbook's Instructions sheet. With nothing recorded every line reads Unknown, never left out.
 - Tests: tests/test_b103_cui_designation.py (2).
 - Gaps: the purchasing workbook, ERP file, PDF outputs, record pack and reports still print only the banner (use cuidesignation.lines there next); the banner wording stays 4C's category names (the guide's CUI//SP-CTI form needs registry codes; TODO(design)); the ITAR/EAR notice is not built (no export-control class field; TODO(design)).
+
+## B104 Qualification requirements by package type (9.7 company setting, release check 4)
+- Before: nothing recorded a package's qualification needs, so release check 4 was always "Not verified: no qualification needs recorded".
+- Built: model QualificationRequirement (purchasing migration 0026; append-only, reason required) and app/purchasing/qualrequirements.py (`table`, `required_kinds`, `save` (Administrators), `needs_for`). Page /administration/company/qualification-requirements/ (name purchasing_qualification_requirements): a PO / Subcontract by record-kind table of boxes, a reason, and "Add these needs to packages on hold". Linked from Administration.
+- packages.add_package and packages carried from the awarded scope record the current needs (basis "Company setting: qualification requirements by package type").
+- Tests: tests/test_b104_qualification_requirements.py.
+- TODO(design): 9.7 gives no default, so nothing is required until an Administrator ticks a box; a later change does not remove needs already recorded on a package.

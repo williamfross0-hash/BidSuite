@@ -2,9 +2,14 @@
 
 from django.urls import URLPattern, path
 
-from app.purchasing import pages, releasepages
+from app.purchasing import pages, qualreqpages, releasepages
 
 urlpatterns: list[URLPattern] = [
+    path(  # B104 (9.7 company setting)
+        "administration/company/qualification-requirements/",
+        qualreqpages.requirements_page,
+        name="purchasing_qualification_requirements",
+    ),
     path(
         "bids/<uuid:bid_id>/submittal-checks/",
         pages.submittal_checks_page,
