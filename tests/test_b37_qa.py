@@ -118,7 +118,8 @@ def test_fourteen_checks_in_design_order(team: Team) -> None:  # noqa: F811
     assert _row(report, qa.EASY).result is qa.Result.FAIL  # package not answered (B64a)
     for name in (qa.SCHEDULE, qa.DOUBLE):  # built in B68b; nothing to find here
         assert _row(report, name).result is qa.Result.PASS
-    for name in (qa.ASSEMBLY, qa.REASONABLE):
+    assert _row(report, qa.ASSEMBLY).result is qa.Result.PASS  # nothing expanded (B109d)
+    for name in (qa.REASONABLE,):
         assert _row(report, name).result is qa.Result.WARNING and not _row(report, name).blocks
     assert _row(report, qa.PROGRESS).result is qa.Result.INFORMATION
     assert _row(report, qa.ASSUMPTIONS).result is qa.Result.FAIL  # intake not answered

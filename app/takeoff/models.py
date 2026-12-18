@@ -659,6 +659,40 @@ class SupersededLine(Stamped):
         return f"{self.line_id}: superseded"
 
 
+class ComponentFactor(Stamped):
+    """8.3a Assemblies: "quantity = parent x factor" for one template component (B109d). A
+    side table so takeoff_assembly_component keeps its columns; no row means no factor yet,
+    and such a component is counted from the drawing (a reminder on the parent)."""
+
+    component = models.OneToOneField(
+        AssemblyComponent, on_delete=models.PROTECT, primary_key=True, related_name="factor"
+    )
+    factor = TrackedField()
+    basis = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "takeoff_component_factor"
+
+    def __str__(self) -> str:
+        return f"{self.component_id}: factor"
+
+
+class ComponentLink(Stamped):
+    """8.3a "Components follow the parent": the factor a component line was made with, so
+    its quantity is worked out again when the parent's raw quantity changes (B109d)."""
+
+    line = models.OneToOneField(
+        DetailLine, on_delete=models.PROTECT, primary_key=True, related_name="component_link"
+    )
+    factor = TrackedField()
+
+    class Meta:
+        db_table = "takeoff_component_link"
+
+    def __str__(self) -> str:
+        return f"{self.line_id}: x factor"
+
+
 LEGEND_KINDS = ("Legend", "Symbol key", "Keynote")  # 8.1 step 5 (schedules: ScheduleRow)
 
 

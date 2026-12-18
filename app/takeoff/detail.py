@@ -198,7 +198,40 @@ def change_line(line: DetailLine, *, by: User, values: dict[str, Any]) -> Detail
     _check(line)
     line.updated_by = by
     line.save()
+    if "raw_quantity" in values:
+        follow_parent(line, by=by)
     return line
+
+
+def component_quantity(parent: DetailLine, factor: Tracked) -> Tracked:
+    """8.3a Assemblies: quantity = parent x factor; an Unknown parent makes it Unknown."""
+    raw: Tracked = getattr(parent, "raw_quantity")  # noqa: B009
+    if raw.value is None or factor.value is None:
+        return Tracked.unknown(f"{parent.item_id} raw quantity or the factor is Unknown")
+    try:
+        return (raw * factor).rounded()
+    except NotApplicableFactor:
+        return Tracked.unknown(f"{parent.item_id} raw quantity not applicable")
+
+
+def follow_parent(parent: DetailLine, *, by: User) -> list[DetailLine]:
+    """8.3a "Components follow the parent" (B109d): each current component line made with a
+    factor gets the parent's raw quantity x that factor again; an Unknown result carries the
+    parent's linked RFI. Lines made before B109d (no ComponentLink) are left as they are."""
+    changed = []
+    children = current_lines(parent.bid).filter(
+        parent_item_id=parent.item_id, component_link__isnull=False
+    ).select_related("component_link")  # fmt: skip
+    for child in children:
+        factor: Tracked = getattr(child.component_link, "factor")  # noqa: B009
+        quantity = component_quantity(parent, factor)
+        setattr(child, "raw_quantity", quantity)  # noqa: B010
+        if quantity.value is None:
+            child.linked_rfi_id = parent.linked_rfi_id
+        child.updated_by = by
+        child.save()
+        changed.append(child)
+    return changed
 
 
 def quantity_with_waste(line: DetailLine) -> Tracked:

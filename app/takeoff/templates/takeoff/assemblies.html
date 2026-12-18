@@ -19,7 +19,7 @@
     <h2>{{ t.name }} <small>{{ t.template_id }}</small></h2>
     <p>Measured input: {{ t.measured_input }}{% if t.performer %} · Performer: {{ t.performer }}{% endif %}</p>
     <table>
-      <thead><tr><th>#</th><th>Component</th><th>Unit</th><th>Copies the measured quantity</th><th></th></tr></thead>
+      <thead><tr><th>#</th><th>Component</th><th>Unit</th><th>Copies the measured quantity / factor per unit of run</th><th></th></tr></thead>
       <tbody>
       {% for c in t.components.all %}
       <tr><td>{{ c.position }}</td>
@@ -29,6 +29,8 @@
             <input name="description" value="{{ c.description }}" size="50" aria-label="Component {{ c.position }} description" required>
             <select name="unit" aria-label="Component {{ c.position }} unit">{% for u in units %}<option{% if u == c.unit %} selected{% endif %}>{{ u }}</option>{% endfor %}</select>
             <label><input type="checkbox" name="takes_measured" value="yes"{% if c.takes_measured %} checked{% endif %}> copies the run</label>
+            <label>Factor <input name="factor" value="{{ c.factor_text }}" size="6" inputmode="decimal" aria-label="Component {{ c.position }} factor"></label>
+            <label>Basis <input name="basis" value="{{ c.factor_basis }}" size="20" aria-label="Component {{ c.position }} factor basis"></label>
             <button type="submit">Save</button>
           </form></td></tr>
       {% endfor %}
@@ -39,6 +41,8 @@
       <label>New component <input name="description" size="40" required></label>
       <label>Unit <select name="unit">{% for u in units %}<option>{{ u }}</option>{% endfor %}</select></label>
       <label><input type="checkbox" name="takes_measured" value="yes"> copies the run</label>
+      <label>Factor <small>per unit of the run; blank: counted from the drawing</small> <input name="factor" size="6" inputmode="decimal"></label>
+      <label>Basis <input name="basis" size="20"></label>
       <button type="submit">Add</button>
     </form>
   </section>

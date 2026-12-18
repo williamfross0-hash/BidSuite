@@ -244,6 +244,17 @@ def check_easy(bid: Bid) -> Outcome:
     return Outcome(Result.FAIL, found) if found else Outcome(Result.PASS)
 
 
+def check_assembly(bid: Bid) -> Outcome:
+    """8.3a Assemblies (B109d): Warning while a component line counted from the drawing, or
+    made without a factor, is still Unknown (the reminders on its run's line page)."""
+    found = tuple(
+        f"{ln.item_id}: {ln.description} (component of {ln.parent_item_id})"
+        for ln in _lines(bid)
+        if ln.parent_item_id and _raw(ln).marker is Marker.UNKNOWN
+    )
+    return Outcome(Result.WARNING, found) if found else Outcome(Result.PASS)
+
+
 def _not_built(result: Result, block: str) -> Evaluator:
     def evaluate(bid: Bid) -> Outcome:
         return Outcome(result, (f"Not checked yet: built in {block}",))
@@ -263,7 +274,7 @@ CHECKS: tuple[tuple[str, Evaluator], ...] = (
     (ASSUMPTIONS, check_assumptions),
     (REMEASURE, check_remeasure),
     (EASY, check_easy),
-    (ASSEMBLY, _not_built(Result.WARNING, "a later block (assembly reminders, 8.3a)")),
+    (ASSEMBLY, check_assembly),
     (DOUBLE, check_double_count),
     (LOW, check_low_confidence),
     (PROGRESS, check_progress),

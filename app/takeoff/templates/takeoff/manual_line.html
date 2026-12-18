@@ -21,6 +21,8 @@
   </dl>
   {% if expanded %}<p role="status" id="expanded">Component lines added: {{ expanded }}. Lines that start Unknown are counted from the drawing.</p>{% endif %}
   {% if expand_error %}<p role="alert" id="expand-error">Not expanded: {{ expand_error }}</p>{% endif %}
+  {% if reminders %}<section id="reminders" aria-label="Components still to take off"><h2>Components still to take off <small>8.3a</small></h2>
+    <ul>{% for r in reminders %}<li><a href="{% url 'takeoff_line' bid.bid_id r.item_id %}">{{ r.item_id }}</a> {{ r.description }}: count it from the drawing, or enter it with an RFI</li>{% endfor %}</ul></section>{% endif %}
   {% if assembly_templates %}
   <form method="post" action="{% url 'takeoff_line_expand' bid.bid_id line.item_id %}" id="expand-form">
     {% csrf_token %}

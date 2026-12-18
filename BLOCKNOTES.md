@@ -2849,3 +2849,9 @@ TODO(design): 4D.5 gives no bid-level wording for these gates.
 - Built: app/takeoff/tagcountpages.py `tag_count_page` at /bids/<bid_id>/takeoff/sheets/<sheet_id>/tags/ (`takeoff_tag_count`): action=search (tagcount.search), action=decide (Count / Leave out per match), action=apply (tagcount.apply, then measuredline.line_for with the chosen confidence; one transaction). The viewer of a vector sheet links to it.
 - Tests: tests/test_b109c_tag_count_page.py (2).
 - TODO(design): 8.3a "Viewer, AI review": the AI review page listing is still not built.
+
+## B109d Assembly factors, components follow the run, reminders (8.3a Assemblies, 8.6; Linux port)
+- Built: ComponentFactor (a template component's factor + basis) and ComponentLink (the factor a component line was made with), migration 0016. assemblies.set_factor (number above 0; blank keeps the row as Unknown; refused on a copies-the-run component), expand makes factor components Calculated (run x factor) and links them; detail.component_quantity, detail.follow_parent (called by change_line when raw_quantity changes; Unknown run gives Unknown with the run's RFI); assemblies.reminders(run).
+- Pages: factor and basis on the templates page (one transaction); "Components still to take off" on the run's line page. QA check "Assembly components still to take off" is real: Warning listing Unknown component lines (B37 test now expects Pass with nothing expanded).
+- Tests: tests/test_b109d_assembly_factors.py (3).
+- TODO(design): 8.3a "become reminders on the parent line": kept as Unknown component lines (B36), listed as reminders. Lines made before B109d have no link and do not follow.
