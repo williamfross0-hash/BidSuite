@@ -12,14 +12,20 @@ when saved, every save writes B12a change-log rows and an "Administrator action"
 earlier versions are kept.
 """
 
+import logging
 import re
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, time
 
+from django.conf import settings as django_settings
 from django.core.exceptions import ValidationError
+from django.core.mail import EmailMessage
+from django.core.mail.backends.base import BaseEmailBackend
+from django.core.mail.backends.smtp import EmailBackend as SmtpBackend
 from django.core.validators import validate_email
 from django.db import transaction
 from django.utils import timezone
+from django.utils.module_loading import import_string
 
 from app.core.access import is_administrator
 from app.core.audit import audit_context, record_event
@@ -30,7 +36,11 @@ from app.core.models import (
     ErpFormat,
     InstallSetting,
     InstallSettingKey,
+    SmtpSecurity,
 )
+from app.core.secretbox import SecretUnavailable, seal, unseal
+
+log = logging.getLogger(__name__)
 
 K = InstallSettingKey
 NO_EMAIL = "No email"
@@ -42,6 +52,12 @@ PORT_RE = re.compile(r"[0-9]{1,5}\Z")
 CREDENTIALS_RE = re.compile(r"://[^/@\s]*:[^/@\s]*@")
 CONTROL_RE = re.compile(r"[\x00-\x1f\x7f]")
 MAX_LOCATION = 255
+MAX_USERNAME = 254
+MAX_PASSWORD = 100  # the sealed text must fit the 255-character value column
+TIME_RE = re.compile(r"([01][0-9]|2[0-3]):[0-5][0-9]\Z")
+DEFAULT_BACKUP_TIME = "02:00"
+SMTP_TIMEOUT_S = 30
+SECRET_KEYS = frozenset({InstallSettingKey.SMTP_PASSWORD})
 
 
 @dataclass(frozen=True)
@@ -52,23 +68,40 @@ class EmailSettings:
     server: str
     port: int | None
     outbound_address: str
+    security: str = ""  # B89: a SmtpSecurity value; "" = None
+    username: str = ""
+    password_sealed: str = ""  # ciphertext; never shown
 
     @property
     def enabled(self) -> bool:
         return bool(self.server)
 
+    @property
+    def security_word(self) -> str:
+        return self.security or SmtpSecurity.NONE
+
+    @property
+    def password_set(self) -> bool:
+        return bool(self.password_sealed)
+
     def describe(self) -> str:
         if not self.enabled:
             return NO_EMAIL
-        return f"{self.server}:{self.port}, from {self.outbound_address}"
+        sign_in = f", signing in as {self.username}" if self.username else ", no sign-in"
+        return (
+            f"{self.server}:{self.port} ({self.security_word}{sign_in}), "
+            f"from {self.outbound_address}"
+        )
 
 
 @dataclass(frozen=True)
 class BackupSettings:
-    """The schedule and second location as stored. Scheduled backups do not run yet (B15d Q4)."""
+    """The schedule, second location and time of day as stored. B89: the host's backup timer
+    asks the app every hour whether a backup is due (app.core.backupschedule)."""
 
     schedule: str
     location: str
+    at: str = DEFAULT_BACKUP_TIME  # HH:MM in the company time zone (settings.TIME_ZONE)
 
     def describe_location(self) -> str:
         return self.location or NO_SECOND_LOCATION
@@ -102,13 +135,46 @@ def erp_format(day: date | None = None) -> str:
 def email_settings(day: date | None = None) -> EmailSettings:
     port = current(K.SMTP_PORT, day)
     return EmailSettings(
-        current(K.SMTP_SERVER, day), int(port) if port else None, current(K.OUTBOUND_ADDRESS, day)
+        current(K.SMTP_SERVER, day),
+        int(port) if port else None,
+        current(K.OUTBOUND_ADDRESS, day),
+        current(K.SMTP_SECURITY, day),
+        current(K.SMTP_USERNAME, day),
+        current(K.SMTP_PASSWORD, day),
     )
 
 
 def backup_settings(day: date | None = None) -> BackupSettings:
     return BackupSettings(
-        current(K.BACKUP_SCHEDULE, day) or BackupSchedule.NIGHTLY, current(K.BACKUP_LOCATION, day)
+        current(K.BACKUP_SCHEDULE, day) or BackupSchedule.NIGHTLY,
+        current(K.BACKUP_LOCATION, day),
+        current(K.BACKUP_TIME, day) or DEFAULT_BACKUP_TIME,
+    )
+
+
+def backup_time(day: date | None = None) -> time:
+    hour, minute = backup_settings(day).at.split(":")
+    return time(int(hour), int(minute))
+
+
+def mail_backend(alias: str, smtp: EmailSettings | None = None) -> BaseEmailBackend:
+    """The configured mail backend (B89). SMTP gets the install's server, port, security,
+    user name and password; test and console backends are made with the alias only, as
+    Django 6.1 mailers are. Raises SecretUnavailable when the password cannot be read."""
+    backend = import_string(django_settings.EMAIL_BACKEND)
+    if not issubclass(backend, SmtpBackend):
+        made: BaseEmailBackend = backend(alias=alias)
+        return made
+    smtp = smtp or email_settings()
+    return SmtpBackend(
+        host=smtp.server,
+        port=smtp.port,
+        username=smtp.username or None,
+        password=unseal(smtp.password_sealed) or None,
+        use_tls=smtp.security == SmtpSecurity.STARTTLS,
+        use_ssl=smtp.security == SmtpSecurity.SSL,
+        timeout=SMTP_TIMEOUT_S,
+        alias=alias,
     )
 
 
@@ -141,12 +207,24 @@ def _save(user: AnyUser, reason: str, action: str, values: dict[str, str]) -> li
             person=me,
             detail={
                 "action": action,
-                "changed": {str(key): value for key, value in changed.items()},
+                "changed": {
+                    str(key): ("(set)" if value else "") if key in SECRET_KEYS else value
+                    for key, value in changed.items()
+                },
                 "setting_ids": [row.setting_id for row in saved],
                 "reason": reason,
             },
         )
     return saved
+
+
+def save_account_flag(user: AnyUser, days: str, reason: str) -> list[InstallSetting]:
+    """B93: days without sign-in before an account is flagged (11.1); blank = not set."""
+    days = days.strip()
+    if days and (not days.isdigit() or not 1 <= int(days) <= 3650):
+        raise SettingRefused("enter whole days from 1 to 3650, or leave it blank")
+    value = str(int(days)) if days else ""
+    return _save(user, reason, "account flag period saved", {K.ACCOUNT_FLAG_DAYS: value})
 
 
 def save_erp(user: AnyUser, choice: str, reason: str) -> list[InstallSetting]:
@@ -156,14 +234,26 @@ def save_erp(user: AnyUser, choice: str, reason: str) -> list[InstallSetting]:
 
 
 def save_email(
-    user: AnyUser, server: str, port: str, address: str, reason: str
+    user: AnyUser,
+    server: str,
+    port: str,
+    address: str,
+    reason: str,
+    *,
+    security: str = "",
+    username: str = "",
+    password: str = "",
+    clear_password: bool = False,
 ) -> list[InstallSetting]:
-    """Server blank = No email: the port and outbound address are cleared with it (plan Q2).
-    With a server, the port (1-65535) and the outbound address are required (7.9c). No
-    password is stored (11.1, plan Q3). TODO(design): 4B and 7.9c state no TLS mode."""
+    """Server blank = No email: everything else is cleared with it (plan Q2). With a server,
+    the port (1-65535) and the outbound address are required (7.9c). B89: security, user
+    name and password are optional. A blank password keeps the one stored; the password is
+    sealed (app.core.secretbox) and never shown again; no user name = no password."""
     server, port, address = server.strip(), port.strip(), address.strip()
+    security, username = security.strip(), username.strip()
+    sealed = current(K.SMTP_PASSWORD)
     if not server:
-        port = address = ""
+        port = address = security = username = sealed = ""
     else:
         if not HOST_RE.match(server):
             raise SettingRefused("enter the SMTP server as a host name or IP address")
@@ -176,15 +266,82 @@ def save_email(
             raise SettingRefused(
                 "enter the outbound address, for example bids@example.test"
             ) from None
-    values: dict[str, str] = {K.SMTP_SERVER: server, K.SMTP_PORT: port, K.OUTBOUND_ADDRESS: address}
+        if security and security not in SmtpSecurity.values:
+            raise SettingRefused("choose the SMTP security: STARTTLS, SSL/TLS or None")
+        if len(username) > MAX_USERNAME or CONTROL_RE.search(username):
+            raise SettingRefused(f"enter the user name in {MAX_USERNAME} characters or fewer")
+        if len(password) > MAX_PASSWORD or CONTROL_RE.search(password):
+            raise SettingRefused(f"enter the password in {MAX_PASSWORD} characters or fewer")
+        if not username:
+            if password:
+                raise SettingRefused("enter the user name that goes with the password")
+            sealed = ""
+        elif password:
+            try:
+                sealed = seal(password)
+            except SecretUnavailable as missing:
+                raise SettingRefused(str(missing)) from None
+        elif clear_password:
+            sealed = ""
+    values: dict[str, str] = {
+        K.SMTP_SERVER: server,
+        K.SMTP_PORT: port,
+        K.OUTBOUND_ADDRESS: address,
+        K.SMTP_SECURITY: security,
+        K.SMTP_USERNAME: username,
+        K.SMTP_PASSWORD: sealed,
+    }
     return _save(user, reason, "email settings saved", values)
 
 
-def save_backup(user: AnyUser, schedule: str, location: str, reason: str) -> list[InstallSetting]:
+def send_test_email(user: AnyUser, to: str) -> str:
+    """B89 "Send test email": one short message through the settings in effect, to an
+    address the Administrator types. Returns what happened; the attempt is logged."""
+    if not is_administrator(user):
+        raise SettingRefused("only an Administrator sends a test email", 403)
+    to = to.strip()
+    try:
+        validate_email(to)
+    except ValidationError:
+        raise SettingRefused("enter the address to send the test email to") from None
+    smtp = email_settings()
+    if not smtp.enabled:
+        raise SettingRefused("save an SMTP server first: email is off (No email)")
+    message = EmailMessage(
+        "BidSuite test email",
+        "This is a test email from BidSuite. The email settings in effect delivered it.",
+        smtp.outbound_address,
+        [to],
+    )
+    try:
+        mail_backend("install-settings-test", smtp).send_messages([message])
+    except SecretUnavailable as missing:
+        result = f"not sent: {missing}"
+    except (OSError, ValueError) as error:  # smtplib errors are OSErrors
+        log.warning("test email failed: %s", type(error).__name__)
+        result = f"not sent: {type(error).__name__}: {str(error)[:200]}"
+    else:
+        result = f"sent to {to}"
+    record_event(
+        AuditKind.ADMIN_ACTION,
+        "test email",
+        person=str(user.pk),
+        detail={"action": "test email", "to": to, "result": result},
+    )
+    return result
+
+
+def save_backup(
+    user: AnyUser, schedule: str, location: str, reason: str, *, at: str = ""
+) -> list[InstallSetting]:
     """TODO(design): 4.4 "optionally to a second location set at install" does not say whether
-    it is a path, a network share or another kind; stored as entered (plan Q5)."""
+    it is a path, a network share or another kind; stored as entered (plan Q5).
+    B89: at is the time of day, HH:MM in the company time zone; blank keeps the one stored."""
     if schedule not in BackupSchedule.values:
-        raise SettingRefused("choose a backup schedule: Nightly")
+        raise SettingRefused("choose a backup schedule: " + ", ".join(BackupSchedule.values))
+    at = at.strip() or backup_settings().at
+    if not TIME_RE.match(at):
+        raise SettingRefused("enter the backup time as HH:MM, for example 02:00")
     location = location.strip()
     if len(location) > MAX_LOCATION or CONTROL_RE.search(location):
         raise SettingRefused(f"enter the second location in {MAX_LOCATION} characters or fewer")
@@ -193,5 +350,9 @@ def save_backup(user: AnyUser, schedule: str, location: str, reason: str) -> lis
             "the second location must not carry a user name and password: secrets are kept "
             "out of the database and backups (11.1)"
         )
-    values: dict[str, str] = {K.BACKUP_SCHEDULE: schedule, K.BACKUP_LOCATION: location}
+    values: dict[str, str] = {
+        K.BACKUP_SCHEDULE: schedule,
+        K.BACKUP_LOCATION: location,
+        K.BACKUP_TIME: "" if at == DEFAULT_BACKUP_TIME and not current(K.BACKUP_TIME) else at,
+    }
     return _save(user, reason, "backup settings saved", values)

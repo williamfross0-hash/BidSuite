@@ -12,8 +12,8 @@ T5-S). Nothing is priced, totalled or set Applicable by the task.
 TODO(design): 7.11 names no step or acceptor for SVC-01 (7.8 lists only EST tasks): step 2
 and the Bid Coordinator, as EST-05 (the T1 task); the estimator prices the deliverables.
 TODO(design): 7.11 / 7.8 name no event that offers SVC-01: it starts from its button only.
-TODO(design): no block extracts text from bid files yet (B29a): TEXT_SOURCES["rfq"] gives
-None, so the rfq gate slot stops the call in production until the extraction block fills it.
+B106: ai.doctext fills TEXT_SOURCES["rfq"] from the PDF text layer of the quote's files;
+with no text (scanned or non-PDF files, no OCR) the rfq gate slot stops the call.
 TODO(design): 9.6 "Customer quality flowdowns ... extracted into Flowdowns" is the
 Purchasing Flowdowns sheet (Section 9, not built): the clauses stay T1 rows here.
 TODO(design): 7.8 gives no max_category per task: the highest; the 5.5 gate and the

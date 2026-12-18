@@ -5,10 +5,10 @@ and stored on the connector row; it is decrypted only when a call is made, and o
 last four characters are ever shown again. Nothing here logs a key.
 
 TODO(design): 10.1 names no file path: the path comes from the environment variable
-BIDSUITE_AI_KEY_FILE (B27 plan Q4); the installer block writes the file. With no file,
-keys can be neither stored nor read (fail closed).
-TODO(design): 10.1 / CLAUDE.md "decrypted only inside the worker": the process is not
-checked here; only the gateway's provider clients call reveal().
+BIDSUITE_AI_KEY_FILE (B27 plan Q4); the installer writes /etc/bidsuite/secrets/ai_key
+(B87). With no file, keys can be neither stored nor read (fail closed).
+B88: with settings.BIDSUITE_AI_IN_WORKER (production) reveal() works only in the worker
+process (app.ai.relay.in_worker); the web hands every AI call to the worker.
 """
 
 import os
@@ -61,6 +61,10 @@ class DbKeyStore:
     """Satisfies app.ai.contracts.KeyStore."""
 
     def reveal(self, connector_id: str) -> str | None:
+        from app.ai import relay
+
+        if relay.relay_on() and not relay.in_worker():  # B88: decrypted in the worker only
+            raise KeyUnreadable("AI keys are read only in the worker")
         token = AiConnector.objects.values_list("key_ciphertext", flat=True).get(pk=connector_id)
         if not token:
             return None

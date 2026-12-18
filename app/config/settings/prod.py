@@ -51,4 +51,6 @@ SOCIALACCOUNT_PROVIDERS = provider_settings(BIDSUITE_SSO)
 # Audit JSON lines to stdout, plus syslog when BIDSUITE_LOG_FORWARD is set (B12b, 11.1).
 BIDSUITE_LOG_FORWARD_TARGET = load_forward(os.environ)
 LOGGING = audit_logging(BIDSUITE_LOG_FORWARD_TARGET)
-# TODO(design): HSTS (11.1 "Transport and browser") is not set here; the proxy block decides.
+# HSTS (11.1 "Transport and browser") is sent by Caddy (deploy/Caddyfile, B98).
+# B88: AI calls run in the worker container (app.ai.relay); keys are decrypted there only.
+BIDSUITE_AI_IN_WORKER = True

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Assembly templates – Company settings – BidSuite</title></head>
+<body>
+<main>
+  <h1>Assembly templates <small>Company settings · 8.6</small></h1>
+  <p>A template turns one measured run on a takeoff line into its component lines (fittings, welds, supports, insulation and the like). A component that copies the measured quantity takes the run's quantity; every other component starts Unknown until someone counts it from the drawing. Each line keeps its own Item ID with the run as its parent.</p>
+  {% if error %}<p role="alert" id="error">Not saved: {{ error }}</p>{% endif %}
+  {% if done %}<p role="status" id="done">{{ done }}</p>{% endif %}
+  {% if missing %}
+  <form method="post" id="load-templates">
+    {% csrf_token %}<input type="hidden" name="action" value="load">
+    <p>Not loaded yet: {{ missing|join:", " }}.</p>
+    <button type="submit">Load the 8.6 templates</button>
+  </form>
+  {% endif %}
+  {% for t in templates %}
+  <section id="template-{{ t.template_id }}">
+    <h2>{{ t.name }} <small>{{ t.template_id }}</small></h2>
+    <p>Measured input: {{ t.measured_input }}{% if t.performer %} · Performer: {{ t.performer }}{% endif %}</p>
+    <table>
+      <thead><tr><th>#</th><th>Component</th><th>Unit</th><th>Copies the measured quantity</th><th></th></tr></thead>
+      <tbody>
+      {% for c in t.components.all %}
+      <tr><td>{{ c.position }}</td>
+        <td colspan="4">
+          <form method="post" class="inline">
+            {% csrf_token %}<input type="hidden" name="action" value="change"><input type="hidden" name="template" value="{{ t.template_id }}"><input type="hidden" name="component" value="{{ c.pk }}">
+            <input name="description" value="{{ c.description }}" size="50" aria-label="Component {{ c.position }} description" required>
+            <select name="unit" aria-label="Component {{ c.position }} unit">{% for u in units %}<option{% if u == c.unit %} selected{% endif %}>{{ u }}</option>{% endfor %}</select>
+            <label><input type="checkbox" name="takes_measured" value="yes"{% if c.takes_measured %} checked{% endif %}> copies the run</label>
+            <button type="submit">Save</button>
+          </form></td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <form method="post" class="add-component">
+      {% csrf_token %}<input type="hidden" name="action" value="add"><input type="hidden" name="template" value="{{ t.template_id }}">
+      <label>New component <input name="description" size="40" required></label>
+      <label>Unit <select name="unit">{% for u in units %}<option>{{ u }}</option>{% endfor %}</select></label>
+      <label><input type="checkbox" name="takes_measured" value="yes"> copies the run</label>
+      <button type="submit">Add</button>
+    </form>
+  </section>
+  {% empty %}
+  <p id="none">No templates yet.</p>
+  {% endfor %}
+  <p><a href="{% url 'administration' %}">Back to Administration</a></p>
+</main>
+</body>
+</html>

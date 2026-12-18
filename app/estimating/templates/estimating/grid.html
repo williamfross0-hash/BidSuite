@@ -38,7 +38,7 @@
     {% if state.cols %}<input type="hidden" name="cols" value="{{ state.cols }}">{% endif %}
     <table class="grid">
       <thead>
-        <tr>{% for h in headers %}<th scope="col"{% if h.col.name in typed %} data-col="{{ h.col.name }}"{% endif %}><a href="?{% if base %}{{ base }}&amp;{% endif %}sort={{ h.sort }}{% if split.doc %}&amp;doc={{ split.doc }}{% endif %}">{{ h.col.header }}</a>{% if h.col.formula %}<br><small>Formula, not typed: {{ h.col.formula }}</small>{% endif %}</th>{% endfor %}<th scope="col"><span class="visually-hidden">Edit</span></th></tr>
+        <tr>{% for h in headers %}<th scope="col"{% if h.col.name in typed %} data-col="{{ h.col.name }}"{% endif %}><a href="?{% if base %}{{ base }}&amp;{% endif %}sort={{ h.sort }}{% if split.doc %}&amp;doc={{ split.doc }}{% endif %}">{{ h.col.header }}</a>{% if h.col.formula %}<details><summary><small>Formula, not typed</small></summary><small>{{ h.col.formula }}</small></details>{% endif %}</th>{% endfor %}<th scope="col"><span class="visually-hidden">Edit</span></th></tr>
         <tr>{% for h in headers %}<td>{% if h.filterable %}{% if h.options %}<select name="f_{{ h.col.name }}" aria-label="Filter {{ h.col.header }}">{% for v, label in h.options %}<option value="{{ v }}"{% if v == h.filter %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>{% else %}<input name="f_{{ h.col.name }}" value="{{ h.filter }}" aria-label="Filter {{ h.col.header }}">{% endif %}{% endif %}</td>{% endfor %}<td><button type="submit">Filter</button></td></tr>
       </thead>
       <tbody>
@@ -52,7 +52,7 @@
   </form>
   <p id="cell-status" role="status"></p>
   </div>{% if split %}{% include "core/splitview.html" with part="doc" %}{% endif %}</div>
-  <script>(function(){var t=document.querySelector('#grid-filter table'),s=document.getElementById('cell-status');
+  <script nonce="{{ csp_nonce }}">(function(){var t=document.querySelector('#grid-filter table'),s=document.getElementById('cell-status');
   var cols=[].map.call(t.querySelectorAll('thead tr:first-child th'),function(h){return h.dataset.col||'';});
   var url='{% url "bid_grid_cell" bid.bid_id grid.key %}',token='{{ csrf_token }}';
   {% comment %}B83e: a document change waits for every cell save under way; if one of them is refused the page stays, with the fix beside the cell, so no typed change is lost by changing the document beside the grid.{% endcomment %}var pending=0,failed=false,waiting=null,pick=document.getElementById('doc-pick');

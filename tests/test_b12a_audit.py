@@ -284,6 +284,9 @@ def test_app_code_has_no_bulk_or_raw_writes() -> None:
         for number, line in enumerate(path.read_text().splitlines(), 1):
             allowed = "failed_sign_ins" in line or "instance delete: change-logged" in line
             allowed = allowed or "user_draft: not logged (6.3)" in line  # B83b
+            # B87/B93: a worker queue row, a session, an authenticator (its reset is an
+            # Account change audit event); none is a BidSuite record.
+            allowed = allowed or "# not change-logged: " in line
             if BYPASS.search(line) and not allowed:
                 found.append(f"{path.relative_to(ROOT)}:{number}: {line.strip()}")
     assert found == []

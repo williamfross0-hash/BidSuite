@@ -24,7 +24,12 @@ TODO(design): 9.2a "Takeoff waste and rounding used as delivered and never appli
 built: S (quantity with waste) in the line's base unit; V (rounded purchase units) is not
 carried, since pack rounding happens at quote level (§6, §14).
 TODO(design): 9.2a gives no quantity basis for an estimate-only (-EST) item; built: None
-(Unknown). Superseded items and superseded takeoff lines are not mapped (6.2, 8.7).
+(Unknown).
+B92a: service-quote (SVC-) lines are mapped too (7.11 "flow into Purchasing"): the part as
+the description, the line quantity, and the line total as the basis-of-estimate amount; and
+the awarded scope assignments set responsibility and package (packages.carry_scope, AT-SC7).
+TODO(design): 7.11 gives no unit or quantity basis for an SVC- line: both stay blank.
+Superseded items and superseded takeoff lines are not mapped (6.2, 8.7).
 """
 
 import uuid
@@ -48,6 +53,7 @@ from app.purchasing.contracts import (
 from app.purchasing.models import PurchasingItem, PurchasingWorkbook
 from app.rules.status import BidStatus
 from app.rules.tracked import Tracked
+from app.servicequote.models import ServiceLine
 from app.takeoff.detail import quantity_with_waste
 from app.takeoff.models import DetailLine, SupersededLine
 
@@ -159,6 +165,17 @@ def _row(item: Item, line: DetailLine | None, est: EstimateLine | None) -> Purch
     return row
 
 
+def _service(row: PurchasingItem, line: ServiceLine) -> None:
+    """7.11: an SVC- service-quote line flows into Purchasing (consumables, outside lab
+    services): its part as the description, its quantity, and its line total as the basis."""
+    ref = f"Service quote T5-S, Item ID {line.item_id}"
+    part = " ".join(p for p in (line.part, line.part_number) if p)
+    row.description = part or row.description
+    setattr(row, "documented_qty", _sourced(_get(line, "quantity"), ref))  # noqa: B010
+    total_ref = f"Service quote T5-S line total, Item ID {line.item_id}"
+    setattr(row, "basis_amount", _sourced(_get(line, "line_total"), total_ref))  # noqa: B010
+
+
 def _mapped(row: PurchasingItem, line: bool, est: bool) -> MappedItem:
     basis = QuantityBasis(row.quantity_basis) if row.quantity_basis else None
     return MappedItem(
@@ -180,22 +197,31 @@ def _map(bid: Bid, user: User, only: set[str] | None = None) -> InitialBuildResu
         for ln in DetailLine.objects.filter(bid=bid).exclude(pk__in=superseded).order_by("pk")
     }
     estimates = {e.item_id: e for e in EstimateLine.objects.filter(bid=bid)}
+    services = {s.item_id: s for s in ServiceLine.objects.filter(bid=bid)}  # 7.11 SVC- (B92a)
     done = set(PurchasingItem.objects.filter(bid=bid).values_list("item_id", flat=True))
-    wanted = set(lines) | set(estimates)
+    wanted = set(lines) | set(estimates) | set(services)
     items = Item.objects.filter(
         bid=bid, status=ItemStatus.ACTIVE, item_id__in=wanted if only is None else wanted & only
     ).order_by("item_id")
     added: list[MappedItem] = []
     already: list[str] = []
+    new: list[tuple[PurchasingItem, bool, bool]] = []
     for item in items:
         if item.item_id in done:
             already.append(item.item_id)
             continue
         line, est = lines.get(item.item_id), estimates.get(item.item_id)
         row = _row(item, line, est)
+        if line is None and est is None:
+            _service(row, services[item.item_id])
         row.created_by = user
+        new.append((row, line is not None, est is not None))
+    from app.purchasing.packages import carry_scope  # noqa: PLC0415 (packages imports this module)
+
+    carry_scope(bid, user, [row for row, _l, _e in new])  # 7.4f F-12, AT-SC7 (B92a)
+    for row, from_line, from_est in new:
         row.save(force_insert=True)
-        added.append(_mapped(row, line is not None, est is not None))
+        added.append(_mapped(row, from_line, from_est))
     return InitialBuildResult(
         bid_id=bid.bid_id,
         bid_type=BidType(bid.bid_type),

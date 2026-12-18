@@ -5,11 +5,17 @@
 <main>
   <h1>Administration</h1>
   <p>Signed in as an Administrator.</p>
+  <p><a href="{% url 'config_review' %}"><strong>Configuration review</strong></a>: every value
+    you can review and change after install, what ships as Not verified, and what is fixed
+    when BidSuite is built.</p>
   <nav><a href="{% url 'defaults' %}">Company settings: Defaults</a>
     · <a href="{% url 'business_units' %}">Business units</a>
     · <a href="{% url 'work_types' %}">Work types</a>
     · <a href="{% url 'cost_codes' %}">Cost-code system</a>
     · <a href="{% url 'takeoff_intake_defaults' %}">Takeoff intake defaults</a>
+    · <a href="{% url 'takeoff_assemblies' %}">Assembly templates</a>
+    · <a href="{% url 'company_records' %}">Company records</a>
+    · <a href="{% url 'purchasing_qualification_requirements' %}">Qualification requirements</a>
     · <a href="{% url 'thresholds' %}">Approval thresholds</a>
     · <a href="{% url 'production_mode' %}">Production mode</a>
     · <a href="{% url 'rate_cards' 'labor' %}">Labor rate card</a>
@@ -26,9 +32,12 @@
     · <a href="{% url 'rom_settings' %}">ROM settings</a></nav>
   <nav><a href="{% url 'system' %}">System and versions</a>
     · <a href="{% url 'backups' %}">Backups</a>
+    · <a href="{% url 'ai_connectors' %}">AI connectors</a>
     · <a href="{% url 'form_mapper' %}">Form mapper</a>
     · <a href="{% url 'install_settings' %}">Install settings (ERP export, email, backup schedule)</a>
-    · <a href="{% url 'grid_views_shared' %}">Shared grid views</a></nav>
+    · <a href="{% url 'grid_views_shared' %}">Shared grid views</a>
+    · <a href="{% url 'help_topics_admin' %}">Help topics</a>
+    · <a href="{% url 'accounts' %}" id="accounts-link">Accounts (users, designations, account review)</a></nav>
   <section>
     <h2>Instance mode: {{ mode.mode }}</h2>
     {% if missing %}

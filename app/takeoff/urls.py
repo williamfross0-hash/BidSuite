@@ -1,15 +1,20 @@
-"""Takeoff URLs (design Section 8; B35a, B35b, B67b, B37, B38b, B39a, B39b, B39c, B40)."""
+"""Takeoff URLs (design Section 8; B35a, B35b, B67b, B37, B38b, B39a to B39c, B40, B91a, B96,
+B99)."""
 
 from django.urls import URLPattern, path
 
 from app.takeoff import (
+    assemblypages,
+    changepages,
     download,
     gridpages,
     importpages,
     intakepages,
+    legendpages,
     manualpages,
     pages,
     qapages,
+    registerpages,
     takeoffpage,
     uploadpages,
     views,
@@ -18,6 +23,16 @@ from app.takeoff import (
 urlpatterns: list[URLPattern] = [
     path("bids/<uuid:bid_id>/takeoff/", takeoffpage.takeoff_page, name="takeoff_page"),
     path("bids/<uuid:bid_id>/takeoff/grid/", gridpages.grid_page, name="takeoff_grid"),
+    path(
+        "bids/<uuid:bid_id>/takeoff/register/",
+        registerpages.register_page,
+        name="takeoff_register",
+    ),
+    path(
+        "bids/<uuid:bid_id>/takeoff/sheets/<int:sheet_id>/scale-check/",
+        registerpages.scale_check,
+        name="takeoff_scale_check",
+    ),
     path(
         "bids/<uuid:bid_id>/takeoff/sheets/<int:sheet_id>/measurements/",
         views.sheet_measurements,
@@ -28,6 +43,12 @@ urlpatterns: list[URLPattern] = [
         pages.viewer,
         name="takeoff_sheet_viewer",
     ),
+    path(
+        "bids/<uuid:bid_id>/takeoff/sheets/<int:sheet_id>/changes/",
+        changepages.change_list_page,
+        name="takeoff_sheet_changes",
+    ),
+    path("bids/<uuid:bid_id>/takeoff/legends/", legendpages.legends_page, name="takeoff_legends"),
     path("bids/<uuid:bid_id>/takeoff/qa/", qapages.qa_page, name="takeoff_qa"),
     path(
         "bids/<uuid:bid_id>/takeoff/workbook/download/",
@@ -54,6 +75,16 @@ urlpatterns: list[URLPattern] = [
         "bids/<uuid:bid_id>/takeoff/lines/<str:item_id>/",
         manualpages.line_form,
         name="takeoff_line",
+    ),
+    path(
+        "bids/<uuid:bid_id>/takeoff/lines/<str:item_id>/expand/",
+        assemblypages.expand_line,
+        name="takeoff_line_expand",
+    ),
+    path(
+        "administration/company/assemblies/",
+        assemblypages.templates_page,
+        name="takeoff_assemblies",
     ),
     path("bids/<uuid:bid_id>/takeoff/intake/", intakepages.intake_page, name="takeoff_intake"),
     path(

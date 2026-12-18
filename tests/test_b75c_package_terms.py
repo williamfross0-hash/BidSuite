@@ -14,7 +14,7 @@ from test_b20a_estimate import team  # noqa: F401
 from test_b26a_workbook import _req
 from test_b46c2_erp import _bid as _erp_bid
 from test_b52a_award import PKG
-from test_b52b_release import TODAY, _row
+from test_b52b_release import _row, today
 from test_b75a_consent_ethics import _clean
 
 from app.core.models import User
@@ -79,7 +79,7 @@ def test_at_p23_package_terms_back_to_back(team: Team) -> None:  # noqa: F811
     result, reasons = _row(bid, 14)
     assert result is Result.FAIL and "liquidated damages: Different" in reasons[0]
     assert any(r.startswith("indemnity: Different") for r in reasons)
-    assert gate(bid.bid_id, PKG, TODAY)[0].startswith("Check 14 ")
+    assert gate(bid.bid_id, PKG, today())[0].startswith("Check 14 ")
     with pytest.raises(ReleaseCheckRefused, match="check 14 fails"):  # a mark cannot hide it
         mark(bid.bid_id, PKG, 14, CheckMark.NOT_APPLICABLE, by=by, reason="SAMPLE")
 
@@ -93,7 +93,7 @@ def test_at_p23_package_terms_back_to_back(team: Team) -> None:  # noqa: F811
     packageterms.approve(bid.bid_id, PKG, 1, by=lead, reason="SAMPLE: accepted at +2% price")
     assert _row(bid, 14)[0] is Result.FAIL  # indemnity is still open
     packageterms.approve(bid.bid_id, PKG, 2, by=lead, reason="SAMPLE: insurance covers it")
-    assert _row(bid, 14)[0] is Result.PASS and gate(bid.bid_id, PKG, TODAY) == []
+    assert _row(bid, 14)[0] is Result.PASS and gate(bid.bid_id, PKG, today()) == []
     risks = Risk.objects.filter(bid=bid, risk_id__startswith="R-PT-")
     assert sorted(risks.values_list("risk_id", flat=True)) == [f"R-PT-{PKG}-01", f"R-PT-{PKG}-02"]
     assert all(r.material == "Y" for r in risks)

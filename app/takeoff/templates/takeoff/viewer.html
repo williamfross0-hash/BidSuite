@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><title>Take off {{ sheet }} – {{ bid.name }} – BidSuite</title>
-<style>
+<style nonce="{{ csp_nonce }}">
   #stage { position: relative; overflow: auto; max-height: 80vh; border: 1px solid var(--border, #888); }
   #stage canvas, #stage svg { position: absolute; left: 0; top: 0; }
   #stage svg { cursor: crosshair; }
@@ -16,6 +16,14 @@
   {% if locked_because %}<section id="hold-reasons" aria-label="Hold reasons"><h2>Length, Area and Volume are locked · 1 <small>scale lock · 8.1 step 4</small></h2>
     <ul><li>{{ locked_because }}. Only written dimensions are allowed on this sheet; a passing scale check clears it.</li></ul></section>{% endif %}
   <p id="message" role="status"></p>
+  {% if not sheet.not_to_scale %}<section id="scale-check" aria-label="Scale check">
+    <h2>Check the scale <small>8.1 step 4</small></h2>
+    <p><button type="button" id="scale-pick" aria-pressed="false">Pick the two ends of a written dimension</button> <small>then enter what the drawing says</small></p>
+    <label>Stated scale <input id="stated-scale" size="14" placeholder="1/4&quot; = 1'-0&quot;"></label>
+    <label>Written value <input id="written-value" size="10" placeholder="12'-6&quot;"></label>
+    <button type="button" id="scale-save">Record the scale check</button>
+    {% if scales_found %}<small>Scales written on this sheet: {{ scales_found|join:", " }}</small>{% endif %}
+  </section>{% endif %}
 
   <section id="main-action" aria-label="Main action">
     {% csrf_token %}
@@ -44,7 +52,7 @@
   <div id="stage"><canvas id="sheet"></canvas><svg id="overlay" role="img" aria-label="Measurements on the sheet"></svg></div>
 
   <section id="taken-off" aria-label="Taken off on this sheet">
-    <h2>Taken off on this sheet · {{ measurements|length }}</h2>
+    <h2>Taken off on this sheet · <span id="taken-count">{{ measurements|length }}</span></h2>
     {% if not measurements %}<p id="empty">Nothing is taken off on this sheet yet. Choose a tool and a package, then click on the sheet; each saved line gets its own Item ID and is highlighted here again.</p>{% endif %}
     <table><thead><tr><th>Item ID</th><th>Tool</th><th>Package</th><th>Tag</th><th>Description</th><th>Quantity</th></tr></thead>
       <tbody id="taken-rows">{% for m in measurements %}<tr data-item="{{ m.item_id }}"><td>{{ m.item_id }}</td><td>{{ m.tool }}</td><td>{{ m.package }}</td><td>{{ m.tag }}</td><td>{{ m.description }}</td><td>{% if m.quantity.value is None %}{{ m.quantity.marker }}{% else %}{{ m.quantity.value }}{% endif %} {{ m.unit }}</td></tr>{% endfor %}</tbody></table>

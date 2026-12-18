@@ -13,7 +13,7 @@ from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods
 
-from app.core import costcodes, defaults, licences, markupbonding, rom, timing
+from app.core import configreview, costcodes, defaults, licences, markupbonding, rom, timing
 from app.core.access import is_administrator
 from app.core.models import DefaultChangeRequest, DefaultKind, TimingKey
 
@@ -107,3 +107,10 @@ def request_action(request: HttpRequest, request_id: str, action: str) -> HttpRe
         }
         return render(request, "core/default_requests.html", context, status=refused.status)
     return redirect("default_requests")
+
+
+@require_http_methods(["GET"])
+@_viewers_only
+def config_review_page(request: HttpRequest) -> HttpResponse:
+    """B89: Administration -> Configuration review (read-only index; app.core.configreview)."""
+    return render(request, "core/config_review.html", configreview.summary())

@@ -7,6 +7,8 @@ Secrets are never written here. read_secret() takes them from a file named by
 import os
 from pathlib import Path
 
+from django.utils.csp import CSP
+
 from app.config.logforward import ForwardTarget, audit_logging
 from app.config.signin import SsoSettings
 
@@ -39,6 +41,9 @@ INSTALLED_APPS = [
     "app.purchasing",
     "app.ai",
     "app.exports",
+    # Background jobs (design 4.1, B88): django.tasks with the django-tasks-db backend; the
+    # worker container runs app.core's run_worker (db_worker plus the schedule).
+    "django_tasks_db",
     # Sign-in (B11a; design 4.1 "django-allauth with its mfa and socialaccount parts").
     # After app.core so BidSuite's templates override allauth's.
     "allauth",
@@ -51,6 +56,8 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    # B98: the Content Security Policy (11.1, Django's built-in CSP support).
+    "django.middleware.csp.ContentSecurityPolicyMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -84,10 +91,30 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "app.core.signin.signin_context",
+                "django.template.context_processors.csp",  # B98: {{ csp_nonce }}
             ],
         },
     },
 ]
+
+# B98: Content Security Policy (design 11.1 "a Content Security Policy using Django's
+# built-in CSP support"). Pages load scripts, styles, images and the PDF.js worker from
+# BidSuite itself only; the few inline <script>/<style> blocks carry the request's nonce.
+# 'wasm-unsafe-eval': PDF.js decodes JBIG2 and JPEG 2000 drawings with WebAssembly. No
+# form-action: browsers apply it to the redirect to the SSO provider after a sign-in post.
+# TODO(design): 11.1 gives no policy text; this is the smallest policy the pages work with.
+SECURE_CSP = {
+    "default-src": [CSP.SELF],
+    "script-src": [CSP.SELF, CSP.NONCE, CSP.WASM_UNSAFE_EVAL],
+    "style-src": [CSP.SELF, CSP.NONCE],
+    "img-src": [CSP.SELF, "data:", "blob:"],
+    "font-src": [CSP.SELF, "data:"],
+    "worker-src": [CSP.SELF, "blob:"],
+    "connect-src": [CSP.SELF],
+    "object-src": [CSP.NONE],
+    "base-uri": [CSP.SELF],
+    "frame-ancestors": [CSP.NONE],
+}
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 LANGUAGE_CODE = "en-us"
@@ -101,8 +128,10 @@ STATIC_URL = "static/"
 AUTHENTICATION_BACKENDS = ["app.core.signin.LocalAccountBackend"]
 AUTH_PASSWORD_VALIDATORS = [{"NAME": "app.core.signin.PasswordRuleValidator"}]
 LOGIN_URL = "account_login"
-# TODO(design): no home page exists yet; after sign-in people land on the MFA page.
-LOGIN_REDIRECT_URL = "mfa_index"
+# B94: after sign-in people land on My Bids (Home, 7.9); Administrators, who cannot open
+# bid pages (4A), are sent on to Administration. A local account with no authenticator
+# app is still sent to enrol first (app.core.signin).
+LOGIN_REDIRECT_URL = "home"
 ACCOUNT_ADAPTER = "app.core.signin.AccountAdapter"
 ACCOUNT_LOGIN_METHODS = {"username"}
 ACCOUNT_SIGNUP_FIELDS = ["username*", "password1*"]
@@ -138,3 +167,13 @@ BIDSUITE_FILES_ROOT = os.environ.get("BIDSUITE_FILES_ROOT", "/srv/bidsuite/files
 BIDSUITE_SCAN_ADDRESS = os.environ.get("BIDSUITE_SCAN_ADDRESS", "scan:3310")
 BIDSUITE_SCAN_TIMEOUT_SECONDS = 120.0
 BIDSUITE_BID_FILES = "app.estimating.bidfiles.EstimatingBidFiles"
+# B87: AiConfig.ready() registers the production AI gateway (app.ai.production). Tests set
+# False and register their own fake gateways. TODO(design): 10.1 names no request timeout.
+BIDSUITE_AI_PRODUCTION_GATEWAY = True
+# B88: in production every AI call runs in the worker (app.ai.relay); keys are read there only.
+BIDSUITE_AI_IN_WORKER = False
+TASKS = {"default": {"BACKEND": "django_tasks_db.DatabaseBackend"}}
+# B88: how often the worker runs the scheduled jobs (app.core.jobs). TODO(design): 7.9c and
+# 11.6 name no interval; every job is safe to rerun.
+BIDSUITE_SCHEDULE_MINUTES = 5
+BIDSUITE_AI_TIMEOUT_SECONDS = 120

@@ -132,6 +132,9 @@ def test_at_e12_preliminary_scope_map(team: Team, monkeypatch: pytest.MonkeyPatc
         scopeterms.issue_revision(bid, "PK-SUB", by=by)
 
     monkeypatch.setitem(steps.OUTPUT_PROBES, "preliminary_scope_map", lambda b: True)
+    monkeypatch.setitem(
+        steps.OUTPUT_PROBES, "scope_map", lambda b: False
+    )  # B95: only the preliminary one
     assert steps.start_step(bid.bid_id, 5, by=me).state == "in_progress"
     assert scopeterms.issue_revision(bid, "PK-SUB", by=by) == "P1"
     quote_file = _file(bid, "SAMPLE quote LV-001.pdf", by)

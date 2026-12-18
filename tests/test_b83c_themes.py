@@ -59,7 +59,7 @@ def _theme_page(client: Client, url: str) -> str:
 def _same_but_theme(light: str, dark: str) -> None:
     """The words a person reads are the same in both themes: only data-theme differs. Left
     out: the CSRF token, one-time messages, the tip's opening count and "what changed since
-    you last opened", which change with each opening."""
+    you last opened" and the CSP nonce, which change with each opening."""
 
     def plain(page: str) -> str:
         page = re.sub(r'data-theme="(light|dark)"', "", page)
@@ -67,6 +67,7 @@ def _same_but_theme(light: str, dark: str) -> None:
         page = re.sub(r'<section id="what-changed".*?</section>', "", page, flags=re.S)
         page = re.sub(r'<ul id="messages".*?</ul>', "", page, flags=re.S)  # one-time messages
         page = re.sub(r"token='[^']*'", "", page)  # the grid script's CSRF token
+        page = re.sub(r'nonce="[^"]*"', "", page)  # B98: the CSP nonce is new on each opening
         return re.sub(r'name="csrfmiddlewaretoken" value="[^"]*"', "", page)
 
     assert plain(light) == plain(dark)

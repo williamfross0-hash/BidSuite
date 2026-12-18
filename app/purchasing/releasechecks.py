@@ -57,8 +57,9 @@ TODO(design): 9.4 / 9.8 check 6 "a sub that will receive CUI or FCI" is not a pa
 it applies to a Subcontract package of a bid recorded as holding CUI or FCI (5.5 categories);
 a person marks Not applicable when the sub will receive none. The CMMC level the contract
 requires is not compared (no such record): a recorded status with evidence passes.
-TODO(design): 9.7 "qualification requirements by package type" is not built: a package with no
-needed qualification kinds is Not verified for check 4 (a person may mark it Not applicable).
+B104: 9.7 "qualification requirements by package type" is the company setting in
+qualrequirements; a package with no needed qualification kinds is still Not verified for
+check 4 (a person may mark it Not applicable).
 TODO(design): 9.8 does not say which checks may be Not applicable: 2, 3 and 11 are refused
 (the award record, the SAM.gov re-check and authority apply to every package; AT-P26).
 TODO(design): 9.8 does not say whether a mark lapses when the records change: marks stay until

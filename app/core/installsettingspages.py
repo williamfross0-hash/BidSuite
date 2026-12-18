@@ -2,9 +2,10 @@
 "email settings", "backups and restore"; B15d2).
 
 Administrators only. GET shows each answer in effect today and every version; POST saves one
-section (ERP export, Email or Backups) with a reason.
+section (ERP export, Email, Backups or Accounts) with a reason.
 """
 
+from django.conf import settings
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods
@@ -12,7 +13,21 @@ from django.views.decorators.http import require_http_methods
 from app.core import installsettings as inst
 from app.core.access import administrator_required
 from app.core.companysettings import SettingRefused
-from app.core.models import BackupSchedule, ErpFormat, InstallSettingKey
+from app.core.models import BackupSchedule, ErpFormat, InstallSettingKey, SmtpSecurity
+
+
+def _shown(key: str, value: str) -> str:
+    """What the history shows: a sealed secret is never shown, only whether it was set."""
+    if key in inst.SECRET_KEYS:
+        return "set (hidden)" if value else ""
+    return value
+
+
+def _histories() -> list[tuple[str, list[tuple[object, str]]]]:
+    return [
+        (key.label, [(v, _shown(key, v.value)) for v in inst.history(key)])
+        for key in InstallSettingKey
+    ]
 
 
 def _context() -> dict[str, object]:
@@ -23,7 +38,10 @@ def _context() -> dict[str, object]:
         "email": inst.email_settings(),
         "backup": inst.backup_settings(),
         "schedule_choices": BackupSchedule.values,
-        "histories": [(key.label, inst.history(key)) for key in InstallSettingKey],
+        "security_choices": SmtpSecurity.choices,
+        "histories": _histories(),
+        "time_zone": settings.TIME_ZONE,
+        "flag_days": inst.current(InstallSettingKey.ACCOUNT_FLAG_DAYS),
     }
 
 
@@ -46,14 +64,31 @@ def install_settings_page(request: HttpRequest) -> HttpResponse:
                 post.get("port", ""),
                 post.get("address", ""),
                 reason,
+                security=post.get("security", ""),
+                username=post.get("username", ""),
+                password=post.get("password", ""),
+                clear_password=post.get("clear_password") == "on",
             )
+        elif section == "test":
+            result = inst.send_test_email(request.user, post.get("to", ""))
+            context = _context()
+            context["test_result"] = result
+            return render(request, "core/install_settings.html", context)
+        elif section == "accounts":
+            inst.save_account_flag(request.user, post.get("flag_days", ""), reason)
         elif section == "backup":
             inst.save_backup(
-                request.user, post.get("schedule", ""), post.get("location", ""), reason
+                request.user,
+                post.get("schedule", ""),
+                post.get("location", ""),
+                reason,
+                at=post.get("at", ""),
             )
         else:
             raise SettingRefused("unknown section")
     except SettingRefused as refused:
-        context["error"], context["entered"] = refused.reason, post
+        entered = post.dict()
+        entered.pop("password", None)  # never echoed back
+        context["error"], context["entered"] = refused.reason, entered
         return render(request, "core/install_settings.html", context, status=refused.status)
     return redirect("install_settings")

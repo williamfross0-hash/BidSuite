@@ -20,9 +20,13 @@
     <p>Backups made: Unknown here. The web container cannot see
       <code>/srv/bidsuite/backups</code>; run <code>sudo bidsuite status</code> on the host for
       the newest backup and free space.</p>
-    <p>Scheduled backups: not running yet; the stored schedule and second location are not
-      used until then. The worker needs PostgreSQL client tools in the app
-      image and the background-jobs block before it can run them (4.4).</p>
+    <p>Scheduled backups: the host's backup timer checks every hour and makes a backup when
+      one is due by the schedule, then copies it to the second location when that is a folder
+      mounted on the host (for example a network share mounted at <code>/mnt/backup</code>).
+      Any other kind of second location is not copied to, and the result says so.</p>
+    <h3>Last scheduled runs</h3>
+    <ul id="scheduled-runs">{% for at, result in recent %}<li>{{ at }}: {{ result }}</li>
+      {% empty %}<li>No scheduled backup has run yet.</li>{% endfor %}</ul>
   </section>
   <section>
     <h2>Back up or restore now (on the host)</h2>

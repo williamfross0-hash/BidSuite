@@ -19,7 +19,7 @@ from test_b20a_estimate import team  # noqa: F401
 from test_b42a_purchasing import _takeoff
 from test_b49c_handoff import _accepted
 from test_b52a_award import PKG
-from test_b52b_release import TODAY, _ready_package
+from test_b52b_release import _ready_package, today
 
 from app.estimating import award, reports
 from app.estimating.models import Bid, BidCategory, ReportRun
@@ -58,7 +58,7 @@ def _ready(people: Team, no: str) -> tuple[Bid, str]:
     bid, by, fld = _ready_package(people, no)
     set_applies(bid.bid_id, fld, FlowdownApplies.YES, by=by, rationale="SAMPLE: applies",
                 acceptance_evidence="SAMPLE-ACCEPTANCE-1")  # fmt: skip
-    assert set_ready(bid.bid_id, PKG, by=by, today=TODAY).status == PoStatus.READY.value
+    assert set_ready(bid.bid_id, PKG, by=by, today=today()).status == PoStatus.READY.value
     return bid, by
 
 
@@ -76,15 +76,15 @@ def test_at_e11_bid_to_released_po(team: Team, monkeypatch: pytest.MonkeyPatch) 
     assert setup.award_doc_id == "D-900"  # B49c's linked award document, not the B42a shortcut
 
     with pytest.raises(ReleaseRefused, match="current file of this bid"):
-        release(bid.bid_id, PKG, by=by, evidence_file_id="999999", today=TODAY)
+        release(bid.bid_id, PKG, by=by, evidence_file_id="999999", today=today())
     issued = _file(bid, "SAMPLE-PO-issued.pdf", team.estimator)
-    done = release(bid.bid_id, PKG, by=by, evidence_file_id=str(issued.file_id), today=TODAY)
+    done = release(bid.bid_id, PKG, by=by, evidence_file_id=str(issued.file_id), today=today())
     assert done.status == PoStatus.RELEASED.value
     assert done.issuance_evidence_attachment_id == str(issued.file_id)
     record = PoRelease.objects.get(bid=bid, package_id=PKG)
     assert (record.evidence_id, str(record.created_by_id)) == (issued.file_id, by)
     with pytest.raises(ReleaseRefused, match="not a PO / subcontract transition"):
-        release(bid.bid_id, PKG, by=by, evidence_file_id=str(issued.file_id), today=TODAY)
+        release(bid.bid_id, PKG, by=by, evidence_file_id=str(issued.file_id), today=today())
 
 
 def test_b53a_release_rechecks_g15(team: Team) -> None:  # noqa: F811
@@ -95,7 +95,7 @@ def test_b53a_release_rechecks_g15(team: Team) -> None:  # noqa: F811
                 rationale="SAMPLE: added after READY")  # fmt: skip
     issued = _file(bid, "SAMPLE-PO-issued.pdf", team.estimator)
     with pytest.raises(ReleaseRefused, match="gate G-15") as refused:
-        release(bid.bid_id, PKG, by=by, evidence_file_id=str(issued.file_id), today=TODAY)
+        release(bid.bid_id, PKG, by=by, evidence_file_id=str(issued.file_id), today=today())
     assert any(fld.flowdown_id in c for c in refused.value.checks)
     assert PoPackage.objects.get(bid=bid, package_id=PKG).status == PoStatus.READY.value
     assert not PoRelease.objects.filter(bid=bid).exists()
@@ -125,7 +125,7 @@ def test_at_p19_subcontracting_plan(team: Team) -> None:  # noqa: F811
     vendor.size_status = "Small business; Woman-owned small business"
     vendor.save()
     issued = _file(bid, "SAMPLE-SUB-issued.pdf", team.estimator)
-    release(bid.bid_id, PKG, by=by, evidence_file_id=str(issued.file_id), today=TODAY)
+    release(bid.bid_id, PKG, by=by, evidence_file_id=str(issued.file_id), today=today())
 
     rows = {r.category: r for r in subplan.compare(bid.bid_id)}
     lines = subplan.committed(bid.bid_id)

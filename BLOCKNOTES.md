@@ -2610,3 +2610,223 @@ Page: /bids/<uuid>/data-handling/ (bid_data_handling, app/ai/datapages.py, ai/da
 Tests: tests/test_b86_data_handling.py; tests/test_b84a_copy.py now checks the copied bid's gate is closed.
 TODO(design): 5.5 install-time policy read from the security profile (Enclave: every category; Standard: Proprietary quotes and FCI). C1 to C7 wording is 5.5's until a company setting holds it. The connector choice is per bid, not per bid version (10.0).
 Next: B87 (production AI gateway factory and the Administration -> AI connectors page).
+
+## B87 (production AI gateway and Administration -> AI connectors; design 10.0, 10.1, 10.4, 10.5)
+- app/ai/production.py: build() is the real Gateway (provider clients, every task template from the
+  TEMPLATES/TEMPLATE modules, DbRoleTable, DbDataGate from B86, DbBudgetGuard, uncited numbers
+  Not verified for every task, TKO-03 recount); clients(); install() registers it from
+  AiConfig.ready() when settings.BIDSUITE_AI_PRODUCTION_GATEWAY (True in base, False in test).
+- /administration/ai-connectors/ (ai_connectors, app/ai/connectorpages.py): add (presets for the ten
+  types plus Mistral, xAI, DeepSeek and Faradex AI as "Other OpenAI-compatible"; every preset address
+  Not verified; Faradex has no public API address, so blank), test, enable, disable, default,
+  replace key and test, remove; Enclave: CUI/ITAR basis (Administrator), confirm (Compliance Officer).
+- Installer: answers.py make_ai_key writes /etc/bidsuite/secrets/ai_key (Fernet, owner 10001, 0400,
+  kept on rerun; `answers.py ai-key` on update); compose mounts it as BIDSUITE_AI_KEY_FILE.
+- AI second review (not a human review) of the installer diff: 4 findings, all fixed.
+- Known gaps: AI calls and test calls still run in the web process (B88 moves them to the worker);
+  TODO(design) no redaction authorization table (redacted files refused); timeout 120 s Setting.
+
+## B88 (background worker; design 4.1, 4.4; CLAUDE.md 5 "decrypted only inside the worker")
+- django-tasks-db 0.13.0 (TASKS default = DatabaseBackend; tests use the immediate backend).
+- run_worker (app/core/management/commands/run_worker.py): db_worker plus a schedule thread running
+  app.core.jobs.run_due every BIDSUITE_SCHEDULE_MINUTES (5, TODO(design) no interval in 7.9c/11.6):
+  deadline notices and digests, supplier reminders, scheduled reports, task-row cleanup; one failing
+  job never stops the others. `run_worker --once` runs the jobs once. Compose worker runs it.
+- app/ai/relay.py: in production (BIDSUITE_AI_IN_WORKER, prod only) the web's provider clients are
+  RelayClients: each call is a provider_call task run by the worker; the web waits (timeout + 30 s),
+  reads the answer and deletes the task row. DbKeyStore.reveal refuses outside the worker
+  (BIDSUITE_PROCESS=worker). The web still holds ai_key to encrypt new keys.
+- Known gaps: scheduled backups still run on the host only (a backup stops web and worker).
+
+## B89 – Mail server, backup schedule and configuration review after install (4B, 4.4, 4D.3, 7.9c, 11.1)
+- Install settings → Email: security (STARTTLS, SSL/TLS, None), user name and password, plus a "Send test email" button. The password is sealed (app/core/secretbox.py, Fernet with the ai_key file), shown only as "set (hidden)", and recorded as "(set)" in the audit log. `installsettings.mail_backend(alias)` is now the only SMTP builder; deadlines, notify, reports and supplier mail use it.
+- Backups: the schedule is Nightly, Weekly (Sunday) or Off, at a time of day in settings.TIME_ZONE.
+  - Host side: bidsuite-backup.timer runs every 15 minutes and calls `bidsuite scheduled-backup`. That runs `manage.py backup_due --newest` and then `--record`.
+  - The second copy goes only to a root-owned folder that is mounted or holds a `.bidsuite-backups` marker. Folders under /srv/bidsuite and system folders are refused.
+  - A flock on /run/bidsuite.lock lets only one backup, restore or update run at a time. A failed run is retried no sooner than an hour later. A run needs twice the newest backup's size free.
+  - The last runs are listed on Administration → Backups.
+- Administration → Configuration review (/administration/configuration-review/) lists:
+  - every area you can change, with links;
+  - missing inputs and pending protected changes;
+  - what ships as Not verified;
+  - a flagged read-only section of Build rules, build choices and running versions.
+- Migration core 0035 adds the new install keys, Weekly and Off, and the SMTP security check.
+- AI second review (not a human review) of the installer diff: 2 high, 5 medium and 6 low findings. All are fixed except these:
+  - Old backups are never pruned. TODO(design): 4.4 gives no backup retention.
+  - The first timer check right after install may take a backup.
+- TODO(design):
+  - 4B and 7.9c give no TLS mode or SMTP authentication.
+  - 4.4 says the worker runs scheduled backups; here the host runs them.
+  - 4D.3 names no single review page.
+
+## B90 – Install from the private repository, and the form library at install (4.2 steps 3, 4 and 7, 4.5, 7.10)
+- install.sh takes `--github-token-file FILE` (fine-grained, Contents: Read-only) for release files, and `--ghcr-token-file FILE` with `--ghcr-user NAME` (classic, read:packages only; GitHub Packages takes classic tokens only) for private images.
+- Without the options, a run on a terminal asks for a token only when GitHub refuses a download (HTTP 401, 403 or 404) or ghcr.io refuses a pull. Other failures stop as before. An unattended run (`--answers`, update mode, no terminal) stops and names the options instead.
+- Tokens never go on a command line: a header file in a 0700 temp folder for the REST API (release by tag, then the asset id with Accept: application/octet-stream), and `docker login --password-stdin` in a temporary DOCKER_CONFIG that is logged out and removed after the pulls.
+- The tokens are kept as root 0400 files in /etc/bidsuite/secrets (github_token, ghcr_token, ghcr_user); `bidsuite update` uses github_token to fetch the newest release's files.
+- `seed_library` now also runs `manage seed_forms` (stops the install on failure; a warning on update).
+- Tests: tests/test_b90_private_release.py (6 tests, fake curl and docker; no network).
+- AI second review (not a human review) of the installer diff: 0 high, 4 medium and 6 low findings, all fixed.
+- Known gaps: a kept token is not removed when a later run gives none; an expired token is replaced by hand (the message says how).
+- TODO(design): 4.5 says the repository is private but names no token type; fine-grained for files and classic for ghcr are taken from GitHub's documentation.
+
+## B91a – Pages for sheet changes, new files to register and submittal checks (8.3c, 7.8a, 9.6)
+- `takeoff_sheet_changes` (bids/<id>/takeoff/sheets/<sheet>/changes/): the change list of a revised sheet; accept, edit or dismiss each change (app.takeoff.changes.decide). The Takeoff page links "What changed" on revised sheets. 404 when the sheet is not a revision.
+- `bid_upload_checks` (bids/<id>/upload-checks/): "New files to register", the 7.8a upload checks; confirm with a document ID and marking, or dismiss with a reason. Linked beside the Document register.
+- `bid_submittal_checks` (bids/<id>/submittal-checks/): read-only; each current submittal with its 9.6 matrix and met / not met counts. New app/purchasing/urls.py.
+- Tests: tests/test_b91a_review_pages.py (3).
+- TODO(design): 8.3c, 7.8a and 9.6 name no pages; each opens from the bid or Takeoff page.
+
+## B91b – Help topics admin, qualifications draft page and the spec picker (6.3, 7.8 EST-22, 8.3d)
+- `help_topics_admin` and `help_topics_admin_one` (administration/help-topics/…): an Administrator publishes a topic or a new version (never an edit); earlier versions stay listed. Others get 403.
+- `bid_qualifications_draft` (bids/<id>/qualifications-draft/): read-only; the accepted EST-22 clarifications, then exclusions, with records and citations.
+- The manual takeoff line form offers the bid's spec register as a pick list (datalist) for Material/Spec Ref; typing stays possible.
+- Tests: tests/test_b91b_admin_and_drafts.py (3).
+- TODO(design): 6.3 and 7.8 name no pages; the draft page reads accepted Review rows (no record of its own).
+
+## B91c – PO packages and release, checkpoint summary and the Legends page (9.8, 5.3, 7.8 EST-14, 8.3, 8.4a.3)
+- `bid_packages` and `bid_package` (bids/<id>/packages/…): every package with its status in words and failing-check count; one package's 15 checks with marks (Not applicable / Confirmed, reason, evidence file), Move to Ready to release (G-15) and Record the release (issuance evidence file). Refusals are shown with the failed checks. Nothing is sent to a supplier.
+- `bid_checkpoint` (bids/<id>/checkpoint/): the latest EST-14 report in the five Estimating §5 parts, marked Not verified, with its missing inputs; run a new one on the AI page.
+- `takeoff_legends` (bids/<id>/takeoff/legends/): schedule rows (blank quantity = Unknown) with In scope / Out of scope / No quantity, legend rows, and the 8.3 cross-check. Legend dispositions stay on the QA page.
+- Tests: tests/test_b91c_packages_checkpoint_legends.py (3).
+- Known gaps: no undo of a check mark from the page (the service has none).
+- TODO(design): 9.8, 7.8 EST-14 and 8.4a.3 name no page layout.
+
+## B92a
+Built (Bill's Dec 17 finish list, workflow gaps; design 9.1, 9.2b, 7.4f, 7.11; AT-SC7): app/purchasing/packages.py; initialbuild.py, releasepages.py and the two package templates changed. No migration, contracts unchanged.
+Initial Build (start_purchasing) now carries the awarded version's scope assignments into purchasing: Subcontract → responsibility Subcontractor and a Subcontract PoPackage named for the trade package; Supplier → Contractor and a PO package; Self-perform → Contractor; Owner-furnished → Owner-furnished (packages.carry_scope). Service-quote lines (SVC- Item IDs, 7.11) now come into Purchasing with their part, quantity and line total as basis.
+packages.add_package(bid_id, package_id, kind, by=, title=, recipient=) and put_in_package(bid_id, item_id, package_id, by=): a person adds a PO or Subcontract package and moves items into it while it and the item's current package are on hold. Pages: "Add a package" on bids/<uuid>/packages/; "Items in this package" with an add-item form on bids/<uuid>/packages/<id>/.
+Tests: tests/test_b92a_packages.py (test_at_sc7_carried_to_purchasing, test_person_adds_package_and_items). AT-SC7 removed from test_b85_pilot KNOWN_OPEN.
+TODO(design): 9.1 names no PO package for Self-perform lines and no unit for SVC lines (left blank, Unknown).
+TODO(design): flowdowns at Initial Build: the design names no filter for which T1 rows are flowdown seeds (PUR-02 extracts clauses); not built.
+
+## B92b
+Built (AT-SC5, 7.4f F-8; 7.4 allowance in_gmp): app/takeoff/checklist.py, app/estimating/scope.py, app/estimating/scopegrids.py. No migration.
+An easy-to-miss "Out of scope" answer also records a disclosed exclusion EM-<package>-<code> (owner Estimator, the answer's reason), so it appears on the bid's exclusion list; answering again updates it. scope.add_allowance takes in_gmp (None = Unknown); the Allowances grid has an "In GMP (Y/N)" column, so allowances now count toward the GMP Allowances line.
+Tests: tests/test_b92b_out_of_scope.py (test_at_sc5_out_of_scope_disclosed), tests/test_b92b_allowance.py. AT-SC5 removed from KNOWN_OPEN.
+TODO(design): 7.4f F-8 names no owner for that exclusion and no rule when a later answer is no longer Out of scope (the exclusion stays; exclusions are never deleted).
+Not built, design silent (left as B48 TODOs): an SF 30 upload making an addendum record (receive_modification records the Wage change), row-level reopen of compliance rows, a Phase 2 technical/price volume separation check. 7.13 change pricing already exists (changeorders.py).
+
+## CI fix (2026-12-17, not a design block): runs that cross midnight UTC
+tests/test_b52b_release.py, test_b73a_thresholds.py, test_b73c_fascsa.py and test_b70b_teaming.py read TODAY once at import, so a run crossing midnight UTC compared yesterday's date with records stamped today (about 20 release tests failed). Each now has today(), read per call; the nine files that imported TODAY from test_b52b_release import today. Tests only.
+
+## B93 – Accounts (4A "Manage users", 11.1 account controls)
+Built: app/core/accounts.py (create_local, set_active, reset_password, reset_mfa, flag_days, review), app/core/accountpages.py, templates core/accounts.html and core/account.html; install setting "Account flag days" (migration core 0036) with save_account_flag and an Accounts section on Install settings; link on Administration and on Configuration review.
+URLs: administration/accounts/ (accounts: the account-review report, Add a local account), administration/accounts/<id>/ (account_detail: disable/enable with reason, unlock, reset password, reset authenticator app, grant/revoke designations), administration/accounts/review.csv (account_review_csv, download logged).
+Rules: Administrators only; local accounts only when the sign-in mode allows them; passwords by the 11.1 rule; never deleted; cannot disable yourself, a break-glass account or the last active Administrator; an SSO account can be disabled here but is enabled again only through SSO; every change is an "Account change" audit event without the password. An active account is flagged when it has not signed in (since creation, if never) for the set number of days; blank = not set, nothing flagged.
+Tests: tests/test_b93_accounts.py (2).
+AI second review (not a human review): 0 high, 5 medium, 8 low. Fixed: an SSO account can be enabled again here (its groups are re-checked at sign-in); no password or authenticator reset of a break-glass account or of yourself; the last-Administrator check locks the rows; CSV cells that start like a formula are prefixed with '; case-insensitive duplicate names; name length; reasons on every reset; disable, password and MFA resets end the account's sessions; redirect after each action; CSV not cached; designations of a disabled account not listed. Left for a design decision: the Administrator knows the password they set (no forced change at first sign-in).
+TODO(design): 11.1 gives no length for the flag period (no default; set after install). 11.1 does not say whether a new or reset password must be changed at first sign-in (not forced; MFA enrolment is).
+
+## B94 – Landing after sign-in and a worker that waits for migrations (2026-12-17, found in the demo run and CI)
+Built: after sign-in people land on My Bids (LOGIN_REDIRECT_URL "home"); an Administrator who opens Home is sent to Administration instead of a bare 403 (4A: no bid pages). A local account with no authenticator app is still sent to enrol first (app.core.signin).
+Worker: run_worker waits (5-second checks) until the database is reachable and every migration is applied, so a stack started before the installer runs migrate stays healthy instead of crashing on missing tables (CI test_b02_stack); a lost connection in a scheduled run is retried at the next run.
+Public: app.core.management.commands.run_worker.migrations_pending(), wait_for_migrations().
+Tests: tests/test_b94_landing.py (3), tests/test_b88_worker.py::test_b88_worker_waits_for_migrations.
+Demo found it: a local run on PostgreSQL 18 with SAMPLE accounts in headless Chrome (screenshots in the project files, not in the repo).
+
+## B95 – Takeoff quantities reach the estimate; G-12 condition 6 (2026-12-17, found in the demo run)
+Found: nothing in production registered estimate.register_quantity_lookup, scope.register_takeoff_check or the steps "scope_map"/"preliminary_scope_map" outputs (only tests did), so every T5 line with Quantity Source "Takeoff" showed Unknown quantity, G-12 never checked the easy-to-miss answers, step 5 could never start on a priced bid (so price approval was unreachable) and no trade package revision could be released.
+Built: app/takeoff/estimatelinks.py (quantity: T4 Quantity with Waste and Unit by Item ID, source "T4 Quantity with Waste, <Item ID>"; scope_problems: an Out of scope answer needs its disclosed exclusion EM-<package>-<code>, every item a Taken off answer links needs a performer other than Unknown; on_line_saved; load), called from EstimatingConfig.ready().
+Built: estimate.refresh_takeoff_quantity(bid, item_id, by): a saved T4 line works its item's Takeoff-sourced T5 line out again from the line's own inputs (change-logged, revision bumped), as the workbook's INDEX/MATCH would; a refusal leaves the line as it was. One extra query per T4 save when there is no such T5 line.
+Built: scope.has_scope_map (a 7.4f scope assignment with a performer other than Unknown on the latest version) and scope.has_preliminary_scope_map (a trade package with a scope description), registered by scope.load(); tests that stubbed only the preliminary map now stub scope_map False too.
+Pages: the register grid's formula text folds under "Formula, not typed" (headers were very tall); the Item ID fix message says what an Item ID looks like.
+Tests: tests/test_b95_takeoff_links.py (5), tests/test_b95_scope_map.py (1).
+TODO(design): 7.3b names no record for either scope map and does not say how much must exist before step 5 starts (G-12 checks completeness before step 6).
+TODO(design): the refresh is made in the name of the person who changed the T4 line, who may not be on the bid team; 7.6 names no person for a formula's recalculation.
+
+## B96 – Sheet Register page and the viewer's scale check (2026-12-17, found in the TODO sweep)
+Found: no page called register.register_file, register.record_scale_check or aids.mark_revision (only tests and the AI evaluation kit), so drawings uploaded to a bid never became sheets, no sheet could pass a scale check, and Length, Area and Volume stayed locked everywhere.
+Built: app/takeoff/registerpages.py. /bids/<id>/takeoff/register/ (takeoff_register): lists the bid's current PDFs not yet on the register with "Add to the Sheet Register" (one sheet per page, 8.1 step 3); per sheet its scale state, the scales written on it, a viewer link, an edit form (sheet number, title, discipline, revision, date; blank date = Unknown) and "This sheet replaces" (8.3, aids.mark_revision). Refusals show beside the form (400).
+Built: POST /bids/<id>/takeoff/sheets/<sheet>/scale-check/ (takeoff_scale_check), JSON {first, second, stated_scale, written_value} → intake.scale_check_input + register.record_scale_check; answers {result, scaled_tools_open, locked_because} (201) or {error} (400). Replaced sheets are 404. Bid team only (_open_bid).
+Viewer: a "Check the scale" section (not on not-to-scale sheets): pick the two ends of a written dimension in Scale mode, type the stated scale and the written value, Save; the page reloads with the tools open or the failure shown. The takeoff page links to the register.
+Tests: tests/test_b96_register.py (2).
+TODO(design): 8.1 step 3 gives no rule for editing register fields after TKO-01 proposes them; a person edits them here, change-logged.
+Follow-up: the viewer's "Taken off on this sheet" count and empty note follow new measurements without a reload.
+
+## B97 – Price approval by threshold tier (2026-12-17, found in the TODO sweep)
+Found: steps.approve_price checked only the Pricing Approver designation, so a bid priced in a higher tier could be approved at a lower level than the company threshold table requires (4D.2 3, 5.4).
+Built: app/estimating/pricetier.py required(bid) -> (designation or None, refusal). The bid price (markups.price_summary; a service quote's release.quote_price) picks the tier from typedsnapshots.bid_tiers via romplug._tier. approve_price now also needs that tier's designation on the bid (_may_act).
+Refusals: a bid with tiers and an Unknown price ("waits for a known bid price"); a price no tier covers.
+Tests: tests/test_b97_price_tier.py (3); regression run of 12 workflow and step files passed after the service-quote fix.
+TODO(design): no tiers on the bid (thresholds Unknown): the Pricing Approver alone, as romplug.required does; G-1 keeps the bid on HOLD.
+TODO(design): tiers with an Unknown price: refused rather than guessing the tier (5.1).
+AI second review (not a human review): 0 high, 3 medium, 3 low. Fixed: the tier follows the cent-rounded price; a service quote with no strategy is Unknown, not an error. Left as TODO(design): no-tier bids, Not verified prices, the tier not named on the ApprovalRecord, approvals not reopened by price changes outside 7.3's list.
+
+## B98 – Security headers, Content Security Policy and upload size (2026-12-17, hardening)
+Built: Django 6's ContentSecurityPolicyMiddleware with SECURE_CSP (default, script, style, img, font, worker, connect, object 'none', base-uri, frame-ancestors 'none'); scripts and styles use the request nonce (grid, grid row, takeoff grid, viewer, the search box). No 'unsafe-inline'. Inline style attributes moved to the form.inline class.
+Search box: search._nonce(request) reads the LazyNonce so the header names it on every page (a LazyNonce is falsy until read).
+Scan: clamd's "INSTREAM size limit exceeded" (about 100 MB on ClamAV 1.5.5, tried 2026-12-17) raises ScanTooLarge; uploads and library uploads refuse with 413 and "split it", not 503.
+Caddy: Strict-Transport-Security max-age 31536000, Server header removed, request bodies up to 250MB (caddy validate passed on 2.11).
+Checked in headless Chrome: 23 user and admin pages with no policy violations; pdf.js still draws; Ctrl+K still works.
+Tests: tests/test_b98_headers.py (6).
+TODO(design): 11.1 names no header set or upload size; form-action is left out so SSO sign-in can redirect to the provider; HSTS preload and includeSubDomains are left off.
+
+## B99 – Assembly templates page, expanding a run, the example service catalog at install (2026-12-17, found in the TODO sweep)
+Found: nothing outside tests called assemblies.seed_templates/add_component/change_component/expand or servicequote.catalog.seed_catalog, so no company could load or edit the 8.6 templates, no run could be expanded, and the example pack's service catalog never loaded.
+Built: app/takeoff/assemblypages.py. /administration/company/assemblies/ (takeoff_assemblies, Administrators): "Load the 8.6 templates" (once per template ID), change a component's wording, unit and "copies the run", add a component; refusals beside the form (400). Linked from Administration.
+Built: POST /bids/<id>/takeoff/lines/<item_id>/expand/ (takeoff_line_expand, bid team) and an "Expand this run into its components" form on a run's line page (none on a component line); the page says which component lines were added or why not.
+Built: manage.py seed_library --example-pack also runs seed_catalog (EXAMPLE service steps); without the pack it adds none.
+Checked in headless Chrome on the demo: templates loaded, a 46 LF SAMPLE pipe run expanded into 5 lines, no policy violations.
+Tests: tests/test_b99_assemblies.py (3).
+TODO(design): 8.6 names no editor for the templates (Administrators here) and 1A does not say whether they load at install (loaded from this page, which records the person).
+
+## B100 – Gates G-8, G-9, G-14 and G-15 on the bid's gate list (2026-12-17, found in the TODO sweep)
+Found: the gate list showed G-8, G-9, G-14 and G-15 as "check not built yet", though closeout notices (G-8), the AI gateway (G-9), Purchasing's Initial Build (G-14) and package release (G-15) enforce them.
+Built: app/estimating/postgates.py (g8, g9, g14, g15, load from EstimatingConfig.ready), registered with holds=False: none of the four blocks the bid's own READY (4D.5).
+G-8: Not verified while a closeout deadline's day count is Not verified (AT-C8 test extended). G-9: Passed, with the reason that redaction authorizations are not built so the gateway refuses every redacted file. G-14: Passed before award; award.state reasons as Failed while the setup is open. G-15: package counts by status in one query; Not verified while any package is on HOLD (its failed checks are listed on the package).
+Tests: tests/test_b100_gates.py (2), AT-C8 extended; test_b18b_evaluation (G-8 now Passed with no deadlines), test_b49a_award and test_b59c_new_version pass.
+TODO(design): 4D.5 gives no bid-level wording for these gates.
+
+## B101 Company records page and past performance on a bid (design 7.14, 4D.3)
+- Before: past-performance records and company credentials (bonds, licences, surety letters) had services but no page, so nobody could enter them.
+- Built app/estimating/recordpages.py: `company_records_page` at /company-records/ (name `company_records`; Bid Manager or Administrator, else 403) adds a past-performance record or a credential, and replaces one through `replaces` (the old row is superseded, never deleted). `bid_past_performance` at /bids/<id>/past-performance/ (name `bid_past_performance`; bid team) cites a current record as the next PP-### package item.
+- A blank contract value stays Unknown, never zero; a rating needs its evidence named (pastperformance.record rules).
+- Links from the bid page, Reports and Administration. Templates estimating/company_records.html and bid_past_performance.html.
+- Tests: tests/test_b101_records.py (2).
+- Known gaps: no un-cite action (the design names none, TODO(design)); the evidence field is a name, not a file picker (TODO(design): 7.14 says "evidence" without naming the file link).
+
+## B102 Prime version chains on the New bid version page (design 7.4, AT-V1)
+- Before: versions.start_prime_chain was a service only, so per-prime outputs (scope letter, flowdown review, price-cut record) were always refused with "no version chain yet".
+- Built: the New bid version page (bid_new_version) lists each prime with its latest chain version and a "Start this prime's chain" button (POST action=start_chain, prime=<id>); the new-version form takes an optional prime to continue that prime's chain (new_version(prime=)).
+- outputs._version's refusal now points to the New bid version page.
+- Tests: tests/test_b102_prime_chains.py.
+- Gaps: TODO(design) from B60a stands (7.4 names no copy of the bid's Initial values into a new chain; bid-level readers use the bid's highest seq).
+
+## B103 CUI designation indicator on exports (4C marking)
+- Before: a CUI bid's exports carried the banner only; the guide's designation block (Controlled by, category, dissemination, POC) was a TODO(design) in workbook.py, handoff.py and evalreport.py.
+- Built: model CuiDesignation (migration 0062; append-only, a change supersedes the old row; source required) and app/estimating/cuidesignation.py (`record`, `current`, `lines`, `text`, `holds_cui`). The Data handling page (bid_data_handling, action=designation) shows and records it on a CUI bid.
+- Printed under the Marking line on Bid Raw Data's Read Me and on the takeoff workbook's Instructions sheet. With nothing recorded every line reads Unknown, never left out.
+- Tests: tests/test_b103_cui_designation.py (2).
+- Gaps: the purchasing workbook, ERP file, PDF outputs, record pack and reports still print only the banner (use cuidesignation.lines there next); the banner wording stays 4C's category names (the guide's CUI//SP-CTI form needs registry codes; TODO(design)); the ITAR/EAR notice is not built (no export-control class field; TODO(design)).
+
+## B104 Qualification requirements by package type (9.7 company setting, release check 4)
+- Before: nothing recorded a package's qualification needs, so release check 4 was always "Not verified: no qualification needs recorded".
+- Built: model QualificationRequirement (purchasing migration 0026; append-only, reason required) and app/purchasing/qualrequirements.py (`table`, `required_kinds`, `save` (Administrators), `needs_for`). Page /administration/company/qualification-requirements/ (name purchasing_qualification_requirements): a PO / Subcontract by record-kind table of boxes, a reason, and "Add these needs to packages on hold". Linked from Administration.
+- packages.add_package and packages carried from the awarded scope record the current needs (basis "Company setting: qualification requirements by package type").
+- Tests: tests/test_b104_qualification_requirements.py.
+- TODO(design): 9.7 gives no default, so nothing is required until an Administrator ticks a box; a later change does not remove needs already recorded on a package.
+
+## B105 Timed notices before step 10 closeout deadlines (11.6, 4D.6)
+- Before: protest, mistake-claim, withdrawal and validity deadlines notified only when their day count was Not verified (G-8); no reminder came before they ran out.
+- Built: closeout.run(now) makes the 24-hour and 1-hour notices (in-app, and email when SMTP is set) for each closeout_deadline with a known future due time, once each (deadline_notice key, event_id "closeout:<kind>"), to the deadline's owner, or to the bid's Contracts Leads when it has none. send_deadline_notifications calls it, so the worker runs it on its schedule.
+- Tests: tests/test_b105_closeout_notices.py.
+- TODO(design): 11.6 names the points for T3 events; using them for closeout deadlines (no lead-days point: closeout_deadline has no lead time) and the Contracts Lead stand-in are the build's. A validity extension does not move the Validity deadline. Report A3 still does not read closeout_deadline.
+
+## B106 Text from the bid's files for the AI tasks (7.8, 10.2a)
+- Before: every "text from the bid's files" slot gave None, so EST-01, EST-05, EST-08, EST-13, the award, notes and wage-determination tasks, PUR-01 and SVC-01 stopped at their gate slot in production.
+- Built: app/ai/doctext.py reads the PDF text layer with takeoff.analyzer.PdfiumReader (`title_blocks`, `first_pages`, `documents`, `file_text`, `document_text`); `load()` (from AiConfig.ready) puts them in esttasks/purtasks/svctask TEXT_SOURCES and the AWARD_TEXT, QUOTE_TEXT, NOTES_TEXT and WAGE_TEXT registries. The EST-13 addendum slot now carries each addendum's text.
+- Rules: a page with no text layer goes as Unknown with its page number (no OCR, nothing guessed); a non-PDF, missing or hash-mismatched file gives None; one document's slot holds only that file; cuts at MAX_CHARS (200,000) say so.
+- Tests: tests/test_b106_doctext.py (3).
+- TODO(design): no OCR for scanned pages (Tesseract is in 4.1 but no step says when it runs); "title blocks" = page 1 of sheets larger than 17 in, "first pages" = page 1 of other files, and the 200,000-character cut are the build's.
+
+## B107 CUI designation indicator on more exports (4C; B103 gap)
+- Built: cuidesignation.lines(bid) printed after the Marking line on the estimate outputs' Read Me (outputs._read_me), the party PDF outputs' header (partyoutputs), the bid record pack (MANIFEST.csv head and MARKING.txt) and one-bid reports' Totals sheet (reports._sheets). With nothing recorded each line reads Unknown; a bid without CUI prints none.
+- Tests: tests/test_b107_designation_exports.py.
+- TODO(design): the purchasing workbook (eight sheets, no read-me sheet) and the ERP import file (its columns are the accounting system's) still carry only the banner; 4C gives no place for the block there. Multi-bid reports print only the combined banner.
+
+## B108 OCR for scanned pages in the AI text slots (4.1 Tesseract)
+- Built: doctext._ocr renders a page without a text layer at 300 dpi (pypdfium2) and reads it with the tesseract program (English); the text starts with OCR_MARK "[OCR text from a scanned page, Not verified]". Without tesseract, on error or with no text the page stays Unknown. At most OCR_MAX_PAGES (25) scanned pages per file. The Dockerfile installs tesseract-ocr and tesseract-ocr-eng.
+- Tests: tests/test_b108_ocr.py (the OCR test skips where tesseract is not installed, as on the CI runner).
+- TODO(design): 4.1 names Tesseract but no OCR step, language, resolution or page limit; these and running OCR each time a slot is built (no cache) are the build's.
+- Also fixed (CI on PR #194): test_b83c compares pages without the CSP nonce (B98); test_b91b/test_b91c store SAMPLE files under a temporary folder; test_b05b's Enclave check allows the shipped form library entries (B90).

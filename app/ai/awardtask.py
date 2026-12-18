@@ -29,9 +29,9 @@ names another bid-team member's person ID.
 TODO(design): 7.12 places the award setup on Bid Map step 11, which has no step definition
 (7.3 seeds steps 1 to 10): the task is on step 10 (Bid Manager) and only the Bid Manager
 accepts its rows (7.8).
-TODO(design): no text extraction from award files yet (as EST-08, B29a): AWARD_TEXT gives
-None in production, so the gate slot stops the call (MissingGateInputs) until a
-text-extraction block supplies it. An accepted row must cite the linked award document.
+B106: ai.doctext supplies AWARD_TEXT from the award PDF's text layer; with no text (scanned
+or non-PDF, no OCR) the gate slot stops the call (MissingGateInputs). An accepted row must
+cite the linked award document.
 """
 
 from __future__ import annotations

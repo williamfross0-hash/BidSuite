@@ -17,6 +17,15 @@
     <h2>Information categories <small>recorded at bid start</small></h2>
     {% if categories %}<p>{{ categories|join:", " }}</p>{% else %}<p>No sensitive category is recorded on this bid (proprietary quotes, FCI, CUI and export-controlled were all left unticked).</p>{% endif %}
   </section>
+  {% if cui_lines %}<section id="cui-designation" aria-label="CUI designation">
+    <h2>CUI designation <small>printed under the marking banner on this bid's exports</small></h2>
+    <dl id="designation-lines">{% for label, value in cui_lines %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endfor %}</dl>
+    {% if designation %}<p><small>From {{ designation.source }}; recorded by {{ designation.created_by.username }}, {{ designation.created_at|date:"Y-m-d" }}</small></p>{% else %}<p id="designation-missing">Not recorded yet: every line prints as Unknown until someone on the bid team enters it from the contract's marking instructions.</p>{% endif %}
+    {% if team %}<form method="post" id="designation-form">{% csrf_token %}<input type="hidden" name="action" value="designation">
+      {% for name, label, value in designation_fields %}<p><label>{{ label }} <input name="{{ name }}" value="{{ value }}"></label></p>{% endfor %}
+      <p><label>Where these values came from <input name="source" required placeholder="for example DD 254 item 13"></label></p>
+      <button type="submit">Save the designation</button> <small>A change is kept as a new record; the earlier one is marked superseded.</small></form>{% endif %}
+  </section>{% endif %}
   <section id="connector" aria-label="AI connector">
     <h2>AI connector <small>10.0</small></h2>
     <p>This bid uses: {% if current %}<strong>{{ current.name }}</strong> ({{ current.service }}, {{ current.model }}){% if current.cui_itar_mark %} · marked for CUI/ITAR{% endif %}{% if uses_default %} <small>the install default</small>{% endif %}{% else %}<strong>No AI connector</strong> <small>AI tasks stay closed; manual entry, calculations, QA and exports still work</small>{% endif %}</p>

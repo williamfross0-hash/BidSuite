@@ -33,7 +33,7 @@ from app.estimating.pages import _open_bid
 from app.rules.tracked import Tracked
 from app.takeoff import aids, qa
 from app.takeoff.manual import SOURCE
-from app.takeoff.models import DetailLine, LineEntry
+from app.takeoff.models import DetailLine, LineEntry, Sheet
 from app.takeoff.register import lock_reason
 
 NOT_RECORDED = "Not recorded"
@@ -86,6 +86,11 @@ def takeoff_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
         main = ("Measure on screen", first)
     else:
         main = ("Enter lines by hand", reverse("takeoff_grid", args=[bid.bid_id]))
+    revised = set(  # B91a: sheets that replaced another have a change list
+        Sheet.objects.filter(bid=bid, replaced_by__isnull=False).values_list(
+            "replaced_by", flat=True
+        )
+    )
     context = {"bid": bid, "report": qa.run(bid), "sheets": sheets, "main": main,
-               "lines": listed(bid.bid_id)}  # fmt: skip
+               "lines": listed(bid.bid_id), "revised": revised}  # fmt: skip
     return render(request, "takeoff/takeoff.html", context)

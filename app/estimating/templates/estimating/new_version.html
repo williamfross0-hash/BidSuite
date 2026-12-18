@@ -8,6 +8,8 @@
   <p id="current">Current version: <strong>{{ version.seq }}</strong> <small>{{ version.reason }}</small></p>
   {% if errors %}<ul id="errors" role="alert">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
 
+  {% if chain %}<p id="chain-started" role="status">Version {{ chain.seq }} started the chain for {{ chain.bid_prime.prime_name }} <small>Initial, on HOLD</small></p>{% endif %}
+
   {% if made %}
   <section id="result" aria-label="New version created">
     <h2>Version {{ made.version.seq }} created <small>{{ made.version.reason }}</small></h2>
@@ -24,10 +26,22 @@
         {% if blocked %}<p id="blocked"><strong>Not available:</strong> {{ blocked }}</p>{% endif %}
         <p><small>Pricing inputs, wage decisions, rates and other version values are copied forward. Approvals are not: steps 6 and 7 reopen and the price needs a new approval.</small></p>
         <label>Why a new version <select name="reason"><option value=""></option>{% for value, words in reasons %}<option value="{{ value }}"{% if entered.reason == value %} selected{% endif %}>{{ words }}</option>{% endfor %}</select> <small>bid_version.reason</small></label>
+        {% if chains %}<label>Version chain <select name="prime"><option value="">The bid</option>{% for p, last in chains %}{% if last %}<option value="{{ p.bid_prime_id }}"{% if entered.prime == p.bid_prime_id|stringformat:"s" %} selected{% endif %}>{{ p.prime_name }} (version {{ last.seq }})</option>{% endif %}{% endfor %}</select> <small>one version chain per prime (7.4)</small></label>{% endif %}
         <label>What changed <textarea name="detail">{{ entered.detail }}</textarea></label>
         <button type="submit">Create a new bid version</button>
       </fieldset>
     </form>
+  </section>
+  {% endif %}
+
+  {% if chains %}
+  <section id="prime-chains" aria-label="Version chains per prime">
+    <h2>Version chains per prime <small>7.4 bid_prime</small></h2>
+    <p><small>On a subcontract bid each prime gets its own chain of versions. Per-prime outputs (scope letter, flowdown review, price-cut record) use the latest version of the prime's chain. A new chain starts with its own Initial version; values are not copied from the bid's chain.</small></p>
+    <table><thead><tr><th>Prime</th><th>Latest version</th><th></th></tr></thead><tbody>
+    {% for p, last in chains %}<tr><td>{{ p.prime_name }}</td><td>{% if last %}{{ last.seq }} <small>{{ last.reason }}</small>{% else %}No chain yet{% endif %}</td>
+      <td>{% if not last %}<form method="post" class="inline start-chain">{% csrf_token %}<input type="hidden" name="action" value="start_chain"><input type="hidden" name="prime" value="{{ p.bid_prime_id }}"><button type="submit"{% if blocked %} disabled{% endif %}>Start this prime's chain</button></form>{% endif %}</td></tr>{% endfor %}
+    </tbody></table>
   </section>
   {% endif %}
 </main>

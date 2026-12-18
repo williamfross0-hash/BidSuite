@@ -26,7 +26,8 @@ TODO(design): 7.8 "accepted assumptions": 7.4f qualification rows of kind Assump
 latest version (EST-20 writes them only when accepted). "Open RFIs": T8 rows with no response
 (7.4c Status is free text). "Scope map": 7.4f scope_assignment rows of the latest version.
 TODO(design): 7.8 names no record for an accepted EST-22 draft: the accepted review rows are
-the draft (qualifications_draft); no qualification or exclusion row is written.
+the draft (qualifications_draft); no qualification or exclusion row is written. B91b shows
+the draft on its own page (app.ai.draftpages).
 TODO(design): "a closed bid": one with a 7.4e closeout_record (AWARDED, NOT AWARDED or
 WITHDRAWN). The award document's text needs extraction (AWARD_TEXT; None = Unknown). The A6
 input is the bid's own A6 job row (AWARDED bids only). The lesson owner is the accepting Bid

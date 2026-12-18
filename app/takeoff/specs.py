@@ -11,8 +11,8 @@ page numbers, products a list of {text, page} and requirements a list of {kind, 
 (kind Testing, Inspection or Submittal). One section number is kept once per document.
 TODO(design): 8.3c "picked from the register": set_line_ref takes a section number that is in
 the register; a line's reference is still free text in the T4 workbook (8.2), so a typed
-reference outside the register is not refused there. The line page's pick list is not built
-(service only).
+reference outside the register is not refused there. B91b: the manual line form offers the
+register's sections as a pick list (options()); a typed value is still accepted there.
 """
 
 from __future__ import annotations

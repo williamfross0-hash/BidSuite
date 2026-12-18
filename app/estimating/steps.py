@@ -78,7 +78,7 @@ def _not_built(bid: Bid) -> bool:
 
 
 # Named outputs (start_after "output:<key>"). The block that builds an output registers
-# its probe; until then the output does not exist.
+# its probe; until then the output does not exist. scope.load() registers both (B95).
 OUTPUT_PROBES: dict[str, Callable[[Bid], bool]] = {
     "scope_map": _not_built,
     "preliminary_scope_map": _not_built,
@@ -295,9 +295,11 @@ def approve_price(bid_id: uuid.UUID, approval: ApprovalRecord) -> TestResult:
     """Step 7 part 2: the Pricing Approver approves only after steps 2–6 (and the other
     steps required before price approval) are accepted and a review exists (AT-E6).
 
-    TODO(design): 5.4 "never at a lower level than the company threshold table" needs the
-    estimate total (T5/T6 blocks); the tier check is not built here.
+    B97: the approver must also hold the approver designation of the threshold tier the bid
+    price falls in (5.4, 4D.2 3; pricetier.required).
     """
+    from app.estimating import pricetier
+
     defn = _definition(PRICE_STEP)
     with transaction.atomic(), audit_context(person=approval.person, source="user"):
         bid = _bid(bid_id)
@@ -307,6 +309,14 @@ def approve_price(bid_id: uuid.UUID, approval: ApprovalRecord) -> TestResult:
         if not _active(bid, PRICE_STEP, ApprovalAction.SECOND_REVIEW).exists():
             raise StepRefused("price approval waits for the Second Reviewer's review record")
         _check_approval(bid, approval, Designation.PRICING_APPROVER.value)
+        tier, refusal = pricetier.required(bid)
+        if refusal:
+            raise StepRefused(refusal)
+        if tier and not _may_act(bid, approval.person, tier):
+            raise StepRefused(
+                f"the bid price falls in the threshold tier approved by the {tier}; "
+                f"the approver does not hold {tier} on this bid (5.4, 4D.2)"
+            )
         result = acceptance.run(bid, defn)
         row = _row(bid, PRICE_STEP)
         if result.outcome is Outcome.FAILED:

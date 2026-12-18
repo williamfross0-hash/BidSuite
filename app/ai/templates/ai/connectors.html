@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>AI connectors – Administration – BidSuite</title></head>
+<body>
+<main>
+  <h1>AI connectors <small>10.0</small></h1>
+  <p><a href="{% url 'administration' %}">Administration</a></p>
+  {% if message %}<p role="status" id="message">{{ message }}</p>{% endif %}
+  {% if error %}<p role="alert" id="error">{{ error }}</p>{% endif %}
+  {% if none_enabled %}
+    <p id="no-ai">No connector is enabled, so every AI action is off. Manual entry,
+      calculations, QA and exports still work.</p>
+  {% endif %}
+  <p>Each bid uses its chosen connector, else the default. A bid's AI tasks also need its
+    data-approval record (Data handling on the bid, 5.5). Keys are stored encrypted and are
+    never shown again; only the last four characters appear here.</p>
+
+  <section>
+    <h2>Connectors</h2>
+    {% if rows %}
+    <table>
+      <thead><tr><th>Name</th><th>Service and model</th><th>Address</th><th>Key</th>
+        <th>Status</th><th>Last test</th>{% if enclave %}<th>CUI/ITAR mark</th>{% endif %}
+        <th>Actions</th></tr></thead>
+      <tbody>
+      {% for row in rows %}
+        <tr id="connector-{{ row.pk }}">
+          <td>{{ row.name }}</td>
+          <td>{{ row.service }}<br><small>{{ row.model }} · output {{ row.output_mode }}{% if row.image_input %} · images{% endif %}</small></td>
+          <td>{{ row.base_url|default:"Service default" }}<br><small>{{ row.data_location }}{% if row.data_location_text %}: {{ row.data_location_text }}{% endif %}</small></td>
+          <td>{% if row.key_last4 %}…{{ row.key_last4 }}{% else %}None{% endif %}</td>
+          <td>{% if row.removed_at %}Removed{% elif row.enabled %}Enabled{% if row.is_default %}, default{% endif %}{% else %}Disabled{% endif %}
+            {% if row.monthly_token_budget %}<br><small>Budget {{ row.monthly_token_budget }} tokens a month</small>{% endif %}</td>
+          <td>{% if row.last_test_at %}{{ row.last_test_ok|yesno:"Succeeded,Failed" }} {{ row.last_test_at|date:"Y-m-d H:i" }}{% else %}Not tested{% endif %}</td>
+          {% if enclave %}<td>{% if row.cui_itar_mark %}Marked (confirmed {{ row.cui_confirmed_at|date:"Y-m-d" }}){% elif row.cui_basis %}Basis entered; waits for the Compliance Officer{% else %}Not marked{% endif %}</td>{% endif %}
+          <td>{% if not row.removed_at %}
+            {% if admin %}
+            <form method="post">{% csrf_token %}<input type="hidden" name="connector" value="{{ row.pk }}">
+              <button name="action" value="test">Test connection</button>
+              {% if row.enabled %}<button name="action" value="disable">Disable</button>
+                {% if not row.is_default %}<button name="action" value="default">Make default</button>{% endif %}
+              {% else %}<button name="action" value="enable">Enable</button>{% endif %}
+              <button name="action" value="remove">Remove</button>
+            </form>
+            <form method="post">{% csrf_token %}<input type="hidden" name="connector" value="{{ row.pk }}">
+              <label>New key <input type="password" name="key" autocomplete="off"></label>
+              <button name="action" value="rotate">Replace key and test</button>
+            </form>
+            {% if enclave %}
+            <form method="post">{% csrf_token %}<input type="hidden" name="connector" value="{{ row.pk }}">
+              <label>CUI/ITAR basis <input name="basis" value="{{ row.cui_basis }}"></label>
+              <button name="action" value="basis">Save basis</button>
+              {% if row.cui_itar_mark %}<button name="action" value="unmark">Remove mark</button>{% endif %}
+            </form>
+            {% endif %}
+            {% endif %}
+            {% if enclave and compliance and row.cui_basis and not row.cui_itar_mark %}
+            <form method="post">{% csrf_token %}<input type="hidden" name="connector" value="{{ row.pk }}">
+              <button name="action" value="confirm">Confirm the CUI/ITAR mark</button>
+            </form>
+            {% endif %}
+          {% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+      <p>No connectors yet.</p>
+    {% endif %}
+  </section>
+
+  {% if admin %}
+  <section>
+    <h2>Add a connector</h2>
+    <form method="get">
+      <label>Start from <select name="preset">
+        {% for p in presets %}<option value="{{ p.key }}"{% if preset and preset.key == p.key %} selected{% endif %}>{{ p.label }}</option>{% endfor %}
+      </select></label>
+      <button type="submit">Fill the form</button>
+    </form>
+    {% if preset %}<p id="preset-note">{{ preset.label }}: {{ preset.note }}</p>{% endif %}
+    <form method="post" id="add-form">{% csrf_token %}
+      <input type="hidden" name="action" value="add">
+      <p><label>Name <input name="name" required value="{{ form.name }}"></label></p>
+      <p><label>Service <select name="service">
+        {% for s in services %}<option value="{{ s.value }}"{% if form.service == s.value %} selected{% endif %}>{{ s.value }}</option>{% endfor %}
+      </select></label></p>
+      <p><label>Model, exactly as the provider lists it <input name="model" required value="{{ form.model }}"></label></p>
+      <p><label>Address (base URL) <input name="base_url" size="50" value="{{ form.base_url }}"></label>
+        <small>Blank uses the service's own address where it has one.</small></p>
+      <p><label>Key <input type="password" name="key" autocomplete="off"></label>
+        <small>Optional for LM Studio, Ollama and other local servers.</small></p>
+      <p><label>Key header (Azure and some services) <input name="key_header" value="{{ form.key_header }}"></label></p>
+      <p><label>Structured output <select name="output_mode"><option value="">Service default</option>
+        {% for m in modes %}<option value="{{ m.value }}"{% if form.output_mode == m.value %} selected{% endif %}>{{ m.value }}</option>{% endfor %}
+      </select></label></p>
+      <p><label><input type="checkbox" name="image_input"{% if form.image_input %} checked{% endif %}> The model accepts images (drawings)</label></p>
+      <p><label>Where data goes <select name="data_location">
+        {% for d in locations %}<option value="{{ d.value }}"{% if form.data_location == d.value %} selected{% endif %}>{{ d.value }}</option>{% endfor %}
+      </select></label>
+        <label>Details (region, tenant) <input name="data_location_text" value="{{ form.data_location_text }}"></label></p>
+      <p><label>Monthly token budget <input name="monthly_token_budget" inputmode="numeric" value="{{ form.monthly_token_budget }}"></label>
+        <small>Blank: no budget for this connector.</small></p>
+      <button type="submit">Add connector</button>
+    </form>
+  </section>
+  {% endif %}
+</main>
+</body>
+</html>

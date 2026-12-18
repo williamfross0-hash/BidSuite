@@ -29,6 +29,7 @@ omitted", 9.2b); built: Identification, Quantities and the 9.2b DDL columns. The
 Schedule and Quote-summary groups are left to the blocks that fill them (B43, B44, B46).
 """
 
+import uuid
 from enum import StrEnum
 from typing import Any
 
@@ -2668,3 +2669,42 @@ class CriterionSupport(Stamped):
 
     def __str__(self) -> str:
         return f"{self.support_id} {self.criterion_id}: {self.kind} {self.target}"
+
+
+# ---- 9.7 qualification requirements by package type (block B104) ----
+
+
+class QualificationRequirement(Stamped):
+    """9.7 "a company setting, 'qualification requirements by package type'" (B104): one
+    row says whether a package kind (PO, Subcontract) needs a kind of qualification record,
+    with the reason. Never edited or deleted: a change is a new row and the old one is
+    marked superseded (superseded_by); the current row of a pair decides."""
+
+    requirement_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    package_kind = models.TextField()
+    kind = models.TextField()
+    required = models.BooleanField()
+    reason = models.TextField()
+    superseded_by = models.ForeignKey(
+        "self", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+
+    class Meta:
+        db_table = "qualification_requirement"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(package_kind__in=_values(PackageKind)), name="qreq_package_kind"
+            ),
+            models.CheckConstraint(
+                condition=Q(kind__in=_values(QualificationKind)), name="qreq_kind"
+            ),
+            models.CheckConstraint(condition=~Q(reason=""), name="qreq_reason"),
+        ]
+
+    def __str__(self) -> str:
+        need = "needs" if self.required else "does not need"
+        return f"{self.package_kind} {need} {self.kind}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return ""

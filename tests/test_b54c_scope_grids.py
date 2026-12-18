@@ -156,6 +156,9 @@ def _scope_bid(team: Team, bid_no: str, monkeypatch: pytest.MonkeyPatch) -> Bid:
     _quote(bid, team, "LV-001", _file(bid, "SAMPLE quote LV-001.pdf", by).pk, work_package="PK-SUB")
     _t1(bid, by, "R-001", "SAMPLE exclusions permitted")
     monkeypatch.setitem(steps.OUTPUT_PROBES, "preliminary_scope_map", lambda b: True)
+    monkeypatch.setitem(
+        steps.OUTPUT_PROBES, "scope_map", lambda b: False
+    )  # B95: only the preliminary one
     scopeterms.issue_revision(bid, "PK-SUB", by=by)
     return bid
 

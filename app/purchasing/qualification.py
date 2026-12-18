@@ -16,9 +16,8 @@ expired record fails. Expiry notices go to the buyer at the 11.6 notification in
   (B52b) its result and reasons.
 - expiring(): newest records that expire within a number of days, for the buyer's notices.
 
-TODO(design): 9.7 "a company setting, 'qualification requirements by package type'" is not a
-4D.3 row built in app/core (outside this block's folders): the caller passes the needed kinds
-with a basis text. Recommended: a core settings block for that table, then need() seeds from it.
+B104: 9.7 "a company setting, 'qualification requirements by package type'" is built in
+qualrequirements (its own table and Administration page); new packages record its needs.
 TODO(design): 9.7 "the vendor and subcontractor that a package will use" is not a po_package
 field: built from the Selected quotes of the package's items (a supplier not on the Vendors
 list cannot hold records, so it stays Not verified). po_package.recipient is free text.

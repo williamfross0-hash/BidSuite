@@ -42,7 +42,7 @@ from app.core import defaults, downloads, retention
 from app.core.audit import record_download
 from app.core.files import files_root
 from app.core.models import BidFile, User
-from app.estimating import rawdata
+from app.estimating import cuidesignation, rawdata
 from app.estimating.models import Bid, BidMessage, BidOutput, ReportRun
 from app.estimating.reports import BidReport, ReportRefused, ReportTable, register_bid
 
@@ -208,6 +208,7 @@ def run_pack(user: User, bid: Bid) -> tuple[ReportRun, IO[bytes], str]:
     head = [f"Bid record pack – {bid.bid_no} – {bid.name}"]
     if marking:
         head.insert(0, f"Marking: {marking}")
+        head[1:1] = [f"{k}: {v}" for k, v in cuidesignation.lines(bid)]  # B107 (4C)
     period = defaults.value(RETENTION_KEY, now).strip() or "Unknown"
     head += [
         f"Made {timezone.localtime(now).isoformat(timespec='seconds')} by {user.get_username()}",
@@ -221,7 +222,10 @@ def run_pack(user: User, bid: Bid) -> tuple[ReportRun, IO[bytes], str]:
     with zipfile.ZipFile(spool, "w") as archive:
         archive.writestr("MANIFEST.csv", _manifest_csv(lines, head))
         if marking:
-            archive.writestr("MARKING.txt", f"{marking}\r\nEvery file of this bid: {marking}\r\n")
+            block = "".join(f"{k}: {v}\r\n" for k, v in cuidesignation.lines(bid))
+            archive.writestr(
+                "MARKING.txt", f"{marking}\r\n{block}Every file of this bid: {marking}\r\n"
+            )
         bad = [
             r.file_id
             for r, line in zip(rows, lines, strict=False)

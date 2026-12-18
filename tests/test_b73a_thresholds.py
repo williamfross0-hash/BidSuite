@@ -24,7 +24,11 @@ pytestmark = pytest.mark.django_db
 KEY = "SAMPLE subcontracting plan"
 DEVIATION = "SAMPLE agency class deviation 2026-01"
 ECFR = "https://www.ecfr.gov/current/title-48/SAMPLE"
-TODAY = date.today()
+
+
+def today() -> date:
+    """The date now, read per call (a run may cross midnight UTC)."""
+    return date.today()
 
 
 def _row(team: Team, amount: str, start: date, **more: object) -> RegulatoryThreshold:
@@ -40,7 +44,7 @@ def _row(team: Team, amount: str, start: date, **more: object) -> RegulatoryThre
 
 def _checked(team: Team, row: RegulatoryThreshold) -> RegulatoryThreshold:
     return thresholds.record_check(
-        team.admin, row.pk, official_source="eCFR", url=ECFR, checked_date=TODAY
+        team.admin, row.pk, official_source="eCFR", url=ECFR, checked_date=today()
     )
 
 
@@ -81,7 +85,7 @@ def test_at_c15_threshold_table(team: Team) -> None:
     assert picked["SAMPLE-C15-C"].row == deviated
     # The checked row's amount is usable; an unchecked row stays Not verified.
     assert picked["SAMPLE-C15-A"].amount == Tracked(
-        Decimal("700000"), Marker.NONE, source_ref=ECFR, as_of=TODAY
+        Decimal("700000"), Marker.NONE, source_ref=ECFR, as_of=today()
     )
     assert picked["SAMPLE-C15-A"].reasons == ()
     for no in ("SAMPLE-C15-B", "SAMPLE-C15-C"):
@@ -115,13 +119,13 @@ def test_at_c15_threshold_table(team: Team) -> None:
     with pytest.raises(GridInputError) as refused:
         thresholds.record_check(
             team.admin, new.pk, official_source="", url="https://example.test/SAMPLE",
-            checked_date=TODAY + timedelta(days=1),
+            checked_date=today() + timedelta(days=1),
         )  # fmt: skip
     assert set(refused.value.errors) == {"official_source", "url", "checked_date"}
     with pytest.raises(GridInputError, match="bid team"):
-        thresholds.record_award_date(late, TODAY, by=team.admin, source_ref="SAMPLE")
+        thresholds.record_award_date(late, today(), by=team.admin, source_ref="SAMPLE")
     with pytest.raises(GridInputError, match="source_ref") as no_source:
-        thresholds.record_award_date(late, TODAY, by=team.lead)
+        thresholds.record_award_date(late, today(), by=team.lead)
     assert set(no_source.value.errors) == {"source_ref"}
 
 

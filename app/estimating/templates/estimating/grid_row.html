@@ -22,7 +22,7 @@
     {% endfor %}
     <button type="submit">Save</button> <span id="draft-status" role="status">{% if draft %}Draft saved{% endif %}</span>
   </form>
-  <script>(function(){var f=document.getElementById('row-form'),s=document.getElementById('draft-status'),t;
+  <script nonce="{{ csp_nonce }}">(function(){var f=document.getElementById('row-form'),s=document.getElementById('draft-status'),t;
   f.addEventListener('input',function(){clearTimeout(t);t=setTimeout(function(){var d=new FormData(f);d.append('row',f.dataset.row);
   fetch(f.dataset.draft,{method:'POST',body:d}).then(function(r){return r.json();}).then(function(j){if(j.status){s.textContent=j.status;}});},800);});})();</script>
 </main>

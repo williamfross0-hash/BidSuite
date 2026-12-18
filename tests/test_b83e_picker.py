@@ -112,7 +112,9 @@ def test_b83e_register_grids_wait_for_cell_saves(team: Team) -> None:  # noqa: F
     for key in ("quotes", "compliance"):
         page = client.get(reverse("bid_grid", args=[bid.bid_id, key])).content.decode()
         assert '<form method="get" id="doc-pick" class="split-pick">' in page, key
-        script = page.split("<script>(function(){var t=", 1)[1].split("</script>", 1)[0]
+        # B98: the script carries the request's CSP nonce.
+        script = re.split(r'<script nonce="[^"]+">\(function\(\)\{var t=', page, maxsplit=1)[1]
+        script = script.split("</script>", 1)[0]
         assert "getElementById('doc-pick')" in script
         assert "pending++" in script and "pending--;settle();" in script
         assert "Saving your change first" in script

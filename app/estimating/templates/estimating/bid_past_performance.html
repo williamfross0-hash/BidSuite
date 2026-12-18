@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Past performance – {{ bid.name }} – BidSuite</title></head>
+<body>
+<main>
+  <h1>Past performance cited on this bid <small>7.14</small></h1>
+  <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small></p>
+  <p>A record you cite is listed in the package index (T11) as a reference volume item on the bid's latest version. The company's records are kept by Bid Managers on the Company records page.</p>
+  {% if error %}<p role="alert" id="error">Not cited: {{ error }}</p>{% endif %}
+  <h2>Cited</h2>
+  {% if cited %}<ul id="cited">{% for c in cited %}<li>{{ c.record.customer }}, contract {{ c.record.contract_number }} <small>{{ c.pkg_item_id }}</small></li>{% endfor %}</ul>
+  {% else %}<p id="none-cited">Nothing cited yet.</p>{% endif %}
+  <h2>Company records you can cite</h2>
+  {% for r in records %}
+  <form method="post" class="cite">
+    {% csrf_token %}<input type="hidden" name="record_id" value="{{ r.record_id }}">
+    <span>{{ r.customer }}, contract {{ r.contract_number }}{% if r.relevance_tags %} <small>{{ r.relevance_tags|join:", " }}</small>{% endif %}</span>
+    <button type="submit">Cite</button>
+  </form>
+  {% empty %}<p id="none-left">No other current records.</p>{% endfor %}
+</main>
+</body>
+</html>

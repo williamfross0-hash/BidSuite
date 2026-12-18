@@ -27,7 +27,7 @@ from zoneinfo import ZoneInfo
 
 from django.utils import timezone
 
-from app.estimating import evaluation, los, teaming
+from app.estimating import cuidesignation, evaluation, los, teaming
 from app.estimating.contracts import BidType
 from app.estimating.markups import price_summary
 from app.estimating.models import Bid, BidVersion, RegulatoryCheck
@@ -90,6 +90,7 @@ def _read_me(bid: Bid, username: str, version: BidVersion | None, marking: str) 
     lines: list[Line] = []
     if marking:
         lines.append(("Marking", marking))
+        lines += cuidesignation.lines(bid)  # B103: the designation indicator (4C)
     lines += [
         (
             "What this file is",

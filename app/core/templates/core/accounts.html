@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Accounts – Administration – BidSuite</title></head>
+<body>
+<main>
+  <h1>Accounts <small>4A Manage users, 11.1 account review</small></h1>
+  <p><a href="{% url 'administration' %}">Administration</a> · <a href="{% url 'account_review_csv' %}" id="review-csv">Download the account-review report (CSV)</a></p>
+  <p>Accounts are disabled, never deleted. {% if flag_days %}An active account that has not signed in for <strong>{{ flag_days }} days</strong> is flagged.{% else %}The period without sign-in before an account is flagged is <strong>not set</strong>; set it under <a href="{% url 'install_settings' %}#accounts">Install settings</a>.{% endif %}</p>
+  {% if error %}<p role="alert" id="error">Not saved: {{ error }}</p>{% endif %}
+  <table id="accounts">
+    <thead><tr><th>User name</th><th>Name</th><th>Kind</th><th>Role</th><th>Status</th><th>Last sign-in</th><th>Designations</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr{% if r.flagged %} class="flagged"{% endif %}>
+        <td><a href="{% url 'account_detail' r.account.pk %}">{{ r.account.username }}</a></td>
+        <td>{{ r.account.get_full_name }}</td>
+        <td>{{ r.account.account_kind }}{% if r.account.break_glass %} (break-glass){% endif %}</td>
+        <td>{{ r.account.role }}</td>
+        <td>{% if not r.account.is_active %}Disabled{% elif r.account.locked_at %}Locked{% else %}Active{% endif %}{% if r.flagged %} – <strong>Flagged: no sign-in for {{ flag_days }} days</strong>{% endif %}</td>
+        <td>{% if r.last_sign_in %}{{ r.last_sign_in|date:"Y-m-d H:i" }}{% else %}Never{% endif %}</td>
+        <td>{% if r.account.is_active %}{{ r.designations|join:", "|default:"None" }}{% else %}None while disabled{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <section id="add-account">
+    <h2>Add a local account</h2>
+    {% if local_allowed %}
+    <p>The person signs in with this password and sets up an authenticator app before anything else. Give the password to them by a safe route. Grant designations on the account's page.</p>
+    <form method="post">
+      {% csrf_token %}
+      <label>User name <input name="username" required maxlength="150" value="{{ entered.username }}"></label>
+      <label>Full name <input name="name" value="{{ entered.name }}"></label>
+      <label>Email (optional) <input name="email" type="email" value="{{ entered.email }}"></label>
+      <label>Role <select name="role">{% for r in roles %}<option{% if r == entered.role %} selected{% endif %}>{{ r }}</option>{% endfor %}</select></label>
+      <label>Password <input name="password" type="password" required autocomplete="new-password"></label>
+      <button type="submit">Add account</button>
+    </form>
+    {% else %}
+    <p>This install signs in through single sign-on only, so accounts come from the provider's groups.</p>
+    {% endif %}
+  </section>
+</main>
+</body>
+</html>

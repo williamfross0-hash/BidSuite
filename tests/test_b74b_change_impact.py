@@ -13,7 +13,7 @@ from test_b20a_estimate import team as team  # noqa: PLC0414
 from test_b26a_workbook import _req
 from test_b27a_gateway import Gate, _connector
 from test_b52a_award import PKG
-from test_b52b_release import TODAY
+from test_b52b_release import today
 from test_b53b_closeout import _evidence, _released
 from test_b65_clients import FakeNet
 
@@ -80,12 +80,12 @@ def test_at_cc2_change_flows_to_packages(team: Team) -> None:
     with pytest.raises(ChangeOrderRefused, match="not a contract change of this bid"):
         _order(bid, team, doc, "50", "CC-9999")
     mine = _order(bid, team, doc, "50")  # company-initiated: no change to wait for
-    assert changeorders.rerelease(bid.bid_id, mine, by=by, evidence_file_id=issued, today=TODAY)
+    assert changeorders.rerelease(bid.bid_id, mine, by=by, evidence_file_id=issued, today=today())
 
     # A revision caused by the change is held while the change is not Executed.
     caused = _order(bid, team, doc, "80", change.change_no)
     with pytest.raises(ChangeOrderRefused, match="not Executed, and no at-risk") as held:
-        changeorders.rerelease(bid.bid_id, caused, by=by, evidence_file_id=issued, today=TODAY)
+        changeorders.rerelease(bid.bid_id, caused, by=by, evidence_file_id=issued, today=today())
     assert (
         held.value.checks
         and not ChangeOrderRelease.objects.filter(bid=bid, change_order_id=caused).exists()
@@ -123,7 +123,7 @@ def test_at_cc2_change_flows_to_packages(team: Team) -> None:
     changeeffects.add_effect(change, "Package", PKG, by=team.lead)
     assert [c.change_no for c in changeimpact.reviews_due(bid.bid_id, PKG)] == ["CC-0001"]
     with pytest.raises(ChangeOrderRefused, match="gate G-15") as sheet:
-        changeorders.rerelease(bid.bid_id, caused, by=by, evidence_file_id=issued, today=TODAY)
+        changeorders.rerelease(bid.bid_id, caused, by=by, evidence_file_id=issued, today=today())
     assert sheet.value.checks[0].startswith("Check 5 ") and "re-reviewed" in sheet.value.checks[0]
     with pytest.raises(ImpactRefused, match="Contracts Lead"):
         changeimpact.review_flowdowns(bid.bid_id, "CC-0001", PKG, by=by)
@@ -132,17 +132,17 @@ def test_at_cc2_change_flows_to_packages(team: Team) -> None:
         changeimpact.review_flowdowns(bid.bid_id, "CC-0001", PKG, by=lead)
 
     # Within the cap and re-reviewed: the revision may go. Above the cap it may not.
-    assert changeorders.rerelease(bid.bid_id, caused, by=by, evidence_file_id=issued, today=TODAY)
+    assert changeorders.rerelease(bid.bid_id, caused, by=by, evidence_file_id=issued, today=today())
     over = _order(bid, team, doc, "250.50", change.change_no)
     changeimpact.approve_at_risk(bid.bid_id, over, cap, by=official, reason="SAMPLE",
                                  evidence_file_id=doc)  # fmt: skip
     with pytest.raises(ChangeOrderRefused, match="above the at-risk cap 100.00"):
-        changeorders.rerelease(bid.bid_id, over, by=by, evidence_file_id=issued, today=TODAY)
+        changeorders.rerelease(bid.bid_id, over, by=by, evidence_file_id=issued, today=today())
     unknown = _order(bid, team, doc, "?", change.change_no)
     changeimpact.approve_at_risk(bid.bid_id, unknown, cap, by=official, reason="SAMPLE",
                                  evidence_file_id=doc)  # fmt: skip
     with pytest.raises(ChangeOrderRefused, match="value change is Unknown"):
-        changeorders.rerelease(bid.bid_id, unknown, by=by, evidence_file_id=issued, today=TODAY)
+        changeorders.rerelease(bid.bid_id, unknown, by=by, evidence_file_id=issued, today=today())
 
     # Executed: no cap or at-risk approval is needed any more.
     contractchange.set_status(change, "Executed", by=team.estimator)
@@ -152,7 +152,7 @@ def test_at_cc2_change_flows_to_packages(team: Team) -> None:
                                      evidence_file_id=doc)  # fmt: skip
     for order_id in (over, unknown, later):
         assert changeorders.rerelease(
-            bid.bid_id, order_id, by=by, evidence_file_id=issued, today=TODAY
+            bid.bid_id, order_id, by=by, evidence_file_id=issued, today=today()
         )
     assert ChangeAtRisk.objects.filter(bid=bid).count() == 3
 

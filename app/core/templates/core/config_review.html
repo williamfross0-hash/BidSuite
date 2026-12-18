@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Configuration review – Administration – BidSuite</title></head>
+<body>
+<main>
+  <h1>Configuration review</h1>
+  <p>Every value this install lets you review and change after install, and where to change
+    it. Each change is made on its own page with a reason and is logged; a protected setting
+    takes effect only after a second person approves it.</p>
+
+  <section id="needs-you">
+    <h2>Needs a value</h2>
+    {% if missing %}
+      <ul>{% for item in missing %}<li><a href="{{ item.url }}">{{ item.text }}</a></li>{% endfor %}</ul>
+    {% else %}<p>No required company setting is missing a value.</p>{% endif %}
+    {% if pending %}
+      <p>{{ pending|length }} protected change(s) wait for a second person's approval on the
+        <a href="{% url 'defaults' %}">Defaults page</a>.</p>
+    {% endif %}
+  </section>
+
+  <section id="changeable">
+    <h2>Values you can review and change</h2>
+    <table>
+      <thead><tr><th scope="col">Area</th><th scope="col">What it holds</th></tr></thead>
+      <tbody>{% for area in areas %}
+        <tr><td><a href="{{ area.url }}">{{ area.name }}</a></td><td>{{ area.holds }}</td></tr>
+      {% endfor %}</tbody>
+    </table>
+  </section>
+
+  <section id="not-verified">
+    <h2>Shipped as Not verified</h2>
+    <p>These values come with BidSuite but nobody at your company has checked them yet. They
+      stay marked Not verified until a person checks them where shown.</p>
+    <ul>{% for name, where in not_verified %}<li><strong>{{ name }}</strong>: {{ where }}</li>{% endfor %}</ul>
+  </section>
+
+  <section id="fixed" aria-labelledby="fixed-title">
+    <h2 id="fixed-title">⚑ Fixed when BidSuite is built (read-only)</h2>
+    <p role="note"><strong>Changing any value in this section needs a new BidSuite release.</strong>
+      They are shown so you can review them; they cannot be changed here.</p>
+    <h3>Build rules (Appendix B)</h3>
+    <table>
+      <thead><tr><th scope="col">ID</th><th scope="col">Rule</th><th scope="col">Value</th>
+        <th scope="col">Design</th></tr></thead>
+      <tbody>{% for row in build_rules %}
+        <tr><td>{{ row.entry.key }}</td><td>{{ row.entry.name }}</td><td>{{ row.current.value }}</td>
+          <td>{{ row.entry.design }}</td></tr>
+      {% empty %}<tr><td colspan="4">None.</td></tr>{% endfor %}</tbody>
+    </table>
+    <h3>Build choices and running versions</h3>
+    <table>
+      <thead><tr><th scope="col">Item</th><th scope="col">Value</th><th scope="col">Source</th></tr></thead>
+      <tbody>{% for row in fixed %}
+        <tr><td>{{ row.name }}</td><td>{{ row.value }}</td><td>{{ row.source }}</td></tr>
+      {% endfor %}</tbody>
+    </table>
+  </section>
+  <p><a href="{% url 'administration' %}">Administration</a></p>
+</main>
+</body>
+</html>

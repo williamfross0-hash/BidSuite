@@ -49,7 +49,7 @@ from app.core.models import (
     Outcome,
     User,
 )
-from app.core.scan import ScanUnavailable, scan_stream
+from app.core.scan import ScanTooLarge, ScanUnavailable, scan_stream
 from app.rules.datagate import ClassifiedImportRefused, require_not_classified
 
 CHUNK = 1024 * 1024
@@ -271,6 +271,8 @@ def publish_version(
 
             try:
                 result = scan_stream(chunks())
+            except ScanTooLarge as error:
+                raise _publish_refused(user, folder, name, str(error), 413) from None
             except ScanUnavailable as error:
                 raise _publish_refused(
                     user, folder, name, f"scanner unavailable: {error}", 503

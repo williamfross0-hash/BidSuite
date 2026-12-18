@@ -258,6 +258,9 @@ def test_at_rom7_changed_takeoff_marks_rom_stale(
     assert r.quote_check(row).flag == r.BELOW
 
     monkeypatch.setitem(steps.OUTPUT_PROBES, "preliminary_scope_map", lambda bid: True)
+    monkeypatch.setitem(
+        steps.OUTPUT_PROBES, "scope_map", lambda bid: False
+    )  # B95: only the preliminary one
     scopeterms.issue_revision(bid, "PK-SUB", by=team.estimator)
     assert r.status(rom) == "Stale" and r.stale_reasons(rom) == [
         "package PK-SUB has a new revision"

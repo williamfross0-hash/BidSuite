@@ -2,7 +2,8 @@
 
 /bids/<uuid>/data-handling/ (bid_data_handling): the bid's information categories, its AI
 connector (a bid-team member picks one, or the install default), the compliance statements
-C1 to C7 a bid-team member ticks, and the Compliance Officer's Approve button. The page
+C1 to C7 a bid-team member ticks, and the Compliance Officer's Approve button. B103: on a
+bid that holds CUI, the designation indicator printed on its exports (cuidesignation). The page
 says in words whether uploads and AI are open, and why not.
 
 Who opens it: the bid team, and anyone holding the Compliance Officer designation (5.5:
@@ -23,6 +24,7 @@ from app.ai import dataapproval
 from app.ai.models import AiConnector, BidDataApproval, BidDataTicks
 from app.core.access import DbRoleTable, can_open_bid, is_user, person_id
 from app.core.models import User
+from app.estimating import cuidesignation
 from app.estimating.bids import DbBidTeam
 from app.estimating.models import Bid
 from app.rules.categories import RESTRICTED, ComplianceStatement, required_statements
@@ -62,9 +64,17 @@ def bid_data_handling(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
                 dataapproval.save_ticks(user, bid, set(request.POST.getlist("tick")))
             elif action == "approve":
                 dataapproval.approve(user, bid)
+            elif action == "designation":  # B103: the CUI designation indicator (4C)
+                p = request.POST
+                cuidesignation.record(
+                    user,
+                    bid,
+                    source=p.get("source", ""),
+                    **{name: p.get(name, "") for name, _ in cuidesignation.LABELS},
+                )
             else:
                 raise dataapproval.DataApprovalRefused("Unknown action.")
-        except dataapproval.DataApprovalRefused as refused:
+        except (dataapproval.DataApprovalRefused, cuidesignation.DesignationRefused) as refused:
             error = str(refused)
         if not error:
             return redirect("bid_data_handling", bid_id=bid.bid_id)
@@ -106,6 +116,12 @@ def bid_data_handling(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
         "ai_open": ai.allowed,
         "ai_reasons": [r.value for r in ai.reasons],
         "approval": BidDataApproval.objects.filter(bid=bid).select_related("approver").first(),
+        "cui_lines": cuidesignation.lines(bid),
+        "designation": cuidesignation.current(bid),
+        "designation_fields": [
+            (name, label, getattr(cuidesignation.current(bid), name, ""))
+            for name, label in cuidesignation.LABELS
+        ],
         "ticks_row": BidDataTicks.objects.filter(bid=bid).select_related("ticked_by").first(),
     }
     return render(request, "ai/data_handling.html", context, status=400 if error else 200)

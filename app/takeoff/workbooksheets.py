@@ -83,8 +83,9 @@ EASY_ANSWER, EASY_EVIDENCE, EASY_CHECKED_BY, EASY_DATE = 3, 4, 5, 6
 SUMMARY_HEADERS = ("Item", "Value")
 
 
-def instructions(marking: str = "") -> Sheet:
-    """The Instructions sheet; a marked bid's banner is its first row (4C)."""
+def instructions(marking: str = "", designation: tuple[tuple[str, str], ...] = ()) -> Sheet:
+    """The Instructions sheet; a marked bid's banner is its first row (4C), followed on a
+    CUI bid by the designation indicator lines (B103, cuidesignation.lines)."""
     steps = (
         "Fill in Takeoff Detail, one row per line item. Existing lines keep their Item IDs; "
         "leave Item ID blank on a new row and it gets a permanent ID on upload.",
@@ -99,7 +100,7 @@ def instructions(marking: str = "") -> Sheet:
     )
     rows = tuple((str(n), text) for n, text in enumerate(steps, start=1))
     if marking:
-        rows = (("Marking", marking), *rows)
+        rows = (("Marking", marking), *designation, *rows)
     return Sheet(key="instructions", name="Instructions", headers=("Step", "Instruction"),
                  rows=rows)  # fmt: skip
 

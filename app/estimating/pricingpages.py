@@ -42,7 +42,15 @@ from app.estimating import pricing, pricingterms, taxtreatment, versions
 from app.estimating.capture import latest_version
 from app.estimating.changepages import _files
 from app.estimating.grids import GridInputError, team_people
-from app.estimating.models import TAX_TREATMENTS, Bid, PricingTerm, TaxTreatment, VersionReason
+from app.estimating.models import (
+    TAX_TREATMENTS,
+    Bid,
+    BidPrime,
+    BidVersion,
+    PricingTerm,
+    TaxTreatment,
+    VersionReason,
+)
 from app.estimating.pages import _open_bid
 from app.estimating.regpages import _listed, _tracked
 from app.estimating.typedsnapshots import say
@@ -241,7 +249,9 @@ def pricing_inputs_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse
 
 @require_http_methods(["GET", "POST"])
 def new_version_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
-    """G-11: create the next bid version through versions.new_version (7.4 bid_version)."""
+    """G-11: create the next bid version through versions.new_version (7.4 bid_version).
+    On a subcontract bid it also starts a prime's own chain (versions.start_prime_chain)
+    and continues one (new_version(prime=)), 7.4 "one version chain per prime" (B102)."""
     opened = _open_bid(request, bid_id)
     if isinstance(opened, HttpResponse):
         return opened
@@ -249,16 +259,35 @@ def new_version_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
     blocked = "" if user.pk in {u.pk for u in team_people(bid)} else TEAM_ONLY
     errors: list[str] = []
     made: versions.NewVersion | None = None
+    chain: BidVersion | None = None
+    primes = list(BidPrime.objects.filter(bid=bid).order_by("prime_name"))
     if request.method == "POST":
+        chosen = request.POST.get("prime", "")
+        prime = next((p for p in primes if str(p.bid_prime_id) == chosen), None)
         try:
             if blocked:
                 raise versions.VersionRefused(blocked)
-            made = versions.new_version(
-                bid, request.POST.get("reason", ""), by=user, detail=request.POST.get("detail", "")
-            )
+            if chosen and prime is None:
+                raise versions.VersionRefused("choose one of this bid's primes")
+            if request.POST.get("action") == "start_chain":
+                if prime is None:
+                    raise versions.VersionRefused("choose the prime whose chain to start")
+                chain = versions.start_prime_chain(bid, prime, by=user)
+            else:
+                made = versions.new_version(
+                    bid,
+                    request.POST.get("reason", ""),
+                    by=user,
+                    detail=request.POST.get("detail", ""),
+                    prime=prime,
+                )
         except versions.VersionRefused as refused:
             errors.append(str(refused))
+    # B102 (7.4 "one version chain per prime"): each prime's latest version, or None.
+    chains = [(p, bid.versions.filter(bid_prime=p).order_by("-seq").first()) for p in primes]
     context = {
+        "chains": chains,
+        "chain": chain,
         "bid": bid,
         "version": latest_version(bid),
         "reasons": [(r.value, words) for r, words in REASON_WORDS.items()],

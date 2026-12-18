@@ -33,6 +33,11 @@ ENTER = {
     "items": "Enter Item IDs of this bid, separated by commas",
     "formula": "Change the values it is worked out from",
 }
+# What to enter, for a text column whose name says more than its kind (B95).
+ENTER_BY_NAME = {
+    "item_id": "Enter the Item ID of an Active item of this bid, as Takeoff Detail shows it "
+    "(for example P22-0001), or of an estimate-only -EST item",
+}
 LISTED = 8  # a choice column with this many values or fewer names them in the fix
 
 # What to enter, per takeoff grid column (8.7, 8.7a; the workbook's Takeoff Detail headers).
@@ -75,6 +80,8 @@ def grid_enter(col: Any, options: list[tuple[str, str]] | None = None) -> str:
         if values and len(values) <= LISTED:
             return "Choose one of: " + ", ".join(values)
         return "Choose one of the listed values"
+    if col.kind == "text" and getattr(col, "name", "") in ENTER_BY_NAME:
+        return ENTER_BY_NAME[col.name]
     return ENTER.get(col.kind, ENTER["text"])
 
 

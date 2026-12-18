@@ -1,7 +1,7 @@
 """send_scheduled_reports (block B62d, design 7.9b "Scheduling and email"): send every
 active report schedule whose time has come. Safe to rerun: a schedule sends once per time.
 
-TODO(design): how the worker runs this on a schedule (deploy/) is not built.
+B88: the worker runs this every BIDSUITE_SCHEDULE_MINUTES (run_worker, app.core.jobs).
 """
 
 from typing import Any

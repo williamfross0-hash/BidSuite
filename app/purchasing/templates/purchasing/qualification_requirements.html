@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Qualification requirements – Company settings – BidSuite</title></head>
+<body>
+<main>
+  <h1>Qualification requirements by package type <small>Company settings · 9.7</small></h1>
+  <p>Tick the records each kind of package needs from its suppliers. A new package records these needs when it is added, and release check 4 then checks each supplier's records (current, expired or not verified). Nothing is required until you tick it.</p>
+  {% if error %}<p role="alert" id="error">Not saved: {{ error }}</p>{% endif %}
+  {% if done %}<p role="status" id="done">{{ done }}</p>{% endif %}
+  <form method="post" id="requirements-form">{% csrf_token %}
+    <table><thead><tr><th>Record</th>{% for k in kinds %}<th>{{ k }}</th>{% endfor %}</tr></thead>
+      <tbody>{% for q, cells in rows %}<tr><th scope="row">{{ q }}</th>{% for p, on, row in cells %}<td><label><input type="checkbox" name="need" value="{{ p }}|{{ q }}"{% if on %} checked{% endif %}> <span class="visually-hidden">{{ p }} needs {{ q }}</span></label>{% if row %}<br><small>{{ row.reason }} · {{ row.created_at|date:"Y-m-d" }}</small>{% endif %}</td>{% endfor %}</tr>{% endfor %}</tbody>
+    </table>
+    <p><label>Reason for the change <input name="reason" required></label></p>
+    <button type="submit" class="primary">Save the requirements</button>
+  </form>
+  <form method="post" id="apply-form">{% csrf_token %}<input type="hidden" name="action" value="apply">
+    <p><button type="submit">Add these needs to packages on hold</button> <small>Packages made before a change keep the needs they have; this adds the missing ones and removes none.</small></p>
+  </form>
+  <p><a href="{% url 'administration' %}">Back to Administration</a></p>
+</main>
+</body>
+</html>

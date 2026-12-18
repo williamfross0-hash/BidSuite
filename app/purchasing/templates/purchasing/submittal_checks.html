@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Submittal checks – {{ bid.name }} – BidSuite</title></head>
+<body>
+<main>
+  <h1>Submittal checks <small>9.6 submittal check matrix</small></h1>
+  <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small> ·
+    <a href="{% url 'bid_ai' bid.bid_id %}">Run a submittal check (PUR-08) on the AI page</a>
+    <small>proposals land as Not verified; a row joins the matrix only when a person accepts it</small></p>
+  <p>Each matrix compares one supplier's submittal with the accepted requirements for its Item IDs. A submittal's status changes only when a person records it; this page never changes it.</p>
+{% for s in submittals %}
+  <section class="submittal" data-submittal="{{ s.sub.submittal_id }}" data-revision="{{ s.sub.revision }}">
+    <h2>{{ s.sub.title }} <small>{{ s.sub.submittal_id }} rev {{ s.sub.revision }}</small></h2>
+    <p>Supplier: {{ s.sub.supplier|default:"Unknown" }} · Status: <strong>{{ s.sub.status }}</strong>
+      {% if s.rows %} · <span class="tally">{{ s.met }} met, {{ s.not_met }} not met, of {{ s.rows|length }}</span>{% endif %}</p>
+  {% if s.rows %}
+    <table><thead><tr><th>Item ID</th><th>Requirement</th><th>Where it is required</th><th>Answer</th><th>Submittal pages</th><th>Reason</th></tr></thead><tbody>
+    {% for r in s.rows %}<tr data-answer="{{ r.answer }}"><td>{{ r.item_id }}</td><td>{{ r.requirement }}</td><td>{{ r.requirement_citation }}</td>
+      <td><strong>{{ r.answer }}</strong></td><td>{{ r.submittal_pages|join:", "|default:"None" }}</td><td>{{ r.reason }}</td></tr>{% endfor %}
+    </tbody></table>
+  {% else %}
+    <p class="no-matrix">No check has been accepted for this revision yet.</p>
+  {% endif %}
+  </section>
+{% empty %}
+  <p id="no-submittals">This bid has no submittals yet. They come from the Submittals sheet of the buyout workbook.</p>
+{% endfor %}
+</main>
+</body>
+</html>

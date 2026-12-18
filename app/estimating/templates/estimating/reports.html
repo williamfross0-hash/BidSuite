@@ -29,6 +29,7 @@
     </fieldset>
     <button type="submit">Download the report</button>
   </form>
+  <p><a href="{% url 'company_records' %}" id="company-records-link">Company records</a>: past performance and company credentials (7.14, A5).</p>
   <form method="post" id="backlog-form">{% csrf_token %}
     <fieldset><legend>Backlog for bonding capacity use <small>A4</small></legend>
     <p id="backlog-now">In effect: {% if backlog %}{{ backlog.amount_value }} as of {{ backlog.as_of }}{% else %}Unknown – no backlog entered{% endif %}</p>

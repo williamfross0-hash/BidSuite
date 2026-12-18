@@ -32,6 +32,41 @@ Killercoda install test and a demo saved to the project's bidsuite-demo folder.
 - D4: second reviews for installer, sign-in and rules-engine changes are an independent AI
   review pass, logged in the PR as "AI second review (not a human review)".
 
+### Progress on the finish list (2026-12-17, PR #194 on claude/project-thread-95stgu)
+
+Built on the branch, each with tests and a BLOCKNOTES entry: B87 AI connectors page and
+production gateway (ten 10.0 types; presets incl. Mistral and Faradex AI, Not verified);
+B88 background worker (run_worker); B89 mail server, backup schedule and the configuration
+review page; B90 private-release install with a read-only token and seed_forms at install;
+B91a to B91c missing pages; B92a/B92b workflow gaps (AT-SC5, AT-SC7); B93 Accounts page;
+B94 landing and worker start-up fix; B95 takeoff quantities reach the estimate; B96 Sheet
+Register page and scale check; B97 price approval by threshold tier; B98 CSP, security
+headers and the scanner size limit; B99 assembly templates page and expanding a run, the
+example service catalog at install; B100 gates G-8, G-9, G-14, G-15 on the gate list.
+AI second reviews (not human reviews) are listed in BLOCKNOTES (B90, B93, B97).
+
+Also on PR #194 (pushed 2026-12-17, head after 31f64d4): B101 past performance and
+credentials pages; B102 per-prime version chains; B103 and B107 CUI designation block
+(Data handling page, Bid Raw Data, takeoff workbook, estimate outputs, party PDFs, record
+pack, one-bid reports); B104 qualification requirements by package type (release check 4);
+B105 24-hour and 1-hour closeout deadline notices; B106 AI tasks read the PDF text layer;
+B108 Tesseract OCR for scanned pages (Dockerfile installs tesseract-ocr). CI fixes for the 5
+failures on run 50163927198 are in 31f64d4. Rotating an AI key in place exists (B87).
+Demo screenshots 01 to 43 are in /mnt/project-files/bidsuite-demo.
+
+Still open: the CUI designation block on the purchasing workbook and ERP file (4C gives no
+place; TODO(design)); the ITAR/EAR notice (no export-control class field; TODO(design));
+offline bundle (B90b, needs a release.yml change that only a person can merge: the merge API
+refuses workflow changes from this token); about 900 TODO(design) notes in BLOCKNOTES.
+Musts for Bill: merge the release.yml change and cut the first v* release; create a
+fine-grained Contents read-only token (and a read:packages token for ghcr); enter CMMC and
+threshold values after install; give Faradex AI's address if it is used; run the Killercoda
+install test (needs his sign-in).
+
+Resume prompt: "Continue the BidSuite finish list from claude/BidSuite_Handoff.md
+'Progress on the finish list': if PR #194 is open, check its CI and merge when green (Bill:
+'Yes, merge them all'); then take the next open gap. Never end on a CI wait."
+
 ## Where the build stands (2026-12-17; B47b1)
 
 - **One chain only (Bill, 2026-12-14 and 2026-12-15):** Bill stopped the other chain ("Nine

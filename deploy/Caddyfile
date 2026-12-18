@@ -8,8 +8,12 @@
 #                (BIDSUITE_TLS_ACME_URL) and root certificate (B05 Q13)
 #   uploaded     certificate and key files the company supplies
 # Files come from /etc/caddy/tls (the host's /etc/bidsuite/tls, read-only).
-# TODO(design): 4.4 names "security headers" and an "upload size limit" but gives
-#   neither the header list nor the limit; add them when the design settles them.
+# B98 security headers (4.4, 11.1 "HSTS"): HSTS for one year here; Django sends the Content
+#   Security Policy, X-Frame-Options, X-Content-Type-Options and Referrer-Policy itself.
+# B98 upload size limit (4.4): request bodies above 250 MB are refused here. The scanner
+#   refuses files above about 100 MB first with a plain message (app/core/scan.py); this
+#   limit only stops oversized requests before they reach Gunicorn.
+# TODO(design): 4.4 gives neither the header list nor the limit; both are build choices.
 
 (tls-self-signed) {
 	tls internal
@@ -32,5 +36,10 @@
 
 {$BIDSUITE_HOSTNAME} {
 	import tls-{$BIDSUITE_TLS_MODE:self-signed}
+	header Strict-Transport-Security "max-age=31536000"
+	header -Server
+	request_body {
+		max_size 250MB
+	}
 	reverse_proxy web:8000
 }

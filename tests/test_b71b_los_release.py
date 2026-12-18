@@ -17,7 +17,7 @@ from test_b20a_estimate import team  # noqa: F401
 from test_b26a_workbook import _req
 from test_b49c_handoff import _money, _t10
 from test_b52a_award import PKG
-from test_b52b_release import TODAY, _ready_package, _row
+from test_b52b_release import _ready_package, _row, today
 from test_b71a_los import CLAUSE, _evidence
 
 from app.estimating import los, sov
@@ -80,7 +80,7 @@ def test_at_los2_limitations_on_subcontracting_at_release(team: Team) -> None:  
         Result.FAIL, ("committed share 100.00% would be over the cap 50.00%",)
     )  # fmt: skip
     with pytest.raises(ReleaseRefused, match="gate G-15") as refused:
-        set_ready(bid.bid_id, PKG, by=by, today=TODAY)
+        set_ready(bid.bid_id, PKG, by=by, today=today())
     assert [c[:9] for c in refused.value.checks] == ["Check 13 "]
     assert _status(bid) == PoStatus.HOLD.value
     # nothing committed yet: the control block shows the share against the cap
@@ -88,13 +88,13 @@ def test_at_los2_limitations_on_subcontracting_at_release(team: Team) -> None:  
 
     _t10(version, "0002", _money(str(amount * 3)), team.estimator)  # share 25 %
     assert _row(bid, 13) == (Result.PASS, ())
-    assert set_ready(bid.bid_id, PKG, by=by, today=TODAY).status == PoStatus.READY.value
+    assert set_ready(bid.bid_id, PKG, by=by, today=today()).status == PoStatus.READY.value
 
     # the cap is re-tested at release: a lower cap refuses the release
     los.verify_cap(bid, by=team.estimator, cap=Decimal("0.10"), rationale="SAMPLE re-check")
     issued = _file(bid, "SAMPLE-SUB-issued.pdf", team.estimator).file_id
     with pytest.raises(ReleaseRefused, match="gate G-15") as refused:
-        release(bid.bid_id, PKG, by=by, evidence_file_id=str(issued), today=TODAY)
+        release(bid.bid_id, PKG, by=by, evidence_file_id=str(issued), today=today())
     assert refused.value.checks == [
         "Check 13 Limitations-on-subcontracting share within the cap: Fail "
         "(committed share 25.00% would be over the cap 10.00%)"
@@ -102,7 +102,7 @@ def test_at_los2_limitations_on_subcontracting_at_release(team: Team) -> None:  
     assert _status(bid) == PoStatus.READY.value
 
     los.verify_cap(bid, by=team.estimator, cap=Decimal("0.50"), rationale="SAMPLE clause text")
-    release(bid.bid_id, PKG, by=by, evidence_file_id=str(issued), today=TODAY)
+    release(bid.bid_id, PKG, by=by, evidence_file_id=str(issued), today=today())
     assert _status(bid) == PoStatus.RELEASED.value
     assert _line(bid) == "Services: committed share 25.00% against the cap 50.00%"
     share = losrelease.committed_share(bid.bid_id)
@@ -132,7 +132,7 @@ def test_b71b_status_by_vendor_names(team: Team) -> None:  # noqa: F811
 
     req = ComplianceReq.objects.get(bid=bid, req_id="R-LOS")
     req.applicability, req.rationale = "Inapplicable", "SAMPLE not a set-aside"
-    req.reviewer, req.review_date = team.lead, TODAY
+    req.reviewer, req.review_date = team.lead, today()
     req.save()
     assert _row(bid, 13) == (Result.PASS, ())
     assert _line(bid) == "Not applicable – T1 row R-LOS is Inapplicable"

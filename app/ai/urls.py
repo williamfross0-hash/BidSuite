@@ -6,12 +6,20 @@ from django.urls import URLPattern, path
 
 from app.ai.cfgpages import company_setup_ai
 from app.ai.chatpages import ask_ai, ask_ai_conversation
+from app.ai.connectorpages import ai_connectors
 from app.ai.datapages import bid_data_handling
+from app.ai.draftpages import checkpoint_page, qualifications_draft_page
 from app.ai.helppages import help_page, help_topic
 from app.ai.pages import bid_ai
 
 urlpatterns: list[URLPattern] = [
     path("bids/<uuid:bid_id>/ai/", bid_ai, name="bid_ai"),
+    path(  # B91b (7.8 EST-22)
+        "bids/<uuid:bid_id>/qualifications-draft/",
+        qualifications_draft_page,
+        name="bid_qualifications_draft",
+    ),
+    path("bids/<uuid:bid_id>/checkpoint/", checkpoint_page, name="bid_checkpoint"),  # B91c
     path(
         "bids/<uuid:bid_id>/data-handling/", bid_data_handling, name="bid_data_handling"
     ),  # B86 (5.5)
@@ -22,4 +30,5 @@ urlpatterns: list[URLPattern] = [
     path(
         "administration/company/generate-with-ai/", company_setup_ai, name="company_setup_ai"
     ),  # B29c CFG-01
+    path("administration/ai-connectors/", ai_connectors, name="ai_connectors"),  # B87 (10.0)
 ]

@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Checkpoint summary – {{ bid.name }} – BidSuite</title></head>
+<body>
+<main>
+  <h1>Checkpoint summary <small>7.8 EST-14</small></h1>
+  <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small> ·
+    <a href="{% url 'bid_ai' bid.bid_id %}">Run a new checkpoint report on the AI page</a></p>
+{% if report %}
+  <p id="made">Made {{ made|date:"Y-m-d H:i" }}. This is an AI summary and is <strong>Not verified</strong>: check each line against the records it cites before you rely on it. It changes nothing on the bid.</p>
+  {% for name, rows in sections %}
+  <h2>{{ name }}</h2>
+  {% if rows %}<ul class="section">{% for r in rows %}<li>{{ r.item }}{% if r.owner %} <small>Owner: {{ r.owner }}</small>{% endif %}{% if r.citations %} <small>cited: {% for c in r.citations %}{{ c.document_id }}{% if c.revision %} rev {{ c.revision }}{% endif %}{% if c.page %} p.{{ c.page }}{% endif %}{% if c.record %} {{ c.record }}{% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}</small>{% else %} <small>no citation</small>{% endif %}</li>{% endfor %}</ul>
+  {% else %}<p class="none">Nothing reported.</p>{% endif %}
+  {% endfor %}
+  {% if missing %}<h2>What the report could not find</h2>
+  <ul id="missing">{% for m in missing %}<li>{{ m.field_key }}: {{ m.why_needed }}{% if m.document_hint %} <small>look in {{ m.document_hint }}</small>{% endif %}</li>{% endfor %}</ul>{% endif %}
+{% else %}
+  <p class="none">No checkpoint report yet. Run one on the AI page; it summarises the document register, open items, current price and basis, approvals and status.</p>
+{% endif %}
+</main>
+</body>
+</html>

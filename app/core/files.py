@@ -31,7 +31,7 @@ from django.utils.module_loading import import_string
 from app.core.access import DbRoleTable, person_id
 from app.core.audit import record_event
 from app.core.models import AuditKind, BidFile, Outcome, User
-from app.core.scan import ScanUnavailable, scan_stream
+from app.core.scan import ScanTooLarge, ScanUnavailable, scan_stream
 from app.rules.categories import InformationCategory
 from app.rules.datagate import (
     AiCallBlocked,
@@ -172,6 +172,8 @@ def store_upload(
 
             try:
                 result = scan_stream(chunks())
+            except ScanTooLarge as error:
+                raise _refuse(user, bid_ref, name, str(error), 413) from None
             except ScanUnavailable as error:
                 raise _refuse(user, bid_ref, name, f"scanner unavailable: {error}", 503) from None
         sha256 = digest.hexdigest()

@@ -13,7 +13,7 @@ from openpyxl import load_workbook
 from test_b18a_steps import Team
 from test_b20a_estimate import team  # noqa: F401
 from test_b52a_award import PKG
-from test_b52b_release import TODAY
+from test_b52b_release import today
 from test_b53b_closeout import _evidence
 from test_b76a_quality import _ncr, _received
 from test_b76b_supplier import _close
@@ -88,13 +88,13 @@ def test_at_p28_purchasing_system_report(team: Team) -> None:  # noqa: F811
     bid, by, item, receipt = _received(team, "SAMPLE-B77-PACK")
     _ncr(bid, team, by, item, receipt)
     _close(bid, team, by, item)
-    fascsa.record_search(bid, by=team.manager, searched_on=TODAY, result=FASCSA_NONE)
+    fascsa.record_search(bid, by=team.manager, searched_on=today(), result=FASCSA_NONE)
     consent.set_requirement(bid.bid_id, PKG, by=by, required=True, kind=ConsentKind.CONSENT,
                             basis="SAMPLE subcontracts clause")  # fmt: skip
-    consent.attach_letter(bid.bid_id, PKG, by=by, obtained_on=TODAY,
+    consent.attach_letter(bid.bid_id, PKG, by=by, obtained_on=today(),
                           evidence_file_id=_evidence(bid, team, "SAMPLE-consent.pdf"))  # fmt: skip
 
-    period = {"from": str(TODAY - timedelta(days=3)), "to": str(TODAY)}
+    period = {"from": str(today() - timedelta(days=3)), "to": str(today())}
     pack = reports.build(team.manager, "PS2", period, NOW)
     kinds = [r[0] for r in pack.rows if r[1] == bid.bid_no]
     expected = [k.value for k in PackRecord if k is not PackRecord.SOLE_SOURCE]
@@ -105,16 +105,16 @@ def test_at_p28_purchasing_system_report(team: Team) -> None:  # noqa: F811
     assert "price reasonableness: Competition" in award[6] and award[7] == "Approved"
     assert "Approved by" in by_kind[PackRecord.APPROVAL.value][6]
     assert by_kind[PackRecord.FLOWDOWN.value][7] == "SAMPLE-ACCEPTANCE-1"
-    assert by_kind[PackRecord.SAM.value][4] == str(TODAY - timedelta(days=2))
+    assert by_kind[PackRecord.SAM.value][4] == str(today() - timedelta(days=2))
     assert by_kind[PackRecord.NCR.value][3] == "NCR-0001"
     assert kinds.count(PackRecord.CONSENT.value) == 2  # requirement, then the letter
     assert dict(pack.totals)["Records"] == str(len(pack.rows))
     assert bid in pack.bids
 
-    earlier = {"from": str(TODAY - timedelta(days=30)), "to": str(TODAY - timedelta(days=3))}
+    earlier = {"from": str(today() - timedelta(days=30)), "to": str(today() - timedelta(days=3))}
     assert not [r for r in reports.build(team.manager, "PS2", earlier, NOW).rows
                 if r[1] == bid.bid_no]  # fmt: skip
-    sam_only = {"from": str(TODAY - timedelta(days=2)), "to": str(TODAY - timedelta(days=2))}
+    sam_only = {"from": str(today() - timedelta(days=2)), "to": str(today() - timedelta(days=2))}
     assert [r[0] for r in reports.build(team.manager, "PS2", sam_only, NOW).rows
             if r[1] == bid.bid_no] == [PackRecord.SAM.value]  # fmt: skip
 
@@ -129,13 +129,13 @@ def test_b77_sole_source_and_pack_refusals(team: Team) -> None:  # noqa: F811
     AwardRecord.objects.filter(bid=bid, package_id=PKG).update(
         basis="Sole source", sole_source_justification="SAMPLE only qualified source"
     )
-    rows = systempack.pack_rows([bid], TODAY, TODAY)
+    rows = systempack.pack_rows([bid], today(), today())
     sole = [r for r in rows if r[0] == PackRecord.SOLE_SOURCE.value]
     assert [r[6] for r in sole] == ["SAMPLE only qualified source"]
     with pytest.raises(ReportRefused, match="on or after From"):
-        reports.build(team.manager, "PS2", {"from": str(TODAY), "to": "2000-01-01"}, NOW)
+        reports.build(team.manager, "PS2", {"from": str(today()), "to": "2000-01-01"}, NOW)
     with pytest.raises(ReportRefused, match="Bid Manager"):
-        reports.build(team.estimator, "PS2", {"from": str(TODAY), "to": str(TODAY)}, NOW)
+        reports.build(team.estimator, "PS2", {"from": str(today()), "to": str(today())}, NOW)
 
 
 def test_b77_criteria_refusals(team: Team) -> None:  # noqa: F811

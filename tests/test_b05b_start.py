@@ -259,6 +259,10 @@ def _build_app(root: Path) -> str:
                 "example": example,
             }
         )
+    # B90: the install seeds the form library register (library/forms), whose files must be
+    # Master Library entries, so the real entries (files already in the image) stay listed.
+    shipped = json.loads((REPO / "library" / "manifest.json").read_text("utf-8"))["entries"]
+    entries += shipped
     (lib / "manifest.json").write_text(json.dumps({"entries": entries}), encoding="utf-8")
     (root / "sample-app" / "Dockerfile").write_text(
         "FROM bidsuite-b05b-app:sample\nCOPY library /srv/app/library\n", encoding="utf-8"
@@ -405,7 +409,10 @@ def test_at_i1_one_command_install(env: b04.Env, full: str, tmp_path: Path, imag
         "USERS [('break-glass-1', 'Administrator', 'Local', True), "
         "('break-glass-2', 'Administrator', 'Local', True)]" in enclave_part
     )
-    assert "LIBRARY [('Reference', 'SAMPLE Reference note.txt', False)]" in enclave_part
+    # B90: the shipped form library entries are listed too; no example-pack entry is.
+    library = next(ln for ln in enclave_part.splitlines() if ln.startswith("LIBRARY ["))
+    assert "('Reference', 'SAMPLE Reference note.txt', False)" in library, library
+    assert "EXAMPLE SAMPLE template.txt" not in library and ", True)" not in library, library
     for n in ("break-glass-1", "break-glass-2"):
         assert f"400 0 /etc/bidsuite/secrets/{n}" in enclave_part
     assert enclave_part.count("PW-OK") == 2 and "LEAK" not in enclave_part

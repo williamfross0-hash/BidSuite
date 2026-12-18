@@ -5497,3 +5497,41 @@ class RecentView(models.Model):
 
     def __str__(self) -> str:
         return f"user {self.user_id} opened bid {self.bid_id} at {self.last_opened}"
+
+
+# ---- 4C CUI designation indicator (block B103) ----
+
+
+class CuiDesignation(Stamped):
+    """B103: the designation indicator printed on the first page or sheet of a CUI export
+    (4C marking; DoDI 5200.48 form: Controlled by, Controlled by office, CUI category,
+    Distribution/dissemination control, POC). Entered by a bid-team member from the
+    contract's own marking instructions (source says where, e.g. "DD 254 item 13"), never
+    guessed; a blank value is Unknown and printed as "Unknown". Never edited or deleted: a
+    change is a new row and the old one is marked superseded (superseded_by).
+    TODO(design): 4C names the banner only; these fields and their wording are the build's."""
+
+    designation_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="cui_designations")
+    controlled_by = models.TextField(blank=True, default="")
+    controlled_by_office = models.TextField(blank=True, default="")
+    categories = models.TextField(blank=True, default="")
+    dissemination = models.TextField(blank=True, default="")
+    poc = models.TextField(blank=True, default="")
+    source = models.TextField()
+    superseded_by = models.ForeignKey(
+        "self", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+
+    class Meta:
+        db_table = "cui_designation"
+        constraints = [
+            models.CheckConstraint(condition=~Q(source=""), name="cui_designation_source"),
+        ]
+
+    def __str__(self) -> str:
+        return f"CUI designation for {self.bid_id}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)

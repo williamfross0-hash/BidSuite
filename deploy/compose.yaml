@@ -3,8 +3,8 @@
 # Required environment (the installer writes /etc/bidsuite/bidsuite.env, B05a; run with
 # docker compose --env-file /etc/bidsuite/bidsuite.env -f /etc/bidsuite/deploy/compose.yaml):
 #   BIDSUITE_HOSTNAME     name the proxy serves, also Django's allowed host
-#   BIDSUITE_SECRETS_DIR  folder holding django_secret_key, postgres_password (app user
-#                         10001) and db_postgres_password (postgres user 999), each 0400;
+#   BIDSUITE_SECRETS_DIR  folder holding django_secret_key, postgres_password, ai_key (app
+#                         user 10001) and db_postgres_password (postgres user 999), each 0400;
 #                         /etc/bidsuite/secrets on an installed host (B05 Q4)
 # Optional (installer-written; defaults are for local builds and the tests):
 #   BIDSUITE_APP_ENV_FILE       app settings for web and worker: sign-in, SSO, log forwarding
@@ -20,7 +20,7 @@ x-app: &app
   env_file:
     - path: ${BIDSUITE_APP_ENV_FILE:-/dev/null}
       required: false
-  environment:
+  environment: &app-env
     DJANGO_SETTINGS_MODULE: app.config.settings.prod
     DJANGO_ALLOWED_HOSTS: ${BIDSUITE_HOSTNAME:?set BIDSUITE_HOSTNAME}
     DJANGO_SECRET_KEY_FILE: /run/secrets/django_secret_key
@@ -29,7 +29,8 @@ x-app: &app
     POSTGRES_DB: bidsuite
     POSTGRES_USER: bidsuite
     BIDSUITE_SSO_CLIENT_SECRET_FILE: /run/secrets/sso_client_secret  # read in sso/both only
-  secrets: [django_secret_key, postgres_password, sso_client_secret]
+    BIDSUITE_AI_KEY_FILE: /run/secrets/ai_key  # B87: encrypts AI connector keys (10.1)
+  secrets: [django_secret_key, postgres_password, sso_client_secret, ai_key]
   depends_on:
     db:
       condition: service_healthy
@@ -86,9 +87,12 @@ services:
   worker:
     <<: *app
     init: true
-    # TODO(design): the worker runs django-tasks-db's db_worker (design 4.1) once the
-    # background-jobs block installs it; until then it idles so the stack is complete.
-    command: ["python", "-c", "import time\nwhile True: time.sleep(3600)"]
+    # B88: django-tasks-db's db_worker (AI calls from the web) plus the scheduled jobs
+    # (notices, supplier reminders, scheduled reports, digests), design 4.1, 4.4.
+    command: ["python", "manage.py", "run_worker"]
+    environment:
+      <<: *app-env
+      BIDSUITE_PROCESS: worker  # app.ai.relay: AI keys are read in this container only
     volumes:
       - /srv/bidsuite/files:/srv/bidsuite/files
       - /srv/bidsuite/backups:/srv/bidsuite/backups
@@ -142,5 +146,7 @@ secrets:
     file: ${BIDSUITE_SECRETS_DIR:?set BIDSUITE_SECRETS_DIR}/postgres_password
   db_postgres_password:  # same password, owned by the postgres user (B05 Q4)
     file: ${BIDSUITE_SECRETS_DIR:?set BIDSUITE_SECRETS_DIR}/db_postgres_password
+  ai_key:  # B87: the Fernet key for AI connector keys (owner 10001, 0400)
+    file: ${BIDSUITE_SECRETS_DIR:?set BIDSUITE_SECRETS_DIR}/ai_key
   sso_client_secret:  # empty (/dev/null) in local mode
     file: ${BIDSUITE_SSO_SECRET_SOURCE:-/dev/null}
