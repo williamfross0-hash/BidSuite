@@ -6,7 +6,9 @@ services, or both. Each company runs its own copy on its own Ubuntu server.
 
 ## Install
 
-On a fresh Ubuntu Server 26.04 LTS or 24.04 LTS (amd64), as a user who can use `sudo`:
+On a fresh Ubuntu Server 26.04 LTS or 24.04 LTS (amd64), as a user who can use `sudo`.
+Give the server at least 4 GiB of memory: a 1.9 GiB test machine stopped responding once
+BidSuite started (the design leaves the minimum Unknown, so 4 GiB is a working guess):
 
 ```
 curl -fsSL https://github.com/williamfross0-hash/BidSuite/releases/latest/download/install.sh | sudo bash

@@ -2903,3 +2903,9 @@ The Accounts page now says the person chooses their own password after the authe
 Tests: tests/test_b111_install_review_fixes.py (3).
 Release workflow: cosign pinned to v2.6.2 (the v1.0.0 run failed: cosign v2.5.2 has no `sign --new-bundle-format`); the trusted root is taken as the one trusted_root.json in cosign's TUF cache. docs/FUTURE_VERSIONS.md started for ideas outside the design (takeoff import from Revit, Civil 3D, AutoCAD, Bluebeam).
 Known (not fixed, upstream allauth 65.23): a new person is asked to re-enter their password right after signing in, before the authenticator setup, because allauth requires a recent reauthentication to activate TOTP.
+
+## B112 – Installer fixes from the Killercoda install of v1.0.0 (2026-12-18)
+Found by installing the published v1.0.0 with the public curl line on a Killercoda Ubuntu 24.04 playground (1.9 GiB memory, Docker's docker.io preinstalled).
+Built: install.sh step 2 clears a failed docker.socket/docker.service left by the removed docker.io and starts the socket before the service (the service had refused to start: "no sockets found via socket activation"). Preflight now warns, never refuses, below about 4 GiB of memory; the 1.9 GiB playground stopped responding once the five containers started (the scan container loads its signatures). README says 4 GiB.
+Verified on the same run: release files and the app image signature checked offline with the shipped trusted root; images pulled by digest; migrations ran; all five containers created.
+Known gaps: TODO(design) 4.2 minimum memory (4 GiB is a working guess, Not verified). The functional test could not run on Killercoda; it needs a larger host.

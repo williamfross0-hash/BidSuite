@@ -205,6 +205,13 @@ preflight() {
   say "Disk free on /: $(df -Pk / | awk 'NR == 2 { printf "%.1f GiB", $4 / 1048576 }')"
   say "Memory: $(awk '/^MemTotal:/ { printf "%.1f GiB", $2 / 1048576 }' /proc/meminfo)"
   say "Minimum disk and memory: Unknown (design 4.2); not checked."
+  # B112: a warning only, never a refusal, while the design leaves the minimum Unknown.
+  # Seen 2026-12-18: on a 1.9 GiB host the host stopped responding once the five containers
+  # started (the scan container loads its virus signatures into memory). 4 GiB is a working
+  # guess, Not verified. TODO(design): 4.2 minimum memory.
+  if (( $(awk '/^MemTotal:/ { print int($2 / 1024) }' /proc/meminfo) < 3800 )); then
+    say "WARNING: less than 4 GiB of memory. A 1.9 GiB test host stopped responding after start-up; 4 GiB or more is suggested (Not verified)."
+  fi
   for p in $BASE_PACKAGES; do
     package_installed "$p" || MISSING_PACKAGES+="$p "
   done
@@ -296,6 +303,12 @@ host_packages() {
   apt_get update
   # shellcheck disable=SC2086
   apt_get install $DOCKER_PACKAGES
+  # Where another Docker package was removed first, its socket and service can be left failed,
+  # and docker.service then refuses to start ("no sockets found via socket activation").
+  # Clear the failed state and start the socket before the service (B112, Killercoda 24.04).
+  systemctl daemon-reload
+  systemctl reset-failed docker.socket docker.service 2>/dev/null || true
+  systemctl enable --now docker.socket
   systemctl enable --now docker
   for _ in $(seq 1 60); do
     if docker info >/dev/null 2>&1; then break; fi
