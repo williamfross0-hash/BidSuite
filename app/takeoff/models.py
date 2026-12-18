@@ -1010,3 +1010,33 @@ class SheetChange(Stamped):
 
     def __str__(self) -> str:
         return f"{self.new_sheet} change {self.row_no}: {self.kind} ({self.status})"
+
+
+REASONABLENESS_KINDS = ("Floor finish area", "Wall area", "Concrete volume")
+
+
+class ReasonablenessCheck(Stamped):
+    """8.4 Reasonableness (B109e): the listed lines' quantity compared with a reference the
+    estimator works out from the drawings (floor plan area, wall length x height, footprint
+    x thickness). Never deleted; a variance over 5% needs an explanation."""
+
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="reasonableness_checks")
+    kind = models.CharField(max_length=20)
+    item_ids = models.JSONField(default=list)
+    reference = TrackedField()
+    reference_basis = models.TextField()
+    explanation = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "takeoff_reasonableness_check"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(kind__in=REASONABLENESS_KINDS), name="reasonableness_kind"
+            ),
+            models.CheckConstraint(
+                condition=~Q(reference_basis=""), name="reasonableness_has_basis"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.bid_id}: {self.kind} check {self.pk}"

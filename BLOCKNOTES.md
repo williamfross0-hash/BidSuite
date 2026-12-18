@@ -2855,3 +2855,9 @@ TODO(design): 4D.5 gives no bid-level wording for these gates.
 - Pages: factor and basis on the templates page (one transaction); "Components still to take off" on the run's line page. QA check "Assembly components still to take off" is real: Warning listing Unknown component lines (B37 test now expects Pass with nothing expanded).
 - Tests: tests/test_b109d_assembly_factors.py (3).
 - TODO(design): 8.3a "become reminders on the parent line": kept as Unknown component lines (B36), listed as reminders. Lines made before B109d have no link and do not follow.
+
+## B109e Reasonableness checks (8.4; Takeoff § Reasonableness; Linux port)
+- Built: ReasonablenessCheck (kind: Floor finish area / Wall area / Concrete volume, Item IDs, reference Tracked, basis, explanation; never deleted), migration 0017. app/takeoff/reasonableness.py `record`, `explain`, `evaluate` (value = total() of the listed current lines; variance = |value - reference| / reference x 100 with Tracked arithmetic), `evaluate_all`, LIMIT 5 (8.4 build rule).
+- QA: check "Reasonableness" Warning with none recorded, Fail for a variance over 5% or Unknown with no explanation, else Pass. QA page: action=reasonable records, action=explain adds the explanation; a table shows takeoff value, reference, difference.
+- Tests: tests/test_b109e_reasonableness.py (2).
+- TODO(design): 8.4 names no recorder or unit; any bid team member records, the basis carries the unit.

@@ -30,7 +30,7 @@ from app.estimating.models import Bid, Rfi
 from app.rules.contracts import Marker
 from app.rules.status import Machine, TakeoffStatus, TransitionEvidence, check_transition
 from app.rules.tracked import Total, Tracked, total
-from app.takeoff import checklist, doublecount, intake, schedule
+from app.takeoff import checklist, doublecount, intake, reasonableness, schedule
 from app.takeoff.aids import progress_totals, register_sheets
 from app.takeoff.detail import current_lines, quantity_with_waste
 from app.takeoff.models import NOT_USED, DetailLine, Sheet
@@ -179,8 +179,13 @@ def check_refoot(bid: Bid) -> Outcome:
 
 
 def check_reasonableness(bid: Bid) -> Outcome:
-    """8.4: "Warning when no check is recorded"; no reasonableness record is built yet."""
-    return Outcome(Result.WARNING, ("no reasonableness check recorded",))
+    """8.4: "variance over 5% requires an explanation. Warning when no check is recorded"
+    (B109e: app.takeoff.reasonableness; an Unknown variance also needs an explanation)."""
+    checked = reasonableness.evaluate_all(bid)
+    if not checked:
+        return Outcome(Result.WARNING, ("no reasonableness check recorded",))
+    problems = tuple(p for c in checked for p in c.problems)
+    return Outcome(Result.FAIL, problems) if problems else Outcome(Result.PASS)
 
 
 def check_quantities(bid: Bid) -> Outcome:

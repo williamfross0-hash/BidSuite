@@ -25,8 +25,28 @@
 {% endfor %}
     </tbody>
   </table>
-  <h2 id="easy">Easy-to-miss checklist <small>8.4a, EM-01 to EM-09</small></h2>
   {% if error %}<p role="alert" id="error">Not recorded: {{ error }}</p>{% endif %}
+  <h2 id="reasonableness">Reasonableness checks <small>8.4</small></h2>
+  <p>Compare the takeoff with a figure from the drawings: floor finish area with the floor plan area, wall area with
+    length times height, concrete volume with footprint times thickness. A difference over {{ limit }}% needs an explanation.</p>
+{% if checks %}
+  <table><thead><tr><th>What is compared</th><th>Item IDs</th><th>Takeoff</th><th>Reference</th><th>Difference</th><th>Explanation</th></tr></thead><tbody>
+  {% for c in checks %}<tr data-check="{{ c.check.pk }}" data-passed="{{ c.passed|yesno:'yes,no' }}">
+    <td>{{ c.check.kind }}</td><td>{{ c.check.item_ids|join:", " }}</td>
+    <td>{% if c.value.value is None %}Unknown{% else %}{{ c.value.value }}{% endif %}</td>
+    <td>{{ c.check.reference.value }} <small>{{ c.check.reference_basis }}</small></td>
+    <td>{% if c.variance.value is None %}Unknown{% else %}{{ c.variance.value }}%{% endif %}</td>
+    <td>{% if c.check.explanation %}{{ c.check.explanation }}{% else %}<form method="post">{% csrf_token %}
+      <input type="hidden" name="action" value="explain"><input type="hidden" name="check" value="{{ c.check.pk }}">
+      <input name="explanation" placeholder="Why the difference is right"> <button type="submit">Save</button></form>{% endif %}</td></tr>
+  {% endfor %}</tbody></table>
+{% else %}<p id="no-checks">No reasonableness check recorded yet.</p>{% endif %}
+  <form method="post" id="reasonable-form">{% csrf_token %}<input type="hidden" name="action" value="reasonable">
+    <select name="kind">{% for k in kinds %}<option value="{{ k }}">{{ k }}</option>{% endfor %}</select>
+    <input name="item_ids" placeholder="Item IDs"> <input name="reference" placeholder="Reference figure">
+    <input name="basis" placeholder="How it was worked out, with unit"> <input name="explanation" placeholder="Explanation (optional)">
+    <button type="submit">Record the check</button></form>
+  <h2 id="easy">Easy-to-miss checklist <small>8.4a, EM-01 to EM-09</small></h2>
   <p>Answer every category for each package with a takeoff line. Taken off needs Item IDs; Not shown needs the sheets reviewed;
     Out of scope and Not applicable need a reason; RFI raised needs a T8 RFI. A blank answer is Unknown.</p>
 {% for p in packages %}
