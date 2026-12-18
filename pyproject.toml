@@ -1,6 +1,6 @@
 [project]
 name = "bidsuite"
-version = "0.0.0"
+version = "1.0.0"
 description = "BidSuite Web: estimating, takeoff and purchasing (design v10.1, Generic Edition)"
 requires-python = ">=3.14,<3.15"
 dependencies = [

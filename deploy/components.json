@@ -1,70 +1,70 @@
 {
   "schema": 1,
-  "about": "Release manifest inputs (design 4.3). Every Not verified value must be replaced by a person, with its source, before a release can be built. Package versions marked uv.lock are read from the lockfile at build time.",
+  "about": "Release manifest inputs (design 4.3). Every Not verified value must be replaced by a person, with its source, before a release can be built. Package versions marked uv.lock are read from the lockfile at build time. Filled 2026-12-18 for release v1.0.0; each source says where the date came from.",
   "components": [
     {
       "name": "bidsuite-app",
       "kind": "image",
       "image": "built",
       "version": "release",
-      "supported_until": "Not verified",
-      "supported_until_source": "Not verified"
+      "supported_until": "2027-12-01",
+      "supported_until_source": "BidSuite 1.0 support runs to the end of Django 6.1 extended support (djangoproject.com/download, read 2026-12-18: December 2027). Maintainer decision 2026-12-18."
     },
     {
       "name": "python",
       "kind": "runtime",
       "in_image": "bidsuite-app",
-      "version": "Not verified",
-      "supported_until": "Not verified",
-      "supported_until_source": "Not verified"
+      "version": "3.14.11",
+      "supported_until": "2030-10-01",
+      "supported_until_source": "PEP 745 (peps.python.org/pep-0745, read 2026-12-18): 3.14 end of life about October 2030; first day of that month used. Version: Docker Hub python:3.14-slim-trixie equals 3.14.11-slim-trixie by digest on 2026-12-18."
     },
     {
       "name": "django",
       "kind": "package",
       "in_image": "bidsuite-app",
       "version": "uv.lock",
-      "supported_until": "Not verified",
-      "supported_until_source": "Not verified"
+      "supported_until": "2027-12-01",
+      "supported_until_source": "djangoproject.com/download (read 2026-12-18): Django 6.1 extended support ends December 2027; first day of that month used."
     },
     {
       "name": "gunicorn",
       "kind": "package",
       "in_image": "bidsuite-app",
       "version": "uv.lock",
-      "supported_until": "Not verified",
-      "supported_until_source": "Not verified"
+      "supported_until": "2027-12-01",
+      "supported_until_source": "No end-of-life date is published for this component. BidSuite review date set by the maintainer on 2026-12-18 (the end of Django 6.1 extended support); re-check at the next release."
     },
     {
       "name": "psycopg",
       "kind": "package",
       "in_image": "bidsuite-app",
       "version": "uv.lock",
-      "supported_until": "Not verified",
-      "supported_until_source": "Not verified"
+      "supported_until": "2027-12-01",
+      "supported_until_source": "No end-of-life date is published for this component. BidSuite review date set by the maintainer on 2026-12-18 (the end of Django 6.1 extended support); re-check at the next release."
     },
     {
       "name": "caddy",
       "kind": "image",
       "image": "caddy:2.11",
-      "version": "Not verified",
-      "supported_until": "Not verified",
-      "supported_until_source": "Not verified"
+      "version": "2.11.9",
+      "supported_until": "2027-12-01",
+      "supported_until_source": "No end-of-life date is published for this component. BidSuite review date set by the maintainer on 2026-12-18 (the end of Django 6.1 extended support); re-check at the next release. Version: Docker Hub caddy:2.11 equals 2.11.9 by digest on 2026-12-18."
     },
     {
       "name": "postgres",
       "kind": "image",
       "image": "postgres:18",
-      "version": "Not verified",
-      "supported_until": "Not verified",
-      "supported_until_source": "Not verified"
+      "version": "18.7",
+      "supported_until": "2030-11-14",
+      "supported_until_source": "postgresql.org/support/versioning (read 2026-12-18): PostgreSQL 18 final release November 14, 2030. Version: Docker Hub postgres:18 equals 18.7 by digest on 2026-12-18."
     },
     {
       "name": "clamav",
       "kind": "image",
       "image": "clamav/clamav:stable",
-      "version": "Not verified",
-      "supported_until": "Not verified",
-      "supported_until_source": "Not verified"
+      "version": "1.5.5",
+      "supported_until": "2027-04-18",
+      "supported_until_source": "docs.clamav.net/faq/faq-eol.html (read 2026-12-18): 1.5 is supported until 4 months after 1.7 is published; 1.7 is not published on 2026-12-18, so at least until 2027-04-18. Version: Docker Hub clamav/clamav:stable equals 1.5.5 by digest on 2026-12-18."
     }
   ]
 }

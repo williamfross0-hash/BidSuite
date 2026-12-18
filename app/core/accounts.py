@@ -12,9 +12,9 @@ period is the install setting "Account flag days" (blank = not set, nothing flag
 
 TODO(design): 11.1 gives no length for the period without sign-in; it is an install setting
 an Administrator sets after install (no default).
-TODO(design): 11.1 does not say whether a new or reset password must be changed at first
-sign-in. The Administrator who sets it knows it, and whoever signs in first enrols the
-authenticator app; the audit event records that an Administrator set the credential.
+B110: a new or reset password must be changed by the person at the next sign-in, right
+after authenticator enrolment (Bill's decision, 2026-12-18; 11.1 is silent on it). Until
+then SignInPolicyMiddleware opens only the Change password page.
 SSO accounts: an Administrator may disable and enable one here; at its next sign-in the
 SSO groups, role and MFA claim are checked again (B11b), and leaving the groups disables it.
 Break-glass accounts are managed by the installer: this page refuses to disable them or to
@@ -135,6 +135,7 @@ def create_local(
         raise NotPermitted(f"full name: each part up to {MAX_NAME} characters")
     _password(password, user)
     user.set_password(password)
+    user.must_change_password = True  # B110
     try:
         with transaction.atomic(), audit_context(person=person_id(by), reason="account created"):
             user.save()
@@ -181,8 +182,9 @@ def reset_password(by: User, account: User, password: str, reason: str) -> None:
     _not_self_or_glass(by, account, "password")
     _password(password, account)
     account.set_password(password)
+    account.must_change_password = True  # B110
     with transaction.atomic(), audit_context(person=person_id(by), reason=reason):
-        account.save(update_fields=["password"])
+        account.save(update_fields=["password", "must_change_password"])
         _event(by, account, "password reset", reason=reason,
                credential="password set by an Administrator")  # fmt: skip
     end_sessions(account)

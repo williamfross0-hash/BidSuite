@@ -7,6 +7,9 @@ Built on django-allauth (account + mfa, authenticator app only). This module add
 - AccountAdapter: no self sign-up; lockout counting; break-glass alert; counter reset.
 - SignInPolicyMiddleware: only the sign-in pages BidSuite uses are reachable, idle and
   session-end timeouts, and authenticator-app enrolment before any other page.
+- B110: a local account whose password an Administrator or the installer set
+  (must_change_password) reaches only Change password after enrolment; ChangePasswordForm
+  refuses the same password again; the change clears the flag and is an audit event.
 """
 
 import time
@@ -15,6 +18,8 @@ from typing import Any
 
 from allauth.account.adapter import DefaultAccountAdapter
 from allauth.account.auth_backends import AuthenticationBackend
+from allauth.account.forms import ChangePasswordForm as AllauthChangePasswordForm
+from allauth.account.signals import password_changed
 from allauth.mfa.models import Authenticator
 from allauth.mfa.signals import authentication_failed as mfa_authentication_failed
 from django.conf import settings
@@ -41,6 +46,7 @@ ALLOWED_ACCOUNT_PAGES = frozenset(
         "account_logout",
         "account_inactive",
         "account_reauthenticate",
+        "account_change_password",  # B110: local accounts only (see the middleware)
         "mfa_authenticate",
         "mfa_reauthenticate",
         "mfa_index",
@@ -61,6 +67,10 @@ SSO_PAGES = frozenset(
 # Pages a signed-in local account without an authenticator app may still open.
 ENROLMENT_PAGES = frozenset(
     {"account_logout", "account_reauthenticate", "mfa_activate_totp", "mfa_index"}
+)
+# B110: pages a local account that must change its password may still open.
+CHANGE_PASSWORD_PAGES = frozenset(
+    {"account_logout", "account_reauthenticate", "account_change_password"}
 )
 
 
@@ -176,6 +186,9 @@ class AccountAdapter(DefaultAccountAdapter):  # type: ignore[misc]  # allauth is
             detail={"method": "password", "username": username or ""},
         )
 
+    def get_password_change_redirect_url(self, request: HttpRequest) -> str:
+        return reverse(settings.LOGIN_REDIRECT_URL)  # B110: on to My Bids after the change
+
     def login(self, request: HttpRequest, user: AbstractBaseUser) -> None:
         super().login(request, user)
         get_user_model().objects.filter(pk=user.pk).update(failed_sign_ins=0)
@@ -195,6 +208,54 @@ class AccountAdapter(DefaultAccountAdapter):  # type: ignore[misc]  # allauth is
         record_event(
             AuditKind.SIGN_IN, f"sign-in: person {user.pk}", person=user.pk, detail={"kind": kind}
         )
+
+
+class ChangePasswordForm(AllauthChangePasswordForm):  # type: ignore[misc]  # allauth is untyped
+    """B110: the new password must differ from the current one (the 11.1 rule applies)."""
+
+    def clean_oldpassword(self) -> str:
+        """A wrong current password counts toward the 11.1 lockout, as at sign-in."""
+        try:
+            return str(super().clean_oldpassword())
+        except ValidationError:
+            _record_failure([self.user.pk])
+            record_event(
+                AuditKind.SIGN_IN_FAILED,
+                f"wrong current password on Change password: person {self.user.pk}",
+                person=self.user.pk,
+                outcome=Outcome.REFUSED,
+                detail={"method": "change password"},
+            )
+            raise
+
+    def clean(self) -> Any:
+        data = super().clean()
+        old, new = self.cleaned_data.get("oldpassword"), self.cleaned_data.get("password1")
+        if old and new and old == new:
+            given = getattr(self.user, "must_change_password", False)
+            self.add_error(
+                "password1",
+                "Choose a new password, not the one you were given."
+                if given
+                else "Choose a password different from your current one.",
+            )
+        return data
+
+
+@receiver(password_changed, dispatch_uid="bidsuite_b110_password_changed")
+def _password_changed(sender: Any, request: HttpRequest, user: Any, **kwargs: Any) -> None:
+    """B110: the person changed their own password; the first-sign-in flag is cleared."""
+    forced = bool(getattr(user, "must_change_password", False))
+    if forced:
+        user.must_change_password = False
+        user.save(update_fields=["must_change_password"])
+    record_event(
+        AuditKind.ACCOUNT_CHANGE,
+        f"password changed by the account holder: person {user.pk}",
+        person=user.pk,
+        detail={"change": "password changed", "account": str(user.pk),
+                "first sign-in change": "yes" if forced else "no"},
+    )  # fmt: skip
 
 
 @receiver(mfa_authentication_failed)
@@ -259,6 +320,17 @@ class SignInPolicyMiddleware:
         if accounts_prefix and not allowed:
             raise Http404
         user = request.user
+        if (
+            name == "account_change_password"
+            and user.is_authenticated
+            and (
+                getattr(user, "account_kind", None) != AccountKind.LOCAL
+                or getattr(user, "break_glass", False)
+            )
+        ):
+            # SSO accounts change passwords with their provider; break-glass passwords stay
+            # sealed under the emergency-access procedure (11.1).
+            raise Http404
         if user.is_authenticated:
             rules = policy()
             now = int(time.time())
@@ -287,4 +359,10 @@ class SignInPolicyMiddleware:
             )
             if needs_enrolment and name not in ENROLMENT_PAGES:
                 return HttpResponseRedirect(reverse("mfa_activate_totp"))
+            if (
+                not needs_enrolment
+                and getattr(user, "must_change_password", False)
+                and name not in CHANGE_PASSWORD_PAGES
+            ):
+                return HttpResponseRedirect(reverse("account_change_password"))
         return self.get_response(request)

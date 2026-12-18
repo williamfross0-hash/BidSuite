@@ -3,7 +3,7 @@
 <head><meta charset="utf-8"><title>Your settings – BidSuite</title></head>
 <body>
 <main>
-  <nav><a href="{% url 'home' %}">My Bids</a> · <a href="{% url 'notifications' %}">Notifications</a> · <a href="#help">Help for this page</a> · <a href="{% url 'help' %}?page=preferences" id="help-link">Help</a></nav>
+  <nav><a href="{% url 'home' %}">My Bids</a> · <a href="{% url 'notifications' %}">Notifications</a> ·{% if user.account_kind == "Local" and not user.break_glass %} <a href="{% url 'account_change_password' %}">Change your password</a> ·{% endif %} <a href="#help">Help for this page</a> · <a href="{% url 'help' %}?page=preferences" id="help-link">Help</a></nav>
   <h1>Your settings <small>user_preference · 6.3</small></h1>
   {% if errors %}<p role="alert" id="error">Nothing was saved. Fix the {{ errors|length }} choice{{ errors|length|pluralize }} marked below.</p>{% endif %}
   <form method="post" id="main-action" novalidate>{% csrf_token %}

@@ -6,7 +6,9 @@ step 7, 11.1; B05b, approved exception B05 Q11).
 
 The password is read from standard input (never an argument or environment variable) and
 checked by the install's password rules. A rerun keeps a matching account unchanged.
-MFA is enrolled at the account's first sign-in (11.1). Change-log rows: source "system".
+MFA is enrolled at the account's first sign-in (11.1). B110: the first Administrator then
+changes the install password; a break-glass account keeps its sealed password (11.1).
+Change-log rows: source "system".
 """
 
 import sys
@@ -52,6 +54,7 @@ class Command(BaseCommand):
             role=Role.ADMINISTRATOR.value,
             account_kind=AccountKind.LOCAL,
             break_glass=glass,
+            must_change_password=not glass,  # B110
         )
         user.first_name, _, user.last_name = options["name"].partition(" ")
         try:
