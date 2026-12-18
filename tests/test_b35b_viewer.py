@@ -124,6 +124,7 @@ def test_page_saves_through_its_endpoint_and_lists_them(team: Team) -> None:  # 
     ]  # fmt: skip
     for body in bodies:
         body["package"] = "MECH"
+        body["confidence"] = "Medium"
         saved = client.post(endpoint, json.dumps(body), content_type="application/json")
         assert saved.status_code == 201, saved.content
     html = client.get(_url(sheet)).content.decode()

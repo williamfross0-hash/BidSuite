@@ -33,8 +33,8 @@ if TYPE_CHECKING:
 
 def quantity(bid: Bid, item_id: str) -> tuple[Tracked, str] | None:
     """T4 Quantity with Waste and Unit for one Item ID, or None with no takeoff line."""
-    line = DetailLine.objects.filter(bid=bid, item_id=item_id).first()
-    if line is None:
+    line = DetailLine.objects.filter(bid=bid, item_id=item_id, superseded__isnull=True).first()
+    if line is None:  # no line, or superseded (8.7; B109a)
         return None
     found = detail.quantity_with_waste(line)
     if found.value is not None:

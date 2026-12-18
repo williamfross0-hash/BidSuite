@@ -1,7 +1,10 @@
 // BidSuite takeoff viewer (design 8.1 step 6, 8.3a rows 1-3; B35b).
 // Renders one sheet with PDF.js, draws Count, Length, Area (with Add deduction) and Volume,
 // and saves each measurement through the B35a endpoint. Check scale (B96, 8.1 step 4) picks
-// the two ends of a written dimension and records the check through the scale-check endpoint. Geometry is sent in PDF points; the
+// the two ends of a written dimension and records the check through the scale-check endpoint.
+// B109a: each measurement is saved with its Takeoff Detail line (confidence and the T4
+// columns of the save panel); Highlight draws one line's geometry in red; the panel's fields
+// are remembered in this browser between measurements and reloads (8.3a). Geometry is sent in PDF points; the
 // server recomputes every quantity in Decimal (the readout here is a display aid only).
 const cfg = JSON.parse(document.getElementById("viewer-config").textContent);
 const $ = (id) => document.getElementById(id);
@@ -9,7 +12,36 @@ const SVG = "http://www.w3.org/2000/svg";
 const stage = $("stage"), canvas = $("sheet"), svg = $("overlay");
 const perPoint = cfg.scale.per_point ? Number(cfg.scale.per_point) : null;
 const state = { tool: "", current: [], outline: null, deductions: [], zoom: 1.5, viewport: null };
-let page = null, task = null;
+let page = null, task = null, lit = "";
+const MEMORY = `bidsuite-takeoff-fields-${cfg.measurements_url}`;
+// The package is not restored after a reload: it starts blank unless the bid has one (8.1 step 6).
+const remembered = ["description", "tag", "depth", "confidence"];
+
+function fields() {
+  const out = {};
+  document.querySelectorAll("[data-field]").forEach((i) => { if (i.value.trim()) out[i.dataset.field] = i.value.trim(); });
+  return out;
+}
+
+function remember() {
+  // 8.3a "Package, system, size and other fields are remembered between measurements".
+  const kept = { fields: fields() };
+  remembered.forEach((id) => { kept[id] = $(id).value; });
+  try { localStorage.setItem(MEMORY, JSON.stringify(kept)); } catch { /* storage off: page memory only */ }
+}
+
+function restore() {
+  let kept = null;
+  try { kept = JSON.parse(localStorage.getItem(MEMORY) || "null"); } catch { kept = null; }
+  if (!kept) return;
+  remembered.forEach((id) => {
+    const node = $(id);
+    if (kept[id] === undefined) return;
+    if (node.tagName === "SELECT" && ![...node.options].some((o) => o.value === kept[id])) return;
+    node.value = kept[id];
+  });
+  document.querySelectorAll("[data-field]").forEach((i) => { i.value = kept.fields?.[i.dataset.field] || ""; });
+}
 
 function say(text) { $("message").textContent = text; }
 
@@ -44,8 +76,16 @@ function mark(p, tag, cls, parent) {
 }
 
 function drawMeasurement(m) {
-  // Highlight a saved measurement again on its sheet (8.1 step 6).
-  const g = el("g", { class: "saved", "data-item": m.item_id });
+  // Highlight a saved measurement again on its sheet (8.1 step 6); the Highlight button
+  // draws one line in red on top of the rest (B109a).
+  const g = el("g", { class: m.item_id === lit ? "lit" : "saved", "data-item": m.item_id });
+  if (m.item_id === lit) {
+    const geo = m.geometry, red = { stroke: "#c01c28", "stroke-width": 4 };
+    if (m.tool === "Count") geo.marks.forEach((p) => { const [x, y] = toView(p); el("circle", { cx: x, cy: y, r: 10, fill: "none", ...red }, g); });
+    else if (m.tool === "Length") shape(geo.points, false, red, g);
+    else shape(geo.outline, true, red, g);
+    return;
+  }
   el("title", {}, g).textContent = `${m.item_id} ${m.tool} ${m.tag || ""}`;
   const geo = m.geometry;
   if (m.tool === "Count") geo.marks.forEach((p) => mark(p, m.tag, "", g));
@@ -163,6 +203,7 @@ async function finish() {
   const body = {
     tool: state.tool, geometry: geometry(), package: $("package").value,
     description: $("description").value, tag: $("tag").value.trim(),
+    confidence: $("confidence").value, fields: fields(),
   };
   if (state.tool === "Volume" && $("depth").value.trim()) body.depth = $("depth").value.trim();
   const csrf = document.querySelector("[name=csrfmiddlewaretoken]").value;
@@ -172,7 +213,17 @@ async function finish() {
   });
   const data = await answer.json();
   if (answer.status !== 201) { say(`Not saved: ${data.error}`); return; }
-  cfg.measurements.push(data);  // package, tag, description and depth stay filled (8.3a)
+  cfg.measurements.push(data);  // the panel stays filled (8.3a)
+  remember();
+  const lineRows = $("line-rows");
+  if (lineRows) {
+    const tr = lineRows.insertRow();
+    tr.dataset.item = data.item_id;
+    [data.item_id, data.description, data.package, `${data.quantity.value ?? data.quantity.marker} ${data.unit}`, $("confidence").value, "–"]
+      .forEach((t) => { tr.insertCell().textContent = t; });
+    $("line-count").textContent = String(lineRows.rows.length);
+    $("no-lines")?.remove();
+  }
   const rows = $("taken-rows");
   if (rows) {
     const tr = rows.insertRow();
@@ -184,6 +235,20 @@ async function finish() {
   }
   say(`Saved ${data.item_id}: ${data.quantity.value ?? data.quantity.marker} ${data.unit}`);
   clear();
+}
+
+async function makeLine(itemId) {
+  // A measurement saved before B109a gets its line, with the panel's confidence and columns.
+  const csrf = document.querySelector("[name=csrfmiddlewaretoken]").value;
+  const answer = await fetch(cfg.measurements_url, {
+    method: "POST", credentials: "same-origin",
+    headers: { "Content-Type": "application/json", "X-CSRFToken": csrf },
+    body: JSON.stringify({ line_for: itemId, confidence: $("confidence").value, fields: fields() }),
+  });
+  const data = await answer.json();
+  if (answer.status !== 201) { say(`Line not made: ${data.error}`); return; }
+  say(`Line made for ${itemId}. Reloading the sheet…`);
+  window.location.reload();
 }
 
 svg.addEventListener("click", (e) => {
@@ -221,6 +286,13 @@ $("scale-pick")?.addEventListener("click", () => choose("Scale"));
 $("scale-save")?.addEventListener("click", saveScale);
 $("show-taken").addEventListener("change", redraw);  // 8.3a "Show taken off"
 $("tag").addEventListener("input", redraw);
+document.querySelectorAll(".highlight").forEach((b) => b.addEventListener("click", () => {
+  lit = lit === b.dataset.item ? "" : b.dataset.item;
+  b.setAttribute("aria-pressed", String(lit === b.dataset.item));
+  redraw();
+}));
+document.querySelectorAll(".make-line").forEach((b) => b.addEventListener("click", () => makeLine(b.dataset.item)));
+restore();
 
 const pdfjs = await import(cfg.pdfjs);
 pdfjs.GlobalWorkerOptions.workerSrc = cfg.worker;

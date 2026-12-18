@@ -2830,3 +2830,17 @@ TODO(design): 4D.5 gives no bid-level wording for these gates.
 - Tests: tests/test_b108_ocr.py (the OCR test skips where tesseract is not installed, as on the CI runner).
 - TODO(design): 4.1 names Tesseract but no OCR step, language, resolution or page limit; these and running OCR each time a slot is built (no cache) are the build's.
 - Also fixed (CI on PR #194): test_b83c compares pages without the CSP nonce (B98); test_b91b/test_b91c store SAMPLE files under a temporary folder; test_b05b's Enclave check allows the shipped form library entries (B90).
+
+## B109a Viewer measurements become takeoff lines (8.1 step 6, 8.2, 8.3, 8.3a; Linux takeoff port)
+- Before: a measurement saved in the viewer never became a Takeoff Detail line (only TKO-03 did), sheet progress and the re-measure flag had no page, and superseded lines still counted in QA, the Takeoff page and estimate quantities.
+- Built: app/takeoff/measuredline.py `save_measured_line` (measurement and its line in one transaction; nothing kept when either is refused) and `line_for` (a line for a measurement saved before B109a); `formula_text`. The measurements endpoint takes `confidence` (required) and `fields` (8.2 text columns, units_per_purchase) or `line_for`; rows say `has_line`.
+- Viewer: confidence and line columns in the save panel (description, tag, depth, confidence remembered in the browser; package never), the sheet's lines with Highlight, Make-the-line buttons for older measurements, sheet progress form. Register: progress totals, progress form (Not used needs a reason; aids.set_progress), "Checked: clear the flag" per flagged line (aids.remeasure_checked).
+- detail.current_lines(bid): QA, refoot, double count, low-confidence sheet, waste fill, Takeoff page and estimate quantities leave superseded lines out.
+- Tests: tests/test_b109a_measured_lines.py (4); b35a/b35b bodies now send confidence.
+- TODO(design): viewer confidence starts at Medium as in the standalone app (8.8); 8.1 names no default.
+
+## B109b Line page changes any line, typical copies, Mark superseded (8.2, 8.3a, 8.7; Linux port)
+- Built: app/takeoff/lineedit.py `edit_columns` (description, 8.2 text columns, Confidence, Waste %, Units per Purchase Unit of a line not entered by hand; quantity, method, unit and source stay where the line was made) and `mark_superseded` (reason required; refused with current component lines). Line page: those fields only for such lines, action=copy (aids.copy_typical, one location per line), action=supersede; a superseded line shows why and takes no more changes.
+- Model: SupersededLine.by_import nullable, `reason`, CHECK import or reason (migration 0015).
+- Tests: tests/test_b109b_line_page.py (4).
+- TODO(design): 8.7 names Mark superseded only at workbook upload (the standalone app also has it on the line page); no undo.

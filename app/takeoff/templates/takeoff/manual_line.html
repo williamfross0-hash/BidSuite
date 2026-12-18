@@ -8,6 +8,8 @@
     · <a href="{% url 'takeoff_page' bid.bid_id %}">Takeoff</a> · <a href="{% url 'takeoff_line_new' bid.bid_id %}">New line</a> · <a href="{% url 'takeoff_qa' bid.bid_id %}">QA checks</a></p>
   {% if error %}<p role="alert" id="error">Not saved: {{ error }}{% if fix %} <a href="#{{ fix.field }}-error">The field to fix is marked below.</a>{% endif %}</p>{% endif %}
   {% if saved %}<p role="status" id="saved">Saved as {{ line.item_id }}.</p>{% endif %}
+  {% if note %}<p role="status" id="note">{{ note }}</p>{% endif %}
+  {% if superseded %}<p role="status" id="superseded">Superseded{% if superseded.reason %}: {{ superseded.reason }}{% else %} at workbook upload{% endif %}. The line stays on the bid and is left out of QA, totals and the estimate.</p>{% endif %}
   {% if line %}
   <dl id="line-facts">
     <dt>Item ID</dt><dd id="item-id">{{ line.item_id }}</dd>
@@ -31,7 +33,8 @@
   </form>
   {% endif %}
   {% endif %}
-  <form method="post" id="line-form">
+  {% if made_elsewhere %}<p id="made-elsewhere">This line was {{ entry.way|default:"not entered by hand"|lower }}: its quantity, method, unit and source stay where it was made. The other columns can be changed here.</p>{% endif %}
+  {% if not superseded %}<form method="post" id="line-form">
     {% csrf_token %}
     <fieldset>
       <legend>What it is</legend>
@@ -48,7 +51,7 @@
       {% for name, label, value in free_fields %}<label>{{ label }} <input name="{{ name }}" value="{{ value }}"{% if name == "material_spec" and spec_options %} list="spec-sections"{% endif %}{% if fix.field == name %} aria-invalid="true" aria-describedby="{{ fix.id }}"{% endif %}></label>{% if fix.field == name %}<span class="field-error" id="{{ fix.id }}" role="alert">{{ fix.text }}</span>{% endif %}
       {% endfor %}
     </fieldset>
-    <fieldset>
+    <fieldset{% if made_elsewhere %} disabled{% endif %}>
       <legend>Source <small>a sheet on the register, or another document of the bid with a short reason</small></legend>
       <label>Sheet
         <select name="sheet"{% if fix.field == "sheet" %} aria-invalid="true" aria-describedby="{{ fix.id }}"{% endif %}>
@@ -61,6 +64,7 @@
     </fieldset>
     <fieldset>
       <legend>Quantity</legend>
+      <fieldset id="quantity-source"{% if made_elsewhere %} disabled{% endif %}>
       <label>Method
         <select name="method"{% if fix.field == "method" %} aria-invalid="true" aria-describedby="{{ fix.id }}"{% endif %} required>
           <option value="">- Choose a method -</option>
@@ -79,6 +83,7 @@
           <option value="">- Choose a unit -</option>
           {% for u in units %}<option{% if v.unit == u %} selected{% endif %}>{{ u }}</option>{% endfor %}
         </select></label>{% if fix.field == "unit" %}<span class="field-error" id="{{ fix.id }}" role="alert">{{ fix.text }}</span>{% endif %}
+      </fieldset>
       <label>Waste % <small>blank: from the waste-factor table</small> <input name="waste"{% if fix.field == "waste" %} aria-invalid="true" aria-describedby="{{ fix.id }}"{% endif %} value="{{ v.waste }}" inputmode="decimal"></label>{% if fix.field == "waste" %}<span class="field-error" id="{{ fix.id }}" role="alert">{{ fix.text }}</span>{% endif %}
       <label>Units per Purchase Unit <input name="units_per_purchase"{% if fix.field == "units_per_purchase" %} aria-invalid="true" aria-describedby="{{ fix.id }}"{% endif %} value="{{ v.units_per_purchase }}" inputmode="decimal"></label>{% if fix.field == "units_per_purchase" %}<span class="field-error" id="{{ fix.id }}" role="alert">{{ fix.text }}</span>{% endif %}
       <label>Confidence
@@ -89,6 +94,21 @@
     </fieldset>
     <button type="submit">Save line</button>
   </form>
+  {% if line %}
+  <form method="post" id="typical-form">
+    <input type="hidden" name="action" value="copy">
+    <h2>Typical copies <small>8.3a</small></h2>
+    <label>Locations <small>one per line; each copy gets its own Item ID and is marked typical of {{ line.typical_of|default:line.item_id }}</small>
+      <textarea name="locations" rows="3"></textarea></label>
+    <button type="submit">Make the copies</button>
+  </form>
+  <form method="post" id="supersede-form">
+    <input type="hidden" name="action" value="supersede">
+    <h2>Mark superseded <small>8.7</small></h2>
+    <label>Reason <input name="reason" required></label>
+    <button type="submit">Mark superseded</button> <small>the line is never deleted</small>
+  </form>
+  {% endif %}{% endif %}
 </main>
 </body>
 </html>

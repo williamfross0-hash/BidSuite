@@ -2,8 +2,11 @@
 
 GET lists a sheet's saved measurements with their geometry (so each can be highlighted
 again) and whether the scaled tools are open; POST saves one measurement (JSON body: tool,
-geometry, package, description, tag, depth). Only the bid team opens them (4A, B17
-_open_bid); Administrators are refused. Writes are change-logged by the B12 signals.
+geometry, package, description, tag, depth) together with its Takeoff Detail line (B109a:
+confidence and "fields", the T4 columns of the save panel; measuredline.save_measured_line).
+A POST with "line_for" (an Item ID) makes the line of a measurement saved before B109a.
+Only the bid team opens them (4A, B17 _open_bid); Administrators are refused. Writes are
+change-logged by the B12 signals.
 """
 
 import json
@@ -14,8 +17,9 @@ from django.shortcuts import get_object_or_404
 from django.views.decorators.http import require_http_methods
 
 from app.estimating.pages import _open_bid
-from app.takeoff.measuring import MeasurementRefused, as_json, save_measurement
-from app.takeoff.models import Sheet
+from app.takeoff.measuredline import line_for, save_measured_line
+from app.takeoff.measuring import MeasurementRefused, as_json
+from app.takeoff.models import Measurement, Sheet
 from app.takeoff.register import lock_reason
 
 
@@ -33,17 +37,29 @@ def sheet_measurements(request: HttpRequest, bid_id: uuid.UUID, sheet_id: int) -
             return JsonResponse({"error": "the request is not JSON"}, status=400)
         if not isinstance(body, dict):
             return JsonResponse({"error": "the request is not a JSON object"}, status=400)
+        fields = body.get("fields") or {}
+        if not isinstance(fields, dict):
+            return JsonResponse({"error": "fields is a JSON object"}, status=400)
+        confidence = str(body.get("confidence", ""))
         try:
-            row = save_measurement(
-                sheet,
-                tool=str(body.get("tool", "")),
-                geometry=body.get("geometry"),
-                package=str(body.get("package", "")),
-                description=str(body.get("description", "")),
-                tag=str(body.get("tag", "")),
-                depth=body.get("depth"),
-                by=user,
-            )
+            if body.get("line_for"):
+                row = Measurement.objects.filter(sheet=sheet, item_id=str(body["line_for"])).first()
+                if row is None:
+                    return JsonResponse({"error": "no such measurement on this sheet"}, status=404)
+                line_for(row, confidence=confidence, by=user, fields=fields)
+            else:
+                row, _line = save_measured_line(
+                    sheet,
+                    tool=str(body.get("tool", "")),
+                    geometry=body.get("geometry"),
+                    package=str(body.get("package", "")),
+                    description=str(body.get("description", "")),
+                    tag=str(body.get("tag", "")),
+                    depth=body.get("depth"),
+                    confidence=confidence,
+                    fields=fields,
+                    by=user,
+                )
         except MeasurementRefused as e:
             return JsonResponse({"error": str(e)}, status=400)
         return JsonResponse(as_json(row), status=201)

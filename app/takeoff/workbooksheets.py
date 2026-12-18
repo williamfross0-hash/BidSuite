@@ -122,7 +122,14 @@ def _summary(bid: Bid, report: qa.QaReport) -> Sheet:
         *(("Blocker", b) for b in report.blockers),
         ("Notice", report.notice),
         ("Open RFIs", str(len(qa.open_rfis(bid)))),
-        ("Low-confidence lines", str(DetailLine.objects.filter(bid=bid, confidence="Low").count())),
+        (
+            "Low-confidence lines",
+            str(
+                DetailLine.objects.filter(
+                    bid=bid, confidence="Low", superseded__isnull=True
+                ).count()
+            ),
+        ),
     ]
     for (package, unit), t in qa.package_totals(bid).items():
         shown = f"{t.known_subtotal} known + {t.unknown_count} Unknown"

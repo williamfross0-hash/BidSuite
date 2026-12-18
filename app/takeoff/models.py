@@ -631,17 +631,29 @@ class WorkbookImport(Stamped):
 
 class SupersededLine(Stamped):
     """8.7 "Missing rows are never deleted; the user chooses Keep or Mark superseded" (B40).
-    A side table (like LineEntry) so takeoff_detail_line is not rebuilt on SQLite."""
+    A side table (like LineEntry) so takeoff_detail_line is not rebuilt on SQLite. B109b:
+    a line marked superseded on the line page has no import and carries the reason."""
 
     line = models.OneToOneField(
         DetailLine, on_delete=models.PROTECT, primary_key=True, related_name="superseded"
     )
     by_import = models.ForeignKey(
-        WorkbookImport, on_delete=models.PROTECT, related_name="superseded_lines"
+        WorkbookImport,
+        on_delete=models.PROTECT,
+        related_name="superseded_lines",
+        null=True,
+        blank=True,
     )
+    reason = models.TextField(blank=True, default="")
 
     class Meta:
         db_table = "takeoff_superseded_line"
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(by_import__isnull=False) | ~models.Q(reason=""),
+                name="takeoff_superseded_has_import_or_reason",
+            ),
+        ]
 
     def __str__(self) -> str:
         return f"{self.line_id}: superseded"

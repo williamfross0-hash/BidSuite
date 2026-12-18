@@ -21,6 +21,7 @@ from decimal import ROUND_UP, Decimal, localcontext
 from typing import Any
 
 from django.db import IntegrityError, transaction
+from django.db.models import QuerySet
 
 from app.core.items import create_item, next_item_id
 from app.core.models import ItemOrigin, User
@@ -226,7 +227,14 @@ def purchase_quantity(line: DetailLine) -> Tracked:
     return Tracked(whole, q.marker, source_ref="calculated")
 
 
+def current_lines(bid: Bid) -> QuerySet[DetailLine]:
+    """The bid's lines that are not superseded (8.7 "Mark superseded"; B109a: left out of QA,
+    totals, the Takeoff page, the double-count check and estimate quantities, as they were
+    already left out of the workbook download)."""
+    return DetailLine.objects.filter(bid=bid, superseded__isnull=True)
+
+
 def unknown_without_rfi(bid: Bid) -> list[DetailLine]:
     """Lines whose raw quantity is Unknown and that have no linked RFI (8.2)."""
-    lines = DetailLine.objects.filter(bid=bid, linked_rfi_id="").order_by("item_id")
+    lines = current_lines(bid).filter(linked_rfi_id="").order_by("item_id")
     return [ln for ln in lines if getattr(ln, "raw_quantity").marker is Marker.UNKNOWN]  # noqa: B009

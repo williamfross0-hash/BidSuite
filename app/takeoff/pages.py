@@ -16,9 +16,15 @@ served by asset() from a fixed list, so the viewer works without a static-files 
 
 The package list shows the bid's intake quote packages (8.1 step 1; B67b), each by its Item ID
 prefix and scope description.
-TODO(design): 8.3a "Package, system, size and other fields are remembered between
-measurements": the measurement has no system or size column (B35a); built: package, tag,
-description and depth are remembered in the page until it is reloaded.
+B109a: the save panel also takes the line's confidence and T4 columns (cost code, system,
+size, material/spec, schedule/class, detail, location, purchase unit and units per purchase
+unit, linked RFI, notes), so each measurement is saved with its Takeoff Detail line
+(measuredline.save_measured_line). The page lists the lines on this sheet with a Highlight
+button, the sheet's progress (8.3a) and its lines flagged for re-measure (8.3), each posted
+to the Sheet Register page with back=viewer. Package, system, size and the other fields
+are remembered between measurements and across reloads in the browser (8.3a; localStorage,
+never sent anywhere), except the package, which starts blank after a reload unless the bid
+has one package (8.1 step 6).
 """
 
 import uuid
@@ -34,8 +40,9 @@ from app.estimating.models import Bid
 from app.estimating.pages import _open_bid, _signed_in_user
 from app.takeoff import intake, measure
 from app.takeoff.legends import symbol_options
+from app.takeoff.measuredline import LINE_FIELDS
 from app.takeoff.measuring import as_json
-from app.takeoff.models import Sheet
+from app.takeoff.models import CONFIDENCE, SHEET_PROGRESS, DetailLine, Sheet
 from app.takeoff.register import latest_check, lock_reason
 
 STATIC = Path(__file__).resolve().parent / "static" / "takeoff"
@@ -49,6 +56,30 @@ ASSETS: dict[str, str] = {
 TOOLS = ("Count", "Length", "Area", "Volume")
 SCALED = ("Length", "Area", "Volume")
 CHOOSE = "- Choose a package -"  # 8.1 step 6
+FIELD_LABELS = {
+    "cost_code": "Cost Code",
+    "system": "System",
+    "size": "Size",
+    "material_spec": "Material/Spec Ref",
+    "schedule_class": "Schedule/Class/Rating",
+    "detail": "Detail",
+    "location": "Location (floor, area, grid)",
+    "purchase_unit": "Purchase Unit",
+    "units_per_purchase": "Units per Purchase Unit",
+    "linked_rfi_id": "Linked RFI ID",
+    "notes": "Notes",
+}  # fmt: skip  (8.2 / 7.4b T4 names)
+if set(FIELD_LABELS) != {*LINE_FIELDS, "units_per_purchase"}:  # kept in step with measuredline
+    raise ImportError("FIELD_LABELS must name every viewer line field")
+
+
+def sheet_lines(sheet: Sheet) -> list[DetailLine]:
+    """The current (not superseded) Takeoff Detail lines on this sheet."""
+    return list(
+        sheet.detail_lines.filter(superseded__isnull=True)
+        .select_related("measurement")
+        .order_by("item_id")
+    )
 
 
 def packages(bid: Bid) -> list[tuple[str, str]]:
@@ -85,6 +116,7 @@ def viewer(request: HttpRequest, bid_id: uuid.UUID, sheet_id: int) -> HttpRespon
         {"name": t, "locked": reason if t in SCALED else ""} for t in TOOLS
     ]  # fmt: skip
     measurements = [as_json(r) for r in sheet.measurements.order_by("created_at", "pk")]
+    lines = sheet_lines(sheet)
     pdf_url = reverse(
         "bid_file_download",
         kwargs={"bid_ref": sheet.bid_file.bid_ref, "file_id": sheet.bid_file.file_id},
@@ -99,7 +131,12 @@ def viewer(request: HttpRequest, bid_id: uuid.UUID, sheet_id: int) -> HttpRespon
         "locked_because": reason,
         "scale": readout_scale(sheet, reason),
         "measurements": measurements,
-    }
+        "lines": [
+            {"item_id": ln.item_id,
+             "drawn_here": ln.measurement is not None and ln.measurement.sheet_id == sheet.pk}
+            for ln in lines
+        ],
+    }  # fmt: skip
     return render(request, "takeoff/viewer.html", {
         "bid": bid,
         "sheet": sheet,
@@ -114,6 +151,13 @@ def viewer(request: HttpRequest, bid_id: uuid.UUID, sheet_id: int) -> HttpRespon
         "config": config,
         "viewer_js": reverse("takeoff_asset", args=["viewer.mjs"]),
         "licence": reverse("takeoff_asset", args=["pdfjs/LICENSE"]),
+        "lines": lines,
+        "unlined": [m for m in measurements if not m["has_line"]],
+        "confidence": CONFIDENCE,
+        "field_labels": FIELD_LABELS,
+        "progress": SHEET_PROGRESS,
+        "saved": request.GET.get("saved", ""),
+        "error": request.GET.get("error", ""),
     })  # fmt: skip
 
 

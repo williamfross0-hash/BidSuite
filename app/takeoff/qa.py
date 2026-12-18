@@ -32,7 +32,7 @@ from app.rules.status import Machine, TakeoffStatus, TransitionEvidence, check_t
 from app.rules.tracked import Total, Tracked, total
 from app.takeoff import checklist, doublecount, intake, schedule
 from app.takeoff.aids import progress_totals, register_sheets
-from app.takeoff.detail import quantity_with_waste
+from app.takeoff.detail import current_lines, quantity_with_waste
 from app.takeoff.models import NOT_USED, DetailLine, Sheet
 from app.takeoff.register import lock_reason
 
@@ -94,7 +94,8 @@ PROGRESS = "Sheet progress"
 
 
 def _lines(bid: Bid) -> list[DetailLine]:
-    return list(DetailLine.objects.filter(bid=bid).select_related("sheet").order_by("item_id"))
+    """The current lines: a superseded line (8.7, B40) is left out of every check (B109a)."""
+    return list(current_lines(bid).select_related("sheet").order_by("item_id"))
 
 
 def _raw(line: DetailLine) -> Tracked:
@@ -169,7 +170,7 @@ def check_refoot(bid: Bid) -> Outcome:
     """Package sum = sum of lines, exact: each package total is footed again line by line."""
     details, failed = [], False
     for (package, unit), t in package_totals(bid).items():
-        lines = DetailLine.objects.filter(bid=bid, package=package, unit=unit).order_by("-item_id")
+        lines = current_lines(bid).filter(package=package, unit=unit).order_by("-item_id")
         again = total(quantity_with_waste(ln) for ln in lines)
         same = (again.known_subtotal, again.unknown_count) == (t.known_subtotal, t.unknown_count)
         failed |= not same

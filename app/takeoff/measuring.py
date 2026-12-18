@@ -26,7 +26,7 @@ from app.rules.tracked import Tracked
 from app.takeoff import measure
 from app.takeoff.contracts import Point, ScaledTool
 from app.takeoff.measure import GeometryRefused, Quantity
-from app.takeoff.models import Measurement, Sheet
+from app.takeoff.models import DetailLine, Measurement, Sheet
 from app.takeoff.register import ScaledToolLocked, latest_check, require_scaled_tool
 
 
@@ -148,4 +148,9 @@ def as_json(row: Measurement) -> dict[str, Any]:
         "geometry": row.geometry,
         "unit": row.unit,
         **{n: _tracked_json(getattr(row, n)) for n in ("quantity", "gross", "deducted", "depth")},
+        "has_line": _has_line(row),  # B109a: False for a measurement saved before B109a
     }
+
+
+def _has_line(row: Measurement) -> bool:
+    return DetailLine.objects.filter(measurement=row).exists()

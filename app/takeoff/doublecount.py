@@ -75,7 +75,7 @@ def _key(line: DetailLine) -> tuple[object, ...]:
 def _line_warnings(bid: Bid) -> list[str]:
     seen: dict[tuple[object, ...], DetailLine] = {}
     found = []
-    for line in DetailLine.objects.filter(bid=bid).order_by("item_id"):
+    for line in DetailLine.objects.filter(bid=bid, superseded__isnull=True).order_by("item_id"):
         key = _key(line)
         first = seen.setdefault(key, line)
         if first is not line:
