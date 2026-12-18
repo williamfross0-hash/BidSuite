@@ -52,6 +52,12 @@
       <label><input type="radio" name="{{ prefix }}{{ line.item_id }}" value="{{ keep }}" required> {{ keep }}</label>
       <label><input type="radio" name="{{ prefix }}{{ line.item_id }}" value="{{ supersede }}"> {{ supersede }}</label>
     </fieldset>{% empty %}<p>None.</p>{% endfor %}</section>
+    <section id="answer-conflicts"><h3>Easy-to-miss answers changed in the program after the download</h3>
+    {% for c in review.answer_conflicts %}<fieldset data-answer="{{ c.key }}"><legend>{{ c.uploaded.package }} {{ c.uploaded.code }} (QA Checks row {{ c.uploaded.row }}): pick one</legend>
+      <p>In the program now: {{ c.held.answer }} – {{ c.held_evidence }}<br>In the upload: {{ c.uploaded.answer }} – {{ c.uploaded.evidence }}</p>
+      <label><input type="radio" name="{{ prefix }}{{ c.key }}" value="{{ program }}" required> {{ program }}</label>
+      <label><input type="radio" name="{{ prefix }}{{ c.key }}" value="{{ upload }}"> {{ upload }}</label>
+    </fieldset>{% empty %}<p>None.</p>{% endfor %}</section>
     <section id="answers"><h3>Easy-to-miss answers to record <small>QA Checks sheet, 8.4a.3</small></h3>
     <ul>{% for a in review.report.answers %}{% if not a.unchanged %}<li data-row="{{ a.row }}">{{ a.package }} {{ a.code }}: {{ a.answer }} – {{ a.evidence }}</li>{% endif %}{% empty %}<li>None.</li>{% endfor %}</ul></section>
     <p>{{ review.unchanged|length }} unchanged row{{ review.unchanged|length|pluralize }} stay as they are.</p>

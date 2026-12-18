@@ -2830,3 +2830,51 @@ TODO(design): 4D.5 gives no bid-level wording for these gates.
 - Tests: tests/test_b108_ocr.py (the OCR test skips where tesseract is not installed, as on the CI runner).
 - TODO(design): 4.1 names Tesseract but no OCR step, language, resolution or page limit; these and running OCR each time a slot is built (no cache) are the build's.
 - Also fixed (CI on PR #194): test_b83c compares pages without the CSP nonce (B98); test_b91b/test_b91c store SAMPLE files under a temporary folder; test_b05b's Enclave check allows the shipped form library entries (B90).
+
+## B109a Viewer measurements become takeoff lines (8.1 step 6, 8.2, 8.3, 8.3a; Linux takeoff port)
+- Before: a measurement saved in the viewer never became a Takeoff Detail line (only TKO-03 did), sheet progress and the re-measure flag had no page, and superseded lines still counted in QA, the Takeoff page and estimate quantities.
+- Built: app/takeoff/measuredline.py `save_measured_line` (measurement and its line in one transaction; nothing kept when either is refused) and `line_for` (a line for a measurement saved before B109a); `formula_text`. The measurements endpoint takes `confidence` (required) and `fields` (8.2 text columns, units_per_purchase) or `line_for`; rows say `has_line`.
+- Viewer: confidence and line columns in the save panel (description, tag, depth, confidence remembered in the browser; package never), the sheet's lines with Highlight, Make-the-line buttons for older measurements, sheet progress form. Register: progress totals, progress form (Not used needs a reason; aids.set_progress), "Checked: clear the flag" per flagged line (aids.remeasure_checked).
+- detail.current_lines(bid): QA, refoot, double count, low-confidence sheet, waste fill, Takeoff page and estimate quantities leave superseded lines out.
+- Tests: tests/test_b109a_measured_lines.py (4); b35a/b35b bodies now send confidence.
+- TODO(design): viewer confidence starts at Medium as in the standalone app (8.8); 8.1 names no default.
+
+## B109b Line page changes any line, typical copies, Mark superseded (8.2, 8.3a, 8.7; Linux port)
+- Built: app/takeoff/lineedit.py `edit_columns` (description, 8.2 text columns, Confidence, Waste %, Units per Purchase Unit of a line not entered by hand; quantity, method, unit and source stay where the line was made) and `mark_superseded` (reason required; refused with current component lines). Line page: those fields only for such lines, action=copy (aids.copy_typical, one location per line), action=supersede; a superseded line shows why and takes no more changes.
+- Model: SupersededLine.by_import nullable, `reason`, CHECK import or reason (migration 0015).
+- Tests: tests/test_b109b_line_page.py (4).
+- TODO(design): 8.7 names Mark superseded only at workbook upload (the standalone app also has it on the line page); no undo.
+
+## B109c Text-layer tag count page (8.3a; AT-T22 page; Linux takeoff port)
+- Built: app/takeoff/tagcountpages.py `tag_count_page` at /bids/<bid_id>/takeoff/sheets/<sheet_id>/tags/ (`takeoff_tag_count`): action=search (tagcount.search), action=decide (Count / Leave out per match), action=apply (tagcount.apply, then measuredline.line_for with the chosen confidence; one transaction). The viewer of a vector sheet links to it.
+- Tests: tests/test_b109c_tag_count_page.py (2).
+- TODO(design): 8.3a "Viewer, AI review": the AI review page listing is still not built.
+
+## B109d Assembly factors, components follow the run, reminders (8.3a Assemblies, 8.6; Linux port)
+- Built: ComponentFactor (a template component's factor + basis) and ComponentLink (the factor a component line was made with), migration 0016. assemblies.set_factor (number above 0; blank keeps the row as Unknown; refused on a copies-the-run component), expand makes factor components Calculated (run x factor) and links them; detail.component_quantity, detail.follow_parent (called by change_line when raw_quantity changes; Unknown run gives Unknown with the run's RFI); assemblies.reminders(run).
+- Pages: factor and basis on the templates page (one transaction); "Components still to take off" on the run's line page. QA check "Assembly components still to take off" is real: Warning listing Unknown component lines (B37 test now expects Pass with nothing expanded).
+- Tests: tests/test_b109d_assembly_factors.py (3).
+- TODO(design): 8.3a "become reminders on the parent line": kept as Unknown component lines (B36), listed as reminders. Lines made before B109d have no link and do not follow.
+
+## B109e Reasonableness checks (8.4; Takeoff § Reasonableness; Linux port)
+- Built: ReasonablenessCheck (kind: Floor finish area / Wall area / Concrete volume, Item IDs, reference Tracked, basis, explanation; never deleted), migration 0017. app/takeoff/reasonableness.py `record`, `explain`, `evaluate` (value = total() of the listed current lines; variance = |value - reference| / reference x 100 with Tracked arithmetic), `evaluate_all`, LIMIT 5 (8.4 build rule).
+- QA: check "Reasonableness" Warning with none recorded, Fail for a variance over 5% or Unknown with no explanation, else Pass. QA page: action=reasonable records, action=explain adds the explanation; a table shows takeoff value, reference, difference.
+- Tests: tests/test_b109e_reasonableness.py (2).
+- TODO(design): 8.4 names no recorder or unit; any bid team member records, the basis carries the unit.
+
+## B109f Workbook guards (8.3a "Workbook guards"; Linux port)
+- Built: app/takeoff/workbookguards.py `guard(data, lines, detail, rows)` run by workbook.export_workbook and blank_workbook: Takeoff Detail gets Raw Quantity validation (number above 0 or Unknown) and Waste % validation (0 to 1, i.e. 0 to 100%) on every line and blank row; red formats for duplicate Item IDs, Unknown without Linked RFI ID (O and X), Scaled on a sheet whose Sheet Register Scale Check is not Pass (K); yellow Unknown rows; orange rows with Re-measure Yes, and a note on each flagged line's Re-measure cell (`remeasure_note`).
+- Tests: tests/test_b109f_workbook_guards.py (2); test_b38a now expects the two new validations.
+- TODO(design): words already in a cell (Unknown waste, Not applicable) stay; Excel checks only typing. The upload's checks (8.7) are unchanged.
+
+## B109g Easy-to-miss answer conflicts at workbook upload (8.7, 8.4a.3 rule 7; Linux port)
+- Built: the download records `answer_prints` and one fingerprint per held answer in _bidsuite (workbooksheets.answer_prints, answer_key, answer_print). importreview.compare lists `answer_conflicts` (AnswerConflict: upload, held answer, held evidence) when the upload changes an answer BidSuite set or changed after the download; accept needs Keep program or Use upload for each (decision key "answer:<package>:<code>"); Keep program skips recording that answer. Review page shows them side by side.
+- Tests: tests/test_b109g_answer_conflicts.py (2).
+- Known gaps: workbooks downloaded before B109g carry no answer fingerprints and have no answer conflicts (B64c behaviour).
+- Left out (design silent): new RFIs and assumptions typed on the workbook's RFIs and Assumptions sheets are not imported; RFIs stay on the T8 RFI page.
+
+## B109h Viewer sheet links and latest scale check (8.1 steps 3-4; Linux port)
+- Built: pages.neighbours(sheet) (previous and next sheet in register order; none for a replaced sheet); the viewer shows Previous sheet / Next sheet / Sheet register links and "Latest scale check: <result> at <stated scale> (written <value>) by <user> on <date>" or "No scale check recorded yet."
+- Tests: tests/test_b109h_viewer_nav.py (1).
+- TODO(design): 8.1 names no sheet-to-sheet links on the viewer; register order (upload order) is used.
+- Not ported from the Linux app: zoom and undo buttons (the keyboard aids of 8.3a cover them), gross/less/net area readout, pending AI marks on the sheet, a separate takeoff Assumptions page and per-bid Changes page, intake reopen/edit extras, EM-10 to EM-15, workbook import of new RFIs and assumptions.

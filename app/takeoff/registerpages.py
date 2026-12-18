@@ -19,6 +19,14 @@ The scale check endpoint takes the two picked ends in PDF points, the stated sca
 written value, and records pass or fail against the bid's tolerance (intake.scale_check_input,
 register.record_scale_check). Only the bid team opens either (4A, _open_bid).
 
+B109a: two more actions, posted from this page or the viewer (back=viewer returns there):
+"progress" sets the 8.3a sheet progress (Not started, In progress, Complete, or Not used with
+a reason; aids.set_progress), and "remeasure" clears a line's re-measure flag once a person
+has checked it (8.2, 8.3; aids.remeasure_checked). Before B109a neither had a page, so a
+sheet could never be marked Not used (QA check 1) and a revised sheet's lines blocked the
+label for good (REMEASURE). The page shows the progress totals (8.3a "the register shows
+totals") and each sheet's flagged lines.
+
 TODO(design): 8.1 step 3 gives no rule for editing register fields after TKO-01; a person
 edits them here (change-logged). The date is a calendar date or blank for Unknown.
 """
@@ -33,6 +41,7 @@ from urllib.parse import urlencode
 from django.db.models import QuerySet
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_http_methods, require_POST
 
 from app.core.models import BidFile, User
@@ -42,7 +51,7 @@ from app.rules.contracts import Marker
 from app.rules.tracked import TrackedDate
 from app.takeoff import aids, intake, register
 from app.takeoff.contracts import Point
-from app.takeoff.models import Sheet
+from app.takeoff.models import SHEET_PROGRESS, DetailLine, Sheet
 
 TEXT_FIELDS = ("sheet_number", "title", "discipline", "revision")
 ENTERED = "entered on the Sheet Register page"
@@ -96,6 +105,16 @@ def _do(action: str, bid: Bid, user: User, p: Any) -> str:
         sheet.updated_by = user
         sheet.save()
         return f"Sheet {sheet} saved."
+    if action == "progress":
+        aids.set_progress(sheet, p.get("progress", ""), by=user, reason=p.get("reason", ""))
+        shown = sheet.progress + (f" ({sheet.not_used_reason})" if sheet.not_used_reason else "")
+        return f"Sheet {sheet}: {shown}."
+    if action == "remeasure":
+        line = DetailLine.objects.filter(bid=bid, sheet=sheet, item_id=p.get("item", "")).first()
+        if line is None:
+            raise Refused("choose a line on this sheet")
+        aids.remeasure_checked(line, by=user)
+        return f"{line.item_id}: re-measure flag cleared."
     if action == "revision":
         old = _sheet(bid, p.get("replaces", ""))
         moved = aids.mark_revision(old, sheet, p.get("revision_tag", ""), by=user)
@@ -103,9 +122,17 @@ def _do(action: str, bid: Bid, user: User, p: Any) -> str:
     raise Refused("unknown action")
 
 
+def flagged(sheet: Sheet) -> list[DetailLine]:
+    """The sheet's lines still flagged for re-measure (8.2, 8.3)."""
+    return list(sheet.detail_lines.filter(remeasure=True).order_by("item_id"))
+
+
 def _context(bid: Bid) -> dict[str, Any]:
     sheets = [(s, register.lock_reason(s)) for s in aids.register_sheets(bid.bid_id)]
-    return {"bid": bid, "files": unregistered(bid), "sheets": sheets}
+    for s, _ in sheets:
+        setattr(s, "flagged", flagged(s))  # noqa: B010  (shown under the sheet)
+    return {"bid": bid, "files": unregistered(bid), "sheets": sheets,
+            "totals": aids.progress_totals(bid.bid_id), "progress": SHEET_PROGRESS}  # fmt: skip
 
 
 @require_http_methods(["GET", "POST"])
@@ -118,13 +145,27 @@ def register_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
         return render(request, "takeoff/register.html",
                       _context(bid) | {"note": request.GET.get("saved", "")})  # fmt: skip
     action = request.POST.get("action", "")
+    back = request.POST.get("back") == "viewer"
     try:
         note = _do(action, bid, user, request.POST)
     except (Refused, register.RegisterRefused, aids.AidRefused) as e:
+        if back:
+            return redirect(_viewer(bid, request.POST.get("sheet", ""), error=str(e)))
         context = _context(bid) | {"error": str(e), "error_for": action,
                                    "error_sheet": request.POST.get("sheet", "")}  # fmt: skip
         return render(request, "takeoff/register.html", context, status=400)
+    if back:
+        return redirect(_viewer(bid, request.POST.get("sheet", ""), saved=note))
     return redirect(f"{request.path}?{urlencode({'saved': note})}")
+
+
+def _viewer(bid: Bid, sheet: str, **query: str) -> str:
+    target = (
+        reverse("takeoff_sheet_viewer", args=[bid.bid_id, int(sheet)])
+        if sheet.isdecimal()
+        else reverse("takeoff_register", args=[bid.bid_id])
+    )
+    return f"{target}?{urlencode(query)}"
 
 
 def _point(raw: object) -> Point:

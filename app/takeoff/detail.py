@@ -21,6 +21,7 @@ from decimal import ROUND_UP, Decimal, localcontext
 from typing import Any
 
 from django.db import IntegrityError, transaction
+from django.db.models import QuerySet
 
 from app.core.items import create_item, next_item_id
 from app.core.models import ItemOrigin, User
@@ -197,7 +198,40 @@ def change_line(line: DetailLine, *, by: User, values: dict[str, Any]) -> Detail
     _check(line)
     line.updated_by = by
     line.save()
+    if "raw_quantity" in values:
+        follow_parent(line, by=by)
     return line
+
+
+def component_quantity(parent: DetailLine, factor: Tracked) -> Tracked:
+    """8.3a Assemblies: quantity = parent x factor; an Unknown parent makes it Unknown."""
+    raw: Tracked = getattr(parent, "raw_quantity")  # noqa: B009
+    if raw.value is None or factor.value is None:
+        return Tracked.unknown(f"{parent.item_id} raw quantity or the factor is Unknown")
+    try:
+        return (raw * factor).rounded()
+    except NotApplicableFactor:
+        return Tracked.unknown(f"{parent.item_id} raw quantity not applicable")
+
+
+def follow_parent(parent: DetailLine, *, by: User) -> list[DetailLine]:
+    """8.3a "Components follow the parent" (B109d): each current component line made with a
+    factor gets the parent's raw quantity x that factor again; an Unknown result carries the
+    parent's linked RFI. Lines made before B109d (no ComponentLink) are left as they are."""
+    changed = []
+    children = current_lines(parent.bid).filter(
+        parent_item_id=parent.item_id, component_link__isnull=False
+    ).select_related("component_link")  # fmt: skip
+    for child in children:
+        factor: Tracked = getattr(child.component_link, "factor")  # noqa: B009
+        quantity = component_quantity(parent, factor)
+        setattr(child, "raw_quantity", quantity)  # noqa: B010
+        if quantity.value is None:
+            child.linked_rfi_id = parent.linked_rfi_id
+        child.updated_by = by
+        child.save()
+        changed.append(child)
+    return changed
 
 
 def quantity_with_waste(line: DetailLine) -> Tracked:
@@ -226,7 +260,14 @@ def purchase_quantity(line: DetailLine) -> Tracked:
     return Tracked(whole, q.marker, source_ref="calculated")
 
 
+def current_lines(bid: Bid) -> QuerySet[DetailLine]:
+    """The bid's lines that are not superseded (8.7 "Mark superseded"; B109a: left out of QA,
+    totals, the Takeoff page, the double-count check and estimate quantities, as they were
+    already left out of the workbook download)."""
+    return DetailLine.objects.filter(bid=bid, superseded__isnull=True)
+
+
 def unknown_without_rfi(bid: Bid) -> list[DetailLine]:
     """Lines whose raw quantity is Unknown and that have no linked RFI (8.2)."""
-    lines = DetailLine.objects.filter(bid=bid, linked_rfi_id="").order_by("item_id")
+    lines = current_lines(bid).filter(linked_rfi_id="").order_by("item_id")
     return [ln for ln in lines if getattr(ln, "raw_quantity").marker is Marker.UNKNOWN]  # noqa: B009

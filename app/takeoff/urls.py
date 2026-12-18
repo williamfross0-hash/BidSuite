@@ -1,5 +1,5 @@
 """Takeoff URLs (design Section 8; B35a, B35b, B67b, B37, B38b, B39a to B39c, B40, B91a, B96,
-B99)."""
+B99, B109c)."""
 
 from django.urls import URLPattern, path
 
@@ -15,6 +15,7 @@ from app.takeoff import (
     pages,
     qapages,
     registerpages,
+    tagcountpages,
     takeoffpage,
     uploadpages,
     views,
@@ -42,6 +43,11 @@ urlpatterns: list[URLPattern] = [
         "bids/<uuid:bid_id>/takeoff/sheets/<int:sheet_id>/",
         pages.viewer,
         name="takeoff_sheet_viewer",
+    ),
+    path(
+        "bids/<uuid:bid_id>/takeoff/sheets/<int:sheet_id>/tags/",
+        tagcountpages.tag_count_page,
+        name="takeoff_tag_count",
     ),
     path(
         "bids/<uuid:bid_id>/takeoff/sheets/<int:sheet_id>/changes/",

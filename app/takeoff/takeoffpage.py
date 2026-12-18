@@ -66,7 +66,9 @@ def _quantity(line: DetailLine) -> str:
 def listed(bid_id: uuid.UUID) -> list[ListedLine]:
     entries = {e.line_id: e for e in LineEntry.objects.filter(line__bid_id=bid_id)}
     rows = []
-    for line in DetailLine.objects.filter(bid_id=bid_id).order_by("item_id"):
+    for line in DetailLine.objects.filter(bid_id=bid_id, superseded__isnull=True).order_by(
+        "item_id"
+    ):
         entry = entries.get(line.pk)
         way = entry.way if entry else NOT_RECORDED
         rows.append(ListedLine(line, _quantity(line), way, source_reference(line, entry),

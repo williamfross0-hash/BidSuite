@@ -21,6 +21,7 @@
 
   <section id="sheets">
     <h2>Sheets · {{ sheets|length }}</h2>
+    <p id="progress-totals">Progress <small>8.3a</small>: {% for name, count in totals.items %}{{ name }} {{ count }}{% if not forloop.last %} · {% endif %}{% endfor %}</p>
 {% if not sheets %}
     <p>No sheets yet.</p>
 {% endif %}
@@ -38,6 +39,13 @@
         <label>Date <input name="sheet_date" type="date" value="{{ sheet.sheet_date.value|date:'Y-m-d' }}"> <small>blank = Unknown</small></label>
         <button type="submit">Save</button>
       </form>
+      <form method="post" class="progress">{% csrf_token %}<input type="hidden" name="action" value="progress"><input type="hidden" name="sheet" value="{{ sheet.pk }}">
+        <label>Progress <select name="progress">{% for p in progress %}<option{% if p == sheet.progress %} selected{% endif %}>{{ p }}</option>{% endfor %}</select></label>
+        <label>Reason if Not used <input name="reason" value="{{ sheet.not_used_reason }}"></label>
+        <button type="submit">Save progress</button> <small>8.3a; a sheet that is not used needs a reason (QA check 1)</small>
+      </form>
+      {% with lines=sheet.flagged %}{% if lines %}<div class="remeasure"><p><strong>Flagged for re-measure · {{ lines|length }}</strong> <small>8.3; they block the label until a person checks them</small></p>
+        <ul>{% for line in lines %}<li><form method="post">{% csrf_token %}<input type="hidden" name="action" value="remeasure"><input type="hidden" name="sheet" value="{{ sheet.pk }}"><input type="hidden" name="item" value="{{ line.item_id }}">{{ line.item_id }} {{ line.description }} <button type="submit">Checked: clear the flag</button></form></li>{% endfor %}</ul></div>{% endif %}{% endwith %}
       {% if sheets|length > 1 %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="revision"><input type="hidden" name="sheet" value="{{ sheet.pk }}">
         <label>This sheet replaces <select name="replaces" required><option value="">- Choose the old sheet -</option>{% for other, _ in sheets %}{% if other.pk != sheet.pk %}<option value="{{ other.pk }}">{{ other }} ({{ other.label }})</option>{% endif %}{% endfor %}</select></label>
         <label>New revision tag <input name="revision_tag" size="5" required></label>

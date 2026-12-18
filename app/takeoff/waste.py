@@ -82,7 +82,7 @@ def fill_blank_waste(bid: Bid, *, by: User) -> list[DetailLine]:
     waste"); a typed waste is never overwritten. Returns the lines changed."""
     changed = []
     with transaction.atomic(), audit_context(person=str(by.pk), reason="Fill blank waste (8.3b)"):
-        for line in DetailLine.objects.filter(bid=bid).order_by("item_id"):
+        for line in DetailLine.objects.filter(bid=bid, superseded__isnull=True).order_by("item_id"):
             waste: Tracked = getattr(line, "waste")  # noqa: B009
             if not is_blank(waste) or (found := lookup(bid, line.package, line.unit)) is None:
                 continue

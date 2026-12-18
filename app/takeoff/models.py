@@ -631,20 +631,66 @@ class WorkbookImport(Stamped):
 
 class SupersededLine(Stamped):
     """8.7 "Missing rows are never deleted; the user chooses Keep or Mark superseded" (B40).
-    A side table (like LineEntry) so takeoff_detail_line is not rebuilt on SQLite."""
+    A side table (like LineEntry) so takeoff_detail_line is not rebuilt on SQLite. B109b:
+    a line marked superseded on the line page has no import and carries the reason."""
 
     line = models.OneToOneField(
         DetailLine, on_delete=models.PROTECT, primary_key=True, related_name="superseded"
     )
     by_import = models.ForeignKey(
-        WorkbookImport, on_delete=models.PROTECT, related_name="superseded_lines"
+        WorkbookImport,
+        on_delete=models.PROTECT,
+        related_name="superseded_lines",
+        null=True,
+        blank=True,
     )
+    reason = models.TextField(blank=True, default="")
 
     class Meta:
         db_table = "takeoff_superseded_line"
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(by_import__isnull=False) | ~models.Q(reason=""),
+                name="takeoff_superseded_has_import_or_reason",
+            ),
+        ]
 
     def __str__(self) -> str:
         return f"{self.line_id}: superseded"
+
+
+class ComponentFactor(Stamped):
+    """8.3a Assemblies: "quantity = parent x factor" for one template component (B109d). A
+    side table so takeoff_assembly_component keeps its columns; no row means no factor yet,
+    and such a component is counted from the drawing (a reminder on the parent)."""
+
+    component = models.OneToOneField(
+        AssemblyComponent, on_delete=models.PROTECT, primary_key=True, related_name="factor"
+    )
+    factor = TrackedField()
+    basis = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "takeoff_component_factor"
+
+    def __str__(self) -> str:
+        return f"{self.component_id}: factor"
+
+
+class ComponentLink(Stamped):
+    """8.3a "Components follow the parent": the factor a component line was made with, so
+    its quantity is worked out again when the parent's raw quantity changes (B109d)."""
+
+    line = models.OneToOneField(
+        DetailLine, on_delete=models.PROTECT, primary_key=True, related_name="component_link"
+    )
+    factor = TrackedField()
+
+    class Meta:
+        db_table = "takeoff_component_link"
+
+    def __str__(self) -> str:
+        return f"{self.line_id}: x factor"
 
 
 LEGEND_KINDS = ("Legend", "Symbol key", "Keynote")  # 8.1 step 5 (schedules: ScheduleRow)
@@ -964,3 +1010,33 @@ class SheetChange(Stamped):
 
     def __str__(self) -> str:
         return f"{self.new_sheet} change {self.row_no}: {self.kind} ({self.status})"
+
+
+REASONABLENESS_KINDS = ("Floor finish area", "Wall area", "Concrete volume")
+
+
+class ReasonablenessCheck(Stamped):
+    """8.4 Reasonableness (B109e): the listed lines' quantity compared with a reference the
+    estimator works out from the drawings (floor plan area, wall length x height, footprint
+    x thickness). Never deleted; a variance over 5% needs an explanation."""
+
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="reasonableness_checks")
+    kind = models.CharField(max_length=20)
+    item_ids = models.JSONField(default=list)
+    reference = TrackedField()
+    reference_basis = models.TextField()
+    explanation = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "takeoff_reasonableness_check"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(kind__in=REASONABLENESS_KINDS), name="reasonableness_kind"
+            ),
+            models.CheckConstraint(
+                condition=~Q(reference_basis=""), name="reasonableness_has_basis"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.bid_id}: {self.kind} check {self.pk}"

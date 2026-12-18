@@ -180,7 +180,12 @@ def test_measurement_endpoint(team: Team) -> None:  # noqa: F811
     sheet = _sheet(team)
     url = reverse("takeoff_sheet_measurements", args=[sheet.bid_id, sheet.pk])
     client = _client(team.estimator, team.estimator_secret)
-    body = {"tool": "Length", "geometry": {"points": [[0, 0], [180, 0]]}, "package": "MECH"}
+    body = {
+        "tool": "Length",
+        "geometry": {"points": [[0, 0], [180, 0]]},
+        "package": "MECH",
+        "confidence": "Medium",
+    }
     saved = client.post(url, json.dumps(body), content_type="application/json")
     assert saved.status_code == 201 and saved.json()["quantity"] == {
         "value": "10.0000",

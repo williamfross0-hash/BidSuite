@@ -28,6 +28,7 @@ workbook keeps exactly the seven Takeoff §5 sheets. Item IDs are listed with ";
 "Not shown" answer lists the sheets reviewed in the Item IDs / RFI ID / Reason column.
 """
 
+import hashlib
 from typing import Any
 
 from django.utils import timezone
@@ -122,7 +123,14 @@ def _summary(bid: Bid, report: qa.QaReport) -> Sheet:
         *(("Blocker", b) for b in report.blockers),
         ("Notice", report.notice),
         ("Open RFIs", str(len(qa.open_rfis(bid)))),
-        ("Low-confidence lines", str(DetailLine.objects.filter(bid=bid, confidence="Low").count())),
+        (
+            "Low-confidence lines",
+            str(
+                DetailLine.objects.filter(
+                    bid=bid, confidence="Low", superseded__isnull=True
+                ).count()
+            ),
+        ),
     ]
     for (package, unit), t in qa.package_totals(bid).items():
         shown = f"{t.known_subtotal} known + {t.unknown_count} Unknown"
@@ -181,6 +189,24 @@ def evidence(row: EasyAnswer) -> str:
     if row.answer in by_answer:
         return by_answer[row.answer] or ""
     return items or row.rfi_id or row.sheets_reviewed or row.reason
+
+
+ANSWER_PRINTS = "answer_prints"  # _bidsuite flag: the download recorded its answers (B109g)
+
+
+def answer_key(package: str, code: str) -> str:
+    return f"answer:{package}:{code}"
+
+
+def answer_print(row: EasyAnswer) -> str:
+    """The fingerprint of one easy-to-miss answer as the download held it (B109g)."""
+    return hashlib.sha256(f"{row.answer}\x1f{evidence(row)}".encode()).hexdigest()
+
+
+def answer_prints(bid: Bid) -> tuple[tuple[str, str], ...]:
+    held = EasyAnswer.objects.filter(bid=bid).order_by("package", "category_id")
+    return ((ANSWER_PRINTS, "1"),
+            *((answer_key(a.package, a.category_id), answer_print(a)) for a in held))  # fmt: skip
 
 
 def easy_rows(bid: Bid) -> tuple[tuple[str, ...], ...]:

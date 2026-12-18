@@ -12,6 +12,9 @@ applicable with a reason, RFI raised with a T8 RFI; a Re-review answer is shown 
 a link to run TKO-04 for the package on the AI page; for each legends-table row on a current
 sheet a disposition form (rule 4). Both go through app.takeoff.checklist (answer, dispose),
 which refuses an answer without its evidence; the AI never sets an answer (rule 2).
+
+B109e: the 8.4 Reasonableness checks are recorded and explained here (actions "reasonable",
+"explain", through app.takeoff.reasonableness) and listed with their value and variance.
 TODO(design): 8.4a.3 rule 2 "the Estimator who owns the package": package ownership is not
 recorded, so any bid team member who opens the page may answer (as B64a's answer()).
 TODO(design): the AI page has no way to preselect a package from a link (app/ai, outside
@@ -26,8 +29,14 @@ from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods
 
 from app.estimating.pages import _open_bid
-from app.takeoff import checklist, qa
-from app.takeoff.models import LEGEND_DISPOSITIONS, EasyAnswer, LegendRow
+from app.takeoff import checklist, qa, reasonableness
+from app.takeoff.models import (
+    LEGEND_DISPOSITIONS,
+    REASONABLENESS_KINDS,
+    EasyAnswer,
+    LegendRow,
+    ReasonablenessCheck,
+)
 from app.takeoff.upload import split_ids
 from app.takeoff.workbooksheets import evidence
 
@@ -53,6 +62,17 @@ def _post(request: HttpRequest, bid: Any, user: Any) -> None:
             item_ids=split_ids(form.get("item_ids", "")), reason=form.get("reason", ""),
             assumption=form.get("assumption", ""), rfi_id=form.get("rfi_id", ""),
         )  # fmt: skip
+    elif form.get("action") == "reasonable":
+        reasonableness.record(
+            bid, form.get("kind", ""), split_ids(form.get("item_ids", "")),
+            form.get("reference", ""), basis=form.get("basis", ""),
+            explanation=form.get("explanation", ""), by=user,
+        )  # fmt: skip
+    elif form.get("action") == "explain":
+        check = ReasonablenessCheck.objects.filter(bid=bid, pk=form.get("check", "").strip() or 0)
+        if not check.exists():
+            raise reasonableness.ReasonablenessRefused("not a reasonableness check of this bid")
+        reasonableness.explain(check.get(), form.get("explanation", ""), by=user)
     else:
         raise checklist.ChecklistRefused("choose an action")
 
@@ -84,7 +104,7 @@ def qa_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
         try:
             _post(request, bid, user)
             return redirect("takeoff_qa", bid_id=bid.bid_id)
-        except checklist.ChecklistRefused as refused:
+        except (checklist.ChecklistRefused, reasonableness.ReasonablenessRefused) as refused:
             error = str(refused)
     legends = LegendRow.objects.filter(bid=bid, sheet__replaced_by__isnull=True)
     context = {
@@ -95,5 +115,8 @@ def qa_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
         "answers": checklist.ANSWERS,
         "legends": legends.select_related("sheet", "disposition").order_by("sheet_id", "pk"),
         "dispositions": DISPOSITIONS,
+        "checks": reasonableness.evaluate_all(bid),
+        "kinds": REASONABLENESS_KINDS,
+        "limit": reasonableness.LIMIT,
     }
     return render(request, "takeoff/qa.html", context, status=400 if error else 200)

@@ -9,11 +9,19 @@ list is the bid's Sheet Register; with no sheet the line cites another bid docum
 short reason. The quantity is typed, or worked out from the Formula or Dimensions text; a
 quantity that cannot be found is Unknown with a linked RFI. A refusal re-renders the form
 with the reason (status 400) and the typed values. Only the bid team opens the page.
+
+B109b: the same page changes a line that was not entered by hand (measured, uploaded or an
+accepted proposal): its description and 8.2 columns, Confidence, Waste % and Units per
+Purchase Unit (lineedit.edit_columns); the quantity, method, unit and source stay disabled.
+action=copy makes typical copies (8.3a, aids.copy_typical; one location per line) and
+action=supersede marks the line superseded with a reason (lineedit.mark_superseded). A
+superseded line shows why and takes no more changes.
 """
 
 import uuid
 from collections.abc import Mapping
 from decimal import Decimal, InvalidOperation
+from urllib.parse import urlencode
 
 from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
@@ -26,9 +34,10 @@ from app.estimating.models import Bid
 from app.estimating.pages import _open_bid
 from app.rules.contracts import Marker
 from app.rules.tracked import Tracked
-from app.takeoff import aids, assemblypages, detail, intakepages, specs
+from app.takeoff import aids, assemblies, assemblypages, detail, intakepages, lineedit, specs
+from app.takeoff.manual import SOURCE as MANUAL
 from app.takeoff.manual import entry_of, save_manual
-from app.takeoff.models import CONFIDENCE, METHODS, TEXT_COLUMNS, UNITS, DetailLine
+from app.takeoff.models import CONFIDENCE, METHODS, TEXT_COLUMNS, UNITS, DetailLine, SupersededLine
 from app.takeoff.pages import CHOOSE, package_choices
 
 PAGE = "typed on the manual line form"
@@ -170,16 +179,22 @@ def _context(
         "entry": None,
     }
     if line is not None:
+        entry = entry_of(line)
         context |= {
-            "entry": entry_of(line),
+            "entry": entry,
+            "made_elsewhere": entry is None or entry.way != MANUAL,  # B109b (lineedit)
+            "superseded": SupersededLine.objects.filter(line=line).first(),
             "quantity_with_waste": detail.quantity_with_waste(line),
             "purchase_quantity": detail.purchase_quantity(line),
             "assembly_templates": assemblypages.expand_choices(line),  # B99 (8.6)
+            "reminders": assemblies.reminders(line),  # B109d (8.3a)
         }
     return context | extra
 
 
 def _save(bid: Bid, user: User, post: Mapping[str, str], line: DetailLine | None) -> DetailLine:
+    if line is not None:
+        lineedit.refuse_superseded(line)
     sheet_id = post.get("sheet", "")
     sheet = None
     if sheet_id:
@@ -190,6 +205,13 @@ def _save(bid: Bid, user: User, post: Mapping[str, str], line: DetailLine | None
     waste_text = post.get("waste", "").strip()
     waste = intakepages.percent(waste_text, label="Waste %") if waste_text else None
     texts = {c: post.get(c, "").strip() for c in FREE_TEXTS}
+    entry = entry_of(line) if line is not None else None
+    if line is not None and (entry is None or entry.way != MANUAL):  # B109b: any line
+        return lineedit.edit_columns(
+            line, by=user, description=post.get("description", ""), texts=texts,
+            confidence=post.get("confidence", ""), waste=waste,
+            units_per_purchase=_per(post.get("units_per_purchase", "")),
+        )  # fmt: skip
     if line is None:
         texts["parent_item_id"] = post.get("parent_item_id", "").strip()
         if not texts["parent_item_id"]:
@@ -221,9 +243,12 @@ def line_form(request: HttpRequest, bid_id: uuid.UUID, item_id: str = "") -> Htt
             raise Http404
     if request.method == "GET":
         saved = request.GET.get("saved") == "1"
-        expanded = {k: request.GET.get(k, "") for k in ("expanded", "expand_error")}
+        expanded = {k: request.GET.get(k, "") for k in ("expanded", "expand_error", "note")}
         return render(request, "takeoff/manual_line.html",
                       _context(bid, line, _form(line), saved=saved, **expanded))  # fmt: skip
+    action = request.POST.get("action", "")
+    if line is not None and action in ("copy", "supersede"):
+        return _line_action(request, user, line, action)
     try:
         saved_line = _save(bid, user, request.POST, line)
     except ValueError as e:
@@ -231,3 +256,21 @@ def line_form(request: HttpRequest, bid_id: uuid.UUID, item_id: str = "") -> Htt
         return render(request, "takeoff/manual_line.html", context, status=400)
     url = reverse("takeoff_line", args=[bid.bid_id, saved_line.item_id])
     return redirect(f"{url}?saved=1")
+
+
+def _line_action(request: HttpRequest, user: User, line: DetailLine, action: str) -> HttpResponse:
+    """B109b: typical copies (8.3a, aids.copy_typical) and Mark superseded (lineedit)."""
+    try:
+        lineedit.refuse_superseded(line)
+        if action == "copy":
+            wanted = request.POST.get("locations", "").splitlines()
+            copies = aids.copy_typical(line, [w for w in wanted if w.strip()], by=user)
+            note = "Typical copies: " + ", ".join(c.item_id for c in copies) + "."
+        else:
+            lineedit.mark_superseded(line, reason=request.POST.get("reason", ""), by=user)
+            note = f"{line.item_id} marked superseded."
+    except ValueError as e:
+        context = _context(line.bid, line, _form(line), error=str(e))
+        return render(request, "takeoff/manual_line.html", context, status=400)
+    url = reverse("takeoff_line", args=[line.bid.bid_id, line.item_id])
+    return redirect(f"{url}?{urlencode({'note': note})}")

@@ -12,16 +12,26 @@
 <body>
 <main>
   <h1>Take off sheet {{ sheet }} <small>8.1 step 6 · {{ sheet.label }} · page {{ sheet.page }}</small></h1>
-  <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small></p>
+  <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small>{% if sheet.kind == "Vector" %} · <a href="{% url 'takeoff_tag_count' bid.bid_id sheet.pk %}" id="tag-count-link">Count a tag in the sheet's text</a>{% endif %}</p>
+  <nav id="sheet-nav" aria-label="Other sheets">{% if previous_sheet %}<a id="previous-sheet" href="{% url 'takeoff_sheet_viewer' bid.bid_id previous_sheet.pk %}">Previous sheet: {{ previous_sheet }}</a>{% endif %}
+    {% if next_sheet %}<a id="next-sheet" href="{% url 'takeoff_sheet_viewer' bid.bid_id next_sheet.pk %}">Next sheet: {{ next_sheet }}</a>{% endif %}
+    <a href="{% url 'takeoff_register' bid.bid_id %}">Sheet register</a></nav>
   {% if locked_because %}<section id="hold-reasons" aria-label="Hold reasons"><h2>Length, Area and Volume are locked · 1 <small>scale lock · 8.1 step 4</small></h2>
     <ul><li>{{ locked_because }}. Only written dimensions are allowed on this sheet; a passing scale check clears it.</li></ul></section>{% endif %}
-  <p id="message" role="status"></p>
+  <p id="message" role="status">{% if saved %}{{ saved }}{% endif %}</p>
+  {% if error %}<p role="alert" id="error">Not saved: {{ error }}</p>{% endif %}
+  <form method="post" action="{% url 'takeoff_register' bid.bid_id %}" id="progress">{% csrf_token %}<input type="hidden" name="action" value="progress"><input type="hidden" name="sheet" value="{{ sheet.pk }}"><input type="hidden" name="back" value="viewer">
+    <label>Sheet progress <small>8.3a</small> <select name="progress">{% for p in progress %}<option{% if p == sheet.progress %} selected{% endif %}>{{ p }}</option>{% endfor %}</select></label>
+    <label>Reason if Not used <input name="reason" value="{{ sheet.not_used_reason }}"></label>
+    <button type="submit">Save progress</button></form>
   {% if not sheet.not_to_scale %}<section id="scale-check" aria-label="Scale check">
     <h2>Check the scale <small>8.1 step 4</small></h2>
     <p><button type="button" id="scale-pick" aria-pressed="false">Pick the two ends of a written dimension</button> <small>then enter what the drawing says</small></p>
     <label>Stated scale <input id="stated-scale" size="14" placeholder="1/4&quot; = 1'-0&quot;"></label>
     <label>Written value <input id="written-value" size="10" placeholder="12'-6&quot;"></label>
     <button type="button" id="scale-save">Record the scale check</button>
+    <p id="last-check">{% if last_check %}Latest scale check: <strong>{{ last_check.result }}</strong> at {{ last_check.stated_scale }}
+      (written {{ last_check.written_text }}) by {{ last_check.created_by.username }} on {{ last_check.created_at|date:"Y-m-d" }}{% else %}No scale check recorded yet.{% endif %}</p>
     {% if scales_found %}<small>Scales written on this sheet: {{ scales_found|join:", " }}</small>{% endif %}
   </section>{% endif %}
 
@@ -37,6 +47,10 @@
     <label>Tag <input id="tag" size="8" list="symbols"> <small>legend tag, colours count marks</small></label>
     <datalist id="symbols">{% for o in symbols %}<option value="{{ o.tag }}">{{ o.text }}</option>{% endfor %}</datalist>
     <label>Depth <input id="depth" size="6"> <small>Volume only; feet, or m on a metric sheet; blank is Unknown</small></label>
+    <label>Confidence <select id="confidence">{% for c in confidence %}<option{% if c == "Medium" %} selected{% endif %}>{{ c }}</option>{% endfor %}</select> <small>at most Medium on a raster sheet (8.2)</small></label>
+    <details id="line-fields"><summary>More takeoff line columns <small>8.2; remembered between measurements</small></summary>
+      {% for name, label in field_labels.items %}<label>{{ label }} <input data-field="{{ name }}"{% if name == "linked_rfi_id" %} size="10"{% endif %}></label>
+      {% endfor %}</details>
     <button type="button" id="finish">Save the measurement</button> <small>Enter</small>
     <p><small>Enter finishes, Esc clears, Backspace undoes a point, Shift draws straight lines, Ctrl + wheel zooms.</small></p>
     <p id="readout" aria-live="polite">Last segment: – · Running total: –</p>
@@ -50,6 +64,16 @@
     <button type="submit"{% if not symbols %} disabled title="Read the legends first"{% endif %}>Count this symbol with AI</button> <small>TKO-03; new work only, one box per item; you choose the package when you accept the count on the AI page</small></form>
 
   <div id="stage"><canvas id="sheet"></canvas><svg id="overlay" role="img" aria-label="Measurements on the sheet"></svg></div>
+
+  <section id="sheet-lines" aria-label="Takeoff lines on this sheet">
+    <h2>Takeoff lines on this sheet · <span id="line-count">{{ lines|length }}</span> <small>8.2 Takeoff Detail</small></h2>
+    {% if not lines %}<p id="no-lines">No takeoff lines on this sheet yet. Each measurement you save becomes one line with its own Item ID.</p>{% endif %}
+    <table><thead><tr><th>Item ID</th><th>Description</th><th>Package</th><th>Quantity</th><th>Confidence</th><th>Re-measure</th><th></th></tr></thead>
+      <tbody id="line-rows">{% for ln in lines %}<tr data-item="{{ ln.item_id }}"><td>{{ ln.item_id }}</td><td>{{ ln.description }}</td><td>{{ ln.package }}</td><td>{% if ln.raw_quantity.value is None %}{{ ln.raw_quantity.marker }}{% else %}{{ ln.raw_quantity.value.normalize }}{% endif %} {{ ln.unit }}</td><td>{{ ln.confidence }}</td>
+        <td>{% if ln.remeasure %}<form method="post" action="{% url 'takeoff_register' bid.bid_id %}">{% csrf_token %}<input type="hidden" name="action" value="remeasure"><input type="hidden" name="sheet" value="{{ sheet.pk }}"><input type="hidden" name="item" value="{{ ln.item_id }}"><input type="hidden" name="back" value="viewer"><strong>Flagged</strong> <button type="submit">Checked: clear the flag</button></form>{% else %}–{% endif %}</td>
+        <td>{% if ln.measurement and ln.measurement.sheet_id == sheet.pk %}<button type="button" class="highlight" data-item="{{ ln.item_id }}">Highlight</button>{% elif ln.measurement %}<small>measured on the earlier sheet</small>{% endif %} <a href="{% url 'takeoff_line' bid.bid_id ln.item_id %}">Open</a></td></tr>{% endfor %}</tbody></table>
+    {% if unlined %}<p id="unlined">Saved before measurements made lines: {% for m in unlined %}<button type="button" class="make-line" data-item="{{ m.item_id }}">Make the line for {{ m.item_id }}</button> {% endfor %}<small>uses the confidence and columns above</small></p>{% endif %}
+  </section>
 
   <section id="taken-off" aria-label="Taken off on this sheet">
     <h2>Taken off on this sheet · <span id="taken-count">{{ measurements|length }}</span></h2>

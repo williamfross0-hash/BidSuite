@@ -30,9 +30,9 @@ from app.estimating.models import Bid, Rfi
 from app.rules.contracts import Marker
 from app.rules.status import Machine, TakeoffStatus, TransitionEvidence, check_transition
 from app.rules.tracked import Total, Tracked, total
-from app.takeoff import checklist, doublecount, intake, schedule
+from app.takeoff import checklist, doublecount, intake, reasonableness, schedule
 from app.takeoff.aids import progress_totals, register_sheets
-from app.takeoff.detail import quantity_with_waste
+from app.takeoff.detail import current_lines, quantity_with_waste
 from app.takeoff.models import NOT_USED, DetailLine, Sheet
 from app.takeoff.register import lock_reason
 
@@ -94,7 +94,8 @@ PROGRESS = "Sheet progress"
 
 
 def _lines(bid: Bid) -> list[DetailLine]:
-    return list(DetailLine.objects.filter(bid=bid).select_related("sheet").order_by("item_id"))
+    """The current lines: a superseded line (8.7, B40) is left out of every check (B109a)."""
+    return list(current_lines(bid).select_related("sheet").order_by("item_id"))
 
 
 def _raw(line: DetailLine) -> Tracked:
@@ -169,7 +170,7 @@ def check_refoot(bid: Bid) -> Outcome:
     """Package sum = sum of lines, exact: each package total is footed again line by line."""
     details, failed = [], False
     for (package, unit), t in package_totals(bid).items():
-        lines = DetailLine.objects.filter(bid=bid, package=package, unit=unit).order_by("-item_id")
+        lines = current_lines(bid).filter(package=package, unit=unit).order_by("-item_id")
         again = total(quantity_with_waste(ln) for ln in lines)
         same = (again.known_subtotal, again.unknown_count) == (t.known_subtotal, t.unknown_count)
         failed |= not same
@@ -178,8 +179,13 @@ def check_refoot(bid: Bid) -> Outcome:
 
 
 def check_reasonableness(bid: Bid) -> Outcome:
-    """8.4: "Warning when no check is recorded"; no reasonableness record is built yet."""
-    return Outcome(Result.WARNING, ("no reasonableness check recorded",))
+    """8.4: "variance over 5% requires an explanation. Warning when no check is recorded"
+    (B109e: app.takeoff.reasonableness; an Unknown variance also needs an explanation)."""
+    checked = reasonableness.evaluate_all(bid)
+    if not checked:
+        return Outcome(Result.WARNING, ("no reasonableness check recorded",))
+    problems = tuple(p for c in checked for p in c.problems)
+    return Outcome(Result.FAIL, problems) if problems else Outcome(Result.PASS)
 
 
 def check_quantities(bid: Bid) -> Outcome:
@@ -243,6 +249,17 @@ def check_easy(bid: Bid) -> Outcome:
     return Outcome(Result.FAIL, found) if found else Outcome(Result.PASS)
 
 
+def check_assembly(bid: Bid) -> Outcome:
+    """8.3a Assemblies (B109d): Warning while a component line counted from the drawing, or
+    made without a factor, is still Unknown (the reminders on its run's line page)."""
+    found = tuple(
+        f"{ln.item_id}: {ln.description} (component of {ln.parent_item_id})"
+        for ln in _lines(bid)
+        if ln.parent_item_id and _raw(ln).marker is Marker.UNKNOWN
+    )
+    return Outcome(Result.WARNING, found) if found else Outcome(Result.PASS)
+
+
 def _not_built(result: Result, block: str) -> Evaluator:
     def evaluate(bid: Bid) -> Outcome:
         return Outcome(result, (f"Not checked yet: built in {block}",))
@@ -262,7 +279,7 @@ CHECKS: tuple[tuple[str, Evaluator], ...] = (
     (ASSUMPTIONS, check_assumptions),
     (REMEASURE, check_remeasure),
     (EASY, check_easy),
-    (ASSEMBLY, _not_built(Result.WARNING, "a later block (assembly reminders, 8.3a)")),
+    (ASSEMBLY, check_assembly),
     (DOUBLE, check_double_count),
     (LOW, check_low_confidence),
     (PROGRESS, check_progress),

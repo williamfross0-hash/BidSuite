@@ -67,6 +67,34 @@ Resume prompt: "Continue the BidSuite finish list from claude/BidSuite_Handoff.m
 'Progress on the finish list': if PR #194 is open, check its CI and merge when green (Bill:
 'Yes, merge them all'); then take the next open gap. Never end on a CI wait."
 
+## Linux takeoff features (Bill, 2026-12-17 9:55 PM ET; thread cmsg_01QBARyc7yFrtVpAPLcAofnbGGsn8VQoxmJ7h4EZ5N1J8W)
+
+Bill's ask: "integrate the expanded take off functions and features of the repo
+bidsuitetakeofflinux into bidsuit". Branch `claude/project-thread-el2r4d`, PR #195 (merge
+once lint-and-test is green; Bill's "Yes, merge them all"). Each port is marked
+TODO(design) because design Section 8 does not name it.
+
+- **Ported (B109a to B109h, see BLOCKNOTES):** a) measured lines (length by two points,
+  area by polygon, count by marks) from a sheet's scale; b) line page edit, copy and
+  supersede with a reason (migration takeoff 0015); c) tag count page per sheet; d)
+  assembly component factors and parent-follow links with QA reminders (0016); e) QA
+  reasonableness checks against a reference with a basis, 5 % limit (0017); f) takeoff
+  workbook guards: validation, red/yellow/orange highlights, re-measure notes; g) upload
+  review shows Easy Answer conflicts (program or upload, chosen per answer); h) viewer
+  previous/next sheet links and latest scale check.
+- **Left out, and why:** PNG viewer (PDF.js is decided); per-bid cost codes and per-bid
+  assembly templates (company library holds them); exact-point double count (B80a check
+  exists); blank-depth volume (Unknown never zero, refused); deleting waste rows (records
+  are never deleted); 7-sheet workbook layout (8.5 layout is decided); store-before-check
+  and the review token (BidSuite rechecks at accept); own RFI page (estimating RFIs exist);
+  single-user mode, compliance self-check, its own SSO, Ask AI and CUI mark (BidSuite has
+  sign-in, AiGateway and data handling); workbook RFI/assumption import, zoom/undo buttons,
+  gross/less/net readout, pending AI marks, Assumptions and per-bid Changes pages, intake
+  extras, EM-10 to EM-15 (need design text; candidates for later blocks).
+- **Resume prompt:** "Continue claude/BidSuite_Handoff.md 'Linux takeoff features': if PR
+  #195 is open, check lint-and-test and merge when green (Bill: 'Yes, merge them all');
+  keep .github/workflows out of the branch. Never end on a CI wait."
+
 ## Where the build stands (2026-12-17; B47b1)
 
 - **One chain only (Bill, 2026-12-14 and 2026-12-15):** Bill stopped the other chain ("Nine
