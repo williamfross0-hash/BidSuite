@@ -36,7 +36,11 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Install cosign
-        uses: sigstore/cosign-installer@v3  # cosign version line: Not verified
+        uses: sigstore/cosign-installer@v3
+        with:
+          # v2.5.2 (the action's default) has no --new-bundle-format on `cosign sign`
+          # (v1.0.0 release run, 2026-12-18); v2.6.2 has it and is the version install.sh verifies with.
+          cosign-release: v2.6.2
 
       - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
@@ -110,9 +114,14 @@ jobs:
         run: |
           set -euo pipefail
           cosign initialize
-          # Default cosign TUF cache path; Not verified until the first release run.
-          cp "$HOME/.sigstore/root/tuf-repo-cdn.sigstore.dev/targets/trusted_root.json" \
-            sigstore-trusted-root.json
+          # cosign's TUF cache under $HOME/.sigstore/root; the exact sub-path is Not verified,
+          # so take the one trusted_root.json the cache holds and refuse anything else.
+          mapfile -t roots < <(find "$HOME/.sigstore/root" -name trusted_root.json -type f)
+          if [ "${#roots[@]}" -ne 1 ]; then
+            echo "expected one trusted_root.json under $HOME/.sigstore/root, found ${#roots[@]}" >&2
+            exit 1
+          fi
+          cp "${roots[0]}" sigstore-trusted-root.json
 
       - name: Publish the GitHub Release
         env:
