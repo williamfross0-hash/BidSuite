@@ -80,6 +80,7 @@ readonly RELEASE_FILES="release-manifest.json release_manifest.py answers.py com
 # Step 7 (B05b, design owner 2026-11-27/28, B05 plan Q10/Q14/Q15 and B05b plan Q1-Q5).
 readonly LOG_DIR="/var/log/bidsuite"
 readonly INSTALL_LOG="$LOG_DIR/install.log"            # 0600 (Q15)
+readonly SETUP_LOG="$LOG_DIR/setup.log"                # 0600: migration and seed output (B114)
 readonly DPKG_BEFORE="$LOG_DIR/dpkg-before.list"       # written once, before step 2 changes anything
 readonly DPKG_AFTER="$LOG_DIR/dpkg-after.list"         # written at the end of step 2
 readonly DATA_DIR="/srv/bidsuite"                      # files, backups, db (compose.yaml)
@@ -606,6 +607,27 @@ make_secrets() {
 compose() { docker compose --env-file "$CONFIG_DIR/bidsuite.env" -f "$DEPLOY_DIR/compose.yaml" "$@"; }
 manage() { compose exec -T web python manage.py "$@"; }
 
+setup_log() {   # B114: the full output is kept in the setup log (root only)
+  install -d -m 0700 "$LOG_DIR"
+  [[ -e "$SETUP_LOG" ]] || install -m 0600 /dev/null "$SETUP_LOG"
+}
+
+quietly() {   # B114: change-log JSON lines (one per seeded row) go to the setup log only
+  setup_log
+  "$@" | tee -a "$SETUP_LOG" | { grep -v '^{' || true; }
+}
+
+migrate_db() {   # B114: a count every 25 changes in place of one line per migration
+  setup_log
+  say "Setting up the database. On a small server this takes several minutes."
+  compose run --rm --no-deps -T web python manage.py migrate --noinput | tee -a "$SETUP_LOG" |
+    awk '/^  Applying / { n++; if (n % 25 == 0) { printf "  %d database changes applied\n", n; fflush() }; next }
+         /^(Operations to perform|Running migrations|  Apply all migrations)/ { next }
+         { print; fflush() }
+         END { if (n) printf "  %d database changes applied in all\n", n }' ||
+    die "database migrations failed (details: $SETUP_LOG)"
+}
+
 check_digests() {
   local key ref
   for key in $IMAGE_KEYS; do   # every image by digest, or nothing starts (B05a)
@@ -616,13 +638,13 @@ check_digests() {
 
 seed_library() {
   if [[ "$(answers_py get --answers "$CONFIG_DIR/answers" example_pack)" == yes ]]; then
-    manage seed_library --example-pack || die "seeding the Master Library failed"
+    quietly manage seed_library --example-pack || die "seeding the Master Library failed"
   else
-    manage seed_library || die "seeding the Master Library failed"
+    quietly manage seed_library || die "seeding the Master Library failed"
   fi
   # B90: the form library register (7.10, 4C). Seeding again adds nothing. On an update a row
   #   the new release words differently is refused; the update goes on and says so.
-  if ! manage seed_forms; then
+  if ! quietly manage seed_forms; then
     [[ -n "$UPDATE_FROM" ]] || die "seeding the form library failed"
     say "WARNING: the form library was not reseeded; the rows already seeded are kept."
   fi
@@ -639,7 +661,7 @@ start_and_seed() {
   install -d -m 0700 -o "$DB_UID" -g "$DB_UID" "$DATA_DIR/db"
   compose up -d --no-build --wait db || die "the database did not start"
   # Q14: migrations in a one-off web container before the stack starts.
-  compose run --rm --no-deps -T web python manage.py migrate --noinput || die "database migrations failed"
+  migrate_db
   compose up -d --no-build --wait --wait-timeout 900 || die "the stack did not become healthy (docker compose ps)"
   seed_library   # the A3 step definitions come with migration estimating 0005 (B90 checked)
   if [[ "$mode" != sso ]]; then   # Q9: no local first Administrator in sso mode
@@ -672,8 +694,25 @@ start_and_seed() {
     say "Break-glass passwords are in $SECRETS_DIR/break-glass-1 and break-glass-2 (root only)."
     say "Record each one sealed as your SSP says, then delete both files. MFA is set at each first sign-in."
   fi
+  company_setup "$mode" "$profile"
   write_install_log "${created[@]}"
   say "Install log: $INSTALL_LOG"
+}
+
+company_setup() {   # B115: work types and business units from the answers (1A, 4B)
+  local mode="$1" profile="$2" admin types
+  types=$(answers_py get --answers "$CONFIG_DIR/answers" work_types)
+  if [[ "$mode" != sso ]]; then
+    admin=$(answers_py get --answers "$CONFIG_DIR/answers" first_admin_username)
+  elif [[ "$profile" == Enclave ]]; then
+    admin=break-glass-1
+  else   # sso on Standard: no local Administrator to record the change
+    say "Work types and business units: set them on Administration after the first SSO sign-in."
+    return 0
+  fi
+  quietly manage company_setup --as "$admin" --work-types "${types:-both}" \
+    --units "$(answers_py get --answers "$CONFIG_DIR/answers" business_units)" ||
+    die "could not set the work types and business units from the answers"
 }
 
 write_install_log() {   # Q15 and B05b plan Q5; no passwords or secrets
@@ -721,7 +760,7 @@ update_start() {   # design 4.3: "bidsuite update takes a backup first, then mig
   # B87: a release from before the AI key file gets one; an existing file is kept.
   answers_py ai-key --dir "$SECRETS_DIR" --app-uid "$APP_UID" || die "could not write the AI key file"
   compose up -d --no-build --wait db || die "the database did not start"
-  compose run --rm --no-deps -T web python manage.py migrate --noinput || die "database migrations failed"
+  migrate_db
   compose up -d --no-build --wait --wait-timeout 900 || die "the stack did not become healthy (docker compose ps)"
   seed_library
   # TODO(design): 4.3 "a lockfile that is out of date (uv lock --check)": the host has no uv or
