@@ -13,6 +13,9 @@
 <main>
   <h1>Take off sheet {{ sheet }} <small>8.1 step 6 · {{ sheet.label }} · page {{ sheet.page }}</small></h1>
   <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small>{% if sheet.kind == "Vector" %} · <a href="{% url 'takeoff_tag_count' bid.bid_id sheet.pk %}" id="tag-count-link">Count a tag in the sheet's text</a>{% endif %}</p>
+  <nav id="sheet-nav" aria-label="Other sheets">{% if previous_sheet %}<a id="previous-sheet" href="{% url 'takeoff_sheet_viewer' bid.bid_id previous_sheet.pk %}">Previous sheet: {{ previous_sheet }}</a>{% endif %}
+    {% if next_sheet %}<a id="next-sheet" href="{% url 'takeoff_sheet_viewer' bid.bid_id next_sheet.pk %}">Next sheet: {{ next_sheet }}</a>{% endif %}
+    <a href="{% url 'takeoff_register' bid.bid_id %}">Sheet register</a></nav>
   {% if locked_because %}<section id="hold-reasons" aria-label="Hold reasons"><h2>Length, Area and Volume are locked · 1 <small>scale lock · 8.1 step 4</small></h2>
     <ul><li>{{ locked_because }}. Only written dimensions are allowed on this sheet; a passing scale check clears it.</li></ul></section>{% endif %}
   <p id="message" role="status">{% if saved %}{{ saved }}{% endif %}</p>
@@ -27,6 +30,8 @@
     <label>Stated scale <input id="stated-scale" size="14" placeholder="1/4&quot; = 1'-0&quot;"></label>
     <label>Written value <input id="written-value" size="10" placeholder="12'-6&quot;"></label>
     <button type="button" id="scale-save">Record the scale check</button>
+    <p id="last-check">{% if last_check %}Latest scale check: <strong>{{ last_check.result }}</strong> at {{ last_check.stated_scale }}
+      (written {{ last_check.written_text }}) by {{ last_check.created_by.username }} on {{ last_check.created_at|date:"Y-m-d" }}{% else %}No scale check recorded yet.{% endif %}</p>
     {% if scales_found %}<small>Scales written on this sheet: {{ scales_found|join:", " }}</small>{% endif %}
   </section>{% endif %}
 

@@ -2872,3 +2872,9 @@ TODO(design): 4D.5 gives no bid-level wording for these gates.
 - Tests: tests/test_b109g_answer_conflicts.py (2).
 - Known gaps: workbooks downloaded before B109g carry no answer fingerprints and have no answer conflicts (B64c behaviour).
 - Left out (design silent): new RFIs and assumptions typed on the workbook's RFIs and Assumptions sheets are not imported; RFIs stay on the T8 RFI page.
+
+## B109h Viewer sheet links and latest scale check (8.1 steps 3-4; Linux port)
+- Built: pages.neighbours(sheet) (previous and next sheet in register order; none for a replaced sheet); the viewer shows Previous sheet / Next sheet / Sheet register links and "Latest scale check: <result> at <stated scale> (written <value>) by <user> on <date>" or "No scale check recorded yet."
+- Tests: tests/test_b109h_viewer_nav.py (1).
+- TODO(design): 8.1 names no sheet-to-sheet links on the viewer; register order (upload order) is used.
+- Not ported from the Linux app: zoom and undo buttons (the keyboard aids of 8.3a cover them), gross/less/net area readout, pending AI marks on the sheet, a separate takeoff Assumptions page and per-bid Changes page, intake reopen/edit extras, EM-10 to EM-15, workbook import of new RFIs and assumptions.

@@ -39,6 +39,7 @@ from django.views.decorators.http import require_GET
 from app.estimating.models import Bid
 from app.estimating.pages import _open_bid, _signed_in_user
 from app.takeoff import intake, measure
+from app.takeoff.aids import register_sheets
 from app.takeoff.legends import symbol_options
 from app.takeoff.measuredline import LINE_FIELDS
 from app.takeoff.measuring import as_json
@@ -103,6 +104,16 @@ def readout_scale(sheet: Sheet, reason: str) -> dict[str, str]:
     return {"per_point": str(per_point), "unit": "M" if check.metric else "LF"}
 
 
+def neighbours(sheet: Sheet) -> tuple[Sheet | None, Sheet | None]:
+    """B109h: the sheets before and after this one in the register order (8.3; Linux port).
+    TODO(design): 8.1 names no sheet-to-sheet links on the viewer; register order is used."""
+    order = list(register_sheets(sheet.bid_id))
+    if sheet not in order:  # a replaced sheet: no neighbours
+        return None, None
+    i = order.index(sheet)
+    return (order[i - 1] if i else None), (order[i + 1] if i + 1 < len(order) else None)
+
+
 @require_GET
 def viewer(request: HttpRequest, bid_id: uuid.UUID, sheet_id: int) -> HttpResponse:
     opened = _open_bid(request, bid_id)
@@ -117,6 +128,7 @@ def viewer(request: HttpRequest, bid_id: uuid.UUID, sheet_id: int) -> HttpRespon
     ]  # fmt: skip
     measurements = [as_json(r) for r in sheet.measurements.order_by("created_at", "pk")]
     lines = sheet_lines(sheet)
+    before, after = neighbours(sheet)
     pdf_url = reverse(
         "bid_file_download",
         kwargs={"bid_ref": sheet.bid_file.bid_ref, "file_id": sheet.bid_file.file_id},
@@ -148,6 +160,9 @@ def viewer(request: HttpRequest, bid_id: uuid.UUID, sheet_id: int) -> HttpRespon
         "measurements": measurements,
         "symbols": symbol_options(sheet),
         "scales_found": sheet.scales_found,
+        "last_check": latest_check(sheet),
+        "previous_sheet": before,
+        "next_sheet": after,
         "config": config,
         "viewer_js": reverse("takeoff_asset", args=["viewer.mjs"]),
         "licence": reverse("takeoff_asset", args=["pdfjs/LICENSE"]),
