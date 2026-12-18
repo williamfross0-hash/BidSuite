@@ -24,6 +24,7 @@ from django.http import HttpRequest, HttpResponse
 from django.shortcuts import render
 from django.views.decorators.http import require_http_methods
 
+from app.core.access import is_administrator
 from app.core.models import UsabilityResponse
 
 STATEMENTS = 10  # the System Usability Scale has ten statements (11.2a names it)
@@ -101,5 +102,6 @@ def usability_page(request: HttpRequest) -> HttpResponse:
         "error": error,
         "done": done,
         "target": TARGET,
+        "walkthroughs": not is_administrator(request.user),  # B112: Users only (practice bids)
     }
     return render(request, "core/usability.html", context, status=400 if error else 200)

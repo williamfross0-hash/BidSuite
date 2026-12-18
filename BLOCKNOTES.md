@@ -2909,5 +2909,6 @@ Found by installing the published v1.0.0 with the public curl line on a Killerco
 Built: install.sh step 2 clears a failed docker.socket/docker.service left by the removed docker.io and starts the socket before the service (the service had refused to start: "no sockets found via socket activation"). Preflight now warns, never refuses, below about 4 GiB of memory; the 1.9 GiB playground stopped responding once the five containers started (the scan container loads its signatures). README says 4 GiB.
 Verified on the same run: release files and the app image signature checked offline with the shipped trusted root; images pulled by digest; migrations ran; all five containers created.
 Caddyfile: global default_sni {$BIDSUITE_HOSTNAME}; with an IP-address site address the browser sends no SNI and Caddy answered with a TLS alert, so the install health check failed at step 8 (Google Cloud 4 GiB Ubuntu 26.04 run). Checked there with caddy adapt in all four TLS modes and a live 200.
-Tests: tests/test_b112_installer_fixes.py (3).
+The usability questionnaire shows its Walkthroughs link to Users only (the Google Cloud crawl found an Administrator sent to a 403 there).
+Tests: tests/test_b112_installer_fixes.py (4).
 Known gaps: TODO(design) 4.2 minimum memory (4 GiB is a working guess, Not verified). The functional test could not run on Killercoda; it needs a larger host.

@@ -7,6 +7,12 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+from django.urls import reverse
+from test_b17b_wizard import _client
+from test_b18a_steps import Team
+from test_b18a_steps import team as team  # noqa: F401 (fixture)
+
 REPO = Path(__file__).resolve().parents[1]
 CADDYFILE = (REPO / "deploy" / "Caddyfile").read_text(encoding="utf-8")
 INSTALL = (REPO / "installer" / "install.sh").read_text(encoding="utf-8")
@@ -28,3 +34,13 @@ def test_docker_socket_is_reset_and_started_before_the_service() -> None:
 def test_low_memory_is_a_warning_not_a_refusal() -> None:
     line = next(x for x in INSTALL.splitlines() if "less than 4 GiB of memory" in x)
     assert 'say "WARNING:' in line and "problems+=" not in line
+
+
+@pytest.mark.django_db
+def test_usability_page_hides_walkthroughs_from_administrators(team: Team) -> None:
+    # Found by the Google Cloud crawl: the questionnaire still linked an Administrator to a 403.
+    walk = f'href="{reverse("walkthroughs")}"'
+    admin = _client(team.admin, team.admin_secret)
+    assert walk not in admin.get(reverse("usability")).content.decode()
+    user = _client(team.estimator, team.estimator_secret)
+    assert walk in user.get(reverse("usability")).content.decode()
