@@ -3,6 +3,15 @@
 from django.db import migrations, models
 
 
+def flag_unused_given_passwords(apps, schema_editor):  # type: ignore[no-untyped-def]
+    """B110 on an upgraded install: local accounts (not break-glass) that have never signed
+    in still hold the password an Administrator or the installer set."""
+    User = apps.get_model("core", "User")
+    User.objects.filter(account_kind="Local", break_glass=False, last_login__isnull=True).update(
+        must_change_password=True
+    )
+
+
 class Migration(migrations.Migration):
     dependencies = [
         ("core", "0036_install_account_flag"),
@@ -14,4 +23,5 @@ class Migration(migrations.Migration):
             name="must_change_password",
             field=models.BooleanField(default=False),
         ),
+        migrations.RunPython(flag_unused_given_passwords, migrations.RunPython.noop),
     ]

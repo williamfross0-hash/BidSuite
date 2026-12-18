@@ -2885,5 +2885,7 @@ Sign-in: after authenticator enrolment, SignInPolicyMiddleware sends a flagged l
 Form: app.core.signin.ChangePasswordForm (ACCOUNT_FORMS) refuses the same password again; the 11.1 rule applies through AUTH_PASSWORD_VALIDATORS. After the change the person lands on My Bids.
 Audit: "Account change" event "password changed" with "first sign-in change" yes or no; no password in the event.
 Template: core/templates/account/password_change.html (plain layout, no e-mail reset link).
-Tests: tests/test_b110_first_password.py (5).
+Upgrade: migration 0037 also flags local, non-break-glass accounts that never signed in. A wrong current password on Change password counts toward the 11.1 lockout. Break-glass accounts get 404 on Change password (sealed, 11.1).
+AI second review (not a human review): 0 high, 1 medium, 4 low; all fixed except refusing a later change back to the given password (only the current password is compared).
+Tests: tests/test_b110_first_password.py (7).
 TODO(design): 11.1 does not say whether a new or reset password must be changed at first sign-in; Bill decided it must (2026-12-18).

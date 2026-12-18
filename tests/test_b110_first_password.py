@@ -78,9 +78,7 @@ def test_b110_new_local_account_must_change_password() -> None:
     person.refresh_from_db()
     assert not person.must_change_password
     assert person.check_password(OWN_PW)
-    assert client.get("/").status_code != 302 or client.get("/")["Location"] != reverse(
-        "account_change_password"
-    )
+    assert client.get("/").status_code == 200  # this session stays signed in
     event = AuditEvent.objects.filter(kind=AuditKind.ACCOUNT_CHANGE).order_by("-at").first()
     assert event is not None and event.detail["change"] == "password changed"
     assert event.detail["first sign-in change"] == "yes"
@@ -131,3 +129,21 @@ def test_b110_own_change_without_the_flag() -> None:
     assert _change(client, GIVEN_PW, OWN_PW).status_code == 302
     event = AuditEvent.objects.filter(kind=AuditKind.ACCOUNT_CHANGE).order_by("-at").first()
     assert event is not None and event.detail["first sign-in change"] == "no"
+
+
+def test_b110_break_glass_password_stays_sealed() -> None:
+    glass = User.objects.create_user(
+        username="sample-b110-bg", password=GIVEN_PW, role=Role.ADMINISTRATOR.value,
+        break_glass=True,
+    )  # fmt: skip
+    client = _signed_in(glass)
+    assert client.get(reverse("account_change_password")).status_code == 404
+
+
+def test_b110_wrong_current_password_counts_toward_lockout() -> None:
+    person = User.objects.create_user(username="sample-b110-guess", password=GIVEN_PW)
+    client = _signed_in(person)
+    for _ in range(3):  # test settings: lockout after 3
+        assert _change(client, "Wrong-Sample-Passw0rd!!", OWN_PW).status_code == 200
+    person.refresh_from_db()
+    assert person.failed_sign_ins == 3 and person.locked_at is not None

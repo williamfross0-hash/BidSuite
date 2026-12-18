@@ -213,15 +213,36 @@ class AccountAdapter(DefaultAccountAdapter):  # type: ignore[misc]  # allauth is
 class ChangePasswordForm(AllauthChangePasswordForm):  # type: ignore[misc]  # allauth is untyped
     """B110: the new password must differ from the current one (the 11.1 rule applies)."""
 
+    def clean_oldpassword(self) -> str:
+        """A wrong current password counts toward the 11.1 lockout, as at sign-in."""
+        try:
+            return str(super().clean_oldpassword())
+        except ValidationError:
+            _record_failure([self.user.pk])
+            record_event(
+                AuditKind.SIGN_IN_FAILED,
+                f"wrong current password on Change password: person {self.user.pk}",
+                person=self.user.pk,
+                outcome=Outcome.REFUSED,
+                detail={"method": "change password"},
+            )
+            raise
+
     def clean(self) -> Any:
         data = super().clean()
         old, new = self.cleaned_data.get("oldpassword"), self.cleaned_data.get("password1")
         if old and new and old == new:
-            self.add_error("password1", "Choose a new password, not the one you were given.")
+            given = getattr(self.user, "must_change_password", False)
+            self.add_error(
+                "password1",
+                "Choose a new password, not the one you were given."
+                if given
+                else "Choose a password different from your current one.",
+            )
         return data
 
 
-@receiver(password_changed)
+@receiver(password_changed, dispatch_uid="bidsuite_b110_password_changed")
 def _password_changed(sender: Any, request: HttpRequest, user: Any, **kwargs: Any) -> None:
     """B110: the person changed their own password; the first-sign-in flag is cleared."""
     forced = bool(getattr(user, "must_change_password", False))
@@ -301,9 +322,14 @@ class SignInPolicyMiddleware:
         if (
             name == "account_change_password"
             and user.is_authenticated
-            and getattr(user, "account_kind", None) != AccountKind.LOCAL
+            and (
+                getattr(user, "account_kind", None) != AccountKind.LOCAL
+                or getattr(user, "break_glass", False)
+            )
         ):
-            raise Http404  # SSO accounts change passwords with their provider (11.1)
+            # SSO accounts change passwords with their provider; break-glass passwords stay
+            # sealed under the emergency-access procedure (11.1).
+            raise Http404
         if user.is_authenticated:
             rules = policy()
             now = int(time.time())
