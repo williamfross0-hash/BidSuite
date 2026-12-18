@@ -22,6 +22,7 @@ from app.ai.chatpages import _user
 from app.ai.contracts import BudgetExceeded, DataGateError, MissingGateInputs, TaskFailed
 from app.ai.transport import ProviderError
 from app.core import help as helptopics
+from app.core.access import is_administrator
 
 REFUSALS = (
     helpassist.HelpRefused,
@@ -72,6 +73,8 @@ def help_page(request: HttpRequest) -> HttpResponse:
         "question": question if error else "",
         "reply": reply,
         "error": error,
+        # Walkthroughs run on practice bids, which Administrators cannot open (4A).
+        "walkthroughs": not is_administrator(user),
     }
     return render(request, "ai/help.html", context, status=400 if error else 200)
 

@@ -36,7 +36,7 @@
     {% if missing %}<table>
       <thead><tr><th>Input</th><th>Effect</th><th>Step blocked</th><th>Owner</th><th>Due</th><th>Materiality</th><th>Why it is needed</th><th>Default</th></tr></thead>
       <tbody>{% for m in missing %}<tr data-field="{{ m.field_key }}">
-        <td>{% if m.url %}<a href="{{ m.url }}">{{ m.label }}</a>{% else %}{{ m.label }}{% endif %} <small>{{ m.marker }}</small></td>
+        <td>{% if m.url and m.owner != "Administrator" %}<a href="{{ m.url }}">{{ m.label }}</a>{% else %}{{ m.label }}{% endif %} <small>{{ m.marker }}</small></td>
         <td>{{ m.effect }}</td><td>{{ m.step_words }}</td><td>{{ m.owner }}</td>
         <td>{{ m.due|default:"Unknown" }}</td><td>{{ m.materiality }}</td>
         <td>{{ m.why }} <small>{{ m.cite }}</small></td><td>{{ m.default }}</td></tr>{% endfor %}</tbody>

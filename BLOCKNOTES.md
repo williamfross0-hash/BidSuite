@@ -2895,3 +2895,10 @@ Built: deploy/components.json filled for the first release: exact versions (Pyth
 Decisions (not a human review): Gunicorn, psycopg, Caddy and the app publish no end-of-life date, so each carries a maintainer review date of 2027-12-01 (end of Django 6.1 extended support); ClamAV 1.5 date is the earliest the policy allows (2027-04-18, 1.7 unpublished). A person should confirm these.
 Tests: tests/test_b03_release.py (the "still Not verified" test now checks every component has a date and a source and that build and check pass).
 Gaps: compose keeps floating tags (caddy:2.11, postgres:18, clamav/clamav:stable); if a new patch lands before the release build, the manifest's recorded version can lag the digest.
+
+## B111 – Fixes from the v1.0.0 install review (2026-12-18, thread "Release BidSuite 1.0")
+Found by a scripted sign-in and page crawl (Administrator 78 pages, User 287 pages with three practice bids; no server errors).
+Built: no page links a person to a page their role refuses (4A). Help shows the Walkthroughs link only to Users (walkthroughs run on practice bids, which Administrators cannot open) and tells an Administrator why. The Defaults page links the Administrator-only pages (cost-code system, bonding, licences, rate cards, timing settings) for Administrators only (context "is_admin"); Compliance Officers still get the thresholds link. A bid's Missing inputs table lists company settings owned by an Administrator without a link.
+The Accounts page now says the person chooses their own password after the authenticator (B110).
+Tests: tests/test_b111_install_review_fixes.py (3).
+Known (not fixed, upstream allauth 65.23): a new person is asked to re-enter their password right after signing in, before the authenticator setup, because allauth requires a recent reauthentication to activate TOTP.

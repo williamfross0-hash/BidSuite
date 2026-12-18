@@ -35,7 +35,7 @@
   </section>
   <section id="walkthroughs" aria-label="Walkthroughs">
     <h2>Walkthroughs</h2>
-    <p>Step by step through each main task on a practice bid: <a href="{% url 'walkthroughs' %}" id="walkthroughs-link">Walkthroughs</a> · <a href="{% url 'usability' %}">Usability questionnaire</a> <small>after the bid-team task test</small></p>
+    <p>{% if walkthroughs %}Step by step through each main task on a practice bid: <a href="{% url 'walkthroughs' %}" id="walkthroughs-link">Walkthroughs</a> · {% else %}Walkthroughs use practice bids, which only Users can open. {% endif %}<a href="{% url 'usability' %}">Usability questionnaire</a> <small>after the bid-team task test</small></p>
   </section>
   <section id="all-topics" aria-label="All Help topics">
     <h2>All Help topics</h2>

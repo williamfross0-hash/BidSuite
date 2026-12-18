@@ -50,6 +50,7 @@ def defaults_page(request: HttpRequest) -> HttpResponse:
         "supplier_rating": timing.setting(TimingKey.SUPPLIER_RATING),  # B76b, 9.10
         "bands_state": rom.bands_state(),  # B15c6b plan Q6
         "waiting": len(defaults.pending_requests()),
+        "is_admin": is_administrator(request.user),  # B111: Users get no admin-only links
     }
     return render(request, "core/defaults.html", context)
 
