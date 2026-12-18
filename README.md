@@ -17,14 +17,15 @@ curl -fsSL https://github.com/williamfross0-hash/BidSuite/releases/latest/downlo
 The installer adds what it needs (Docker Engine from Docker's apt repository, cosign),
 verifies every release file and image with Sigstore cosign, then asks the setup questions
 (site address, certificate, security profile, sign-in mode, password and session rules, first
-Administrator, example content). For an unattended install, put the answers in a file and add
-`-s -- --answers FILE` after `sudo bash`.
+Administrator, example content, work types, business units). For an unattended install, put
+the answers in a file and add `-s -- --answers FILE` after `sudo bash`.
 To install one release, replace `latest/download` with `download/v1.0.0`.
 
 After the install, sign in as the first Administrator, enrol an authenticator app and choose
-your own password. Then, under **Administration**, add your business units and choose your
-work types, and use **Configuration review** to set the AI connectors, mail server, backup
-schedule, thresholds and other company values. Practice bids need at least one business unit.
+your own password. The installer asks your work types and business units; units left blank
+can be added later under **Administration**. Use **Configuration review** to set the AI
+connectors, mail server, backup schedule, thresholds and other company values. Practice bids
+need at least one business unit.
 
 Update an installed copy with `sudo bidsuite update`.
 

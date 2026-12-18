@@ -2912,3 +2912,20 @@ Caddyfile: global default_sni {$BIDSUITE_HOSTNAME}; with an IP-address site addr
 The usability questionnaire shows its Walkthroughs link to Users only (the Google Cloud crawl found an Administrator sent to a 403 there).
 Tests: tests/test_b112_installer_fixes.py (4).
 Known gaps: TODO(design) 4.2 minimum memory (4 GiB is a working guess, Not verified). The functional test could not run on Killercoda; it needs a larger host.
+
+## B113 – No second password before the first authenticator setup (2026-12-18, issue 5)
+Found by the v1.0.0 Google Cloud test: allauth 65.23 counts only an explicit re-entry as a recent authentication, so a new local account was asked again for the password it had just typed before the TOTP enrolment page.
+Built: AccountAdapter.is_reauthentication_required() returns False for allauth.mfa only when the signed-in local account has no TOTP authenticator yet and this session's password sign-in is within ACCOUNT_REAUTHENTICATION_TIMEOUT (allauth's 300 s). Every other sensitive page keeps allauth's rule. Authenticator-app MFA stays required (11.1).
+Tests: tests/test_b113_enrolment_reauth.py (3): enrolment right after sign-in, a sign-in older than the timeout, a session with no password sign-in.
+Review: sign-in block (CLAUDE.md 6.7); needs a human second reviewer.
+
+## B114 – Quieter database setup in the installer (2026-12-18, issue 6)
+Built: install.sh migrate_db shows "N database changes applied" every 25 migrations; quietly() keeps the seed commands' change-log JSON lines (one per seeded row, about 3,800 with the example pack) out of the screen. Both write the full output to /var/log/bidsuite/setup.log (root, 0600). Used at install and update.
+Measured: migrations are about 2 minutes of CPU on a fast machine (155 migrations, Django state rendering spread across them) and about 7 minutes on a 2-vCPU e2-medium; no single migration dominates. Cutting it needs squashed migrations: docs/FUTURE_VERSIONS.md.
+Tests: tests/test_b115_install_company_setup.py (B114 static test); tests/test_b06b_update.py checks migrate_db.
+
+## B115 – Work types and business units asked at install (2026-12-18, issue 7)
+Built: answers.py keys work_types (both|construction|service, default both) and business_units ("CODE | Name | Location | Prefix; ..."; prefix default SVC), checked with the app's code and prefix rules and asked by the wizard after the example pack. install.sh step 7 runs manage.py company_setup --as <first Administrator, or break-glass-1 on Enclave SSO> after the accounts; on Standard SSO there is no local Administrator, so it says to set them on Administration. Reason "set at install"; changes go through companysettings (change log and audit). A rerun keeps existing units. Updates never run it.
+Closes the companysettings TODO(design) for AT-G3 "entered at install". The cost-code system question (4B) is still asked on Administration only (B15e).
+Tests: tests/test_b115_install_company_setup.py (5); tests/test_b05a_wizard.py takes the two new questions.
+

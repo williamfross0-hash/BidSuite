@@ -102,11 +102,49 @@ KEYS = frozenset(
         "session_idle_minutes",
         "session_end_minutes",
         "example_pack",
+        "work_types",  # B115 (4B: install, or later by an Administrator)
+        "business_units",  # B115 (4B: install)
         "log_forward",
         *SSO_KEYS,
         *ADMIN_KEYS,
     ]
 )
+
+
+WORK_TYPES = ("both", "construction", "service")  # B115; 4B proposed default: both on
+UNIT_CODE_RE = re.compile(r"[A-Z0-9-]{1,16}\Z")  # the app's rule (core.companysettings)
+UNIT_PREFIX_RE = re.compile(r"[A-Z0-9]{1,8}\Z")
+
+
+def business_units(text: str) -> tuple[list[tuple[str, str, str, str]], list[str]]:
+    """B115: `CODE | Name | Location | Item ID prefix` entries separated by `;`. Location and
+    prefix may be left out; the prefix defaults to SVC (4B). Returns (units, problems).
+    The app's company_setup command reads the same text with the same rules."""
+    units: list[tuple[str, str, str, str]] = []
+    problems: list[str] = []
+    seen: set[str] = set()
+    for entry in (e.strip() for e in text.split(";")):
+        if not entry:
+            continue
+        parts = [part.strip() for part in entry.split("|")]
+        if not 2 <= len(parts) <= 4:
+            problems.append(f"business_units entry {entry!r}: use CODE | Name | Location | Prefix")
+            continue
+        code, name, location, prefix = (parts + ["", ""])[:4]
+        prefix = prefix.removesuffix("-") or "SVC"
+        if not UNIT_CODE_RE.match(code):
+            problems.append(f"business unit code {code!r}: 1 to 16 capital letters, digits or -")
+        if not name:
+            problems.append(f"business unit {code}: enter its name")
+        if not UNIT_PREFIX_RE.match(prefix):
+            problems.append(
+                f"business unit {code}: the Item ID prefix is 1 to 8 capital letters or digits"
+            )
+        if code in seen:
+            problems.append(f"business unit {code} is listed twice")
+        seen.add(code)
+        units.append((code, name, location, prefix))
+    return units, problems
 
 
 class Stop(Exception):
@@ -315,6 +353,9 @@ def check(values: dict[str, str]) -> dict[str, str]:
             if password:
                 p.extend(password_problems(password, max(minimum, PASSWORD_FLOOR)))
     choice("example_pack", ("yes", "no"), "no")  # 4B proposed default: pack skipped
+    choice("work_types", WORK_TYPES, "both")  # B115
+    if "business_units" in v:
+        p.extend(business_units(v["business_units"])[1])
     if "log_forward" in v and not FORWARD_RE.match(v["log_forward"]):
         p.append("log_forward must be syslog://host:port (UDP) or syslog+tcp://host:port (TCP)")
     if p:
@@ -430,6 +471,11 @@ def wizard(tin: TextIO, tout: TextIO, private_dir: Path) -> dict[str, str]:
             "first_admin_password", "First Administrator: password", True
         )
     v["example_pack"] = a("Load the labelled EXAMPLE content pack? yes or no", "no")
+    v["work_types"] = a("Work types: both, construction or service", "both")
+    v["business_units"] = a(
+        "Business units as CODE | Name | Location | Item ID prefix, several separated by ;"
+        " (blank: enter them later on Administration > Business units)"
+    )
     v["log_forward"] = a(
         "Forward the audit log to syslog://host:port or syslog+tcp://host:port (blank: none)"
     )

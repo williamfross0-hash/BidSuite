@@ -257,6 +257,8 @@ def test_wizard_asks_and_keeps_the_password_out_of_the_answers(tmp_path: Path) -
         SAMPLE_PASSWORD,
         SAMPLE_PASSWORD,
         "",
+        "",  # B115: work types (both)
+        "",  # B115: business units (later)
         "",
     ]
     out = io.StringIO()
@@ -270,6 +272,7 @@ def test_wizard_asks_and_keeps_the_password_out_of_the_answers(tmp_path: Path) -
         "local",
         "no",
     )
+    assert values["work_types"] == "both" and "business_units" not in values  # B115
     assert SAMPLE_PASSWORD not in answers.dump(values) + out.getvalue()
     mismatch = [*replies[:11], SAMPLE_PASSWORD, "Other-Passw0rd-Typed!"]
     with pytest.raises(answers.Stop, match="differ"):
