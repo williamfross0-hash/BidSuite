@@ -2866,3 +2866,9 @@ TODO(design): 4D.5 gives no bid-level wording for these gates.
 - Built: app/takeoff/workbookguards.py `guard(data, lines, detail, rows)` run by workbook.export_workbook and blank_workbook: Takeoff Detail gets Raw Quantity validation (number above 0 or Unknown) and Waste % validation (0 to 1, i.e. 0 to 100%) on every line and blank row; red formats for duplicate Item IDs, Unknown without Linked RFI ID (O and X), Scaled on a sheet whose Sheet Register Scale Check is not Pass (K); yellow Unknown rows; orange rows with Re-measure Yes, and a note on each flagged line's Re-measure cell (`remeasure_note`).
 - Tests: tests/test_b109f_workbook_guards.py (2); test_b38a now expects the two new validations.
 - TODO(design): words already in a cell (Unknown waste, Not applicable) stay; Excel checks only typing. The upload's checks (8.7) are unchanged.
+
+## B109g Easy-to-miss answer conflicts at workbook upload (8.7, 8.4a.3 rule 7; Linux port)
+- Built: the download records `answer_prints` and one fingerprint per held answer in _bidsuite (workbooksheets.answer_prints, answer_key, answer_print). importreview.compare lists `answer_conflicts` (AnswerConflict: upload, held answer, held evidence) when the upload changes an answer BidSuite set or changed after the download; accept needs Keep program or Use upload for each (decision key "answer:<package>:<code>"); Keep program skips recording that answer. Review page shows them side by side.
+- Tests: tests/test_b109g_answer_conflicts.py (2).
+- Known gaps: workbooks downloaded before B109g carry no answer fingerprints and have no answer conflicts (B64c behaviour).
+- Left out (design silent): new RFIs and assumptions typed on the workbook's RFIs and Assumptions sheets are not imported; RFIs stay on the T8 RFI page.

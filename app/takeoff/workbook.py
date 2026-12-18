@@ -193,7 +193,8 @@ def export_workbook(bid: Bid, username: str, report: qa.QaReport | None = None) 
     meta = WorkbookMeta(kind=KIND, bid_ref=str(bid.bid_id), bid_no=bid.bid_no, version=None,
                         exported_at=timezone.now(), exported_by=username)  # fmt: skip
     data = _write(meta, sheets, (detail_live, packages_live), _lists(bid, lines), banner(bid),
-                  prints, tuple(cuidesignation.lines(bid)))  # fmt: skip
+                  (*prints, *workbooksheets.answer_prints(bid)),
+                  tuple(cuidesignation.lines(bid)))  # fmt: skip
     return workbookguards.guard(data, lines, DETAIL, len(lines) + BLANK_ROWS)
 
 

@@ -30,6 +30,11 @@ B64c: the easy-to-miss answers typed on the QA Checks sheet (UploadReport.answer
 from BidSuite's are recorded on accept through checklist.answer, by the accepting person,
 after the new rows have their Item IDs (TODO(design): 8.4a.3 rule 7 says only "validated on
 upload like other rows"; recording them on accept is 8.7's "Accepting the import" reading).
+B109g (Linux port): a download records each answer's fingerprint in _bidsuite; an uploaded
+answer that differs from BidSuite's, where BidSuite's answer was set or changed after the
+download, is an answer conflict: both are shown and the user picks Keep program or Use upload
+(decision key "answer:<package>:<code>"), as 8.7 asks for lines ("nothing is overwritten
+silently"). A workbook downloaded before B109g carries no fingerprints and has no conflicts.
 """
 
 from collections.abc import Mapping
@@ -46,13 +51,22 @@ from app.takeoff import checklist
 from app.takeoff.detail import TRACKED_COLUMNS, LineRefused, change_line, save_line
 from app.takeoff.models import (
     DetailLine,
+    EasyAnswer,
     LineEntry,
     Sheet,
     SupersededLine,
     WorkbookImport,
 )
-from app.takeoff.upload import UploadReport, UploadRow, file_bytes, split_ids, validate
+from app.takeoff.upload import (
+    UploadAnswer,
+    UploadReport,
+    UploadRow,
+    file_bytes,
+    split_ids,
+    validate,
+)
 from app.takeoff.workbook import DETAIL_HEADERS, TEXTS, _detail, tracked_cell
+from app.takeoff.workbooksheets import ANSWER_PRINTS, answer_key, answer_print, evidence
 
 SOURCE = "Workbook upload"
 KEEP, SUPERSEDE = "Keep", "Mark superseded"
@@ -82,6 +96,17 @@ class Compared:
     changes: list[FieldChange]
 
 
+@dataclass(frozen=True)
+class AnswerConflict:
+    uploaded: UploadAnswer
+    held: EasyAnswer
+    held_evidence: str
+
+    @property
+    def key(self) -> str:
+        return answer_key(self.uploaded.package, self.uploaded.code)
+
+
 @dataclass
 class Review:
     report: UploadReport
@@ -90,6 +115,7 @@ class Review:
     unchanged: list[UploadRow] = field(default_factory=list)
     conflicts: list[Compared] = field(default_factory=list)
     missing: list[DetailLine] = field(default_factory=list)
+    answer_conflicts: list[AnswerConflict] = field(default_factory=list)
     accepted: WorkbookImport | None = None
 
 
@@ -144,7 +170,25 @@ def compare(bid: Bid, file_id: int, *, confirm_bid: bool = False) -> Review:
             lines[i] for i in sorted(lines)
             if i not in seen and f"row:{i}" in meta and lines[i].pk not in gone
         ]  # fmt: skip
+    review.answer_conflicts = _answer_conflicts(bid, report, meta)
     return review
+
+
+def _answer_conflicts(
+    bid: Bid, report: UploadReport, meta: Mapping[str, str]
+) -> list[AnswerConflict]:
+    """B109g: answers BidSuite set or changed after the download that the upload also changes."""
+    if meta.get(ANSWER_PRINTS) != "1" or report.cross_bid:
+        return []
+    held = {(a.package, a.category_id): a for a in EasyAnswer.objects.filter(bid=bid)}
+    found = []
+    for a in report.answers:
+        now = held.get((a.package, a.code))
+        if a.unchanged or now is None:
+            continue
+        if meta.get(answer_key(a.package, a.code)) != answer_print(now):
+            found.append(AnswerConflict(a, now, evidence(now)))
+    return found
 
 
 def _source(report: UploadReport, row: UploadRow) -> tuple[str, str]:
@@ -181,10 +225,12 @@ def _add(bid: Bid, report: UploadReport, row: UploadRow, by: User) -> DetailLine
 def _chosen(review: Review, decisions: Mapping[str, str]) -> dict[str, str]:
     needed = {ln.item_id: (KEEP, SUPERSEDE) for ln in review.missing}
     needed |= {c.line.item_id: (PROGRAM, UPLOAD) for c in review.conflicts}
+    needed |= {c.key: (PROGRAM, UPLOAD) for c in review.answer_conflicts}
     chosen = {}
     for item_id, allowed in needed.items():
         if decisions.get(item_id) not in allowed:
-            raise ImportRefused(f"choose {' or '.join(allowed)} for {item_id}")
+            shown = item_id.removeprefix("answer:").replace(":", " ")
+            raise ImportRefused(f"choose {' or '.join(allowed)} for {shown}")
         chosen[item_id] = decisions[item_id]
     return chosen
 
@@ -222,7 +268,10 @@ def accept(
         except LineRefused as e:
             raise ImportRefused(str(e)) from None
         try:
-            for a in (a for a in report.answers if not a.unchanged):
+            kept = {c.key for c in review.answer_conflicts if chosen[c.key] == PROGRAM}
+            for a in report.answers:
+                if a.unchanged or answer_key(a.package, a.code) in kept:
+                    continue
                 kind = a.answer
                 checklist.answer(
                     bid, a.package, a.code, kind, by=by,
