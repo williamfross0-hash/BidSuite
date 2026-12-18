@@ -12,7 +12,7 @@
 <body>
 <main>
   <h1>Take off sheet {{ sheet }} <small>8.1 step 6 · {{ sheet.label }} · page {{ sheet.page }}</small></h1>
-  <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small></p>
+  <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small>{% if sheet.kind == "Vector" %} · <a href="{% url 'takeoff_tag_count' bid.bid_id sheet.pk %}" id="tag-count-link">Count a tag in the sheet's text</a>{% endif %}</p>
   {% if locked_because %}<section id="hold-reasons" aria-label="Hold reasons"><h2>Length, Area and Volume are locked · 1 <small>scale lock · 8.1 step 4</small></h2>
     <ul><li>{{ locked_because }}. Only written dimensions are allowed on this sheet; a passing scale check clears it.</li></ul></section>{% endif %}
   <p id="message" role="status">{% if saved %}{{ saved }}{% endif %}</p>

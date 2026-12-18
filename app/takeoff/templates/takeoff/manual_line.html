@@ -96,6 +96,7 @@
   </form>
   {% if line %}
   <form method="post" id="typical-form">
+    {% csrf_token %}
     <input type="hidden" name="action" value="copy">
     <h2>Typical copies <small>8.3a</small></h2>
     <label>Locations <small>one per line; each copy gets its own Item ID and is marked typical of {{ line.typical_of|default:line.item_id }}</small>
@@ -103,6 +104,7 @@
     <button type="submit">Make the copies</button>
   </form>
   <form method="post" id="supersede-form">
+    {% csrf_token %}
     <input type="hidden" name="action" value="supersede">
     <h2>Mark superseded <small>8.7</small></h2>
     <label>Reason <input name="reason" required></label>

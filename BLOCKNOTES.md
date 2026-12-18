@@ -2844,3 +2844,8 @@ TODO(design): 4D.5 gives no bid-level wording for these gates.
 - Model: SupersededLine.by_import nullable, `reason`, CHECK import or reason (migration 0015).
 - Tests: tests/test_b109b_line_page.py (4).
 - TODO(design): 8.7 names Mark superseded only at workbook upload (the standalone app also has it on the line page); no undo.
+
+## B109c Text-layer tag count page (8.3a; AT-T22 page; Linux takeoff port)
+- Built: app/takeoff/tagcountpages.py `tag_count_page` at /bids/<bid_id>/takeoff/sheets/<sheet_id>/tags/ (`takeoff_tag_count`): action=search (tagcount.search), action=decide (Count / Leave out per match), action=apply (tagcount.apply, then measuredline.line_for with the chosen confidence; one transaction). The viewer of a vector sheet links to it.
+- Tests: tests/test_b109c_tag_count_page.py (2).
+- TODO(design): 8.3a "Viewer, AI review": the AI review page listing is still not built.
