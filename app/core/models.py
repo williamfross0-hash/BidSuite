@@ -43,6 +43,9 @@ class User(AbstractUser):
     )
     failed_sign_ins = models.PositiveIntegerField(default=0)
     locked_at = models.DateTimeField(null=True, blank=True)
+    # B110: a password set by an Administrator or the installer is changed by the person at
+    # first sign-in (Bill, 2026-12-18: "New accounts must change passwords").
+    must_change_password = models.BooleanField(default=False)
 
     class Meta:
         constraints = [

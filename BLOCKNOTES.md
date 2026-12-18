@@ -2878,3 +2878,12 @@ TODO(design): 4D.5 gives no bid-level wording for these gates.
 - Tests: tests/test_b109h_viewer_nav.py (1).
 - TODO(design): 8.1 names no sheet-to-sheet links on the viewer; register order (upload order) is used.
 - Not ported from the Linux app: zoom and undo buttons (the keyboard aids of 8.3a cover them), gross/less/net area readout, pending AI marks on the sheet, a separate takeoff Assumptions page and per-bid Changes page, intake reopen/edit extras, EM-10 to EM-15, workbook import of new RFIs and assumptions.
+
+## B110 – New and reset passwords are changed at first sign-in (2026-12-18; Bill's decision, closes the B93 open finding)
+Built: core.User.must_change_password (migration core 0037). accounts.create_local and accounts.reset_password set it; manage.py create_administrator sets it for the first Administrator but not for break-glass accounts (their sealed password stays valid, 11.1).
+Sign-in: after authenticator enrolment, SignInPolicyMiddleware sends a flagged local account to Change password (/accounts/password/change/, allauth account_change_password) and opens nothing else but sign-out and reauthenticate. The page is now open to every local account (self-service change, linked from Your settings); SSO accounts get 404.
+Form: app.core.signin.ChangePasswordForm (ACCOUNT_FORMS) refuses the same password again; the 11.1 rule applies through AUTH_PASSWORD_VALIDATORS. After the change the person lands on My Bids.
+Audit: "Account change" event "password changed" with "first sign-in change" yes or no; no password in the event.
+Template: core/templates/account/password_change.html (plain layout, no e-mail reset link).
+Tests: tests/test_b110_first_password.py (5).
+TODO(design): 11.1 does not say whether a new or reset password must be changed at first sign-in; Bill decided it must (2026-12-18).

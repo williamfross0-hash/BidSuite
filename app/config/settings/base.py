@@ -133,6 +133,9 @@ LOGIN_URL = "account_login"
 # app is still sent to enrol first (app.core.signin).
 LOGIN_REDIRECT_URL = "home"
 ACCOUNT_ADAPTER = "app.core.signin.AccountAdapter"
+# B110: the first-sign-in password change refuses the same password again.
+_CHANGE_FORM = "app.core.signin.ChangePasswordForm"
+ACCOUNT_FORMS = {"change_password": _CHANGE_FORM}  # pragma: allowlist secret
 ACCOUNT_LOGIN_METHODS = {"username"}
 ACCOUNT_SIGNUP_FIELDS = ["username*", "password1*"]
 ACCOUNT_EMAIL_VERIFICATION = "none"
