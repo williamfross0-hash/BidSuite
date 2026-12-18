@@ -26,7 +26,7 @@
   <section id="add-account">
     <h2>Add a local account</h2>
     {% if local_allowed %}
-    <p>The person signs in with this password and sets up an authenticator app before anything else. Give the password to them by a safe route. Grant designations on the account's page.</p>
+    <p>The person signs in with this password, sets up an authenticator app, then chooses their own password before anything else. Give the password to them by a safe route. Grant designations on the account's page.</p>
     <form method="post">
       {% csrf_token %}
       <label>User name <input name="username" required maxlength="150" value="{{ entered.username }}"></label>
