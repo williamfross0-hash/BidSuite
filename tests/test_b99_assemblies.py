@@ -5,10 +5,12 @@ could load or edit the 8.6 templates and no run could be expanded. SAMPLE data o
 """
 
 import io
+from pathlib import Path
 
 import pytest
 from django.core.management import call_command
 from django.urls import reverse
+from pytest_django.fixtures import Settings
 from test_b17b_wizard import _client
 from test_b18a_steps import Team
 from test_b34_takeoff import team  # noqa: F401
@@ -71,7 +73,10 @@ def test_run_expands_from_its_line_page(team: Team) -> None:  # noqa: F811
     assert 'id="expand-form"' not in client.get(part_url).content.decode()
 
 
-def test_seed_library_adds_the_example_catalog_only_with_the_pack() -> None:
+def test_seed_library_adds_the_example_catalog_only_with_the_pack(
+    settings: Settings, tmp_path: Path
+) -> None:
+    settings.BIDSUITE_FILES_ROOT = str(tmp_path)  # CI cannot write /srv/bidsuite
     out = io.StringIO()
     call_command("seed_library", stdout=out)
     assert "Service catalog: 0 example step(s) added." in out.getvalue()
