@@ -147,7 +147,8 @@ def test_protected_with_filters_and_bidsuite_sheet(team: Team) -> None:  # noqa:
     assert book["Quote Packages"]["N2"].protection.locked
     assert book["Summary"]["B2"].protection.locked and book["QA Checks"]["C2"].protection.locked
     lists = {str(dv.sqref).split(":")[0] for dv in detail.data_validations.dataValidation}
-    assert lists == {"N2", "P2", "W2", "D2"}  # no cost-code list loaded: no dropdown
+    # no cost-code list loaded: no dropdown; O2 and R2 are the 8.3a guards (B109f)
+    assert lists == {"N2", "P2", "W2", "D2", "O2", "R2"}
     assert book["Lists"]["A1"].value == "Method" and book["Lists"]["D2"].value == "MECH"
 
     info = book["_bidsuite"]

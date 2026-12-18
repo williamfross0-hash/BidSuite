@@ -28,6 +28,7 @@ ITAR / EAR notices need data BidSuite does not hold (CUI category codes, ITAR vs
 a banner wording 4C does not give; the banner here is the 4C category names.
 
 V adds U<>0 to the 7.4b formula: division by zero gives Unknown (5.1), not #DIV/0!.
+B109f: app.takeoff.workbookguards adds the 8.3a workbook guards (validations, colours, notes).
 TODO(design): 8.7 names a "template version" but no value: TEMPLATE_VERSION is "1".
 TODO(design): 8.7 says revised sheets "mark lines for re-measure in the next download" but
 names no column: a read-only Re-measure column (Z, "Yes" or blank) follows the 25 T4 columns.
@@ -53,7 +54,7 @@ from app.exports.live import LiveBook, LiveCell, LiveSheet
 from app.exports.xlsx import write_live_workbook
 from app.rules.contracts import Marker
 from app.rules.tracked import Tracked
-from app.takeoff import checklist, intake, qa, workbooksheets
+from app.takeoff import checklist, intake, qa, workbookguards, workbooksheets
 from app.takeoff.models import CONFIDENCE, METHODS, UNITS, DetailLine, QuotePackage
 
 KIND = "takeoff-workbook"
@@ -191,8 +192,9 @@ def export_workbook(bid: Bid, username: str, report: qa.QaReport | None = None) 
     sheets = workbooksheets.sheets(bid, report, detail, packages)
     meta = WorkbookMeta(kind=KIND, bid_ref=str(bid.bid_id), bid_no=bid.bid_no, version=None,
                         exported_at=timezone.now(), exported_by=username)  # fmt: skip
-    return _write(meta, sheets, (detail_live, packages_live), _lists(bid, lines), banner(bid),
+    data = _write(meta, sheets, (detail_live, packages_live), _lists(bid, lines), banner(bid),
                   prints, tuple(cuidesignation.lines(bid)))  # fmt: skip
+    return workbookguards.guard(data, lines, DETAIL, len(lines) + BLANK_ROWS)
 
 
 def blank_workbook() -> bytes:
@@ -207,7 +209,8 @@ def blank_workbook() -> bytes:
                         exported_at=timezone.now(), exported_by="")  # fmt: skip
     sheets = workbooksheets.blank_sheets(detail, packages)
     live = LiveSheet(locked=frozenset({PQ, PR, PE}))
-    return _write(meta, sheets, (detail_live, live), lists, "", ())
+    return workbookguards.guard(_write(meta, sheets, (detail_live, live), lists, "", ()), [],
+                                DETAIL, BLANK_ROWS)  # fmt: skip
 
 
 def _write(

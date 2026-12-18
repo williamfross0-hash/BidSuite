@@ -2861,3 +2861,8 @@ TODO(design): 4D.5 gives no bid-level wording for these gates.
 - QA: check "Reasonableness" Warning with none recorded, Fail for a variance over 5% or Unknown with no explanation, else Pass. QA page: action=reasonable records, action=explain adds the explanation; a table shows takeoff value, reference, difference.
 - Tests: tests/test_b109e_reasonableness.py (2).
 - TODO(design): 8.4 names no recorder or unit; any bid team member records, the basis carries the unit.
+
+## B109f Workbook guards (8.3a "Workbook guards"; Linux port)
+- Built: app/takeoff/workbookguards.py `guard(data, lines, detail, rows)` run by workbook.export_workbook and blank_workbook: Takeoff Detail gets Raw Quantity validation (number above 0 or Unknown) and Waste % validation (0 to 1, i.e. 0 to 100%) on every line and blank row; red formats for duplicate Item IDs, Unknown without Linked RFI ID (O and X), Scaled on a sheet whose Sheet Register Scale Check is not Pass (K); yellow Unknown rows; orange rows with Re-measure Yes, and a note on each flagged line's Re-measure cell (`remeasure_note`).
+- Tests: tests/test_b109f_workbook_guards.py (2); test_b38a now expects the two new validations.
+- TODO(design): words already in a cell (Unknown waste, Not applicable) stay; Excel checks only typing. The upload's checks (8.7) are unchanged.
