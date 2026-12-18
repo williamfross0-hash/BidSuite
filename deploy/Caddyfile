@@ -15,6 +15,13 @@
 #   limit only stops oversized requests before they reach Gunicorn.
 # TODO(design): 4.4 gives neither the header list nor the limit; both are build choices.
 
+# B112: a browser sends no server name (SNI) when the site address is an IP address, and Caddy
+#   then has no certificate to offer ("tlsv1 alert internal error"; seen on a Google Cloud test
+#   host, 2026-12-18). default_sni makes such a connection use the site's own certificate.
+{
+	default_sni {$BIDSUITE_HOSTNAME}
+}
+
 (tls-self-signed) {
 	tls internal
 }
