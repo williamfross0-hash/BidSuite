@@ -2889,3 +2889,9 @@ Upgrade: migration 0037 also flags local, non-break-glass accounts that never si
 AI second review (not a human review): 0 high, 1 medium, 4 low; all fixed except refusing a later change back to the given password (only the current password is compared).
 Tests: tests/test_b110_first_password.py (7).
 TODO(design): 11.1 does not say whether a new or reset password must be changed at first sign-in; Bill decided it must (2026-12-18).
+
+## Release v1.0.0 inputs (2026-12-18, thread "Release BidSuite 1.0")
+Built: deploy/components.json filled for the first release: exact versions (Python 3.14.11, Caddy 2.11.9, PostgreSQL 18.7, ClamAV 1.5.5, each matched by Docker Hub digest to the floating tag on 2026-12-18) and supported-until dates with their sources (PEP 745, djangoproject.com/download, postgresql.org versioning, docs.clamav.net EOL policy). Django 6.1.3 -> 6.1.4 in uv.lock (latest 6.1 release on djangoproject.com).
+Decisions (not a human review): Gunicorn, psycopg, Caddy and the app publish no end-of-life date, so each carries a maintainer review date of 2027-12-01 (end of Django 6.1 extended support); ClamAV 1.5 date is the earliest the policy allows (2027-04-18, 1.7 unpublished). A person should confirm these.
+Tests: tests/test_b03_release.py (the "still Not verified" test now checks every component has a date and a source and that build and check pass).
+Gaps: compose keeps floating tags (caddy:2.11, postgres:18, clamav/clamav:stable); if a new patch lands before the release build, the manifest's recorded version can lag the digest.

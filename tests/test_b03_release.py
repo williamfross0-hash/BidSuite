@@ -189,16 +189,21 @@ def test_build_refuses_missing_digest_and_unlocked_package() -> None:
     assert "sample-app: no sha256 digest given for image sample-app" in exc.value.problems
 
 
-def test_shipped_components_file_has_no_invented_dates() -> None:
-    """Every date and version a person must confirm is still Not verified, so build refuses."""
+def test_shipped_components_file_is_filled_with_dated_sources() -> None:
+    """Release v1.0.0 (2026-12-18): a person-confirmed date and a source for every component.
+
+    Each source must say where its date came from; build then succeeds with SAMPLE digests.
+    """
     doc = json.loads(COMPONENTS.read_text(encoding="utf-8"))
     for comp in doc["components"]:
-        assert comp["supported_until"] == "Not verified", comp["name"]
-        assert comp["supported_until_source"] == "Not verified", comp["name"]
+        assert rm.parse_date(comp["supported_until"]) is not None, comp["name"]
+        assert comp["supported_until_source"] not in rm.PLACEHOLDERS, comp["name"]
+        assert comp["version"] not in rm.PLACEHOLDERS, comp["name"]
     digests = {"bidsuite-app": SAMPLE_DIGEST_A}
     digests.update({name: SAMPLE_DIGEST_B for name, _ in rm.third_party_images(doc)})
-    with pytest.raises(rm.Refused):
-        rm.build_manifest(doc, {}, "v0.0.0-SAMPLE", digests, dt.date(2026, 1, 1))
+    locked = rm._lock_versions(REPO / "uv.lock")
+    manifest = rm.build_manifest(doc, locked, "v0.0.0-SAMPLE", digests, dt.date(2026, 12, 18))
+    assert rm.check_manifest(manifest, dt.date(2026, 12, 18)) == []
 
 
 def test_components_list_matches_compose_images() -> None:
