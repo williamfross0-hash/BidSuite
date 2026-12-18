@@ -7,6 +7,8 @@ Built on django-allauth (account + mfa, authenticator app only). This module add
 - AccountAdapter: no self sign-up; lockout counting; break-glass alert; counter reset.
 - SignInPolicyMiddleware: only the sign-in pages BidSuite uses are reachable, idle and
   session-end timeouts, and authenticator-app enrolment before any other page.
+- B113: first authenticator enrolment right after a password sign-in does not ask for the
+  password a second time (the sign-in itself is the recent authentication).
 - B110: a local account whose password an Administrator or the installer set
   (must_change_password) reaches only Change password after enrolment; ChangePasswordForm
   refuses the same password again; the change clears the flag and is an audit event.
@@ -16,10 +18,13 @@ import time
 from collections.abc import Callable
 from typing import Any
 
+from allauth.account import app_settings as account_settings
 from allauth.account.adapter import DefaultAccountAdapter
 from allauth.account.auth_backends import AuthenticationBackend
+from allauth.account.authentication import get_authentication_records
 from allauth.account.forms import ChangePasswordForm as AllauthChangePasswordForm
 from allauth.account.signals import password_changed
+from allauth.core import context as allauth_context
 from allauth.mfa.models import Authenticator
 from allauth.mfa.signals import authentication_failed as mfa_authentication_failed
 from django.conf import settings
@@ -167,6 +172,26 @@ def _record_failure(user_ids: Any) -> None:
         )
 
 
+def _first_enrolment_after_password(request: HttpRequest) -> bool:
+    """A signed-in local account with no authenticator app yet, whose password sign-in in
+    this session was within allauth's reauthentication timeout (B113)."""
+    user = request.user
+    if not user.is_authenticated or getattr(user, "account_kind", None) != AccountKind.LOCAL:
+        return False
+    if Authenticator.objects.filter(user=user, type=Authenticator.Type.TOTP).exists():
+        return False
+    signed_in = [
+        record
+        for record in get_authentication_records(request, user)
+        if record.get("method") == "password"
+    ]
+    if not signed_in:
+        return False
+    age = time.time() - float(signed_in[-1]["at"])
+    timeout: int = account_settings.REAUTHENTICATION_TIMEOUT
+    return 0 <= age < timeout
+
+
 class AccountAdapter(DefaultAccountAdapter):  # type: ignore[misc]  # allauth is untyped
     def is_open_for_signup(self, request: HttpRequest) -> bool:
         return False  # 11.1: local accounts are created only by an Administrator.
@@ -185,6 +210,21 @@ class AccountAdapter(DefaultAccountAdapter):  # type: ignore[misc]  # allauth is
             outcome=Outcome.REFUSED,
             detail={"method": "password", "username": username or ""},
         )
+
+    def is_reauthentication_required(self, *, app: str, **kwargs: Any) -> bool:
+        """B113: allauth counts only an explicit re-entry of the password as recent, so a
+        local account sent to authenticator enrolment by SignInPolicyMiddleware was asked
+        for the password it had just typed. Enrolment of the first authenticator app within
+        allauth's reauthentication window of the password sign-in needs no re-entry; every
+        other sensitive page keeps allauth's rule."""
+        request = allauth_context.request
+        if (
+            app == "allauth.mfa"
+            and request is not None
+            and _first_enrolment_after_password(request)
+        ):
+            return False
+        return bool(super().is_reauthentication_required(app=app, **kwargs))
 
     def get_password_change_redirect_url(self, request: HttpRequest) -> str:
         return reverse(settings.LOGIN_REDIRECT_URL)  # B110: on to My Bids after the change
