@@ -246,8 +246,9 @@ class ChangePasswordForm(AllauthChangePasswordForm):  # type: ignore[misc]  # al
 def _password_changed(sender: Any, request: HttpRequest, user: Any, **kwargs: Any) -> None:
     """B110: the person changed their own password; the first-sign-in flag is cleared."""
     forced = bool(getattr(user, "must_change_password", False))
-    get_user_model().objects.filter(pk=user.pk).update(must_change_password=False)
-    user.must_change_password = False
+    if forced:
+        user.must_change_password = False
+        user.save(update_fields=["must_change_password"])
     record_event(
         AuditKind.ACCOUNT_CHANGE,
         f"password changed by the account holder: person {user.pk}",
