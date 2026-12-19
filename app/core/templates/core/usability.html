@@ -3,7 +3,7 @@
 <head><meta charset="utf-8"><title>Usability questionnaire – Help – BidSuite</title></head>
 <body>
 <main>
-  <nav><a href="{% url 'help' %}">Help</a> · <a href="{% url 'walkthroughs' %}">Walkthroughs</a> · <a href="#help">Help for this page</a></nav>
+  <nav><a href="{% url 'help' %}">Help</a> · {% if walkthroughs %}<a href="{% url 'walkthroughs' %}">Walkthroughs</a> · {% endif %}<a href="#help">Help for this page</a></nav>
   <h1>Usability questionnaire <small>System Usability Scale · 11.2a</small></h1>
   {% if error %}<p role="alert" id="error">{{ error }}</p>{% endif %}
   {% if done %}<p id="recorded" role="status">Your answers for release {{ done.release }} are kept with that release.</p>{% endif %}

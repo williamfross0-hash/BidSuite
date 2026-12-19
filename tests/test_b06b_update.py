@@ -51,7 +51,9 @@ def test_update_mode_checks_the_release_before_changing_the_host() -> None:
     # Q4/Q6: release check before packages, no secrets step; a refusal changes nothing.
     assert 'UPDATE_STEPS="preflight release packages images config start finish"' in text
     update = text.split("update_start() {", 1)[1].split("\n}\n", 1)[0]
-    assert "migrate --noinput" in update and "up -d --no-build --wait" in update
+    assert "migrate_db" in update and "up -d --no-build --wait" in update
+    migrate = text.split("migrate_db() {", 1)[1].split("\n}\n", 1)[0]  # B114
+    assert "migrate --noinput" in migrate
     assert "docker compose --env-file" not in update  # always through compose() (B05a)
     assert '"$COMMAND" backup' in text and '"$COMMAND" restore "$UPDATE_BACKUP" --yes' in text
     assert "--answers nor --stop-after" in text and "already runs" in text

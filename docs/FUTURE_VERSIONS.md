@@ -22,3 +22,12 @@ Suggested shape (proposal, not decided):
   install, which does not fit CUI drawings.
 
 Design change needed: 7.9 and 8.5 say the workbook round trips are the only imports.
+
+## Faster first install: squash the database migrations (noted 2026-12-18)
+
+The first install spends about 7 minutes on a small 2-vCPU server applying 155 database
+migrations (about 2 minutes on a fast machine). No single migration dominates: Django rebuilds
+its model state for each one. Squashing each app's migrations into one would cut this, but it
+touches every installed site's migration history, the triggers added with RunSQL and the data
+migrations, so it needs its own block, tested against an install and an update from 1.0.
+
