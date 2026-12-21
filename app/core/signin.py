@@ -331,7 +331,9 @@ def unlock_account(admin: Any, user: Any) -> None:
 
 def signin_context(request: HttpRequest) -> dict[str, Any]:
     """Template context: the install's sign-in policy (which sign-in choices to show)."""
-    return {"bidsuite_signin": policy()}
+    from app.core.installsettings import mfa_waived
+
+    return {"bidsuite_signin": policy(), "bidsuite_mfa_waived": mfa_waived()}
 
 
 def _page_name(request: HttpRequest) -> str | None:
@@ -391,8 +393,11 @@ class SignInPolicyMiddleware:
                 return HttpResponseRedirect(f"{reverse('account_login')}?next={request.path}")
             request.session["bidsuite_signed_in_at"] = started
             request.session["bidsuite_last_seen"] = now
+            from app.core.installsettings import mfa_waived
+
             needs_enrolment = (
                 getattr(user, "account_kind", None) == AccountKind.LOCAL
+                and not mfa_waived()  # B116: Test mode only
                 and not Authenticator.objects.filter(
                     user=user, type=Authenticator.Type.TOTP
                 ).exists()

@@ -42,6 +42,7 @@ def _context() -> dict[str, object]:
         "histories": _histories(),
         "time_zone": settings.TIME_ZONE,
         "flag_days": inst.current(InstallSettingKey.ACCOUNT_FLAG_DAYS),
+        "mfa_waiver_on": inst.current(InstallSettingKey.TEST_MFA_WAIVER) == "On",
     }
 
 
@@ -76,6 +77,8 @@ def install_settings_page(request: HttpRequest) -> HttpResponse:
             return render(request, "core/install_settings.html", context)
         elif section == "accounts":
             inst.save_account_flag(request.user, post.get("flag_days", ""), reason)
+        elif section == "mfa_waiver":
+            inst.save_mfa_waiver(request.user, post.get("waiver") == "on", reason)
         elif section == "backup":
             inst.save_backup(
                 request.user,

@@ -1958,6 +1958,9 @@ class InstallSettingKey(models.TextChoices):
     BACKUP_TIME = "Backup time", "Backup time"  # B89; HH:MM, company time zone; blank = 02:00
     # B93 (11.1 "flagged after a set period without sign-in"); whole days; blank = not set.
     ACCOUNT_FLAG_DAYS = "Account flag days", "Account flag days"
+    # B116: "On" = local accounts skip authenticator-app enrolment, honoured only while the
+    # instance mode is Test (owner request 2026-12-21; TODO(design): 11.1 requires MFA).
+    TEST_MFA_WAIVER = "Test-mode 2FA waiver", "Test-mode 2FA waiver"
 
 
 class ErpFormat(models.TextChoices):
@@ -2023,6 +2026,10 @@ class InstallSetting(models.Model):
                 condition=~Q(key=InstallSettingKey.SMTP_SECURITY)
                 | Q(value__in=["", *SmtpSecurity.values]),
                 name="core_install_smtp_security",
+            ),
+            models.CheckConstraint(
+                condition=~Q(key=InstallSettingKey.TEST_MFA_WAIVER) | Q(value__in=["", "On"]),
+                name="core_install_mfa_waiver",
             ),
         ]
 

@@ -88,6 +88,20 @@
     </form>
   </section>
 
+  <section id="mfa-waiver">
+    <h2>Test-mode 2FA waiver</h2>
+    <p>Local accounts {% if bidsuite_mfa_waived %}<strong>do not have to set up an authenticator app</strong>{% else %}must set up an authenticator app{% endif %}.
+      Waiver setting: <strong>{% if mfa_waiver_on %}On{% else %}Off{% endif %}</strong>.
+      It works only while the instance is in Test mode and stops as soon as it is switched to Production.
+      An account that already has an authenticator app is still asked for its code.</p>
+    <form method="post">
+      {% csrf_token %}<input type="hidden" name="section" value="mfa_waiver">
+      <label><input type="checkbox" name="waiver"{% if mfa_waiver_on %} checked{% endif %}> Waive 2FA for local accounts in Test mode</label>
+      <label>Reason <input name="reason" required></label>
+      <button type="submit">Save 2FA waiver</button>
+    </form>
+  </section>
+
   <section>
     <h2>Earlier versions</h2>
     {% for label, versions in histories %}
