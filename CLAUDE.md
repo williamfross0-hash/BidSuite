@@ -156,6 +156,10 @@ Each module's first block writes its `contracts.py`: typed Protocols, dataclasse
 - Pages meet the non-functional targets in 11.6 where stated. They are accepted defaults (design Appendix B); treat them as targets, not verified facts.
 - Follow the interface standards in design 11.2a: plain-language labels with codes as secondary text, status in words first with the official status name in small type, one main action per page, and items that do not apply to the bid type collapsed into the "Not applicable to this bid" group, as in the proposed interface mock-up.
 
+### 7a. Bug list (bsbugs.md)
+
+`bsbugs.md` at the repository root is the running list of bugs and gaps found in testing. Log anything you notice there, with the next free BS-number, instead of fixing it outside your block. A block that fixes an item moves it to Fixed with the date and PR number.
+
 ### 8. Reply format for each block
 
 1. **Plan:** files to create or change, and any split needed.
