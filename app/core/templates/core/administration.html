@@ -40,6 +40,7 @@
     · <a href="{% url 'accounts' %}" id="accounts-link">Accounts (users, designations, account review)</a></nav>
   <section>
     <h2>Instance mode: {{ mode.mode }}</h2>
+    {% if bidsuite_mfa_waived %}<p role="alert"><strong>2FA off – test instance.</strong> Local accounts sign in without an authenticator app (<a href="{% url 'install_settings' %}#mfa-waiver">Install settings</a>).</p>{% endif %}
     {% if missing %}
       <p role="alert">Missing inputs (required company settings with no value):</p>
       <ul>{% for item in missing %}<li><a href="{{ item.url }}">{{ item.text }}</a></li>{% endfor %}</ul>

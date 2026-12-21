@@ -2929,3 +2929,10 @@ Built: answers.py keys work_types (both|construction|service, default both) and 
 Closes the companysettings TODO(design) for AT-G3 "entered at install". The cost-code system question (4B) is still asked on Administration only (B15e).
 Tests: tests/test_b115_install_company_setup.py (5); tests/test_b05a_wizard.py takes the two new questions.
 
+
+## B116 – Test-mode 2FA waiver (2026-12-21, owner request for volunteer testing)
+Built: install setting "Test-mode 2FA waiver" (On/blank, CHECK core_install_mfa_waiver, migration core 0038). installsettings.mfa_waived() is True only when it is On and the instance mode is Test; save_mfa_waiver() (Administrator, reason, change log and audit event) refuses to turn it on outside Test mode. SignInPolicyMiddleware skips the authenticator enrolment redirect while mfa_waived(). Switching to Production ends the waiver at once: the next page sends a local account with no authenticator to enrolment. An account that already has an authenticator is still asked for its code; SSO accounts are unchanged.
+UI: Install settings section "Test-mode 2FA waiver" (#mfa-waiver); "2FA off – test instance" notice on Administration and on the sign-in pages (other pages have no shared layout).
+Tests: tests/test_b116_test_mfa_waiver.py (5).
+TODO(design): 11.1 and CLAUDE.md 2 require authenticator-app MFA on every local account; this waiver is an owner decision for Test mode only and needs recording in the design.
+Review: sign-in block (CLAUDE.md 6.7); needs a human second reviewer.

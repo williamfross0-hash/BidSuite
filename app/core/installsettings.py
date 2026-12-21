@@ -227,6 +227,36 @@ def save_account_flag(user: AnyUser, days: str, reason: str) -> list[InstallSett
     return _save(user, reason, "account flag period saved", {K.ACCOUNT_FLAG_DAYS: value})
 
 
+def mfa_waived() -> bool:
+    """B116: True only when the Test-mode 2FA waiver is On and the instance is in Test mode.
+
+    Switching the instance to Production ends the waiver at once: the next page a local
+    account without an authenticator app opens sends it to enrolment (11.1).
+    """
+    from app.core.models import InstanceModeKind
+    from app.core.thresholds import instance_mode
+
+    if current(K.TEST_MFA_WAIVER) != "On":
+        return False
+    try:
+        return instance_mode().mode == InstanceModeKind.TEST
+    except SettingRefused:
+        return False
+
+
+def save_mfa_waiver(user: AnyUser, on: bool, reason: str) -> list[InstallSetting]:
+    """B116: turn the Test-mode 2FA waiver on or off (Administrator, with a reason, logged)."""
+    from app.core.models import InstanceModeKind
+    from app.core.thresholds import instance_mode
+
+    if on and instance_mode().mode != InstanceModeKind.TEST:
+        raise SettingRefused(
+            "the 2FA waiver can be turned on only while the instance is in Test mode"
+        )
+    action = "test-mode 2FA waiver turned on" if on else "test-mode 2FA waiver turned off"
+    return _save(user, reason, action, {K.TEST_MFA_WAIVER: "On" if on else ""})
+
+
 def save_erp(user: AnyUser, choice: str, reason: str) -> list[InstallSetting]:
     if choice not in ErpFormat.values:
         raise SettingRefused("choose Generic CSV or Generic accounting export")
