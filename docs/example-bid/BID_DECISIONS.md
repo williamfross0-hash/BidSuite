@@ -76,9 +76,9 @@ agency. Each invented item was chosen to exercise a specific BidSuite function.
 | 14 | 2026-12-21 19:40–19:43 | test.estimator | Wage decision FL-TEST-0099 Mod 0 with 6 rates, checked; Amendment 0002 uploaded (D-006); Mod 1 received: steps 2, 3, 6 reopened, price approval cleared, no lines flagged | Tests wage reopen; found BS-011 |
 | 15 | 2026-12-21 19:44 | Claude | Stopped the live run: review, release and award need steps that cannot be started (BS-006) | Remaining parts are scripted in TESTER_SCRIPT.md Part H–I |
 | 16 | 2026-12-22 18:01 | test.estimator | Signed in on v1.0.3; the Sign out bar and "Start this step" are on the bid page; started step 0 (In progress) | Confirms BS-006 is fixed live |
-| 17 | 2026-12-22 18:05 | test.estimator | Corrected T6 rates M-02 to M-05 from 12, 1.5, 1.2, 10 to 0.12, 0.015, 0.012, 0.10; selling price now $1,220,832.46 (was $25,160,700.92) | The first run typed whole percents; T6 takes fractions (BS-026) |
-| 18 | 2026-12-22 18:15 | test.estimator | Scope assignments for the 29 priced items: 5 Subcontract, 24 Self-perform (7 with supplier-quoted equipment, explained); the 6 replaced duplicates left unassigned | G-12 scope coverage; the duplicates cannot be closed (BS-027) |
-| 19 | 2026-12-22 18:20 | Claude | Stopped before the account switches: step 6 cannot be accepted (BS-024) and the price cannot be approved with this bid team (BS-025) | EX-28 to EX-32 wait for fixes |
+| 17 | 2026-12-22 18:01–18:04 | test.estimator | Corrected T6 rates M-02 to M-05 from 12, 1.5, 1.2, 10 to 0.12, 0.015, 0.012, 0.10; selling price now $1,220,832.46 (was $25,160,700.92) | The first run typed whole percents; T6 takes fractions (BS-026) |
+| 18 | 2026-12-22 18:01–18:04 | test.estimator | Scope assignments for the 29 priced items: 5 Subcontract, 24 Self-perform (7 with supplier-quoted equipment, explained); the 6 replaced duplicates left unassigned | G-12 scope coverage; the duplicates cannot be closed (BS-027) |
+| 19 | 2026-12-22 18:04 | Claude | Stopped before the account switches: step 6 cannot be accepted (BS-024) and the price cannot be approved with this bid team (BS-025) | EX-28 to EX-32 wait for fixes |
 
 ## 5. Estimate inputs (invented)
 
