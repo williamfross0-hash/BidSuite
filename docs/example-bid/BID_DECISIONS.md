@@ -1,0 +1,98 @@
+# Working the example bid: decisions, assumptions, facts, fabrications and step log
+
+This records how the FICTITIOUS example bid (solicitation XX9999-27-B-0001) was built and worked in
+BidSuite: what is real, what was invented and why, what was assumed, and every step taken. It is
+kept current as the live run proceeds. Findings about BidSuite itself go in `/bsbugs.md`.
+
+## 1. What is fact and where it came from
+
+| Fact | Source |
+|---|---|
+| Precision Mechanical Inc. (PMI) is a mechanical, plumbing, process-piping and HVAC contractor, HQ 3975 E Railroad Ave, Cocoa, FL 32926, with offices in Lakewood, CO and Black Hawk, SD (PMI West) | www.precgroup.com (home and /pmi/ pages, read 2026-12-21) |
+| PMI is state-licensed as a mechanical and plumbing contractor in Florida and Colorado; PMI West supports federal facilities in South Dakota | www.precgroup.com /pmi/ |
+| PMI offers design/build, GMP, FFP and T&M contracts and existing high-value bond lines | www.precgroup.com /pmi/ |
+| The Precision facilities are ISO 9001 / AS9100 registered | www.precgroup.com home page |
+| BidSuite's step order, designations, gates and reopen rules | BidSuite design SDD v10.1 sections 4A, 7.3, 7.12 and Appendix D3, in this repository |
+| A federal sealed bid uses an IFB under FAR Part 14, an SF 1442, SF 30 amendments, a bid guarantee, Davis-Bacon wage determinations, and evaluates options by adding them to the base | General federal contracting practice; clause numbers in the solicitation are marked Not verified and their text is not reproduced |
+
+## 2. What was invented (fabrications) and why
+
+Everything about the solicitation is invented so the test never touches a real procurement or a real
+agency. Each invented item was chosen to exercise a specific BidSuite function.
+
+| Invented item | Value | Why this value |
+|---|---|---|
+| Agency and office | Federal Test Research Agency (FTRA), 100 Test Center Road, Example City, FL 32900 | Clearly fictitious; Florida so PMI's FL licences apply at bid/no-bid |
+| Solicitation number | XX9999-27-B-0001 | Federal format (office code, FY, B for sealed bid) with an office code no agency uses |
+| Contract method | IFB, sealed bid, FFP, total small business set-aside, NAICS 238220 | Exercises the Federal bid type, set-aside and size gate (G-17), limitations on subcontracting (G-18) |
+| Magnitude | $1M–$5M | Puts the bid in the top approval tier ($1M+ Authorized Official) set for PMI |
+| Building and scope | Building 214, six labs, AHU-1, fume hood exhaust, lab waste, lab gases | Matches PMI's real services (HVAC, process piping, plumbing, specialty lab work) |
+| Bid schedule | 3 lump-sum CLINs, 1 unit-price CLIN (2 EA est.), 2 options | Tests bid-form reconciliation: evaluated total, options, owner vs internal quantity |
+| Dates | Issued 2026-12-01; opening 2027-01-14, extended to 2027-01-19 by Amendment 0002 | Opening stays in the future during the test so release is possible; extension tests the calendar |
+| Drawings | Six sheets at 3/32 in = 1 ft with a graphic scale and stated lengths | Lets a tester do a real takeoff and check it against known answers |
+| Amendment 0001 | Adds FH-7, HEX-7, EF-3 and revised sheets | Tests the addendum reopen (steps 2–6) and the revised-drawing reopen |
+| Amendment 0002 | Wage modification raises Pipefitter base rate to $38.75 | PMI's test labor card pays $38.00, so the wage-rate floor (PD-10) must flag it; also tests the wage reopen (steps 3 and 6, plus 2) |
+| Wage determination FL-TEST-0099 | Six classifications, invented rates | Rates chosen so PMI's card is above the floor before Modification 1 and below it after |
+| Ten quotes | Insulation (2), controls (2), TAB, electrical, HVAC equipment (original and revised), airflow valves, neutralization tank | Two-quote leveling, an exclusion gap (Q-INS-2 excludes roof exhaust insulation), a late revised quote (Q-AHU-1R), an option price, a supplier that misses HEX-7 |
+| Other bidders and award | Bidder B $2,287,400; Bidder C nonresponsive; award to PMI of CLINs 0001–0004, options not exercised | Tests the bid-to-award comparison (options differ from the bid) and closeout |
+| Company settings for PMI | UEI, CAGE, licence numbers, bonding, insurance, rates, markups, CMMC status | Recorded earlier in the test-rig setup PDF ("PMI BidSuite Test Data"); all marked fictitious in BidSuite |
+
+## 3. Assumptions
+
+| Assumption | Basis | Effect if wrong |
+|---|---|---|
+| PMI bids as prime (mechanical-only project) | The scope is all Divisions 22/23 plus power wiring | Prime vs sub routing would change step 1 and the forms |
+| The size standard is left Not verified | No verified SBA table value was checked | G-17 should show the size check as needing verification |
+| Bid date stays after the live run so release is allowed | BidSuite should refuse release after the deadline | If BidSuite allows late release, that is logged as a finding |
+| Award amount on the notice is the total BidSuite produces for CLINs 0001–0004 | The real total depends on BidSuite's markup method | The award PDF is regenerated with the submitted number |
+| Test accounts: test.estimator prepares, test.reviewer checks, test.officer approves | Fewest people that satisfy "checker is not the preparer" and the second-person approvals | Recorded in the accounts table in the setup notes |
+| Q4 answered exactly "Lump sum / FFP" | BidSuite only recognises registered payment types (BS-008); the contract is FFP | Any other wording leaves G-4 failed |
+| Materials are taxable | FL sales tax applies to contractor-purchased materials on federal construction; no exemption certificate | Tax line stays Unknown on quotes until priced |
+| CMMC level None | Civilian agency, no DFARS clauses | Release check 9 would change |
+| Size standard $19.0M for NAICS 238220 | **Fact**, read on eCFR 13 CFR 121.201 on 2026-12-21 | – |
+| Welder rate mapped to the Pipefitter wage classification | The fictitious WD has no welder class; welders on HVAC/SS duct normally take the trade's rate | Floor check compares against the wrong rate |
+| HEX-7 priced at Q-LAB-1's $5,400 unit rate, confidence Low | Supplier excluded HEX-7; same valve type | Risk until a revised quote arrives |
+| GC fixed $85,000; bond 1.2 % | Invented for the test (supervision, temporary facilities, crane, cleanup; test surety rate) | Changes the total |
+| Markup base typed as $979,015.60 (T5 894,015.60 + GC 85,000) | BidSuite does not compute % of Cost bases (BS-009) | Markups Unknown if left blank |
+| Production rates and material unit costs | Invented, typical mechanical-contractor magnitudes (table below) | Changes the total; not market data |
+
+## 4. Step log
+
+| # | When (ET) | Who | What was done | Why |
+|---|---|---|---|---|
+| 1 | 2026-12-21 13:40 | bsadmin | Entered PMI company settings from precgroup.com and invented test values | Company setup is required before bids can start |
+| 2 | 2026-12-21 18:00–18:10 | bsadmin | Created test.estimator, test.reviewer, test.officer; granted designations; set PMI role defaults | Every step needs a named person with the right designation |
+| 3 | 2026-12-21 19:00 | Claude | Built the solicitation package from `tools/data.py` | One source of facts for the package, tester script and automated tests |
+| 4 | 2026-12-21 19:05 | test.officer | Approved PMI approval tiers, three ROM bands and three sub OH&P rates | Protected settings take effect only after a second person approves; without tiers every bid reads "materiality Unknown" |
+| 5 | 2026-12-21 19:13 | test.estimator | Started PMI-27-001; G-4 could never clear because Q4 was free text | Found BS-008; bid left open as evidence |
+| 6 | 2026-12-21 19:17 | test.estimator | Started PMI-27-002 with Q4 "Lump sum / FFP"; pricing inputs (escalation Company, taxable); release inputs | Clears G-4 and most of G-7 |
+| 7 | 2026-12-21 19:20 | test.officer | Approved data handling (C1–C5), confirmed bid type Federal, recorded regulation baseline, verified size standard $19.0M on eCFR | Uploads need data approval; G-6/G-17 need a verified check |
+| 8 | 2026-12-21 19:21 | Claude | Found steps 0–9 cannot be started from the UI | BS-006; user chose to keep testing the registers |
+| 9 | 2026-12-21 19:24–19:30 | test.estimator | Uploaded solicitation, drawings, specs; T2 D-001–D-003; calendar C-01–C-08; compliance matrix R-001–R-016; RFI-03–05 | Step 1 and step 2 inputs |
+| 10 | 2026-12-21 19:28 | test.estimator | Uploaded Amendment 0001 and Rev 1 sheets; both proposed as addenda; registered D-004/D-005; answered RFI-03/04 | Tests addendum detection |
+| 11 | 2026-12-21 19:30–19:33 | test.estimator | Takeoff intake (defaults), 11 packages, waste factors; 8 sheets registered; 24 takeoff lines; 6 accidental duplicates marked superseded; Rev 1 sheets replaced M-101/M-401 (lines moved, flagged); FH-7/HEX-7/EF-3 added | Step 4 |
+| 12 | 2026-12-21 19:33–19:36 | test.estimator | Uploaded 9 quotes; leveling L-01–L-12 | Step 5 |
+| 13 | 2026-12-21 19:36–19:40 | test.estimator | Estimate lines for every Item ID; unused parts set to Known zero; Option 2 and unit-price lines added as takeoff lines (no -EST creation); late quote Q-AHU-1R leveled (L-13) for EF-3; T6 markups; T10 lines 0001–0006 | Step 6; T5 direct cost $894,015.60 |
+| 14 | 2026-12-21 19:40–19:43 | test.estimator | Wage decision FL-TEST-0099 Mod 0 with 6 rates, checked; Amendment 0002 uploaded (D-006); Mod 1 received: steps 2, 3, 6 reopened, price approval cleared, no lines flagged | Tests wage reopen; found BS-011 |
+| 15 | 2026-12-21 19:44 | Claude | Stopped the live run: review, release and award need steps that cannot be started (BS-006) | Remaining parts are scripted in TESTER_SCRIPT.md Part H–I |
+
+## 5. Estimate inputs (invented)
+
+| Item | Labor class | Production (units/hr) | Material unit | Source of material |
+|---|---|---|---|---|
+| DUCT-0001 supply 24x16 | Sheet Metal JW | 0.5 LF | $48.00/LF | invented |
+| DUCT-0002 branches 12x10 | Sheet Metal JW | 1.0 LF | $22.00/LF | invented |
+| DUCT-0003/0005 10 in SS | Welder | 0.4 LF | $95.00/LF | invented |
+| DUCT-0004 14 in SS | Welder | 0.4 LF | $135.00/LF | invented |
+| DUCT-0006 unit-price hood connection | Welder | 0.08 EA | $8,250/EA | invented |
+| HVEQ-0001 AHU-1 | Pipefitter JW | 0.0125 EA (80 h) | $186,500 | Q-AHU-1 |
+| HVEQ-0002 EF-1/2 | Pipefitter JW | 0.05 EA | $19,300/EA | Q-AHU-1 |
+| HVEQ-0003 EF-3 | Pipefitter JW | 0.0625 EA | $19,800 | Q-AHU-1R (late) |
+| LABV-0001–0003, 0007 valves | Sheet Metal JW | 0.25 EA | $5,400/EA | Q-LAB-1 (HEX-7 assumed) |
+| PLMB CW / HW | Plumber JW | 2.5 LF | $14.00 / $11.00/LF | invented |
+| PLMB sinks / ESEW | Plumber JW | 0.125 EA | $1,850 / $2,400/EA | invented |
+| ACWS 4 in / 2 in PP | Plumber JW | 1.5 / 2.0 LF | $38.00 / $18.00/LF | invented |
+| LGAS N2 / CA / VAC | Pipefitter JW | 1.2 / 1.5 / 1.5 LF | $16 / $13 / $13/LF | invented |
+| LGAS outlets | Pipefitter JW | 0.5 EA | $310/EA | invented |
+| NTNK-0001 Option 1 | Plumber JW | 0.0417 EA | $24,700 | Q-NT-1 |
+| INSL / CTRL / TAB / ELEC / CTRL-0002 | subcontract | – | $68,400 / $156,300 / $14,800 / $38,900 / $14,700 | Q-INS-1, Q-BAS-2 (+ option), Q-TAB-1, Q-ELE-1 |

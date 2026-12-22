@@ -40,6 +40,207 @@ workaround · Low = wording, display or convenience.
   released", even after the window is set (30 days) and no longer listed as missing.
 - Expected: show each explanation sentence only when its input is still missing.
 
+### BS-004 – Money shown with four decimals and no thousands separators (Low)
+- Found: 2026-12-21, v1.0.2 test instance, during the example-bid run.
+- Where: Approval thresholds (`/administration/company/thresholds/`) shows "$0.0000 to $250000.0000";
+  Bonding (`/administration/company/bonding/`) shows "$10000000".
+- Expected: money as "$250,000.00" or "$250,000" (stored values keep 4 places, design 5.1, but
+  display should be readable).
+
+### BS-005 – Pages have no header, navigation or way back (Medium)
+- Found: 2026-12-21, v1.0.2 test instance, during the example-bid run.
+- Where: "Start a bid" (`/bids/new/`), company settings pages, ROM settings and others. The only
+  persistent element is the Find box; there is no link to My Bids, Administration or the previous page.
+- Expected: a consistent header with home, the bid in context, Approvals inbox and sign-out
+  (see BS-001 and the interface proposal below).
+
+### BS-006 – Steps 0–9 can never be started, so no bid can leave HOLD (High, blocker)
+- Found: 2026-12-21, v1.0.2, example-bid live run (PMI-27-002). Test: `test_bs006_*` (xfail).
+- Seen: `steps.try_accept()` needs a step In progress, but `steps.start_step()` is only called
+  for step 10 (`phases.py`). No page or button starts steps 0–9; the bid page's step "Go to it"
+  links are `#step-N` anchors; the Approvals inbox lists only in-progress steps. After the
+  Compliance Officer approved data handling, step 0 still read "Not started" with nothing to press.
+- Effect: no step can be accepted, so release (step 9) and award are unreachable from the UI.
+- Expected: each step row offers "Start this step" to the bid team (and accept/approve to the
+  accountable person), or a step starts automatically when its start conditions hold.
+
+### BS-007 – Bid page shows the UTC due time labelled with the local time zone (High)
+- Found: 2026-12-21, v1.0.2. Test: `test_bs007_*` (xfail).
+- Seen: entered 2027-01-14 14:00 America/New_York; the bid page shows "Jan. 14, 2027, 7 p.m.
+  America/New_York". `bid.html` renders `bid.due_utc` beside `bid.due_tz` (storage is correct).
+- Effect: a deadline shown 5 hours late on the page people use to plan the submission.
+
+### BS-008 – Routing Q4 is free text but pricing needs an exact payment type (High)
+- Found: 2026-12-21, v1.0.2. Test: `test_bs008_*` (xfail). Known `TODO(design)` in `pricing.py`.
+- Seen: answering Q4 "Firm-fixed-price with monthly progress payments…" left G-4 failed with
+  "Payment type Unknown". Only the exact strings "Lump sum / FFP", "FP with EPA", "Unit price",
+  "GMP" or "T&M / labor-hour" work, and routing cannot be edited after the bid starts.
+  The first test bid (PMI-27-001) is stuck; a second bid had to be started.
+- Expected: Q4 is a choice list of the registered payment types (with free-text notes beside
+  it), and routing answers can be corrected after start with a logged reason.
+
+### BS-009 – Bid-form rollup and markups stay Unknown with a fully priced estimate (High)
+- Found: 2026-12-22, v1.0.2, PMI-27-002.
+- Seen: with every T5 line priced (direct cost 894,015.60 known), T10 "Estimate Cost Rollup"
+  stays Unknown for CLIN 0001 and 0004; allocated indirects and markup are typed per bid line
+  (no pro-rata allocation), and every T6 "% of Cost" row needs its base amount typed by hand,
+  otherwise markups are Unknown. The bid total cannot be produced without hand arithmetic.
+- Expected: base amounts and allocations computed from T5/T6 (7.6), rollup shown per CLIN.
+
+### BS-010 – Estimate lines need "Known zero" typed in every unused cost part (Medium)
+- Found: 2026-12-22, v1.0.2.
+- Seen: a self-performed line with labor and material still reads Total Direct Cost Unknown
+  until Subcontract, ODC, Equipment hours and Equipment rate each get "Known zero: <reason>"
+  (29 lines × 4 fields on this bid). Subcontract lines need "Not applicable" in labor and material.
+- Expected: a line-type choice (self-perform / subcontract / supply) that marks the unused parts.
+
+### BS-011 – Wage decision changes do not reach estimate lines (Medium)
+- Found: 2026-12-22, v1.0.2.
+- Seen: receiving Modification 1 of FL-TEST-0099 reopened steps 2, 3, 6 and cleared the price
+  approval, but "Lines to re-price: none": estimate lines are not linked to the wage decision
+  unless their wage_decision text is typed, so the wage-rate floor (PD-10) never compares them.
+  Classification names on the decision must also match the labor card names exactly.
+- Expected: new estimate lines default to the bid's governing decision; a classification map.
+
+### BS-012 – No way to create an estimate-only (-EST) item (Medium)
+- Found: 2026-12-22, v1.0.2.
+- Seen: the estimate form refuses any Item ID that is not on the takeoff ("…or of an
+  estimate-only -EST item") but no page creates one. Option 2 (BAS graphics) and the unit-price
+  CLIN 0004 had to be added as takeoff lines to be estimated.
+
+### BS-013 – "Go to it" links and missing links make people hunt for pages (Medium)
+- Found: 2026-12-21, v1.0.2.
+- Seen: hold items for gates link to `#gates` on the same page instead of the page that clears
+  them (G-4 → Pricing inputs, G-7 → Release inputs); the bid page has no link to Takeoff; the
+  Documents and Upload pages name the bid by its UUID and have no link back to the bid.
+
+### BS-014 – Upload page accepts a file before saying uploads are closed (Medium)
+- Found: 2026-12-21, v1.0.2.
+- Seen: before step 0 data approval, the Upload page lets you choose a file and press Upload,
+  then answers "Upload refused: data approval missing or stale". The bid page does not say
+  uploads wait for the Compliance Officer.
+
+### BS-015 – Addendum detection flags supplier quotes (Medium)
+- Found: 2026-12-22, v1.0.2.
+- Seen: Q-AHU-1R and Q-BAS-2 were proposed as addenda because they acknowledge Amendment 0001;
+  Q-ELE-1 was proposed as a new revision of the drawings because it names sheet M-401. Each had to
+  be dismissed by hand. Files uploaded with the "Proprietary quotes" category should be skipped.
+
+### BS-016 – Takeoff and grid forms lose or hide recorded values (Medium)
+- Found: 2026-12-21/22, v1.0.2.
+- Seen: a takeoff line's edit page shows its dropdowns blank (package, sheet, method, unit,
+  confidence), so saving risks clearing them; Pricing inputs shows Escalation bearer blank after
+  it was saved as Company. Sheet revision reported "12 line(s) moved" counting 3 superseded lines.
+
+### BS-017 – Company defaults not carried into the bid (Medium)
+- Found: 2026-12-22, v1.0.2.
+- Seen: the company standard markup bases (overhead 12 %, fee 10 %, insurance 1.5 %) are copied
+  into the bid's snapshot but T6 starts empty; the takeoff intake says "ask an Administrator to
+  set a company default" although defaults exist and "Use defaults for the rest" applies them.
+
+### BS-018 – Release inputs show "Form editions: Complete" with nothing recorded (Medium)
+- Found: 2026-12-21, v1.0.2.
+- Seen: before any package-index row or FormEdition check exists, the Release inputs page marks
+  Form editions "Complete" (T12 check 10).
+
+### BS-019 – Fields without labels and raw codes on screens (Medium, accessibility)
+- Found: 2026-12-21, v1.0.2.
+- Seen: several Release inputs text boxes (surety, sources, address) have no programmatic
+  label; the wizard shows codes ("SealedBid", "DirectFederal", "QualificationsOnly") instead of
+  plain labels (11.2a); the time zone is a free-text box; routing has two fields labelled "Q3.".
+
+### BS-020 – Company name in a generic field label (Low)
+- Found: 2026-12-22, v1.0.2.
+- Seen: the quote-leveling form field is `internal_pfc_quote` ("Internal PFC quote"); the code
+  must not name a company (CLAUDE.md 1).
+
+### BS-021 – Dates and times shown in UTC without saying so (Low)
+- Found: 2026-12-21/22, v1.0.2.
+- Seen: Documents and Upload checks list times such as "2026-12-22 00:24" (UTC) for uploads made
+  at 19:24 ET; regulatory checks and wage checks record "checked on 2026-12-22" on the evening of
+  2026-12-21 ET.
+
+### BS-022 – Smaller wording and consistency items (Low)
+- Data handling heading says "Compliance statements C1 to C7" but lists C1–C5.
+- A regulatory check keeps "no regulation baseline recorded" in its reason after the baseline is
+  recorded, until it is checked again.
+- Duplicate Req ID error reads "R-001 is already used on this bid. Enter the text for this column."
+- Grid pages show "Undo my last save Estimate, row TAB-0001" on unrelated grids (T6, T10).
+- Number fields such as Cost Impact and Impact on Price refuse text but are labelled as if free text.
+- A package with a cost code is refused (silently) when MasterFormat is chosen without a loaded list.
+- The Easy-to-miss checklist lists 99 incomplete items in one paragraph on the Takeoff page.
+
+## Design proposal: interface update (BS-UI-1)
+
+**Goal.** A calm, professional look that is easy on the eyes, where related data is found
+quickly and people change screens only when they must. Prepared from the example-bid live run
+(v1.0.2); it changes presentation and navigation only, not rules or data.
+
+**What the run showed.** Pages are unstyled browser defaults with no header, menu or sign-out
+(BS-001, BS-005). The bid page is one very long page that repeats the 10 steps and 21 release
+checks two or three times. Work for one step is spread over 6–10 separate pages (wizard, data
+handling, documents, upload checks, document register, compliance matrix, RFI log, calendar,
+takeoff, sheet register, intake), most with no way back. Wide grids scroll sideways with 20–30
+columns; edit forms are one long column of fields.
+
+### 1. Look and feel
+- **Type and colour.** One sans-serif family (system UI stack), 15 px body, 1.5 line height,
+  three heading sizes. Off-white page (#F7F8FA), white cards, slate text (#1F2933), one accent
+  (deep blue #1F4E79) for actions and links. Status colours used sparingly and always with words
+  and an icon (green Passed, amber Not verified / Waiting, red Failed / Hold, grey Not applicable),
+  meeting WCAG 2.2 AA contrast (design 11.6). A dark mode with the same tokens.
+- **Density.** Comfortable spacing on forms; a compact mode for grids. Money right-aligned with
+  thousands separators and 2 decimals (BS-004); Unknown shown as an outlined "Unknown" chip,
+  never a blank, so it is still never mistaken for zero.
+- **Components.** One button style per kind (primary, secondary, danger), consistent form
+  controls with labels above fields and help text below, inline validation next to the field.
+
+### 2. Frame that never changes
+- **Top bar:** product name, the global Find box (already there), Approvals inbox count,
+  Notifications, user menu with Sign out (BS-001), and an environment badge ("Test instance –
+  2FA off") when it applies.
+- **Bid header** on every bid page: bid number and name, bid type, due date in the bid's time
+  zone with a countdown (BS-007), status chip with hold count, and the one next action.
+- **Left navigation inside a bid**, grouped by the step map so the place to go matches the work:
+  Overview · Documents · Solicitation (compliance, RFIs, calendar) · Contract checks ·
+  Takeoff · Quotes · Estimate & pricing · Review & approval · Package & release · Award &
+  closeout · Settings for this bid. Each entry shows a small state dot (not started / in
+  progress / accepted / blocked).
+
+### 3. Fewer screen changes
+- **Bid overview as a step map**, not a long list: one row per step with state, owner, what
+  blocks it, and the button to start, accept or approve it (fixes the BS-006 gap visibly). Gates
+  and release checks appear once, grouped under the step they belong to, collapsed by default.
+- **Work in panels, not new pages.** Adding or editing a grid row opens a side panel over the
+  grid; uploading a file opens a drawer that also registers it (Doc ID, type, revision, marking
+  in one step) and offers the addendum or revision decision immediately.
+- **Document beside the work.** Keep and extend the existing "show a document beside the grid"
+  split view to the compliance matrix, takeoff lines, quote leveling and estimate, so the
+  estimator reads the PDF and enters the row without leaving the page.
+- **Hold items link to the exact place** that clears them, opening the right panel (BS-013).
+- **Batch actions.** Multi-file upload; "Known zero for unused cost parts" per estimate line
+  type (BS-010); approve several pending company-setting requests at once.
+
+### 4. Finding related data quickly
+- **Item ID everywhere is a link** that opens one Item panel: takeoff line, estimate line,
+  quotes leveled against it, RFIs, compliance rows, risks and change history, side by side.
+- **Grids:** frozen first column and header, saved column sets per task (for example "Estimate –
+  pricing view" with 10 columns instead of 34), column filters, totals row, and Unknown counts
+  per column.
+- **Bid search** scoped to the bid (Item IDs, Doc IDs, RFIs, clauses, suppliers) in the bid header.
+
+### 5. Plan
+| Phase | Content | Size |
+|---|---|---|
+| UI-1 | Design tokens, base template with top bar and sign-out, bid header and left nav on all bid pages | 1–2 blocks |
+| UI-2 | Step-map overview with start/accept/approve buttons (with the BS-006 service change) | 1 block |
+| UI-3 | Side-panel edit and upload drawer for grids and Documents | 2 blocks |
+| UI-4 | Item panel and document split view across T1, T5, T7, takeoff | 2 blocks |
+| UI-5 | Grid column sets, totals, money formatting, accessibility pass (labels, plain labels) | 1 block |
+
+Each phase is reviewed against design 11.2a (plain-language labels, status in words first,
+one main action per page) and checked with the AT-UI tests.
+
 ## Fixed
 
 _(none yet)_
