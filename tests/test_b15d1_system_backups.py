@@ -131,7 +131,7 @@ def test_host_answers_listed_read_only_without_secrets(settings: Any, tmp_path: 
     assert secret not in body
     assert "installer block adds the logged command" in body
     # Read-only: the page offers no form and refuses a POST.
-    assert "<form" not in body
+    assert "<form" not in body.split("<main", 1)[1]
     assert admin.post(reverse("system"), {}).status_code == 405
 
 
@@ -156,7 +156,7 @@ def test_backups_page_shows_4_4_and_pd01_in_force() -> None:
         "sudo bidsuite status",
     ):
         assert text in body
-    assert "<form" not in body
+    assert "<form" not in body.split("<main", 1)[1]
     # PD-01 is a Setting: a change on the Defaults page shows here at once.
     defaults.change(admin_user, "PD-01", "SAMPLE: lose at most 12 hours", "SAMPLE reason")
     assert "SAMPLE: lose at most 12 hours" in admin.get(reverse("backups")).content.decode()

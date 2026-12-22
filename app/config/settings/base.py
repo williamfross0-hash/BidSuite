@@ -69,6 +69,7 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "app.estimating.practice.PracticeBannerMiddleware",  # B82b1: PRACTICE on every page (11.2a)
+    "app.core.signout.SignOutMiddleware",  # B118: Sign out on every page (BS-001)
     "app.core.tips.FirstTimeTipMiddleware",  # B82c1: first-time tips (11.2a)
     "app.estimating.search.SearchBoxMiddleware",  # B83a: search box on every page (11.2a)
     "app.core.theme.ThemeMiddleware",  # B83c: stylesheet and theme on every page (11.2a)

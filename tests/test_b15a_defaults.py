@@ -157,7 +157,7 @@ def test_at_c16_defaults_register() -> None:
 
     # Build rules are read-only.
     detail = admin_client.get(f"{PAGE}{BUILD}/").content.decode()
-    assert "<form" not in detail and "read-only" in detail
+    assert "<form" not in detail.split("<main", 1)[1] and "read-only" in detail
     assert _change(admin_client, BUILD, "Two takeoff lists (SAMPLE)", "SAMPLE reason") == 403
     assert DefaultSetting.objects.filter(key=BUILD).count() == 1
 
@@ -169,7 +169,8 @@ def test_who_may_open_change_and_decide() -> None:
     assert Client().get(PAGE).status_code == 302  # signed out: sign-in page
     assert user_client.get(PAGE).status_code == 403
     assert officer_client.get(PAGE).status_code == 200
-    assert "<form" not in officer_client.get(f"{PAGE}{SETTING}/").content.decode()
+    shown = officer_client.get(f"{PAGE}{SETTING}/").content.decode()
+    assert "<form" not in shown.split("<main", 1)[1]
     assert _change(officer_client, SETTING, "SAMPLE", "SAMPLE reason") == 403
     assert _change(user_client, SETTING, "SAMPLE", "SAMPLE reason") == 403
     assert _change(admin_client, PROTECTED, "SAMPLE", "SAMPLE reason") == 302

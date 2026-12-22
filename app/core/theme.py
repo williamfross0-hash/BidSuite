@@ -102,7 +102,15 @@ PAIRS: tuple[tuple[str, str, float], ...] = (
     ("nv", "surface", NON_TEXT),
 )
 # What the print rules may hide (controls only): never table, th, td, tr, a marker or status.
-PRINT_HIDDEN = ("nav", "#site-search", "#first-time-tip", "#undo", "#cell-status", "button")
+PRINT_HIDDEN = (
+    "nav",
+    "#sign-out",
+    "#site-search",
+    "#first-time-tip",
+    "#undo",
+    "#cell-status",
+    "button",
+)
 _HTML = re.compile(rb"<html\b", re.IGNORECASE)
 _HEAD_END = re.compile(rb"</head\s*>", re.IGNORECASE)
 

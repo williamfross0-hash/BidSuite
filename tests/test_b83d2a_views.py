@@ -233,7 +233,7 @@ def test_b83d2a_header_and_key_column_in_view(team: Team) -> None:
     bid = _calendar_bid(team, "SAMPLE-B83D2A-3")
     client = _client(team.estimator, team.estimator_secret)
     css = client.get(reverse("stylesheet")).content.decode()
-    assert "table.grid thead { position: sticky; top: 0;" in css
+    assert "table.grid thead { position: sticky; top: var(--bar);" in css  # below the B118 bar
     assert "table.grid tbody tr > :first-child" in css and "position: sticky; left: 0;" in css
     assert client.post(reverse("preferences"), {"grid_spacing": "Compact"}).status_code == 302
     for url in (_grid(bid), reverse("takeoff_grid", args=[bid.bid_id])):

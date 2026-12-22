@@ -17,16 +17,6 @@ workaround · Low = wording, display or convenience.
 
 ## Open
 
-### BS-001 – No sign-out link on most pages (Medium)
-- Found: 2026-12-21, v1.0.2 test instance, by the system owner.
-- Where: Administration and every other page outside the sign-in screens (for example
-  `/administration/`, `/administration/accounts/`, company settings pages).
-- Seen: the only Sign out button is in `app/core/templates/allauth/layouts/base.html`, so it shows only
-  on the sign-in, password and MFA pages. To sign out, a person must type `/accounts/logout/`.
-- Expected: a visible Sign out control (POST to `account_logout`) on every signed-in page.
-- Note: the app pages have no shared layout template, so the fix likely needs one shared header
-  include or base template for signed-in pages.
-
 ### BS-002 – "Changed by" shows a number instead of a name (Low)
 - Found: 2026-12-21, v1.0.1/v1.0.2 test instance.
 - Where: Timing settings history (`/administration/company/timing/`) shows "Changed by: 3";
@@ -238,6 +228,18 @@ Each phase is reviewed against design 11.2a (plain-language labels, status in wo
 one main action per page) and checked with the AT-UI tests.
 
 ## Fixed
+
+### BS-001 – No sign-out link on most pages (Medium)
+- Found: 2026-12-21, v1.0.2 test instance, by the system owner.
+- Where: Administration and every other page outside the sign-in screens (for example
+  `/administration/`, `/administration/accounts/`, company settings pages).
+- Seen: the only Sign out button is in `app/core/templates/allauth/layouts/base.html`, so it shows only
+  on the sign-in, password and MFA pages. To sign out, a person must type `/accounts/logout/`.
+- Expected: a visible Sign out control (POST to `account_logout`) on every signed-in page.
+- Note: the app pages have no shared layout template, so the fix likely needs one shared header
+  include or base template for signed-in pages.
+- **Fixed 2026-12-21, PR #203 (B118):** a Sign out button stays at the top of every signed-in page,
+  Administration and error pages included. Not yet released.
 
 ### BS-006 – Steps 0–9 can never be started, so no bid can leave HOLD (High, blocker)
 - Found: 2026-12-21, v1.0.2, example-bid live run (PMI-27-002). Test: `test_bs006_*` (xfail).

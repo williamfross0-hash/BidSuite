@@ -9,8 +9,9 @@
   --space-4: 1rem;
   --space-6: 1.5rem;
   --radius: 0.25rem;
+  --bar: 2.75rem;
 }
-html { background: var(--bg); color: var(--text); }
+html { scroll-padding-top: var(--bar); background: var(--bg); color: var(--text); }
 body { margin: 0; font-family: var(--font); font-size: 1rem; line-height: 1.5; background: var(--bg); color: var(--text); }
 main { max-width: 90rem; margin: 0 auto; padding: var(--space-4) var(--space-6); }
 h1, h2, h3 { line-height: 1.25; margin: var(--space-6) 0 var(--space-2); }
@@ -38,7 +39,7 @@ label { margin-right: var(--space-2); }
 /* Grids and tables: header rows stay in view (11.2a Grids). */
 table { border-collapse: collapse; width: 100%; }
 th, td { border: 1px solid var(--border); padding: var(--space-1) var(--space-2); text-align: left; vertical-align: top; overflow-wrap: break-word; }
-thead th { background: var(--surface); position: sticky; top: 0; }
+thead th { background: var(--surface); position: sticky; top: var(--bar); }
 details > summary { cursor: pointer; }
 
 /* Markers (11.2, 11.6): an Unknown cell shows amber and reads "Unknown"; a Not verified cell
@@ -54,6 +55,10 @@ details > summary { cursor: pointer; }
 .practice-banner, .practice-mark { color: var(--stop); }
 .practice-banner { border: 2px solid var(--stop); padding: var(--space-2) var(--space-4); margin: 0; }
 
+/* B118 (BS-001): the Sign out bar stays in view on every page; sticky headers sit below it
+   (--bar is its height). */
+#sign-out { position: sticky; top: 0; z-index: 10; box-sizing: border-box; height: var(--bar); display: flex; justify-content: flex-end; align-items: center; background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 var(--space-4); margin: 0; }
+
 /* Notes put at the top of each page (tip, search box). */
 #first-time-tip, #site-search { background: var(--surface); padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--border); margin: 0; }
 #first-time-tip p, #first-time-tip form { display: inline; margin: 0 var(--space-2) 0 0; }
@@ -61,7 +66,7 @@ details > summary { cursor: pointer; }
 
 /* B83d2a (11.2a Grids): on a register grid both header rows and the row ID (key) column stay
    in view while the person scrolls down or across. */
-table.grid thead { position: sticky; top: 0; z-index: 2; }
+table.grid thead { position: sticky; top: var(--bar); z-index: 2; }
 table.grid thead th { position: static; }
 table.grid thead tr > :first-child, table.grid tbody tr > :first-child {
   position: sticky; left: 0; z-index: 1; background: var(--surface); }
@@ -88,7 +93,8 @@ table.grid thead tr > :first-child, table.grid tbody tr > :first-child {
    (or on paper) it is stacked under the grid. */
 .split-on { display: grid; grid-template-columns: minmax(0, 3fr) minmax(18rem, 2fr); gap: var(--space-4); align-items: start; }
 .split-grid { min-width: 0; overflow-x: auto; }
-.split-doc { border: 1px solid var(--border); padding: var(--space-2) var(--space-4); position: sticky; top: 0; max-height: 100vh; overflow: auto; }
+.split-grid thead th, .split-grid table.grid thead { top: 0; } /* scrolls in its own box, clear of the bar */
+.split-doc { border: 1px solid var(--border); padding: var(--space-2) var(--space-4); position: sticky; top: var(--bar); max-height: calc(100vh - var(--bar)); overflow: auto; }
 .split-doc canvas { max-width: 100%; height: auto; border: 1px solid var(--border); }
 @media (max-width: 60rem) { .split-on { grid-template-columns: minmax(0, 1fr); } .split-doc { position: static; max-height: none; } }
 @media print { .split-on { display: block; } .split-doc { position: static; max-height: none; } }
