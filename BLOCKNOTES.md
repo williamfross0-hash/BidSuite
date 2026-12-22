@@ -2948,6 +2948,6 @@ TODO(design): 7.3b gives start conditions but not who starts a step or whether i
 ## B118 – Sign out on every page (2026-12-21, owner request, bsbugs BS-001; 11.1, 11.2a)
 Built: app.core.signout.SignOutMiddleware puts one "Sign out" form (POST account_logout, CSRF token) at the top of every HTML page of a signed-in person: every role, every status (403, 404 and refused forms too), Administration included. Same way as the search box (B83a), because pages have no shared layout. Not on downloads, page parts without <body>, or before sign-in.
 Look: the bar is sticky, so it stays in view on long pages; sticky table headers and the split-view document sit below it (--bar in bidsuite.css). Hidden in print. The older button on the allauth layout is removed (one per page).
-Tests: tests/test_b118_sign_out.py (4). No migration.
+Tests: tests/test_b118_sign_out.py (4); the read-only page tests of B15a and B15d1 now look for forms inside <main> only. No migration.
 TODO(design): 11.1 and 11.2a name no place for signing out; the top bar is the owner's request. BS-005 (menu and way back) stays open.
 Review: touches the sign-in pages' layout (CLAUDE.md 6.7); needs a second reviewer.
