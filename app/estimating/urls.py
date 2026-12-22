@@ -54,6 +54,11 @@ urlpatterns: list[URLPattern] = [
     path("bids/new/copy/", copypages.copy_start, name="bid_copy"),  # B84c (7.3c)
     path("bids/new/<slug:screen>/", pages.bid_start_screen, name="bid_start_screen"),
     path("bids/<uuid:bid_id>/", pages.bid_page, name="bid_page"),
+    path(  # B117 (7.3b, BS-006)
+        "bids/<uuid:bid_id>/steps/<int:number>/start/",
+        pages.start_step_page,
+        name="bid_start_step",
+    ),
     path("bids/<uuid:bid_id>/copied/", copypages.copied_page, name="bid_copied"),  # B84c
     path("bids/<uuid:bid_id>/bid-type/", pages.bid_type_page, name="bid_type"),
     path("bids/<uuid:bid_id>/status/", pages.bid_status_page, name="bid_status"),

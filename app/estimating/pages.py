@@ -16,20 +16,20 @@ from django.contrib.auth.views import redirect_to_login
 from django.core.exceptions import PermissionDenied
 from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_http_methods
 
 from app.core.access import DbRoleTable, can_open_bid, is_administrator, is_user, person_id
 from app.core.companysettings import work_type_enabled
 from app.core.contracts import Designation
 from app.core.models import BidFile, User, WorkType
-from app.estimating import teaming, whatchanged
+from app.estimating import home, steps, teaming, whatchanged
 from app.estimating.bidrates import changed_rates
 from app.estimating.bids import DbBidTeam, confirm_bid_type
 from app.estimating.contracts import BidStartRefused, BidType, BidTypeRefused
 from app.estimating.copyfrom import CopyAnswers, CopyRefused, copy_answers, start_copy
 from app.estimating.evaluation import _total_text, evaluation_for
 from app.estimating.grids import GridInputError
-from app.estimating.home import not_applicable as home_not_applicable
 from app.estimating.latechange import decisions, review_scope
 from app.estimating.missing import missing_inputs
 from app.estimating.models import Bid, BidVersion
@@ -234,7 +234,7 @@ def _bid_context(bid: Bid) -> dict[str, Any]:
         # 4D.3 "Changed rates are listed for the second review" (B57d; TODO(design): no
         # second-review or price-approval page yet, so they are listed next to the steps)
         "changed_rates": {r.key for r in changed_rates(bid)},
-        "not_applicable": dict(home_not_applicable(bid)),  # 11.2a group (B62a, AT-UI2)
+        "not_applicable": dict(home.not_applicable(bid)),  # 11.2a group (B62a, AT-UI2)
     }
 
 
@@ -254,13 +254,39 @@ def bid_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
     opened = _open_bid(request, bid_id)
     if isinstance(opened, HttpResponse):
         return opened
+    return _render_bid(request, *opened)
+
+
+def _render_bid(
+    request: HttpRequest, user: User, bid: Bid, *, step_error: str = "", status: int = 200
+) -> HttpResponse:
     from app.estimating.copypages import copy_links  # copypages imports this module
 
+    context = _bid_context(bid) | copy_links(user, bid)
+    context |= {
+        "changed": whatchanged.opened(user, bid),  # B83a (11.2a "What changed")
+        "start_offers": steps.start_offers(bid, person_id(user)),  # B117 (7.3b, 11.2a)
+        "waiting_steps": home.waiting_steps(bid, user),
+        "step_error": step_error,
+    }
+    return render(request, "estimating/bid.html", context, status=status)
+
+
+@require_http_methods(["POST"])
+def start_step_page(request: HttpRequest, bid_id: uuid.UUID, number: int) -> HttpResponse:
+    """B117 (BS-006): "Start this step" on the bid page. The bid team starts a step once its
+    start conditions hold (7.3b); accepting it stays in the Approvals inbox (7.9)."""
+    opened = _open_bid(request, bid_id)
+    if isinstance(opened, HttpResponse):
+        return opened
     user, bid = opened
-    changed = {"changed": whatchanged.opened(user, bid)}  # B83a (11.2a "What changed")
-    return render(
-        request, "estimating/bid.html", _bid_context(bid) | copy_links(user, bid) | changed
-    )
+    try:
+        steps.start_step(bid_id, number, by=person_id(user))
+    except steps.StepRefused as refused:
+        why = steps.start_offers(bid, person_id(user)).get(number) or f"{refused}."
+        error = f"Step {number} was not started. {why}"
+        return _render_bid(request, user, bid, step_error=error, status=400)
+    return redirect(f"{reverse('bid_page', args=[bid_id])}#step-{number}")
 
 
 @require_http_methods(["GET", "POST"])

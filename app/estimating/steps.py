@@ -1,8 +1,9 @@
 """Step engine (design 7.3, 7.3b, Appendix D3/D4, 11.6 permission matrix; block B18a).
 
-Public: start_step(), try_accept(), record_review() and approve_price() (step 7 parts 1
-and 2, 7.3b), fail_step(), record_change() / reopen() (7.3 reopen rules), steps_for(),
-states(), register_output(). Every refusal raises StepRefused with the reason in words.
+Public: start_step(), start_offers() (B117), try_accept(), record_review() and
+approve_price() (step 7 parts 1 and 2, 7.3b), fail_step(), record_change() / reopen()
+(7.3 reopen rules), steps_for(), states(), register_output(). Every refusal raises
+StepRefused with the reason in words.
 
 Build choices (B18a plan, standing approval 2026-11-29), each a TODO(design):
 - 11.6 "Estimator" and "Bid Coordinator" are not 4A designations: an Estimator step is
@@ -65,6 +66,7 @@ BUILD_RULES = {
 CLEARS_PRICE = frozenset(DEFAULT_KEYS) | {ChangeTrigger.PRICE_CHANGE, ChangeTrigger.STEP7_FAILURE}
 EARLY_START = {6: ("decision:bid",)}  # 7.3b: step 6 may be drafted early, accepted later
 QUALIFICATIONS_FREE = frozenset({5, 6, 7})  # 7.3b G-3: start_after not enforced
+STARTABLE = (StepState.NOT_STARTED, StepState.REOPENED, StepState.FAILED)
 PRICE_APPROVED, QUALIFICATIONS_REVIEWED = "decision:price_approved", "step:7"
 LIVE = (StepState.ACCEPTED, StepState.AWAITING_APPROVAL, StepState.FAILED)
 
@@ -227,13 +229,47 @@ def start_step(bid_id: uuid.UUID, number: int, *, by: str) -> BidStep:
         if not _on_team(bid, by):
             raise StepRefused("only the bid team starts steps")
         row = _row(bid, number)
-        if row.state not in (StepState.NOT_STARTED, StepState.REOPENED, StepState.FAILED):
+        if row.state not in STARTABLE:
             raise StepRefused(f"step {number} is already {row.get_state_display().lower()}")
         unmet = _unmet(bid, EARLY_START.get(number, tuple(defn.start_after)), number)
         if unmet:
             raise StepRefused(f"step {number} cannot start before: {', '.join(unmet)}")
         _set(row, StepState.IN_PROGRESS, by)
         return row
+
+
+# Plain words for the start_after entries (11.2a); "step:<n>" is worded in _words().
+CONDITION_WORDS = {
+    "decision:bid": "step 1 is accepted with the decision Bid",
+    PRICE_APPROVED: "the price is approved (step 7)",
+    "output:scope_map": "a scope assignment names who performs it",
+    "output:preliminary_scope_map": "a trade package has a scope description",
+    "status:SUBMITTED": "the bid is submitted",
+}
+
+
+def _words(entry: str) -> str:
+    if "|" in entry:
+        return " or ".join(_words(part) for part in entry.split("|"))
+    kind, _, name = entry.partition(":")
+    return f"step {name} is accepted" if kind == "step" else CONDITION_WORDS.get(entry, entry)
+
+
+def start_offers(bid: Bid, person: str) -> dict[int, str]:
+    """B117 (BS-006): each step that is not running or accepted, with "" when the person may
+    start it now, or the reason in plain words why not (11.2a "Only what the person can
+    do"). Read-only: start_step() checks the same rules again."""
+    now, on_team = states(bid), _on_team(bid, person)
+    offers = {}
+    for defn in StepDefinition.objects.order_by("number"):
+        if now[defn.number] not in STARTABLE:
+            continue
+        unmet = _unmet(bid, EARLY_START.get(defn.number, tuple(defn.start_after)), defn.number)
+        if unmet:
+            offers[defn.number] = f"Starts once {' and '.join(_words(e) for e in unmet)}."
+        else:
+            offers[defn.number] = "" if on_team else "Only the bid team starts steps."
+    return offers
 
 
 def try_accept(

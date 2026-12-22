@@ -54,16 +54,6 @@ workaround · Low = wording, display or convenience.
 - Expected: a consistent header with home, the bid in context, Approvals inbox and sign-out
   (see BS-001 and the interface proposal below).
 
-### BS-006 – Steps 0–9 can never be started, so no bid can leave HOLD (High, blocker)
-- Found: 2026-12-21, v1.0.2, example-bid live run (PMI-27-002). Test: `test_bs006_*` (xfail).
-- Seen: `steps.try_accept()` needs a step In progress, but `steps.start_step()` is only called
-  for step 10 (`phases.py`). No page or button starts steps 0–9; the bid page's step "Go to it"
-  links are `#step-N` anchors; the Approvals inbox lists only in-progress steps. After the
-  Compliance Officer approved data handling, step 0 still read "Not started" with nothing to press.
-- Effect: no step can be accepted, so release (step 9) and award are unreachable from the UI.
-- Expected: each step row offers "Start this step" to the bid team (and accept/approve to the
-  accountable person), or a step starts automatically when its start conditions hold.
-
 ### BS-007 – Bid page shows the UTC due time labelled with the local time zone (High)
 - Found: 2026-12-21, v1.0.2. Test: `test_bs007_*` (xfail).
 - Seen: entered 2027-01-14 14:00 America/New_York; the bid page shows "Jan. 14, 2027, 7 p.m.
@@ -170,6 +160,12 @@ workaround · Low = wording, display or convenience.
 - A package with a cost code is refused (silently) when MasterFormat is chosen without a loaded list.
 - The Easy-to-miss checklist lists 99 incomplete items in one paragraph on the Takeoff page.
 
+### BS-023 – No page to fail step 7 and return to steps 4–6 (Medium)
+- Found: 2026-12-21, reading the code during B117 (not yet seen on the live instance).
+- Seen: `steps.fail_step()` ("Return to steps 4–6", design 7.3b, AT-E7) is not called by any page,
+  so a Second Reviewer or Pricing Approver who disagrees with the price has nothing to press.
+- Expected: beside the step 7 approval, a "Return to steps 4–6" action that asks for the reason.
+
 ## Design proposal: interface update (BS-UI-1)
 
 **Goal.** A calm, professional look that is easy on the eyes, where related data is found
@@ -243,4 +239,15 @@ one main action per page) and checked with the AT-UI tests.
 
 ## Fixed
 
-_(none yet)_
+### BS-006 – Steps 0–9 can never be started, so no bid can leave HOLD (High, blocker)
+- Found: 2026-12-21, v1.0.2, example-bid live run (PMI-27-002). Test: `test_bs006_*` (xfail).
+- Seen: `steps.try_accept()` needs a step In progress, but `steps.start_step()` is only called
+  for step 10 (`phases.py`). No page or button starts steps 0–9; the bid page's step "Go to it"
+  links are `#step-N` anchors; the Approvals inbox lists only in-progress steps. After the
+  Compliance Officer approved data handling, step 0 still read "Not started" with nothing to press.
+- Effect: no step can be accepted, so release (step 9) and award are unreachable from the UI.
+- Expected: each step row offers "Start this step" to the bid team (and accept/approve to the
+  accountable person), or a step starts automatically when its start conditions hold.
+- **Fixed 2026-12-21, PR #202 (B117):** every step row on the bid page has "Start this step" for the
+  bid team, disabled with the reason until the step's start conditions hold; a started step links
+  to the Approvals inbox, where the accountable person accepts it. Not yet released.

@@ -2936,3 +2936,11 @@ UI: Install settings section "Test-mode 2FA waiver" (#mfa-waiver); "2FA off – 
 Tests: tests/test_b116_test_mfa_waiver.py (5).
 TODO(design): 11.1 and CLAUDE.md 2 require authenticator-app MFA on every local account; this waiver is an owner decision for Test mode only and needs recording in the design.
 Review: sign-in block (CLAUDE.md 6.7); needs a human second reviewer.
+
+## B117 – Start this step on the bid page (2026-12-21, bsbugs BS-006; 7.3b, 7.9, 11.2a)
+Found by the example-bid live run on v1.0.2: steps.start_step() had no page for steps 0-9, so no step could be accepted and no bid could leave HOLD.
+Built: each step row on the bid page has "Start this step" while the step is Not started, Reopened or Failed. The button is disabled with the reason in plain words until the 7.3b start conditions hold (11.2a "Only what the person can do"). A running step links the accountable person to the Approvals inbox and names that designation to everyone else. Accepting stays in the inbox (7.9); no rule of the step engine changed.
+Public: steps.start_offers(bid, person) -> {number: "" or why not}; home.waiting_steps(bid, user); POST /bids/<id>/steps/<n>/start/ (bid_start_step; a refusal shows the bid page with the reason, status 400). Template step_action.html.
+Tests: tests/test_b117_start_steps.py (5); test_bs006_* in tests/test_example_bid_federal_lab.py is now a passing test.
+Known gaps: steps.fail_step() (step 7 "Return to steps 4-6", AT-E7) still has no page. No migration.
+TODO(design): 7.3b gives start conditions but not who starts a step or whether it starts by itself; kept as B18a built it (any bid-team member, by hand).
