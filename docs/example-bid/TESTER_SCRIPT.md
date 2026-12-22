@@ -69,9 +69,12 @@ checks → 13 CFR 121.201 → Verify: eCFR section 121.201, applies Yes, value *
 why "eCFR table, NAICS 238220" (check the current eCFR table yourself on the day).
 - **Expected:** check Verified; G-6 and G-17 clear.
 
-**EX-08 Start step 0.** **Expected:** the step 0 row offers a way to start and accept it.
-Known issue: **BS-006 (blocker)** – no step 0–9 can be started; record and continue with the
-registers below, which can all be filled.
+**EX-08 Start and accept step 0.** As test.estimator: bid page → Steps → step 0 → Start this
+step. As the Compliance Officer: Approvals inbox → choose an evidence file → approve.
+**Expected:** step 0 reads In progress, then Done; step 1's button is enabled. Before that,
+step 1's button is disabled with "Starts once step 0 is accepted." (BS-006, fixed by B117; on
+v1.0.2 and earlier no step can be started.) Start and accept each later step the same way when
+its part of this script is finished; the row names who accepts it.
 
 ## Part C – Documents and the solicitation (test.estimator)
 
@@ -196,7 +199,7 @@ modification: number 1, published 2027-01-05, source D-006; enter Pipefitter bas
 
 ## Part H – Review, package, release (test.reviewer, test.officer)
 
-Blocked by BS-006 until steps can be started. When available:
+Needs a release with B117 (BS-006), and steps 0–6 accepted first (EX-08).
 
 **EX-28 Second review and price approval (test.reviewer).** **Expected:** the reviewer is not
 the preparer; variances explained; price approved at the tier for the total (over $1M → the

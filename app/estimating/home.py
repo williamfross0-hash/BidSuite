@@ -182,6 +182,13 @@ def _waiting(bid: Bid, user: User) -> list[InboxItem]:
     return items
 
 
+def waiting_steps(bid: Bid, user: User) -> set[int]:
+    """B117: the bid's steps waiting in this person's Approvals inbox."""
+    if bid.status not in OPEN or not reaches(bid, user):
+        return set()
+    return {int(i.ref) for i in _waiting(bid, user) if i.kind != LATE}
+
+
 def inbox(user: User) -> list[InboxItem]:
     """Every item waiting for the person, bid by bid in due-date order (AT-E19)."""
     return [item for bid in _bids_for(user) if reaches(bid, user) for item in _waiting(bid, user)]

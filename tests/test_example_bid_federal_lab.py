@@ -11,8 +11,7 @@ These tests check three things:
    an xfail(strict=True) test that starts failing loudly once the bug is fixed, so whoever
    fixes it flips the marker and moves the bsbugs item to Fixed.
 
-The full walk from solicitation to award is the manual TESTER_SCRIPT.md; steps 0-9 cannot be
-started from the interface yet (BS-006), so a page-level walk past step 0 is not possible.
+The full walk from solicitation to award is the manual TESTER_SCRIPT.md.
 """
 
 import json
@@ -25,6 +24,7 @@ from test_b17b_wizard import People, _client, _team
 from test_b17b_wizard import people as people  # noqa: F401  (pytest fixture)
 
 from app.estimating.models import Bid
+from app.estimating.steps import states
 
 REPO = Path(__file__).resolve().parents[1]
 EXAMPLE: dict[str, Any] = json.loads(
@@ -145,12 +145,15 @@ def test_example_bid_starts_as_a_federal_small_business_sealed_bid(people: Peopl
 
 # ---- 3. bugs found on the live run (bsbugs.md) ------------------------------------------
 @pytest.mark.django_db
-@pytest.mark.xfail(strict=True, reason="BS-006: steps 0-9 cannot be started from the bid page")
 def test_bs006_bid_page_offers_a_way_to_start_step_0(people: People) -> None:  # noqa: F811
+    """Fixed by B117: the bid page starts a step (more cases: test_b117_start_steps.py)."""
     bid = _start(people)
     client = _client(people.estimator, people.estimator_secret)
     html = client.get(reverse("bid_page", args=[bid.bid_id])).content.decode()
-    assert "Start this step" in html or "start-step" in html
+    url = reverse("bid_start_step", args=[bid.bid_id, 0])
+    assert "Start this step" in html and f'action="{url}"' in html
+    assert client.post(url).status_code == 302
+    assert states(bid)[0] == "in_progress"
 
 
 @pytest.mark.django_db

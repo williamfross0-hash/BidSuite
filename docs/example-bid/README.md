@@ -10,7 +10,7 @@ It is used three ways:
    three test accounts, with the expected result of every step.
 2. **Automated tests** – `tests/test_example_bid_federal_lab.py` checks the package against
    `example-bid.json`, starts the bid through the wizard pages, and pins each bug found on the
-   live run as an `xfail(strict=True)` test (BS-006, BS-007, BS-008) that fails loudly once fixed.
+   live run as an `xfail(strict=True)` test (BS-007, BS-008) that fails loudly once fixed.
 3. **User example** – the same script, read start to finish, shows how a federal sealed bid moves
    through BidSuite.
 
