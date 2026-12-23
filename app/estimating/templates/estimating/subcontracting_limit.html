@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Subcontracting limit – {{ bid.name }} – BidSuite</title></head>
+<body>
+<main>
+  <h1>Limit on subcontracting <small>7.4f · G-18 · step 6</small></h1>
+  <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small></p>
+  {% if reasons %}<section id="hold-reasons" aria-label="Hold reasons"><h2>Step 6 is held · {{ reasons|length }} <small>HOLD · G-18</small></h2>
+    <ul>{% for r in reasons %}<li>{{ r }}</li>{% endfor %}</ul></section>
+  {% elif share.applies %}<p id="clear"><strong>Within the limit.</strong> G-18 does not hold this bid.</p>
+  {% elif not clauses %}<p id="empty">No compliance row (T1) names a limitations-on-subcontracting clause, so G-18 does not hold this bid.</p>{% endif %}
+  {% if errors %}<ul id="errors" role="alert">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+
+  {% if share.applies %}<section id="share" aria-label="Share"><h2>The share now</h2>
+    <dl><dt>Paid to subcontractors that are not similarly situated</dt><dd>{{ paid }}</dd>
+      <dt>Taken of <small>the selling price, less T5 materials for the construction categories</small></dt><dd>{{ base }}</dd>
+      <dt>Share</dt><dd><strong>{{ share_text }}</strong></dd>
+      <dt>Cap</dt><dd>{{ cap_text }}</dd></dl></section>{% endif %}
+
+  <section id="main-action" aria-label="Main action">
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="category">
+      <fieldset{% if blocked %} disabled{% endif %}>
+        <legend>{% if record %}Change the kind of contract{% else %}Record the kind of contract{% endif %}</legend>
+        {% if blocked %}<p id="blocked"><strong>Not available:</strong> {{ blocked }}</p>{% endif %}
+        {% if record %}<p id="recorded">Recorded: {{ category }}, compliance row {{ record.req_id }}. Saving again asks for a new cap check.</p>{% endif %}
+        <label>Kind of contract <select name="los_category"><option value=""></option>{% for value, label in categories %}<option value="{{ value }}"{% if entered.los_category == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select> <small>los_category, as the clause states</small></label>
+        <label>Compliance row with the clause <select name="req_id"><option value=""></option>{% for r in rows %}<option value="{{ r.req_id }}"{% if entered.req_id == r.req_id %} selected{% endif %}>{{ r.req_id }} – {{ r.section_page_clause|default:r.obligation|truncatechars:80 }}</option>{% endfor %}</select> <small>T1</small></label>
+        <button type="submit">Save the kind of contract</button>
+      </fieldset>
+    </form>
+  </section>
+
+  <section id="cap" aria-label="Cap check">
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="cap">
+      <fieldset{% if cap_blocked %} disabled{% endif %}>
+        <legend>Record the cap you checked in the clause</legend>
+        {% if cap_blocked %}<p><strong>Not available:</strong> {{ cap_blocked }}</p>{% endif %}
+        {% if record %}<p>{{ record.cap_check.rationale }}{% if record.cap_check.checked_by %} <small>checked by {{ record.cap_check.checked_by }} on {{ record.cap_check.checked_date }}</small>{% else %} <small>Not verified: a suggestion until it is checked on this bid</small>{% endif %}</p>{% endif %}
+        <label>Cap <input name="cap" inputmode="decimal" value="{% if entered.cap %}{{ entered.cap }}{% elif record %}{{ record.cap_check.verified_value }}{% endif %}"> <small>a fraction: enter 75 % as 0.75</small></label>
+        <label>Where it was checked <input name="rationale" value="{{ entered.rationale }}"></label>
+        <button type="submit">Save the cap check</button>
+      </fieldset>
+    </form>
+  </section>
+
+  <section id="performers" aria-label="Subcontractors">
+    <h2>Subcontractors on this bid</h2>
+    {% if performers %}<table><thead><tr><th>Subcontractor</th><th>Selected quotes</th><th>Similarly situated</th><th>Evidence</th><th>Basis</th></tr></thead>
+      <tbody>{% for p in performers %}<tr><td>{{ p.name }}</td><td>{{ p.quotes|default:"—" }}</td><td>{{ p.status }}</td><td>{{ p.evidence|default:"—" }}</td><td>{{ p.basis|default:"—" }}</td></tr>{% endfor %}</tbody></table>
+    {% else %}<p>No selected quote is on an item that a subcontractor or supplier performs yet.</p>{% endif %}
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="performer">
+      <fieldset{% if blocked %} disabled{% endif %}>
+        <legend>Record whether a subcontractor is similarly situated</legend>
+        <label>Subcontractor <input name="performer" list="performer-names" value="{{ entered.performer }}"></label>
+        <datalist id="performer-names">{% for p in performers %}<option value="{{ p.name }}"></option>{% endfor %}</datalist>
+        <label>Similarly situated? <select name="similarly_situated">{% for s in statuses %}<option value="{{ s }}"{% if entered.similarly_situated == s %} selected{% endif %}>{{ s }}</option>{% endfor %}</select> <small>similarly_situated</small></label>
+        <label>Evidence file <select name="evidence_id"><option value=""></option>{% for f in files %}<option value="{{ f.file_id }}"{% if entered.evidence_id == f.file_id|stringformat:"s" %} selected{% endif %}>{{ f.name }}</option>{% endfor %}</select> <small>needed for Yes or No</small></label>
+        <label>Basis <input name="basis" value="{{ entered.basis }}"></label>
+        <button type="submit">Save the status</button>
+      </fieldset>
+    </form>
+  </section>
+</main>
+</body>
+</html>
