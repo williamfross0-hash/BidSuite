@@ -230,13 +230,12 @@ workaround · Low = wording, display or convenience.
   mapper may be able to fill a customer's own schedule (not tested).
 - Expected: TODO(design): 7.9 names no such output; add one made from T10, with each amount rounded to the cent.
 
-### BS-040 – No page for the award setup, so Purchasing can never start after an award (High, blocker)
-- Found: 2026-12-23, v1.0.5, from the code; the bid is not awarded yet.
-- Seen: recording an award opens an award setup, and G-14 holds Purchasing until it is accepted. Contract
-  data, bid-to-award differences and their approval, obligations and acceptance (`award.py`) are on no page
-  (the B49a notes say "no pages"). The prime contract closeout (`primecloseout.py`), which starts the
-  retention clock from final payment, is used by no page either.
-- Expected: an award setup page for the Authorized Official and Contracts Lead, and a prime closeout page.
+### BS-041 – No page to record a contract change after award (Medium)
+- Found: 2026-12-23, from the code while building B125.
+- Seen: `contractchange.py` (7.13: modifications, notice deadlines, disputes and the legal hold they start)
+  is used only by the notification command. The award setup page says later changes are contract changes,
+  but no page records one.
+- Expected: a contract changes page for the bid team and Contracts Lead.
 
 ## Design proposal: interface update (BS-UI-1)
 
@@ -310,6 +309,16 @@ Each phase is reviewed against design 11.2a (plain-language labels, status in wo
 one main action per page) and checked with the AT-UI tests.
 
 ## Fixed
+
+### BS-040 – No page for the award setup, so Purchasing can never start after an award (High, blocker)
+- Found: 2026-12-23, v1.0.5, from the code; the bid is not awarded yet.
+- Seen: recording an award opens an award setup, and G-14 holds Purchasing until it is accepted. Contract
+  data, bid-to-award differences and their approval, obligations and acceptance (`award.py`) are on no page
+  (the B49a notes say "no pages"). The prime contract closeout (`primecloseout.py`), which starts the
+  retention clock from final payment, is used by no page either.
+- Expected: an award setup page for the Authorized Official and Contracts Lead, and a prime closeout page.
+- **Fixed 2026-12-23 (B124, B125):** the Award setup page, "Start Purchasing" on the packages page, and the
+  Contract closeout page. Not yet released.
 
 ### BS-039 – No page to record the bid guarantee rule, so a bid that needs a bond cannot be released (High, blocker)
 - Found: 2026-12-23, v1.0.5, PMI-27-002, from the release inputs page and the code.

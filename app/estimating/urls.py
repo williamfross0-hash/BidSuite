@@ -21,6 +21,7 @@ from app.estimating import (
     pages,
     plugpages,
     pricingpages,
+    primecloseoutpages,
     recordpages,
     regpages,
     reportpages,
@@ -88,6 +89,11 @@ urlpatterns: list[URLPattern] = [
         name="bid_late_change",
     ),
     path("bids/<uuid:bid_id>/rates/<path:key>/", changepages.rate_page, name="bid_rate"),
+    path(
+        "bids/<uuid:bid_id>/contract-closeout/",
+        primecloseoutpages.contract_closeout_page,
+        name="bid_contract_closeout",
+    ),
     path("bids/<uuid:bid_id>/award-setup/", awardpages.award_setup_page, name="bid_award_setup"),
     path("bids/<uuid:bid_id>/due-date/", duedate.due_date_page, name="bid_due_date"),  # B122
     path("bids/<uuid:bid_id>/refresh/", changepages.refresh_page, name="bid_refresh"),

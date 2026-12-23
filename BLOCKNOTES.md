@@ -2999,3 +2999,11 @@ Built: /bids/<id>/award-setup/ (bid_award_setup, awardpages.py, award_setup.html
 Tests: tests/test_b124_award_page.py (3). No migration.
 Known gaps: a difference or obligation cannot be edited or removed once saved (award.py has no such service). Differences are typed by the team or proposed by EST-16; the page does not compare the award with the bid by itself.
 TODO(design): 7.12 names no page; 11.2a "one main action" is read as the next acceptance.
+
+## B125 – Contract closeout page (2026-12-23, bsbugs BS-040 second part; 7.12a, 11.6)
+Found by the live run on v1.0.5: primecloseout.py (B74a) was on no page, so the final payment could not start the retention clock.
+Built: /bids/<id>/contract-closeout/ (bid_contract_closeout, primecloseoutpages.py, contract_closeout.html), linked in the bid page's menu: the checklist from chosen T1 rows plus added rows, marking a row, the final payment with its evidence and (optionally) the regulatory period with its verified regulatory check, what stops the approval, the approval, and the retention end date in words. Every rule stays in primecloseout.py and core/retention.py.
+The page asks for the period and its check together; one without the other is refused.
+Tests: tests/test_b125_contract_closeout_page.py (3). No migration.
+Known gaps: the final payment is recorded once (B74a) and a wrong date has no correction; contract changes (7.13) still have no page (BS-041).
+TODO(design): 7.12a names no page and no T1 column for completion rows: the Contracts Lead ticks them.

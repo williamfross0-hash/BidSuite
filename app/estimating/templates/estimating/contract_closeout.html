@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Contract closeout – {{ bid.name }} – BidSuite</title></head>
+<body>
+<main>
+  <h1>Contract closeout <small>7.12a · 11.6</small></h1>
+  <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small></p>
+  {% if error %}<ul id="errors" role="alert"><li>{{ error }}</li></ul>{% endif %}
+  <section id="state" aria-label="Where it stands">
+    {% if closeout.approved_at %}<p><strong>Closed out.</strong> Approved by {{ closeout.approved_by.username }} on {{ closeout.approved_at|date:"Y-m-d" }}.</p>
+    {% elif closeout %}<p><strong>Open.</strong></p>{% if problems %}<p>The approval waits for:</p><ul>{% for p in problems %}<li>{{ p }}</li>{% endfor %}</ul>{% endif %}
+    {% else %}<p><strong>Not started.</strong></p>{% endif %}
+    <p id="retention">{{ retention }}</p>
+    {% if why_not %}<p><small>{{ why_not }}</small></p>{% endif %}
+  </section>
+
+  {% if not closeout %}
+  <section id="main-action" aria-label="Main action">
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="open">
+      <fieldset{% if why_not %} disabled{% endif %}><legend>Open the closeout checklist</legend>
+        <p>Tick the compliance rows (T1) that concern completing the contract.</p>
+        {% for r in reqs %}<p><label><input type="checkbox" name="req_ids" value="{{ r.req_id }}"> {{ r.req_id }} {{ r.obligation }}</label></p>{% endfor %}
+        <button type="submit">Open the checklist</button></fieldset></form>
+  </section>
+  {% else %}
+  <section id="main-action" aria-label="Main action">
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="approve">
+      <button type="submit"{% if why_not or problems %} disabled{% endif %}>Approve the closeout</button> <small>Contracts Lead</small></form>
+  </section>
+  <section id="checklist" aria-label="Checklist">
+    <h2>Checklist</h2>
+    {% if rows %}<table><thead><tr><th>Row</th><th>What</th><th>Result</th><th>Reason</th></tr></thead><tbody>
+      {% for r in rows %}<tr><td>{{ r.row_no }}</td><td>{{ r.label }} <small>{{ r.source_req_id }}</small></td><td>{{ r.result }}</td><td>{{ r.reason }}</td></tr>{% endfor %}
+    </tbody></table>{% else %}<p>No rows yet.</p>{% endif %}
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="mark">
+      <fieldset{% if why_not %} disabled{% endif %}><legend>Mark a row</legend>
+        <label>Row <select name="row_no">{% for r in rows %}<option value="{{ r.row_no }}">{{ r.row_no }} {{ r.label }}</option>{% endfor %}</select></label>
+        <label>Result <select name="result">{% for v in results %}<option>{{ v }}</option>{% endfor %}</select></label>
+        <label>Reason <input name="reason"> <small>needed for Not applicable</small></label>
+        <button type="submit">Mark the row</button></fieldset></form>
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="row">
+      <fieldset{% if why_not %} disabled{% endif %}><legend>Add a row</legend>
+        <label>What must be done <input name="label" required></label>
+        <button type="submit">Add the row</button></fieldset></form>
+  </section>
+  <section id="payment" aria-label="Final payment">
+    <h2>Final payment</h2>
+    {% if closeout.final_payment_date %}<p>Paid on {{ closeout.final_payment_date|date:"Y-m-d" }} <small>{{ closeout.final_payment_evidence.name }}</small></p>
+    {% else %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="payment">
+      <fieldset{% if why_not %} disabled{% endif %}><legend>Record the final payment</legend>
+        <p><small>This starts the retention clock. It is recorded once and cannot be changed here.</small></p>
+        <label>Paid on <input type="date" name="paid_on" required></label>
+        <label>Evidence <select name="evidence" required><option value="">Choose a file of this bid</option>{% for f in files %}<option value="{{ f.file_id }}">{{ f.name }}</option>{% endfor %}</select></label>
+        <label>Regulatory retention period (years) <input name="years"> <small>blank = Unknown</small></label>
+        <label>Regulatory check that states it <select name="check"><option value="">None</option>{% for c in checks %}<option value="{{ c.pk }}">{{ c.citation }}</option>{% endfor %}</select></label>
+        <button type="submit">Record the final payment</button></fieldset></form>{% endif %}
+  </section>
+  {% endif %}
+</main>
+</body>
+</html>
