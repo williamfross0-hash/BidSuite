@@ -206,6 +206,15 @@ workaround · Low = wording, display or convenience.
 - Expected: a hold or a count of unpriced items while a selected quote's leveled amount is Unknown
   (5.1: Unknown never becomes zero).
 
+### BS-036 – SF 1442 can be filled with no amendment acknowledged, without a warning (High)
+- Found: 2026-12-23, v1.0.5, PMI-27-002, from the Forms page and the code; the form was not filled.
+- Seen: both amendments were uploaded and registered as addenda (D-004 to D-006), and the Forms page says
+  "No amendment recorded yet". Registering a document as an addendum records no addendum change, and
+  `fill_sf1442()` only refuses when a recorded addendum has no acknowledgment. With none recorded, it
+  would fill the form with item 19 blank.
+- Expected: an addendum document with no recorded change is listed as unacknowledged, and holds the SF 1442
+  and release check 1. A bid that misses an amendment may be nonresponsive.
+
 ## Design proposal: interface update (BS-UI-1)
 
 **Goal.** A calm, professional look that is easy on the eyes, where related data is found

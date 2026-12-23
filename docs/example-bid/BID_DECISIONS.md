@@ -96,6 +96,8 @@ agency. Each invented item was chosen to exercise a specific BidSuite function.
 | 34 | 2026-12-23 | test.estimator | Recorded a price change (reopened step 6); added three T6 allowances: M-06 removal and disposal $28,000, M-07 lab gas tags and labels $3,500, M-08 ASHRAE 110 tests $6,300; T6 base 1,042,499.2695; T10 re-spread, all differences 0; T1 row R-017; risks K-01 to K-03; accepted step 6 again (evidence: Amendment 0002); price now $1,299,996.59 | Owner decision 2026-12-23. **The three amounts are invented test values**: no quote and no measured quantity |
 | 35 | 2026-12-23 | test.reviewer | Recorded the second review (evidence: Amendment 0002); gave the first price approval at $1,299,996.59 (evidence: the solicitation) | Step 7 then waited for the Authorized Official, so the two-approval fix for BS-025 works live |
 | 36 | 2026-12-23 | test.officer | Gave the second price approval at $1,299,996.59 as Authorized Official (evidence: the solicitation); step 7 accepted | Step 8 can start; it waits for the due date fix (BS-035), by owner decision |
+| 37 | 2026-12-23 | test.estimator | On v1.0.5: moved the due date from 2027-01-14 14:00 to 2027-01-19 14:00 ET (Amendment 0002, item 3); corrected risk K-02 to all 14 quote rows | BS-035 and BS-007 fixes work live; L-13 is now flagged; price approvals unchanged |
+| 38 | 2026-12-23 | test.estimator | Started step 8; found that Amendments 0001 and 0002 were never recorded as addendum changes on this bid, so there is no acknowledgment for either | Filling SF 1442 now would leave item 19 blank; see BS-036. Recording them reopens steps 2 to 6 and clears both price approvals: owner decision needed |
 
 ## 5. Estimate inputs (invented)
 
