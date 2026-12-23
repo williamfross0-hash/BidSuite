@@ -106,6 +106,7 @@ agency. Each invented item was chosen to exercise a specific BidSuite function.
 | 44 | 2026-12-23 | test.estimator | Package index (T11): PK-01 SF 1442, PK-02 Section B, PK-03 SF 24, PK-04 amendment acknowledgments (SF 1442 item 19); priced Section B made outside BidSuite for upload | The four items Section L names. Required form editions left blank: the solicitation states none |
 | 45 | 2026-12-23 | test.estimator | Owner uploaded the priced Section B (hash matches the copy made), attached to PK-02; entered reps and certs as current, **a test value: SAM.gov was not checked** (risk K-04) | Owner decision 2026-12-23. BidSuite accepts the date only from the day before release, so it must be entered again if release is later than 2026-12-24 |
 | 46 | 2026-12-23 | test.estimator | Checked the SF 1442 (Rev. 12/2022) and SF 24 (Rev. 10/2023) editions against the GSA PDFs; G-7 clear; recorded release checks 1, 3, 4, 5, 8, 9, 10, 11, 12, 15 and 16 as Pass and 14, 18, 20 and 21 as N/A with reasons | Open: 2, 6, 7, 13, 17 and 19. Step 8 not accepted: check 6 cannot pass (BS-039) |
+| 47 | 2026-12-23 | bsadmin | Recorded the NAICS 238220 size standard as $19.0 million, applies Yes, read on eCFR (13 CFR 121.201); the Small status is unchanged and stays fictitious | For G-17 and release check 19; to be confirmed on the bid. The account had been locked by failed sign-ins and the owner unlocked it at the server |
 
 ## 5. Estimate inputs (invented)
 
