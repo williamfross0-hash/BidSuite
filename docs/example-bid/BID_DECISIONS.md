@@ -101,6 +101,7 @@ agency. Each invented item was chosen to exercise a specific BidSuite function.
 | 39 | 2026-12-23 | test.estimator | Recorded Amendments 0001 (2026-12-17) and 0002 (2027-01-05) as addenda and acknowledged both by hand; steps 2 to 7 reopened and both price approvals cleared; restarted steps 2 to 6; accepted steps 2, 4 and 5 again (evidence: Amendment 0002, the Amendment 0001 sheets, Q-AHU-1R); entered the 60-day acceptance period for SF 1442 | Owner decision 2026-12-23. The amendment files are facsimiles without SF 30 form fields, so they are acknowledged by hand; price unchanged at $1,299,996.59 |
 | 40 | 2026-12-23 | test.officer | Accepted step 3 again (evidence: Amendment 0002): the three regulatory checks are still Verified with a source and wage decision Mod 1 still governs | Reopened by the two addenda |
 | 41 | 2026-12-23 | test.estimator | Accepted step 6 again at $1,299,996.59 (evidence: Amendment 0002) and started step 7 | Price unchanged by the addenda; all differences 0 |
+| 42 | 2026-12-23 | test.reviewer | Checked that both amendments are priced (EF-3, HEX-7, wage Mod 1, tags and labels) and recorded the second review again (evidence: Amendment 0002); first price approval at $1,299,996.59 | Waits for the Authorized Official |
 
 ## 5. Estimate inputs (invented)
 
