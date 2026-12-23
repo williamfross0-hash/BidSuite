@@ -223,6 +223,13 @@ workaround · Low = wording, display or convenience.
   (amounts) blank, though the price is approved. Each blank is listed as "7.10 names no bid field for it".
 - Expected: TODO(design): 7.10 should name the bid field for each of these; until then they are typed by hand.
 
+### BS-038 – No output for the priced bid schedule (Section B) (Medium)
+- Found: 2026-12-23, v1.0.5, PMI-27-002.
+- Seen: neither the Outputs page nor the Forms page makes the priced bid schedule that a sealed bid must
+  include, though the bid form (T10) holds every line and price. It was made outside BidSuite. The Form
+  mapper may be able to fill a customer's own schedule (not tested).
+- Expected: TODO(design): 7.9 names no such output; add one made from T10, with each amount rounded to the cent.
+
 ## Design proposal: interface update (BS-UI-1)
 
 **Goal.** A calm, professional look that is easy on the eyes, where related data is found
