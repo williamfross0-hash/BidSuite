@@ -230,6 +230,21 @@ workaround · Low = wording, display or convenience.
   mapper may be able to fill a customer's own schedule (not tested).
 - Expected: TODO(design): 7.9 names no such output; add one made from T10, with each amount rounded to the cent.
 
+### BS-039 – No page to record the bid guarantee rule, so a bid that needs a bond cannot be released (High, blocker)
+- Found: 2026-12-23, v1.0.5, PMI-27-002, from the release inputs page and the code.
+- Seen: release check 6 needs the rule (percentage, fixed sum or capped percentage), its T1 row and its
+  verified numbers. `releaseterms.record_terms()` takes them, but the release inputs page has no field for
+  them (noted as a gap in the B73b block notes). Check 6 cannot pass, and an N/A does not skip it.
+- Expected: the rule, its T1 row, percentage, cap and fixed sum on the release inputs page.
+
+### BS-040 – No page for the award setup, so Purchasing can never start after an award (High, blocker)
+- Found: 2026-12-23, v1.0.5, from the code; the bid is not awarded yet.
+- Seen: recording an award opens an award setup, and G-14 holds Purchasing until it is accepted. Contract
+  data, bid-to-award differences and their approval, obligations and acceptance (`award.py`) are on no page
+  (the B49a notes say "no pages"). The prime contract closeout (`primecloseout.py`), which starts the
+  retention clock from final payment, is used by no page either.
+- Expected: an award setup page for the Authorized Official and Contracts Lead, and a prime closeout page.
+
 ## Design proposal: interface update (BS-UI-1)
 
 **Goal.** A calm, professional look that is easy on the eyes, where related data is found

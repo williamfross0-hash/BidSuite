@@ -104,6 +104,8 @@ agency. Each invented item was chosen to exercise a specific BidSuite function.
 | 42 | 2026-12-23 | test.reviewer | Checked that both amendments are priced (EF-3, HEX-7, wage Mod 1, tags and labels) and recorded the second review again (evidence: Amendment 0002); first price approval at $1,299,996.59 | Waits for the Authorized Official |
 | 43 | 2026-12-23 | test.officer | Second price approval at $1,299,996.59; step 7 accepted again; filled SF 1442 and SF 24 (saved with the bid) | Checked in the PDFs: SF 24 bid date 01/19/2027; SF 1442 item 19 lists 0001 (12/17/2026) and 0002 (01/05/2027), item 17 shows 60 days. Signature fields are on neither filled list. Blank fields: BS-037 |
 | 44 | 2026-12-23 | test.estimator | Package index (T11): PK-01 SF 1442, PK-02 Section B, PK-03 SF 24, PK-04 amendment acknowledgments (SF 1442 item 19); priced Section B made outside BidSuite for upload | The four items Section L names. Required form editions left blank: the solicitation states none |
+| 45 | 2026-12-23 | test.estimator | Owner uploaded the priced Section B (hash matches the copy made), attached to PK-02; entered reps and certs as current, **a test value: SAM.gov was not checked** (risk K-04) | Owner decision 2026-12-23. BidSuite accepts the date only from the day before release, so it must be entered again if release is later than 2026-12-24 |
+| 46 | 2026-12-23 | test.estimator | Checked the SF 1442 (Rev. 12/2022) and SF 24 (Rev. 10/2023) editions against the GSA PDFs; G-7 clear; recorded release checks 1, 3, 4, 5, 8, 9, 10, 11, 12, 15 and 16 as Pass and 14, 18, 20 and 21 as N/A with reasons | Open: 2, 6, 7, 13, 17 and 19. Step 8 not accepted: check 6 cannot pass (BS-039) |
 
 ## 5. Estimate inputs (invented)
 
