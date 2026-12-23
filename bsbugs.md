@@ -180,6 +180,48 @@ workaround · Low = wording, display or convenience.
 - Expected: TODO(design): 7.3b says step 4 produces the scope map and step 4 waits for the bid
   decision, so step 5 probably should too.
 
+### BS-030 – The cap check on "Limit on subcontracting" is not enough for G-6 (Medium)
+- Found: 2026-12-23, v1.0.4, PMI-27-002.
+- Seen: saving the cap on the page clears G-18, but the same check then holds the bid under G-6
+  ("missing: official source, section, url") until it is verified again on Regulatory checks.
+- Expected: the page asks for the official source, section and address too, or says where to add them.
+
+### BS-031 – "Kind of contract" shows short names that the clause does not use (Low)
+- Found: 2026-12-23, v1.0.4, PMI-27-002.
+- Seen: the list and the "Recorded" line on "Limit on subcontracting" say "Special Trade"; the stored
+  value and the clause say "Construction by special trade contractors".
+- Expected: show the clause's wording.
+
+### BS-032 – A received wage modification starts with no rates (Medium)
+- Found: 2026-12-23, v1.0.4, PMI-27-002, Amendment 0002.
+- Seen: "Receive a modification" made FL-TEST-0099 / Mod 1 with an empty rate list, although the
+  amendment changes one rate. All six had to be typed again, and nothing says so.
+- Expected: copy the replaced decision's rates, marked as carried over, or warn that rates are missing.
+
+### BS-033 – An option price inside a quote is easily left out of the subcontracting share (Medium)
+- Found: 2026-12-23, v1.0.4, PMI-27-002.
+- Seen: T5 CTRL-0002 (option, $14,700) named quote L-04, whose amount is the base price only. The share
+  counted $278,400 instead of $293,100 until the option was added as its own quote row (L-14).
+- Expected: flag an estimate line whose subcontract cost names a quote of another Item ID.
+
+### BS-034 – The price looks complete while selected quotes have Unknown sales tax (High)
+- Found: 2026-12-23, v1.0.4, PMI-27-002.
+- Seen: 9 of 14 T7 rows show Unknown tax and an Unknown leveled amount; 7 of them are selected ($366,800).
+  T5, T6 and T10 still show a full price ($1,223,981.96) with no warning, and none of the hold items
+  names the tax. The pricing inputs say materials are taxable.
+- Expected: a hold or a count of unpriced items while a selected quote's leveled amount is Unknown
+  (5.1: Unknown never becomes zero).
+
+### BS-035 – A bid's due date cannot be moved when an amendment extends it (High)
+- Found: 2026-12-23, v1.0.4, PMI-27-002.
+- Seen: Amendment 0002 moved bid opening to 2027-01-19 14:00 ET. The calendar (T3) and release inputs take
+  the new date, but My Bids still shows 14 Jan 2027 and the days left to it. In the code the bid's due
+  date is set only when the bid is created; the late-change window (`latechange.py`) reads the same field.
+- Effects seen in the code: the SF 24 bid date (`forms/offer.py`) and mapped forms (`forms/mapper.py`) print
+  the old date; quote validity (`quotevalidity.py`) ends the 60-day period on 2027-03-15 instead of
+  2027-03-20, so L-13 (expires 2027-03-15) reads valid when it is 5 days short.
+- Expected: record the new due date with the amendment as its source, and use it everywhere.
+
 ## Design proposal: interface update (BS-UI-1)
 
 **Goal.** A calm, professional look that is easy on the eyes, where related data is found
