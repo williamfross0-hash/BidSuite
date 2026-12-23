@@ -91,6 +91,7 @@ agency. Each invented item was chosen to exercise a specific BidSuite function.
 | 29 | 2026-12-23 | test.estimator | Added FL sales tax of $23,158 to the seven selected supplier quotes (T7 Tax) and carried the leveled amounts into T5: 6 % state tax plus 1 % Brevard surtax on the first $5,000 per unit; T6 base 1,004,699.2695; T10 re-spread, all differences 0; price now $1,252,859.99 | Owner decision 2026-12-23. Rates from floridarevenue.com (DR-15DSS for 2027). Whether the $5,000 cap counts per unit or per order is Not verified; per unit is the higher figure |
 | 30 | 2026-12-23 | test.estimator | Accepted step 5 (evidence: Q-AHU-1R); step 6 refused because step 3 is not accepted yet | Step 6 waits for step 3 (Contracts Lead) |
 | 31 | 2026-12-23 | test.officer | Accepted step 3 as Contracts Lead (evidence: the solicitation) after reading the three verified regulatory checks: each names a source that was read | Step 6 waits for step 3; step 6 left to test.estimator because the officer gives the second price approval |
+| 32 | 2026-12-23 | test.estimator | Accepted step 6 at $1,252,859.99 (evidence: the solicitation) and started step 7 | The bid-form reconciliation test (AT-S6) runs on this step; all differences 0 |
 
 ## 5. Estimate inputs (invented)
 
