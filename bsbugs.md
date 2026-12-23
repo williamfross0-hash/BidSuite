@@ -159,15 +159,6 @@ workaround · Low = wording, display or convenience.
   so a Second Reviewer or Pricing Approver who disagrees with the price has nothing to press.
 - Expected: beside the step 7 approval, a "Return to steps 4–6" action that asks for the reason.
 
-### BS-025 – A bid over the top tier cannot get price approval when two people hold the roles (High, blocker)
-- Found: 2026-12-22, v1.0.3, PMI-27-002, from the code; step 7 is not reached yet.
-- Seen: `steps.approve_price()` needs one person to be Pricing Approver and also hold the tier's
-  approver on the bid. Here the price is $1,220,832.46, the tier above $1,000,000 is the Authorized
-  Official (test.officer), and the Pricing Approver is test.reviewer. The bid team is set only at bid
-  start; no page changes it. The start wizard gives no warning that I know of (Not verified).
-- Expected: either both people approve in turn, or the team can be changed after start with a logged
-  reason. TODO(design): 5.4, 4D.2 and 7.3b do not say which.
-
 ### BS-026 – A percentage markup typed as 12 is taken as 1,200 % without a warning (High)
 - Found: 2026-12-22, v1.0.3, PMI-27-002 T6 rows M-02 to M-05.
 - Seen: "Rate or Amount" for "% of Cost" is a fraction (0.12 = 12 %), but the form only says "a
@@ -268,6 +259,18 @@ Each phase is reviewed against design 11.2a (plain-language labels, status in wo
 one main action per page) and checked with the AT-UI tests.
 
 ## Fixed
+
+### BS-025 – A bid over the top tier cannot get price approval when two people hold the roles (High, blocker)
+- Found: 2026-12-22, v1.0.3, PMI-27-002, from the code; step 7 is not reached yet.
+- Seen: `steps.approve_price()` needs one person to be Pricing Approver and also hold the tier's
+  approver on the bid. Here the price is $1,220,832.46, the tier above $1,000,000 is the Authorized
+  Official (test.officer), and the Pricing Approver is test.reviewer. The bid team is set only at bid
+  start; no page changes it. The start wizard gives no warning that I know of (Not verified).
+- Expected: either both people approve in turn, or the team can be changed after start with a logged
+  reason. TODO(design): 5.4, 4D.2 and 7.3b do not say which.
+- **Fixed 2026-12-22, PR #206 (B120), by owner decision:** both approve in turn. The Pricing Approver
+  approves first; a holder of the tier's designation then approves the same price in their own Approvals
+  inbox. One person who holds both still approves once. Not yet released.
 
 ### BS-024 – No page to record the limitations-on-subcontracting share, so step 6 is blocked (High, blocker)
 - Found: 2026-12-22, v1.0.3, PMI-27-002.

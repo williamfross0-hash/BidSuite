@@ -2959,3 +2959,13 @@ Public: lospages.performers(bid) -> the bidders of selected quotes on items a su
 Tests: tests/test_b119_subcontracting_limit.py (3). No migration.
 Known gaps: the G-18 "Go to it" link still opens the gate table (every gate does); the new page is linked under it.
 TODO(design): 7.4f takes the status "from the Vendors table", which exists only after award: recorded by name (as B71a). 7.4f names no designation for these records: the bid team.
+
+## B120 – Two price approvals in turn (2026-12-22, bsbugs BS-025, owner decision; 5.4, 4D.2 3, 7.3b)
+Found by the live run on v1.0.3: since B97 one person had to be Pricing Approver and hold the tier's designation, and the bid team cannot change after bid start, so a bid above the top tier could not be approved.
+Built: steps.approve_price records "Price approval, first of two" when the Pricing Approver does not hold the tier's designation on the bid; step 7 stays Awaiting approval and nothing that needs an approved price opens. The Approvals inbox then asks the tier's designation, whose approval is the "Price approval". One person with both designations approves once, as before.
+Price: step_approval.price_seen keeps the price each approval was given for; when the price changes in between, the Pricing Approver approves again. The 7.3 reopen rules clear both. Refused when nobody on the bid holds the tier's designation.
+Public: steps.second_price_approver(bid) -> designation or ""; pricetier.price_cents(bid). Migration estimating 0063 (action choice, price_seen).
+Tests: tests/test_b120_two_approvals.py (4); tests/test_b97_price_tier.py expects a first approval where it expected a refusal.
+TODO(design): 5.4, 4D.2 and 7.3b do not say who approves when two people hold the roles; the owner chose both in turn (2026-12-22). It applies to every tier whose approver is not the Pricing Approver, low tiers included.
+TODO(design): whether the second approver may also be the preparer or the Second Reviewer is not stated; not refused.
+Review: changes who may approve a price; recommend a second reviewer.

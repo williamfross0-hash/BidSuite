@@ -144,12 +144,15 @@ def _waiting(bid: Bid, user: User) -> list[InboxItem]:
             reviewed = StepApproval.objects.filter(
                 bid=bid, step_id=steps.PRICE_STEP, action="Second review", cleared_at=None
             ).exists()
+            second = steps.second_price_approver(bid) if reviewed else ""
             kind, designation = (
-                (PRICE_APPROVAL, "Pricing Approver")
+                (PRICE_APPROVAL, second or "Pricing Approver")
                 if reviewed
                 else (SECOND_REVIEW, "Second Reviewer")
             )
             words = "Approve the price" if reviewed else "Review the price (second review)"
+            if second:  # B120: the Pricing Approver has approved this price
+                words = "Approve the price (second of two approvals)"
         else:
             kind, designation = "step", defn.accountable_designation
             words = f"Accept step {defn.number}: {defn.name}"

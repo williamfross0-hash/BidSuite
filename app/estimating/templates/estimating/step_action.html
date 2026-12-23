@@ -1,4 +1,4 @@
 {% comment %}B117: what a person can do on one step row (s) of the bid page (7.3b, 11.2a).{% endcomment %}
 {% if s.number in waiting_steps %}<a href="{% url 'approvals' %}">Accept it in your Approvals inbox</a>
-{% elif s.state == "in_progress" or s.state == "awaiting_approval" %}<small>Waiting in the Approvals inbox of the {% if s.state == "awaiting_approval" %}Pricing Approver{% else %}{{ s.owner }}{% endif %}</small>
+{% elif s.state == "in_progress" or s.state == "awaiting_approval" %}<small>Waiting in the Approvals inbox of the {% if s.state == "awaiting_approval" %}{{ price_owner }}{% else %}{{ s.owner }}{% endif %}</small>
 {% else %}{% for number, why in start_offers.items %}{% if number == s.number %}<form method="post" action="{% url 'bid_start_step' bid.bid_id s.number %}">{% csrf_token %}<button type="submit" aria-label="Start this step: step {{ s.number }} {{ s.name }}"{% if why %} disabled aria-describedby="step-{{ s.number }}-why"{% endif %}>Start this step</button>{% if why %} <small id="step-{{ s.number }}-why">{{ why }}</small>{% endif %}</form>{% endif %}{% endfor %}{% endif %}

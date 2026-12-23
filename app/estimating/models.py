@@ -918,6 +918,7 @@ class ApprovalAction(models.TextChoices):
     ACCEPT = "Accept"
     SECOND_REVIEW = "Second review"
     PRICE_APPROVAL = "Price approval"
+    PRICE_FIRST = "Price approval, first of two"  # B120: the tier's approver still approves
     RECONCILIATION_DIFFERENCE = "Reconciliation difference"  # 7.7 step 5 (B24)
 
 
@@ -943,6 +944,8 @@ class StepApproval(Stamped):
     test_id = models.TextField(blank=True, default="")
     test_outcome = models.TextField(blank=True, default="")
     test_notes = models.TextField(blank=True, default="")
+    # B120: the bid price (to the cent) a price approval was given for; NULL on other actions.
+    price_seen = models.DecimalField(max_digits=18, decimal_places=2, null=True, blank=True)
     cleared_at = models.DateTimeField(null=True, blank=True)
     cleared_by_change = models.ForeignKey(
         ChangeEvent, on_delete=models.PROTECT, null=True, blank=True, related_name="cleared"
