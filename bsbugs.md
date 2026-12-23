@@ -65,6 +65,9 @@ workaround · Low = wording, display or convenience.
   stays Unknown for CLIN 0001 and 0004; allocated indirects and markup are typed per bid line
   (no pro-rata allocation), and every T6 "% of Cost" row needs its base amount typed by hand,
   otherwise markups are Unknown. The bid total cannot be produced without hand arithmetic.
+- Also (2026-12-22, v1.0.3, from the code): a T10 row keeps the rollup worked out when it was last
+  saved, and the free-text Rounding Rule works only as a step such as "0.01"; "Round each line to
+  the cent" gives an Unknown unit price on a unit-price line, with no message.
 - Expected: base amounts and allocations computed from T5/T6 (7.6), rollup shown per CLIN.
 
 ### BS-010 – Estimate lines need "Known zero" typed in every unused cost part (Medium)
@@ -155,6 +158,52 @@ workaround · Low = wording, display or convenience.
 - Seen: `steps.fail_step()` ("Return to steps 4–6", design 7.3b, AT-E7) is not called by any page,
   so a Second Reviewer or Pricing Approver who disagrees with the price has nothing to press.
 - Expected: beside the step 7 approval, a "Return to steps 4–6" action that asks for the reason.
+
+### BS-024 – No page to record the limitations-on-subcontracting share, so step 6 is blocked (High, blocker)
+- Found: 2026-12-22, v1.0.3, PMI-27-002.
+- Seen: compliance row R-006 cites 52.219-14, so gate G-18 asks to "record the LOS category and cap
+  (7.4f)". `los.record_los()`, `verify_cap()` and `record_status()` are called by no page, and "Go to
+  it" only scrolls to the gate table. G-18 holds step 6 and READY, so any bid with this clause stops
+  at step 6.
+- Expected: a page for the bid team to record the category and clause row, check the cap, and record
+  each performer's similarly situated status with its evidence (7.4f, G-18).
+
+### BS-025 – A bid over the top tier cannot get price approval when two people hold the roles (High, blocker)
+- Found: 2026-12-22, v1.0.3, PMI-27-002, from the code; step 7 is not reached yet.
+- Seen: `steps.approve_price()` needs one person to be Pricing Approver and also hold the tier's
+  approver on the bid. Here the price is $1,220,832.46, the tier above $1,000,000 is the Authorized
+  Official (test.officer), and the Pricing Approver is test.reviewer. The bid team is set only at bid
+  start; no page changes it. The start wizard gives no warning that I know of (Not verified).
+- Expected: either both people approve in turn, or the team can be changed after start with a logged
+  reason. TODO(design): 5.4, 4D.2 and 7.3b do not say which.
+
+### BS-026 – A percentage markup typed as 12 is taken as 1,200 % without a warning (High)
+- Found: 2026-12-22, v1.0.3, PMI-27-002 T6 rows M-02 to M-05.
+- Seen: "Rate or Amount" for "% of Cost" is a fraction (0.12 = 12 %), but the form only says "a
+  number". The first run typed 12, 1.5, 1.2 and 10; the selling price read $25,160,700.92 instead of
+  $1,220,832.46, and the markup check (7.6-MM) still read Passed at 594.59 % markup on cost.
+- Expected: say "enter 12 % as 0.12" on the field, or take a percent; warn above a set limit.
+
+### BS-027 – A replaced takeoff line leaves its Item ID active, so scope coverage asks for a performer (Medium)
+- Found: 2026-12-22, v1.0.3, PMI-27-002.
+- Seen: LABV-0004 to -0006, NTNK-0002, PLMB-0005 and PLMB-0006 are duplicate takeoff lines marked
+  superseded, but G-12 still lists them. `core.items.supersede()` is called by nothing, so the item
+  stays Active and holds step 6.
+- Expected: superseding an item's only line supersedes the item (6.2), or G-12 leaves it out.
+
+### BS-028 – Checking the size standard on the bid does not clear G-17 (Medium)
+- Found: 2026-12-22, v1.0.3, PMI-27-002.
+- Seen: 13 CFR 121.201 was verified on the bid ($19.0 million, applies Yes, checked 2026-12-22 on the
+  bid page), but G-17 still says the size standard is Not verified. The gate reads the company size
+  status, which an Administrator keeps; nothing on the bid says so.
+- Expected: G-17 uses the bid's own check, or its text links to the company size status page.
+
+### BS-029 – Step 5 can be started before the bid decision (Low, design question)
+- Found: 2026-12-22, v1.0.3, PMI-27-002.
+- Seen: once a scope assignment names a performer, step 5 offers "Start this step" while step 1 is
+  Not started. The engine follows the 7.3b seed (`output:scope_map` only).
+- Expected: TODO(design): 7.3b says step 4 produces the scope map and step 4 waits for the bid
+  decision, so step 5 probably should too.
 
 ## Design proposal: interface update (BS-UI-1)
 
