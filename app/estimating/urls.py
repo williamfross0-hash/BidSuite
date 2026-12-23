@@ -13,6 +13,7 @@ from app.estimating import (
     gridviewpages,
     homepages,
     latepages,
+    lospages,
     messagepages,
     outputpages,
     pages,
@@ -58,6 +59,11 @@ urlpatterns: list[URLPattern] = [
         "bids/<uuid:bid_id>/steps/<int:number>/start/",
         pages.start_step_page,
         name="bid_start_step",
+    ),
+    path(  # B119 (7.4f, G-18, BS-024)
+        "bids/<uuid:bid_id>/subcontracting-limit/",
+        lospages.subcontracting_limit_page,
+        name="bid_subcontracting_limit",
     ),
     path("bids/<uuid:bid_id>/copied/", copypages.copied_page, name="bid_copied"),  # B84c
     path("bids/<uuid:bid_id>/bid-type/", pages.bid_type_page, name="bid_type"),

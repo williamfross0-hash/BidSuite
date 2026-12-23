@@ -159,15 +159,6 @@ workaround · Low = wording, display or convenience.
   so a Second Reviewer or Pricing Approver who disagrees with the price has nothing to press.
 - Expected: beside the step 7 approval, a "Return to steps 4–6" action that asks for the reason.
 
-### BS-024 – No page to record the limitations-on-subcontracting share, so step 6 is blocked (High, blocker)
-- Found: 2026-12-22, v1.0.3, PMI-27-002.
-- Seen: compliance row R-006 cites 52.219-14, so gate G-18 asks to "record the LOS category and cap
-  (7.4f)". `los.record_los()`, `verify_cap()` and `record_status()` are called by no page, and "Go to
-  it" only scrolls to the gate table. G-18 holds step 6 and READY, so any bid with this clause stops
-  at step 6.
-- Expected: a page for the bid team to record the category and clause row, check the cap, and record
-  each performer's similarly situated status with its evidence (7.4f, G-18).
-
 ### BS-025 – A bid over the top tier cannot get price approval when two people hold the roles (High, blocker)
 - Found: 2026-12-22, v1.0.3, PMI-27-002, from the code; step 7 is not reached yet.
 - Seen: `steps.approve_price()` needs one person to be Pricing Approver and also hold the tier's
@@ -277,6 +268,18 @@ Each phase is reviewed against design 11.2a (plain-language labels, status in wo
 one main action per page) and checked with the AT-UI tests.
 
 ## Fixed
+
+### BS-024 – No page to record the limitations-on-subcontracting share, so step 6 is blocked (High, blocker)
+- Found: 2026-12-22, v1.0.3, PMI-27-002.
+- Seen: compliance row R-006 cites 52.219-14, so gate G-18 asks to "record the LOS category and cap
+  (7.4f)". `los.record_los()`, `verify_cap()` and `record_status()` are called by no page, and "Go to
+  it" only scrolls to the gate table. G-18 holds step 6 and READY, so any bid with this clause stops
+  at step 6.
+- Expected: a page for the bid team to record the category and clause row, check the cap, and record
+  each performer's similarly situated status with its evidence (7.4f, G-18).
+- **Fixed 2026-12-22, PR #205 (B119):** the bid page links "Limit on subcontracting", a page that records
+  the kind of contract and clause row, the cap check, and each subcontractor's status with evidence.
+  Not yet released.
 
 ### BS-001 – No sign-out link on most pages (Medium)
 - Found: 2026-12-21, v1.0.2 test instance, by the system owner.

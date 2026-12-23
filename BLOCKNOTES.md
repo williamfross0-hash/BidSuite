@@ -2951,3 +2951,11 @@ Look: the bar is sticky, so it stays in view on long pages; sticky table headers
 Tests: tests/test_b118_sign_out.py (4); the read-only page tests of B15a and B15d1 now look for forms inside <main> only. No migration.
 TODO(design): 11.1 and 11.2a name no place for signing out; the top bar is the owner's request. BS-005 (menu and way back) stays open.
 Review: touches the sign-in pages' layout (CLAUDE.md 6.7); needs a second reviewer.
+
+## B119 – Limit on subcontracting page (2026-12-22, bsbugs BS-024; 7.4f, 4D.5 G-18, 11.2a)
+Found by the live run on v1.0.3: los.record_los(), verify_cap() and record_status() (B71a) had no page, so a bid with a 52.219-14 row could never accept step 6.
+Built: /bids/<id>/subcontracting-limit/ (bid_subcontracting_limit, lospages.py, subcontracting_limit.html), linked from the bid page's "Contract requirements". Shows the G-18 reasons, the share, its base and the cap; three forms: kind of contract and clause row, cap check, one subcontractor's status with evidence. Saves only through app.estimating.los; no G-18 rule changed.
+Public: lospages.performers(bid) -> the bidders of selected quotes on items a subcontractor or supplier performs, plus every performer with a recorded status.
+Tests: tests/test_b119_subcontracting_limit.py (3). No migration.
+Known gaps: the G-18 "Go to it" link still opens the gate table (every gate does); the new page is linked under it.
+TODO(design): 7.4f takes the status "from the Vendors table", which exists only after award: recorded by name (as B71a). 7.4f names no designation for these records: the bid team.
