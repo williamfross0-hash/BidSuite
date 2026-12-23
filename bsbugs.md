@@ -44,12 +44,6 @@ workaround · Low = wording, display or convenience.
 - Expected: a consistent header with home, the bid in context, Approvals inbox and sign-out
   (see BS-001 and the interface proposal below).
 
-### BS-007 – Bid page shows the UTC due time labelled with the local time zone (High)
-- Found: 2026-12-21, v1.0.2. Test: `test_bs007_*` (xfail).
-- Seen: entered 2027-01-14 14:00 America/New_York; the bid page shows "Jan. 14, 2027, 7 p.m.
-  America/New_York". `bid.html` renders `bid.due_utc` beside `bid.due_tz` (storage is correct).
-- Effect: a deadline shown 5 hours late on the page people use to plan the submission.
-
 ### BS-008 – Routing Q4 is free text but pricing needs an exact payment type (High)
 - Found: 2026-12-21, v1.0.2. Test: `test_bs008_*` (xfail). Known `TODO(design)` in `pricing.py`.
 - Seen: answering Q4 "Firm-fixed-price with monthly progress payments…" left G-4 failed with
@@ -212,16 +206,6 @@ workaround · Low = wording, display or convenience.
 - Expected: a hold or a count of unpriced items while a selected quote's leveled amount is Unknown
   (5.1: Unknown never becomes zero).
 
-### BS-035 – A bid's due date cannot be moved when an amendment extends it (High)
-- Found: 2026-12-23, v1.0.4, PMI-27-002.
-- Seen: Amendment 0002 moved bid opening to 2027-01-19 14:00 ET. The calendar (T3) and release inputs take
-  the new date, but My Bids still shows 14 Jan 2027 and the days left to it. In the code the bid's due
-  date is set only when the bid is created; the late-change window (`latechange.py`) reads the same field.
-- Effects seen in the code: the SF 24 bid date (`forms/offer.py`) and mapped forms (`forms/mapper.py`) print
-  the old date; quote validity (`quotevalidity.py`) ends the 60-day period on 2027-03-15 instead of
-  2027-03-20, so L-13 (expires 2027-03-15) reads valid when it is 5 days short.
-- Expected: record the new due date with the amendment as its source, and use it everywhere.
-
 ## Design proposal: interface update (BS-UI-1)
 
 **Goal.** A calm, professional look that is easy on the eyes, where related data is found
@@ -294,6 +278,28 @@ Each phase is reviewed against design 11.2a (plain-language labels, status in wo
 one main action per page) and checked with the AT-UI tests.
 
 ## Fixed
+
+### BS-035 – A bid's due date cannot be moved when an amendment extends it (High)
+- Found: 2026-12-23, v1.0.4, PMI-27-002.
+- Seen: Amendment 0002 moved bid opening to 2027-01-19 14:00 ET. The calendar (T3) and release inputs take
+  the new date, but My Bids still shows 14 Jan 2027 and the days left to it. In the code the bid's due
+  date is set only when the bid is created; the late-change window (`latechange.py`) reads the same field.
+- Effects seen in the code: the SF 24 bid date (`forms/offer.py`) and mapped forms (`forms/mapper.py`) print
+  the old date; quote validity (`quotevalidity.py`) ends the 60-day period on 2027-03-15 instead of
+  2027-03-20, so L-13 (expires 2027-03-15) reads valid when it is 5 days short.
+- Expected: record the new due date with the amendment as its source, and use it everywhere.
+- **Fixed 2026-12-23, PR #209 (B122):** "Move the due date" on the bid page records the new date and time with
+  a reason and an evidence file; My Bids, the late-change window, quote validity, SF 24 and mapped forms
+  use it at once, and the earlier dates stay listed. The T3 deadline and the release inputs are still
+  changed by hand. Not yet released.
+
+### BS-007 – Bid page shows the UTC due time labelled with the local time zone (High)
+- Found: 2026-12-21, v1.0.2. Test: `test_bs007_*` (xfail).
+- Seen: entered 2027-01-14 14:00 America/New_York; the bid page shows "Jan. 14, 2027, 7 p.m.
+  America/New_York". `bid.html` renders `bid.due_utc` beside `bid.due_tz` (storage is correct).
+- Effect: a deadline shown 5 hours late on the page people use to plan the submission.
+- **Fixed 2026-12-23, PR #209 (B122):** the bid page shows the due time in the bid's own time zone, as My Bids
+  does. Not yet released.
 
 ### BS-027 – A replaced takeoff line leaves its Item ID active, so scope coverage asks for a performer (Medium)
 - Found: 2026-12-22, v1.0.3, PMI-27-002.

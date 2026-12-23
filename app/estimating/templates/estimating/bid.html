@@ -150,7 +150,7 @@
     <dt>Owner or agency</dt><dd>{{ bid.owner_agency }}</dd>
     <dt>We bid as</dt><dd>{{ bid.role }}</dd>
     <dt>Phase</dt><dd>{{ bid.procurement_phase }} <small>price required: {{ bid.price_required_this_phase|yesno:"yes,no" }}</small></dd>
-    <dt>Due</dt><dd>{{ bid.due_utc }} <small>{{ bid.due_tz }}</small></dd>
+    <dt>Due</dt><dd>{{ due_local }} <a href="{% url 'bid_due_date' bid.bid_id %}">Move the due date</a></dd>
     <dt>Funding source</dt><dd>{{ bid.routing.funding_source }}</dd>
   </dl>
   <h2>Information in the files</h2>

@@ -2977,3 +2977,12 @@ Migration: takeoff 0018 does the same for lines marked superseded before B121. N
 Tests: tests/test_b121_supersede_item.py (3).
 Known gap: superseding the takeoff line of a priced item still leaves G-12 asking for a performer until the estimate line is dealt with; T5 has no way to retire a line.
 TODO(design): 6.2 and 8.7 do not say what happens to the estimate line of a superseded item.
+
+## B122 – Moving a bid's due date (2026-12-23, bsbugs BS-035 and BS-007; 7.4 bid.due_utc, 7.3, 11.2a)
+Found by the live run on v1.0.4: bid.due_utc was set only at bid start, so an amendment that extends the bid opening could not be recorded and SF 24, quote validity and My Bids kept the old date.
+Built: /bids/<id>/due-date/ (bid_due_date, duedate.py, bid_due_date.html), linked beside "Due" on the bid page. New date and time in the bid's own zone, a reason and an evidence file of the bid are required. Refused once the bid is submitted. Earlier dates are read from the change log (6.1) and listed; nothing is overwritten without a trace.
+Also: the bid page shows Due in the bid's time zone (BS-007); its xfail test is now a passing test.
+Public: duedate.move_due(bid_id, day, clock, reason=, file_id=, by=); duedate.moves(bid); duedate.why_not(bid, user).
+Tests: tests/test_b122_due_date.py (4). No migration.
+Known gaps: the T3 deadline row and the release inputs' deadline are separate typed records; the page asks for them to be changed too. The time zone itself cannot be changed.
+TODO(design): 7.3 and 7.4 give no way to change the due date, name no designation for it and do not say whether it reopens steps: any bid-team member, no step reopened (the amendment is recorded on "Record a change").

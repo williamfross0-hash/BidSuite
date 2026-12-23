@@ -265,6 +265,7 @@ def _render_bid(
     context = _bid_context(bid) | copy_links(user, bid)
     context |= {
         "changed": whatchanged.opened(user, bid),  # B83a (11.2a "What changed")
+        "due_local": home.due_local(bid),  # B122 (BS-007)
         "start_offers": steps.start_offers(bid, person_id(user)),  # B117 (7.3b, 11.2a)
         "waiting_steps": home.waiting_steps(bid, user),
         "price_owner": steps.second_price_approver(bid) or "Pricing Approver",  # B120
