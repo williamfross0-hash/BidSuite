@@ -9,6 +9,7 @@ from app.estimating import (
     closeoutpages,
     copypages,
     costpages,
+    duedate,
     gridpages,
     gridviewpages,
     homepages,
@@ -86,6 +87,7 @@ urlpatterns: list[URLPattern] = [
         name="bid_late_change",
     ),
     path("bids/<uuid:bid_id>/rates/<path:key>/", changepages.rate_page, name="bid_rate"),
+    path("bids/<uuid:bid_id>/due-date/", duedate.due_date_page, name="bid_due_date"),  # B122
     path("bids/<uuid:bid_id>/refresh/", changepages.refresh_page, name="bid_refresh"),
     path(
         "bids/<uuid:bid_id>/threshold-override/",

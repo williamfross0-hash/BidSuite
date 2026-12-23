@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Due date – {{ bid.name }} – BidSuite</title></head>
+<body>
+<main>
+  <h1>Due date <small>7.4 bid.due_utc</small></h1>
+  <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small></p>
+  {% if errors %}<ul id="errors" role="alert">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+  <p>Due now: <strong id="due-now">{{ due }}</strong></p>
+
+  <section id="main-action" aria-label="Main action">
+    <form method="post">{% csrf_token %}
+      <fieldset{% if why_not %} disabled{% endif %}>
+        <legend>Move the due date</legend>
+        <label>New date <input type="date" name="due_date" value="{{ entered.due_date }}" required></label>
+        <label>New time <input type="time" name="due_time" value="{{ entered.due_time }}" required> <small>{{ bid.due_tz }}</small></label>
+        <label>Reason <input name="reason" value="{{ entered.reason }}" required> <small>for example "Amendment 0002, item 3"</small></label>
+        <label>Evidence <select name="file" required><option value="">Choose a file of this bid</option>
+          {% for f in files %}<option value="{{ f.file_id }}"{% if entered.file == f.file_id|stringformat:"s" %} selected{% endif %}>{{ f.name }} (revision {{ f.revision }})</option>{% endfor %}</select></label>
+        <button type="submit">Move the due date</button>
+      </fieldset>
+      {% if why_not %}<p><small>{{ why_not }}</small></p>{% endif %}
+    </form>
+    <p><small>This reopens no step. Record the amendment itself on <a href="{% url 'bid_record_change' bid.bid_id %}">Record a change</a>, and change the deadline on the calendar (T3) and in the release inputs too.</small></p>
+  </section>
+
+  <section id="moves" aria-label="Earlier due dates">
+    <h2>Earlier due dates</h2>
+    {% if moves %}<table><thead><tr><th>Moved on</th><th>By</th><th>From</th><th>To</th><th>Reason</th></tr></thead>
+      <tbody>{% for m in moves %}<tr><td>{{ m.on|date:"Y-m-d" }}</td><td>{{ m.person }}</td><td>{{ m.old }}</td><td>{{ m.new }}</td><td>{{ m.reason }}</td></tr>{% endfor %}</tbody></table>
+    {% else %}<p>The due date has not moved since the bid was started.</p>{% endif %}
+  </section>
+</main>
+</body>
+</html>

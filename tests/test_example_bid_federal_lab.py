@@ -157,14 +157,11 @@ def test_bs006_bid_page_offers_a_way_to_start_step_0(people: People) -> None:  #
 
 
 @pytest.mark.django_db
-@pytest.mark.xfail(
-    strict=True, reason="BS-007: bid page shows the UTC due time with the local zone name"
-)
 def test_bs007_bid_page_shows_the_due_time_in_the_bid_time_zone(people: People) -> None:  # noqa: F811
     bid = _start(people)
     client = _client(people.estimator, people.estimator_secret)
     html = client.get(reverse("bid_page", args=[bid.bid_id])).content.decode()
-    assert "2 p.m." in html and "7 p.m." not in html
+    assert "14 Jan 2027 14:00 EST (America/New_York)" in html and "7 p.m." not in html  # B122
 
 
 @pytest.mark.django_db
