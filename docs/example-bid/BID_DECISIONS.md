@@ -84,6 +84,8 @@ agency. Each invented item was chosen to exercise a specific BidSuite function.
 | 22 | 2026-12-23 | test.estimator | Wage decision Mod 1: six rates entered (Pipefitter 38.75 + 14.20 from Amendment 0002, Welder at the Pipefitter rate, the rest unchanged from J-1), checked; 24 labor lines linked to it | BidSuite then prices labor at the decision's rates (7.4d rule 1); T5 is now $896,541.27 |
 | 23 | 2026-12-23 | test.estimator | T6 base set to 981,541.2695; T10 indirects and markup spread by cost, rounding 0.01; every difference 0; total $1,223,981.96 | The base and allocations are typed by hand (BS-009) |
 | 24 | 2026-12-23 | test.estimator | Bid date moved to 2027-01-19 14:00 ET (T3, release inputs); R-016 set Applicable because Section L tells bidders to email bids; RFI-05 stays open | Amendment 0002; Section L |
+| 25 | 2026-12-23 07:48 | test.officer | Accepted step 0 in the Approvals inbox (evidence: the solicitation); started step 1 | First step accepted on this bid |
+| 26 | 2026-12-23 07:49 | test.officer | Publication timing check, FAR 22.404-6(b)(1)(i): Mod 1 published 2027-01-05, 14 days before opening on 2027-01-19; determined that Mod 1 governs (evidence: Amendment 0002) | Clears G-5; read at acquisition.gov |
 
 ## 5. Estimate inputs (invented)
 
