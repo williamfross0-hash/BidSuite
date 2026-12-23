@@ -36,15 +36,17 @@ from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods
 
 from app.core import cmmc
-from app.estimating import regulatory, release, releaseterms
+from app.estimating import bidguarantee, regulatory, release, releaseterms
 from app.estimating.grids import GridInputError
 from app.estimating.models import (
     BASELINE_BASES,
     MATERIAL,
     YES_NO_UNKNOWN,
     Bid,
+    ComplianceReq,
     RegulationBaseline,
     RegulatoryCheck,
+    ReleaseTerms,
 )
 from app.estimating.pages import _open_bid
 from app.estimating.typedsnapshots import say
@@ -56,6 +58,9 @@ TRACKED_INPUTS = (  # (field, label, percent, whole number)
     ("penal_sum", "Penal sum (amount)", False, False),
     ("penal_pct", "Penal sum (% of the bid)", True, False),
     ("bid_validity_days", "Bid validity (days)", False, True),
+    ("guarantee_pct", "Bid guarantee the rule asks for (% of the bid)", True, False),  # B123
+    ("guarantee_cap", "Bid guarantee cap", False, False),
+    ("guarantee_sum", "Bid guarantee fixed sum", False, False),
 )
 TEXT_INPUTS = (
     "security_required",
@@ -66,6 +71,8 @@ TEXT_INPUTS = (
     "reps_certs_current",
     "cmmc_required",
     "flowdowns_confirmed",
+    "guarantee_rule",  # B123 (BS-039)
+    "guarantee_req_id",
 )
 DATE_INPUTS = ("reps_certs_checked_date", "sprs_assessment_date")
 
@@ -322,6 +329,14 @@ def _stored(bid: Bid) -> dict[str, str]:
     return out
 
 
+def _guarantee_missing(bid: Bid, row: ReleaseTerms | None) -> list[str]:
+    """Check 6's reasons about the solicitation's rule (B123); the security inputs' own
+    reasons are listed in the fieldset above it."""
+    if releaseterms.security_missing(row):
+        return ["Complete the bid security inputs above first"]
+    return bidguarantee.problems(bid, row)
+
+
 @require_http_methods(["GET", "POST"])
 def release_inputs_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
     """Record the latest version's release inputs (4D.4 E); G-7's parts shown beside them."""
@@ -355,6 +370,7 @@ def release_inputs_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse
         "bid": bid,
         "missing": {
             "security": releaseterms.security_missing(row),
+            "guarantee": _guarantee_missing(bid, row),
             "validity": releaseterms.validity_missing(row),
             "delivery": releaseterms.delivery_missing(row),
             "editions": release.edition_problems(bid),
@@ -362,6 +378,12 @@ def release_inputs_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse
             "cmmc": releaseterms.cmmc_missing(bid, row),
         },
         "stored": _stored(bid),
+        "guarantee_rules": releaseterms.GUARANTEE_RULES,
+        "req_ids": list(
+            ComplianceReq.objects.filter(bid=bid)
+            .order_by("req_id")
+            .values_list("req_id", flat=True)
+        ),
         "federal": federal,
         "cmmc_applies": cmmc_applies,
         "not_applicable": not_applicable,

@@ -37,6 +37,16 @@
         <label>Penal sum (amount) <input name="penal_sum" value="{{ entered.penal_sum }}"> source <input name="penal_sum_source" value="{{ entered.penal_sum_source }}"> <small>stored: {{ stored.penal_sum }}</small></label>
         <label>Penal sum (% of the bid) <input name="penal_pct" value="{{ entered.penal_pct }}"> source <input name="penal_pct_source" value="{{ entered.penal_pct_source }}"> <small>for example 20; stored: {{ stored.penal_pct }}</small></label>
       </fieldset>
+      <fieldset id="guarantee">
+        <legend>Bid guarantee the solicitation asks for <small>T12 check 6 · Appendix A</small></legend>
+        {% with reasons=missing.guarantee %}{% partial missing %}{% endwith %}
+        <label>Rule <select name="guarantee_rule"><option value=""{% if not entered.guarantee_rule %} selected{% endif %}>Unknown</option>{% for c in guarantee_rules %}<option{% if entered.guarantee_rule == c %} selected{% endif %}>{{ c }}</option>{% endfor %}</select></label>
+        <label>Compliance row (T1) that states it <select name="guarantee_req_id"><option value="">Choose a row</option>{% for r in req_ids %}<option{% if entered.guarantee_req_id == r %} selected{% endif %}>{{ r }}</option>{% endfor %}</select></label>
+        <label>Percentage of the bid <input name="guarantee_pct" value="{{ entered.guarantee_pct }}"> source <input name="guarantee_pct_source" value="{{ entered.guarantee_pct_source }}"> <small>for example 20; stored: {{ stored.guarantee_pct }}</small></label>
+        <label>Not to exceed (cap) <input name="guarantee_cap" value="{{ entered.guarantee_cap }}"> source <input name="guarantee_cap_source" value="{{ entered.guarantee_cap_source }}"> <small>capped percentage only; stored: {{ stored.guarantee_cap }}</small></label>
+        <label>Fixed sum <input name="guarantee_sum" value="{{ entered.guarantee_sum }}"> source <input name="guarantee_sum_source" value="{{ entered.guarantee_sum_source }}"> <small>fixed sum only; stored: {{ stored.guarantee_sum }}</small></label>
+        <p><small>A percentage and a cap each need a verified Threshold <a href="{% url 'bid_regulatory_checks' bid.bid_id %}">regulatory check</a> linked to the same compliance row, with that number as its verified value.</small></p>
+      </fieldset>
       <fieldset id="validity">
         <legend>Bid validity</legend>
         {% with reasons=missing.validity %}{% partial missing %}{% endwith %}

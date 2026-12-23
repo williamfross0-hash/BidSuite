@@ -230,13 +230,6 @@ workaround · Low = wording, display or convenience.
   mapper may be able to fill a customer's own schedule (not tested).
 - Expected: TODO(design): 7.9 names no such output; add one made from T10, with each amount rounded to the cent.
 
-### BS-039 – No page to record the bid guarantee rule, so a bid that needs a bond cannot be released (High, blocker)
-- Found: 2026-12-23, v1.0.5, PMI-27-002, from the release inputs page and the code.
-- Seen: release check 6 needs the rule (percentage, fixed sum or capped percentage), its T1 row and its
-  verified numbers. `releaseterms.record_terms()` takes them, but the release inputs page has no field for
-  them (noted as a gap in the B73b block notes). Check 6 cannot pass, and an N/A does not skip it.
-- Expected: the rule, its T1 row, percentage, cap and fixed sum on the release inputs page.
-
 ### BS-040 – No page for the award setup, so Purchasing can never start after an award (High, blocker)
 - Found: 2026-12-23, v1.0.5, from the code; the bid is not awarded yet.
 - Seen: recording an award opens an award setup, and G-14 holds Purchasing until it is accepted. Contract
@@ -317,6 +310,15 @@ Each phase is reviewed against design 11.2a (plain-language labels, status in wo
 one main action per page) and checked with the AT-UI tests.
 
 ## Fixed
+
+### BS-039 – No page to record the bid guarantee rule, so a bid that needs a bond cannot be released (High, blocker)
+- Found: 2026-12-23, v1.0.5, PMI-27-002, from the release inputs page and the code.
+- Seen: release check 6 needs the rule (percentage, fixed sum or capped percentage), its T1 row and its
+  verified numbers. `releaseterms.record_terms()` takes them, but the release inputs page has no field for
+  them (noted as a gap in the B73b block notes). Check 6 cannot pass, and an N/A does not skip it.
+- Expected: the rule, its T1 row, percentage, cap and fixed sum on the release inputs page.
+- **Fixed 2026-12-23 (B123):** the release inputs page takes the rule, its T1 row, the percentage, the cap and the
+  fixed sum, and lists what still stops check 6. Not yet released.
 
 ### BS-035 – A bid's due date cannot be moved when an amendment extends it (High)
 - Found: 2026-12-23, v1.0.4, PMI-27-002.

@@ -2986,3 +2986,9 @@ Public: duedate.move_due(bid_id, day, clock, reason=, file_id=, by=); duedate.mo
 Tests: tests/test_b122_due_date.py (4). No migration.
 Known gaps: the T3 deadline row and the release inputs' deadline are separate typed records; the page asks for them to be changed too. The time zone itself cannot be changed.
 TODO(design): 7.3 and 7.4 give no way to change the due date, name no designation for it and do not say whether it reopens steps: any bid-team member, no step reopened (the amendment is recorded on "Record a change").
+
+## B123 – The bid guarantee rule on the release inputs page (2026-12-23, bsbugs BS-039; Appendix A check 6, AT-F2)
+Found by the live run on v1.0.5: B73b built the rule but noted "No entry page for the rule", so a bid that needs a bid guarantee could never pass release check 6.
+Built: a "Bid guarantee the solicitation asks for" part on /bids/<id>/release-inputs/: rule, T1 row, percentage, cap, fixed sum (each number with its source; blank keeps what is stored). It lists check 6's own reasons, once the bid security inputs are complete. Saves only through releaseterms.record_terms; no rule changed.
+Tests: tests/test_b123_guarantee_rule.py (2). No migration.
+Known gap: the percentage and the cap each need a verified Threshold regulatory check on the same T1 row, added on the regulatory checks page; this page links to it.
