@@ -217,6 +217,9 @@ workaround · Low = wording, display or convenience.
 - Seen: Amendment 0002 moved bid opening to 2027-01-19 14:00 ET. The calendar (T3) and release inputs take
   the new date, but My Bids still shows 14 Jan 2027 and the days left to it. In the code the bid's due
   date is set only when the bid is created; the late-change window (`latechange.py`) reads the same field.
+- Effects seen in the code: the SF 24 bid date (`forms/offer.py`) and mapped forms (`forms/mapper.py`) print
+  the old date; quote validity (`quotevalidity.py`) ends the 60-day period on 2027-03-15 instead of
+  2027-03-20, so L-13 (expires 2027-03-15) reads valid when it is 5 days short.
 - Expected: record the new due date with the amendment as its source, and use it everywhere.
 
 ## Design proposal: interface update (BS-UI-1)
