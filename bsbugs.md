@@ -212,6 +212,13 @@ workaround · Low = wording, display or convenience.
 - Expected: a hold or a count of unpriced items while a selected quote's leveled amount is Unknown
   (5.1: Unknown never becomes zero).
 
+### BS-035 – A bid's due date cannot be moved when an amendment extends it (High)
+- Found: 2026-12-23, v1.0.4, PMI-27-002.
+- Seen: Amendment 0002 moved bid opening to 2027-01-19 14:00 ET. The calendar (T3) and release inputs take
+  the new date, but My Bids still shows 14 Jan 2027 and the days left to it. In the code the bid's due
+  date is set only when the bid is created; the late-change window (`latechange.py`) reads the same field.
+- Expected: record the new due date with the amendment as its source, and use it everywhere.
+
 ## Design proposal: interface update (BS-UI-1)
 
 **Goal.** A calm, professional look that is easy on the eyes, where related data is found
