@@ -204,6 +204,14 @@ workaround · Low = wording, display or convenience.
   counted $278,400 instead of $293,100 until the option was added as its own quote row (L-14).
 - Expected: flag an estimate line whose subcontract cost names a quote of another Item ID.
 
+### BS-034 – The price looks complete while selected quotes have Unknown sales tax (High)
+- Found: 2026-12-23, v1.0.4, PMI-27-002.
+- Seen: 9 of 14 T7 rows show Unknown tax and an Unknown leveled amount; 7 of them are selected ($366,800).
+  T5, T6 and T10 still show a full price ($1,223,981.96) with no warning, and none of the hold items
+  names the tax. The pricing inputs say materials are taxable.
+- Expected: a hold or a count of unpriced items while a selected quote's leveled amount is Unknown
+  (5.1: Unknown never becomes zero).
+
 ## Design proposal: interface update (BS-UI-1)
 
 **Goal.** A calm, professional look that is easy on the eyes, where related data is found

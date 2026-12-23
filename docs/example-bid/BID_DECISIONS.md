@@ -86,6 +86,8 @@ agency. Each invented item was chosen to exercise a specific BidSuite function.
 | 24 | 2026-12-23 | test.estimator | Bid date moved to 2027-01-19 14:00 ET (T3, release inputs); R-016 set Applicable because Section L tells bidders to email bids; RFI-05 stays open | Amendment 0002; Section L |
 | 25 | 2026-12-23 07:48 | test.officer | Accepted step 0 in the Approvals inbox (evidence: the solicitation); started step 1 | First step accepted on this bid |
 | 26 | 2026-12-23 07:49 | test.officer | Publication timing check, FAR 22.404-6(b)(1)(i): Mod 1 published 2027-01-05, 14 days before opening on 2027-01-19; determined that Mod 1 governs (evidence: Amendment 0002) | Clears G-5; read at acquisition.gov |
+| 27 | 2026-12-23 | test.estimator | Accepted step 1 with the decision Bid (evidence: the solicitation); started steps 2 to 6 | Steps 2 to 6 can run side by side once the decision is Bid |
+| 28 | 2026-12-23 | test.estimator | Accepted step 2 (all 16 T1 rows Applicable; RFI-05 still unanswered) and step 4 (evidence: the solicitation, the Rev 0 drawings); steps 5 and 6 held back | Selected supplier quotes totalling $366,800 have Unknown sales tax, so the price may be short; owner decision needed |
 
 ## 5. Estimate inputs (invented)
 
