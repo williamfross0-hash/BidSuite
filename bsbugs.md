@@ -166,13 +166,6 @@ workaround · Low = wording, display or convenience.
   $1,220,832.46, and the markup check (7.6-MM) still read Passed at 594.59 % markup on cost.
 - Expected: say "enter 12 % as 0.12" on the field, or take a percent; warn above a set limit.
 
-### BS-027 – A replaced takeoff line leaves its Item ID active, so scope coverage asks for a performer (Medium)
-- Found: 2026-12-22, v1.0.3, PMI-27-002.
-- Seen: LABV-0004 to -0006, NTNK-0002, PLMB-0005 and PLMB-0006 are duplicate takeoff lines marked
-  superseded, but G-12 still lists them. `core.items.supersede()` is called by nothing, so the item
-  stays Active and holds step 6.
-- Expected: superseding an item's only line supersedes the item (6.2), or G-12 leaves it out.
-
 ### BS-028 – Checking the size standard on the bid does not clear G-17 (Medium)
 - Found: 2026-12-22, v1.0.3, PMI-27-002.
 - Seen: 13 CFR 121.201 was verified on the bid ($19.0 million, applies Yes, checked 2026-12-22 on the
@@ -259,6 +252,15 @@ Each phase is reviewed against design 11.2a (plain-language labels, status in wo
 one main action per page) and checked with the AT-UI tests.
 
 ## Fixed
+
+### BS-027 – A replaced takeoff line leaves its Item ID active, so scope coverage asks for a performer (Medium)
+- Found: 2026-12-22, v1.0.3, PMI-27-002.
+- Seen: LABV-0004 to -0006, NTNK-0002, PLMB-0005 and PLMB-0006 are duplicate takeoff lines marked
+  superseded, but G-12 still lists them. `core.items.supersede()` is called by nothing, so the item
+  stays Active and holds step 6.
+- Expected: superseding an item's only line supersedes the item (6.2), or G-12 leaves it out.
+- **Fixed 2026-12-22, PR #207 (B121):** marking a takeoff line superseded also supersedes its item, unless
+  the item has an estimate line; the update does the same for lines replaced earlier. Not yet released.
 
 ### BS-025 – A bid over the top tier cannot get price approval when two people hold the roles (High, blocker)
 - Found: 2026-12-22, v1.0.3, PMI-27-002, from the code; step 7 is not reached yet.
