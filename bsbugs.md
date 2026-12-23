@@ -206,6 +206,45 @@ workaround · Low = wording, display or convenience.
 - Expected: a hold or a count of unpriced items while a selected quote's leveled amount is Unknown
   (5.1: Unknown never becomes zero).
 
+### BS-036 – SF 1442 can be filled with no amendment acknowledged, without a warning (High)
+- Found: 2026-12-23, v1.0.5, PMI-27-002, from the Forms page and the code; the form was not filled.
+- Seen: both amendments were uploaded and registered as addenda (D-004 to D-006), and the Forms page says
+  "No amendment recorded yet". Registering a document as an addendum records no addendum change, and
+  `fill_sf1442()` only refuses when a recorded addendum has no acknowledgment. With none recorded, it
+  would fill the form with item 19 blank.
+- Expected: an addendum document with no recorded change is listed as unacknowledged, and holds the SF 1442
+  and release check 1. A bid that misses an amendment may be nonresponsive.
+
+### BS-037 – SF 24 and SF 1442 leave blank what the bid already holds (Medium)
+- Found: 2026-12-23, v1.0.5, PMI-27-002.
+- Seen: SF 24 leaves the bond percent, the penal sum limit and the invitation number blank, though the
+  release inputs hold 20 % with "not to exceed $3 million" and the solicitation is registered. SF 1442
+  leaves item 14 (offeror name and address) blank, though SF 24 fills the same legal name, and item 17
+  (amounts) blank, though the price is approved. Each blank is listed as "7.10 names no bid field for it".
+- Expected: TODO(design): 7.10 should name the bid field for each of these; until then they are typed by hand.
+
+### BS-038 – No output for the priced bid schedule (Section B) (Medium)
+- Found: 2026-12-23, v1.0.5, PMI-27-002.
+- Seen: neither the Outputs page nor the Forms page makes the priced bid schedule that a sealed bid must
+  include, though the bid form (T10) holds every line and price. It was made outside BidSuite. The Form
+  mapper may be able to fill a customer's own schedule (not tested).
+- Expected: TODO(design): 7.9 names no such output; add one made from T10, with each amount rounded to the cent.
+
+### BS-039 – No page to record the bid guarantee rule, so a bid that needs a bond cannot be released (High, blocker)
+- Found: 2026-12-23, v1.0.5, PMI-27-002, from the release inputs page and the code.
+- Seen: release check 6 needs the rule (percentage, fixed sum or capped percentage), its T1 row and its
+  verified numbers. `releaseterms.record_terms()` takes them, but the release inputs page has no field for
+  them (noted as a gap in the B73b block notes). Check 6 cannot pass, and an N/A does not skip it.
+- Expected: the rule, its T1 row, percentage, cap and fixed sum on the release inputs page.
+
+### BS-040 – No page for the award setup, so Purchasing can never start after an award (High, blocker)
+- Found: 2026-12-23, v1.0.5, from the code; the bid is not awarded yet.
+- Seen: recording an award opens an award setup, and G-14 holds Purchasing until it is accepted. Contract
+  data, bid-to-award differences and their approval, obligations and acceptance (`award.py`) are on no page
+  (the B49a notes say "no pages"). The prime contract closeout (`primecloseout.py`), which starts the
+  retention clock from final payment, is used by no page either.
+- Expected: an award setup page for the Authorized Official and Contracts Lead, and a prime closeout page.
+
 ## Design proposal: interface update (BS-UI-1)
 
 **Goal.** A calm, professional look that is easy on the eyes, where related data is found
