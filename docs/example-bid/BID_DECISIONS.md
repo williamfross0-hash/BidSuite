@@ -79,6 +79,11 @@ agency. Each invented item was chosen to exercise a specific BidSuite function.
 | 17 | 2026-12-22 18:01–18:04 | test.estimator | Corrected T6 rates M-02 to M-05 from 12, 1.5, 1.2, 10 to 0.12, 0.015, 0.012, 0.10; selling price now $1,220,832.46 (was $25,160,700.92) | The first run typed whole percents; T6 takes fractions (BS-026) |
 | 18 | 2026-12-22 18:01–18:04 | test.estimator | Scope assignments for the 29 priced items: 5 Subcontract, 24 Self-perform (7 with supplier-quoted equipment, explained); the 6 replaced duplicates left unassigned | G-12 scope coverage; the duplicates cannot be closed (BS-027) |
 | 19 | 2026-12-22 18:04 | Claude | Stopped before the account switches: step 6 cannot be accepted (BS-024) and the price cannot be approved with this bid team (BS-025) | EX-28 to EX-32 wait for fixes |
+| 20 | 2026-12-23 07:42 | test.estimator | Server on v1.0.4: G-12 cleared, so the six replaced items no longer hold the bid | Confirms BS-027 is fixed live |
+| 21 | 2026-12-23 | test.estimator | Limit on subcontracting: special trade contractors, cap 75 % (FAR 52.219-14, Oct 2022, read at acquisition.gov); four subcontractors "No" because their quotes claim no small-business status; tax Not applicable on those four quotes; option quote L-14 $14,700 added. Share 38.88 % | Clears G-18 (BS-024); counting them all is the cautious reading |
+| 22 | 2026-12-23 | test.estimator | Wage decision Mod 1: six rates entered (Pipefitter 38.75 + 14.20 from Amendment 0002, Welder at the Pipefitter rate, the rest unchanged from J-1), checked; 24 labor lines linked to it | BidSuite then prices labor at the decision's rates (7.4d rule 1); T5 is now $896,541.27 |
+| 23 | 2026-12-23 | test.estimator | T6 base set to 981,541.2695; T10 indirects and markup spread by cost, rounding 0.01; every difference 0; total $1,223,981.96 | The base and allocations are typed by hand (BS-009) |
+| 24 | 2026-12-23 | test.estimator | Bid date moved to 2027-01-19 14:00 ET (T3, release inputs); R-016 set Applicable because Section L tells bidders to email bids; RFI-05 stays open | Amendment 0002; Section L |
 
 ## 5. Estimate inputs (invented)
 

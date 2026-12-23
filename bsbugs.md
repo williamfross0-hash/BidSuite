@@ -180,6 +180,30 @@ workaround · Low = wording, display or convenience.
 - Expected: TODO(design): 7.3b says step 4 produces the scope map and step 4 waits for the bid
   decision, so step 5 probably should too.
 
+### BS-030 – The cap check on "Limit on subcontracting" is not enough for G-6 (Medium)
+- Found: 2026-12-23, v1.0.4, PMI-27-002.
+- Seen: saving the cap on the page clears G-18, but the same check then holds the bid under G-6
+  ("missing: official source, section, url") until it is verified again on Regulatory checks.
+- Expected: the page asks for the official source, section and address too, or says where to add them.
+
+### BS-031 – "Kind of contract" shows short names that the clause does not use (Low)
+- Found: 2026-12-23, v1.0.4, PMI-27-002.
+- Seen: the list and the "Recorded" line on "Limit on subcontracting" say "Special Trade"; the stored
+  value and the clause say "Construction by special trade contractors".
+- Expected: show the clause's wording.
+
+### BS-032 – A received wage modification starts with no rates (Medium)
+- Found: 2026-12-23, v1.0.4, PMI-27-002, Amendment 0002.
+- Seen: "Receive a modification" made FL-TEST-0099 / Mod 1 with an empty rate list, although the
+  amendment changes one rate. All six had to be typed again, and nothing says so.
+- Expected: copy the replaced decision's rates, marked as carried over, or warn that rates are missing.
+
+### BS-033 – An option price inside a quote is easily left out of the subcontracting share (Medium)
+- Found: 2026-12-23, v1.0.4, PMI-27-002.
+- Seen: T5 CTRL-0002 (option, $14,700) named quote L-04, whose amount is the base price only. The share
+  counted $278,400 instead of $293,100 until the option was added as its own quote row (L-14).
+- Expected: flag an estimate line whose subcontract cost names a quote of another Item ID.
+
 ## Design proposal: interface update (BS-UI-1)
 
 **Goal.** A calm, professional look that is easy on the eyes, where related data is found
