@@ -93,6 +93,7 @@ agency. Each invented item was chosen to exercise a specific BidSuite function.
 | 31 | 2026-12-23 | test.officer | Accepted step 3 as Contracts Lead (evidence: the solicitation) after reading the three verified regulatory checks: each names a source that was read | Step 6 waits for step 3; step 6 left to test.estimator because the officer gives the second price approval |
 | 32 | 2026-12-23 | test.estimator | Accepted step 6 at $1,252,859.99 (evidence: the solicitation) and started step 7 | The bid-form reconciliation test (AT-S6) runs on this step; all differences 0 |
 | 33 | 2026-12-23 | test.reviewer | Second review not recorded: no estimate line for removing existing ductwork and piping (drawing general note 6) or for lab gas valve tags and pipe labels (Amendment 0002 item 2); Q-TAB-1 does not name the ASHRAE 110 test (23 05 93); 13 of 14 quote rows expire 2027-03-07, before the 60-day acceptance period ends 2027-03-20; the risk log is empty | Owner decision needed before the price is approved |
+| 34 | 2026-12-23 | test.estimator | Recorded a price change (reopened step 6); added three T6 allowances: M-06 removal and disposal $28,000, M-07 lab gas tags and labels $3,500, M-08 ASHRAE 110 tests $6,300; T6 base 1,042,499.2695; T10 re-spread, all differences 0; T1 row R-017; risks K-01 to K-03; accepted step 6 again (evidence: Amendment 0002); price now $1,299,996.59 | Owner decision 2026-12-23. **The three amounts are invented test values**: no quote and no measured quantity |
 
 ## 5. Estimate inputs (invented)
 
