@@ -50,10 +50,12 @@ def test_price_approval_needs_the_tier_designation(
     assert pricetier.required(bid) == (PA, "")  # type: ignore[arg-type]
     _price(monkeypatch, Tracked(Decimal("1000"), Marker.NONE))  # a bound is inside the tier
     assert pricetier.required(bid) == (BM, "")  # type: ignore[arg-type]
-    with pytest.raises(StepRefused, match="threshold tier approved by the Bid Manager"):
-        steps.approve_price(bid.bid_id, _ok(team.pricing, PA))  # type: ignore[attr-defined]
+    # B120: without the tier's designation it is only the first of two approvals.
+    assert steps.approve_price(bid.bid_id, _ok(team.pricing, PA)).ok  # type: ignore[attr-defined]
+    assert steps.states(bid)[7] == "awaiting_approval"  # type: ignore[arg-type]
     grant_designation(team.admin, team.pricing, Designation.BID_MANAGER)
     assert steps.approve_price(bid.bid_id, _ok(team.pricing, PA)).ok  # type: ignore[attr-defined]
+    assert steps.states(bid)[7] == "accepted"  # type: ignore[arg-type]
 
 
 @pytest.mark.usefixtures("scope_map")

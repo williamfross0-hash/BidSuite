@@ -20,6 +20,7 @@ Build choices (B18a plan, standing approval 2026-11-29), each a TODO(design):
 import re
 import uuid
 from collections.abc import Callable
+from decimal import Decimal
 
 from django.db import transaction
 from django.db.models import QuerySet
@@ -178,12 +179,16 @@ def _may_act(bid: Bid, person: str, designation: str) -> bool:
     return True
 
 
+def _team(bid: Bid) -> set[str]:
+    rows = BidTeamMember.objects.filter(bid=bid).values_list("user_id", flat=True)
+    return {str(user_id) for user_id in rows}
+
+
 def _check_approval(bid: Bid, approval: ApprovalRecord, designation: str) -> None:
     if approval.designation != designation:
         raise StepRefused(f"this approval needs the {designation} designation")
     if not _may_act(bid, approval.person, designation):
-        team = BidTeamMember.objects.filter(bid=bid).values_list("user_id", flat=True)
-        if not any(_may_act(bid, str(user_id), designation) for user_id in set(team)):
+        if not any(_may_act(bid, person, designation) for person in _team(bid)):
             # 4D.5 G-2 (B57a; AT-C2): nobody on the bid holds the step's designation.
             raise StepRefused(
                 f"G-2 Role not assigned: no {designation} on this bid (Unknown owner)"
@@ -198,6 +203,7 @@ def _save_approval(
     approval: ApprovalRecord,
     result: TestResult | None,
     decision: str = "",
+    price_seen: Decimal | None = None,
 ) -> StepApproval:
     return StepApproval.objects.create(
         bid=bid,
@@ -212,6 +218,7 @@ def _save_approval(
         test_id="" if result is None else acceptance.test_for(_definition(number)).id,
         test_outcome="" if result is None else result.outcome.value,
         test_notes="" if result is None else "; ".join(result.reasons),
+        price_seen=price_seen,
         created_by_id=int(approval.person),
     )
 
@@ -327,16 +334,31 @@ def record_review(bid_id: uuid.UUID, approval: ApprovalRecord) -> StepApproval:
         return saved
 
 
+def second_price_approver(bid: Bid) -> str:
+    """B120: the tier designation whose approval step 7 waits for, or "" while it waits for
+    the Pricing Approver. A first approval counts only for the price it was given for."""
+    from app.estimating import pricetier
+
+    tier, refusal = pricetier.required(bid)
+    first = _active(bid, PRICE_STEP, ApprovalAction.PRICE_FIRST).order_by("-created_at").first()
+    if refusal or not tier or first is None or first.price_seen != pricetier.price_cents(bid):
+        return ""
+    return tier
+
+
 def approve_price(bid_id: uuid.UUID, approval: ApprovalRecord) -> TestResult:
     """Step 7 part 2: the Pricing Approver approves only after steps 2–6 (and the other
     steps required before price approval) are accepted and a review exists (AT-E6).
 
-    B97: the approver must also hold the approver designation of the threshold tier the bid
-    price falls in (5.4, 4D.2 3; pricetier.required).
+    B97: the bid price's threshold tier names an approver (5.4, 4D.2 3; pricetier.required).
+    B120 (owner decision 2026-12-22, BS-025): a Pricing Approver who does not hold that
+    designation on the bid gives the first of two approvals; the price is approved when a
+    holder of the tier's designation also approves the same price.
     """
     from app.estimating import pricetier
 
     defn = _definition(PRICE_STEP)
+    pricing = Designation.PRICING_APPROVER.value
     with transaction.atomic(), audit_context(person=approval.person, source="user"):
         bid = _bid(bid_id)
         missing = _before_price(bid)
@@ -344,22 +366,28 @@ def approve_price(bid_id: uuid.UUID, approval: ApprovalRecord) -> TestResult:
             raise StepRefused(f"price approval waits for: {', '.join(missing)}")
         if not _active(bid, PRICE_STEP, ApprovalAction.SECOND_REVIEW).exists():
             raise StepRefused("price approval waits for the Second Reviewer's review record")
-        _check_approval(bid, approval, Designation.PRICING_APPROVER.value)
+        second = second_price_approver(bid)
+        as_second = bool(second) and approval.designation == second
+        _check_approval(bid, approval, second if as_second else pricing)
         tier, refusal = pricetier.required(bid)
         if refusal:
             raise StepRefused(refusal)
-        if tier and not _may_act(bid, approval.person, tier):
+        final = as_second or not tier or _may_act(bid, approval.person, tier)
+        if not final and not any(_may_act(bid, p, str(tier)) for p in _team(bid)):
             raise StepRefused(
                 f"the bid price falls in the threshold tier approved by the {tier}; "
-                f"the approver does not hold {tier} on this bid (5.4, 4D.2)"
+                f"nobody holds {tier} on this bid (5.4, 4D.2)"
             )
         result = acceptance.run(bid, defn)
         row = _row(bid, PRICE_STEP)
         if result.outcome is Outcome.FAILED:
             _set(row, StepState.FAILED, approval.person, defn.failure_action)
             return result
-        _save_approval(bid, PRICE_STEP, ApprovalAction.PRICE_APPROVAL, approval, result)
-        _set(row, StepState.ACCEPTED, approval.person)
+        action = ApprovalAction.PRICE_APPROVAL if final else ApprovalAction.PRICE_FIRST
+        seen = pricetier.price_cents(bid)
+        _save_approval(bid, PRICE_STEP, action, approval, result, price_seen=seen)
+        if final:
+            _set(row, StepState.ACCEPTED, approval.person)
         return result
 
 
