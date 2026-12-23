@@ -11,7 +11,8 @@ the upload or the accepted proposal), so the line keeps the source its quantity 
 
 mark_superseded(line, reason, ...) marks one line superseded from the line page, with a
 reason; the line is never deleted (8.7) and is left out of QA, totals, the Takeoff page and
-estimate quantities like a line superseded at workbook upload (B109a).
+estimate quantities like a line superseded at workbook upload (B109a). Its item is marked
+superseded with it (supersede_item, B121).
 
 TODO(design): 8.7 names Mark superseded only at workbook upload; the standalone app (8.8)
 also offers it on the line page, ported here. A line with current component lines (8.6) is
@@ -23,6 +24,7 @@ from typing import Any
 
 from django.db import transaction
 
+from app.core import items
 from app.core.audit import audit_context
 from app.core.models import User
 from app.rules.tracked import Tracked
@@ -36,6 +38,19 @@ COLUMNS = (
     "cost_code", "system", "size", "material_spec", "schedule_class", "detail", "location",
     "purchase_unit", "linked_rfi_id", "notes",
 )  # fmt: skip
+
+
+def supersede_item(line: DetailLine) -> bool:
+    """B121 (6.2 "deletes are replaced by status = Superseded", BS-027): the item of a line
+    just marked superseded follows it (an item has one takeoff line), so scope coverage (G-12)
+    stops asking for it. Not while the item has an estimate (T5) line: its price would stay in
+    the bid on a line nobody could change. True when the item was superseded."""
+    from app.estimating.models import EstimateLine  # noqa: PLC0415 (estimating loads later)
+
+    if EstimateLine.objects.filter(bid=line.bid, item_id=line.item_id).exists():
+        return False
+    items.supersede(line.item)
+    return True
 
 
 def refuse_superseded(line: DetailLine) -> None:
@@ -87,4 +102,6 @@ def mark_superseded(line: DetailLine, *, reason: str, by: User) -> SupersededLin
         ids = ", ".join(children.order_by("item_id").values_list("item_id", flat=True))
         raise LineRefused(f"{line.item_id} has component lines ({ids}); supersede them first")
     with audit_context(person=str(by.pk), source=SOURCE, reason=reason):
-        return SupersededLine.objects.create(line=line, reason=reason, created_by=by)
+        row = SupersededLine.objects.create(line=line, reason=reason, created_by=by)
+        supersede_item(line)
+        return row

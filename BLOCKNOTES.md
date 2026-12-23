@@ -2969,3 +2969,11 @@ Tests: tests/test_b120_two_approvals.py (4); tests/test_b97_price_tier.py expect
 TODO(design): 5.4, 4D.2 and 7.3b do not say who approves when two people hold the roles; the owner chose both in turn (2026-12-22). It applies to every tier whose approver is not the Pricing Approver, low tiers included.
 TODO(design): whether the second approver may also be the preparer or the Second Reviewer is not stated; not refused.
 Review: changes who may approve a price; recommend a second reviewer.
+
+## B121 – A superseded takeoff line supersedes its item (2026-12-22, bsbugs BS-027; 6.2, 7.4f G-12, 8.7)
+Found by the live run on v1.0.3: core.items.supersede() was called by nothing, so the item of a line marked superseded stayed Active and G-12 went on asking who performs it.
+Built: lineedit.supersede_item(line), called where a line is marked superseded: the line page (mark_superseded) and the workbook upload (importreview.accept). An item with an estimate (T5) line stays Active, because a superseded item's estimate line cannot be edited and its price would stay in the bid.
+Migration: takeoff 0018 does the same for lines marked superseded before B121. Nothing is deleted; no way back (reverse is a no-op).
+Tests: tests/test_b121_supersede_item.py (3).
+Known gap: superseding the takeoff line of a priced item still leaves G-12 asking for a performer until the estimate line is dealt with; T5 has no way to retire a line.
+TODO(design): 6.2 and 8.7 do not say what happens to the estimate line of a superseded item.

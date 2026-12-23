@@ -49,6 +49,7 @@ from app.exports.xlsx import read_workbook
 from app.rules.tracked import Tracked
 from app.takeoff import checklist
 from app.takeoff.detail import TRACKED_COLUMNS, LineRefused, change_line, save_line
+from app.takeoff.lineedit import supersede_item
 from app.takeoff.models import (
     DetailLine,
     EasyAnswer,
@@ -285,6 +286,7 @@ def accept(
         for line in review.missing:
             if chosen[line.item_id] == SUPERSEDE:
                 SupersededLine.objects.create(line=line, by_import=record, created_by=by)
+                supersede_item(line)  # B121 (6.2)
         record.new_item_ids = added
         record.save()
     return record
