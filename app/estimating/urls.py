@@ -5,6 +5,7 @@ Included from app/config/urls.py."""
 from django.urls import URLPattern, path
 
 from app.estimating import (
+    awardpages,
     changepages,
     closeoutpages,
     copypages,
@@ -87,6 +88,7 @@ urlpatterns: list[URLPattern] = [
         name="bid_late_change",
     ),
     path("bids/<uuid:bid_id>/rates/<path:key>/", changepages.rate_page, name="bid_rate"),
+    path("bids/<uuid:bid_id>/award-setup/", awardpages.award_setup_page, name="bid_award_setup"),
     path("bids/<uuid:bid_id>/due-date/", duedate.due_date_page, name="bid_due_date"),  # B122
     path("bids/<uuid:bid_id>/refresh/", changepages.refresh_page, name="bid_refresh"),
     path(

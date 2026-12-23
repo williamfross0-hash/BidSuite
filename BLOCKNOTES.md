@@ -2992,3 +2992,10 @@ Found by the live run on v1.0.5: B73b built the rule but noted "No entry page fo
 Built: a "Bid guarantee the solicitation asks for" part on /bids/<id>/release-inputs/: rule, T1 row, percentage, cap, fixed sum (each number with its source; blank keeps what is stored). It lists check 6's own reasons, once the bid security inputs are complete. Saves only through releaseterms.record_terms; no rule changed.
 Tests: tests/test_b123_guarantee_rule.py (2). No migration.
 Known gap: the percentage and the cap each need a verified Threshold regulatory check on the same T1 row, added on the regulatory checks page; this page links to it.
+
+## B124 – Award setup page and Start Purchasing (2026-12-23, bsbugs BS-040 first part; 7.12, 9.1, 4D.5 G-14)
+Found by the live run on v1.0.5: award.py (B49a) and initialbuild.start_purchasing (B42a) were on no page, so an awarded bid could never pass G-14 or start Purchasing.
+Built: /bids/<id>/award-setup/ (bid_award_setup, awardpages.py, award_setup.html), linked in the bid page's menu: what keeps the setup open; the award document; contract record, key dates and liquidated damages; differences with Bid Manager and Pricing Approver approval; bonds and insurance; the Contracts Lead's and Bid Manager's acceptance. "Start Purchasing" on /bids/<id>/packages/ (POST action=start), disabled with the reasons until the bid is awarded and the setup accepted. Every rule stays in award.py and initialbuild.py.
+Tests: tests/test_b124_award_page.py (3). No migration.
+Known gaps: a difference or obligation cannot be edited or removed once saved (award.py has no such service). Differences are typed by the team or proposed by EST-16; the page does not compare the award with the bid by itself.
+TODO(design): 7.12 names no page; 11.2a "one main action" is read as the next acceptance.
