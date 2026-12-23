@@ -215,6 +215,14 @@ workaround · Low = wording, display or convenience.
 - Expected: an addendum document with no recorded change is listed as unacknowledged, and holds the SF 1442
   and release check 1. A bid that misses an amendment may be nonresponsive.
 
+### BS-037 – SF 24 and SF 1442 leave blank what the bid already holds (Medium)
+- Found: 2026-12-23, v1.0.5, PMI-27-002.
+- Seen: SF 24 leaves the bond percent, the penal sum limit and the invitation number blank, though the
+  release inputs hold 20 % with "not to exceed $3 million" and the solicitation is registered. SF 1442
+  leaves item 14 (offeror name and address) blank, though SF 24 fills the same legal name, and item 17
+  (amounts) blank, though the price is approved. Each blank is listed as "7.10 names no bid field for it".
+- Expected: TODO(design): 7.10 should name the bid field for each of these; until then they are typed by hand.
+
 ## Design proposal: interface update (BS-UI-1)
 
 **Goal.** A calm, professional look that is easy on the eyes, where related data is found
