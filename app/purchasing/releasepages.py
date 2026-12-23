@@ -27,13 +27,14 @@ from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods
 
 from app.core.access import person_id
+from app.estimating.award import state as award_state
 from app.estimating.home import current_files
 from app.estimating.pages import _open_bid
-from app.purchasing import packages, releasechecks
+from app.purchasing import initialbuild, packages, releasechecks
 from app.purchasing import release as releasing
 from app.purchasing.contracts import PackageKind, PurchasingStartRefused
-from app.purchasing.models import CheckMark, PoPackage, PurchasingItem
-from app.rules.status import PoStatus
+from app.purchasing.models import CheckMark, PoPackage, PurchasingItem, PurchasingWorkbook
+from app.rules.status import BidStatus, PoStatus
 
 REFUSED = (
     releasing.ReleaseRefused,
@@ -60,6 +61,9 @@ def packages_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
     if request.method == "POST":  # B92a: a person adds a package
         post = request.POST
         try:
+            if post.get("action") == "start":  # B124 (9.1 Initial Build, G-14)
+                initialbuild.start_purchasing(bid.bid_id, by=person_id(user))
+                return redirect("bid_packages", bid_id=bid.bid_id)
             made = packages.add_package(
                 bid.bid_id, post.get("package_id", ""), post.get("kind", ""),
                 by=person_id(user), title=post.get("title", ""),
@@ -74,7 +78,16 @@ def packages_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
         failing = len(releasing.gate(bid.bid_id, package.package_id)) if open_ else 0
         rows.append({"package": package, "words": WORDS.get(package.status, package.status),
                      "failing": failing, "open": open_})  # fmt: skip
-    context = {"bid": bid, "rows": rows, "error": error, "kinds": [k.value for k in PackageKind]}
+    setup = award_state(bid)
+    awarded = bid.status == BidStatus.AWARDED.value
+    context = {
+        "bid": bid,
+        "rows": rows,
+        "error": error,
+        "kinds": [k.value for k in PackageKind],
+        "started": PurchasingWorkbook.objects.filter(bid=bid).exists(),
+        "waits": setup.reasons if awarded else ("The bid is not awarded yet",),
+    }
     return render(request, "purchasing/packages.html", context, status=400 if error else 200)
 
 

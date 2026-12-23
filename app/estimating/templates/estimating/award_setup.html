@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Award setup – {{ bid.name }} – BidSuite</title></head>
+<body>
+<main>
+  <h1>Award setup <small>7.12 · G-14</small></h1>
+  <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small> · <a href="{% url 'bid_packages' bid.bid_id %}">PO and subcontract packages</a></p>
+  {% if error %}<ul id="errors" role="alert"><li>{{ error }}</li></ul>{% endif %}
+
+  <section id="state" aria-label="Where it stands">
+    {% if state.accepted %}<p><strong>Accepted</strong> by {{ setup.accepted_by.username }} on {{ setup.accepted_at|date:"Y-m-d" }}. Purchasing can start.</p>
+    {% elif not setup %}<p><strong>Not awarded yet.</strong> This page opens when the award is recorded on the <a href="{% url 'bid_status' bid.bid_id %}">status page</a>.</p>
+    {% else %}<p><strong>Open.</strong> Purchasing waits for:</p><ul>{% for r in state.reasons %}<li>{{ r }}</li>{% endfor %}</ul>{% endif %}
+  </section>
+
+  <section id="main-action" aria-label="Main action">
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="terms">
+      <button type="submit"{% if why.terms %} disabled{% endif %}>Accept the contract terms</button> <small>Contracts Lead{% if why.terms %} – {{ why.terms }}{% endif %}</small></form>
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="accept">
+      <button type="submit"{% if why.accept %} disabled{% endif %}>Accept the award setup</button> <small>Bid Manager{% if why.accept %} – {{ why.accept }}{% endif %}</small></form>
+  </section>
+
+  {% if setup %}
+  <section id="contract" aria-label="Contract">
+    <h2>Award document and contract</h2>
+    <dl>
+      <dt>Award document</dt><dd>{{ setup.award_doc_id|default:"Not linked" }}</dd>
+      <dt>Contract number</dt><dd>{{ setup.contract_number|default:"Unknown" }}</dd>
+      <dt>Contract type</dt><dd>{{ setup.contract_type|default:"Unknown" }}</dd>
+      {% for d in dates %}<dt>{{ d.label }}</dt><dd>{{ d.shown }}</dd>{% endfor %}
+      <dt>Liquidated damages</dt><dd>{{ ld_rate }} {{ setup.ld_rate_basis }}</dd>
+      <dt>Contract terms</dt><dd>{% if setup.terms_accepted_at %}Accepted by {{ setup.terms_accepted_by.username }} on {{ setup.terms_accepted_at|date:"Y-m-d" }}{% else %}Not accepted{% endif %}</dd>
+    </dl>
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="document">
+      <fieldset{% if why.record %} disabled{% endif %}><legend>Link the award document</legend>
+        <label>Document (T2) <select name="doc_id" required><option value="">Choose a document</option>{% for d in documents %}<option value="{{ d.doc_id }}"{% if setup.award_doc_id == d.doc_id %} selected{% endif %}>{{ d.doc_id }} {{ d.title }}</option>{% endfor %}</select></label>
+        <button type="submit">Link the document</button></fieldset></form>
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="contract">
+      <fieldset{% if why.record %} disabled{% endif %}><legend>Contract record and key dates</legend>
+        <p><small>A blank date or rate keeps what is stored. One without a citation is Not verified. A change here needs the contract terms accepted again.</small></p>
+        <label>Contract number <input name="contract_number" value="{% if error %}{{ entered.contract_number }}{% else %}{{ setup.contract_number }}{% endif %}"></label>
+        <label>Contract type <input name="contract_type" value="{% if error %}{{ entered.contract_type }}{% else %}{{ setup.contract_type }}{% endif %}"></label>
+        {% for d in dates %}<label>{{ d.label }} <input type="date" name="{{ d.name }}"></label> <label>cited from <input name="{{ d.name }}_source"></label>{% endfor %}
+        <label>Liquidated damages rate <input name="ld_rate"></label> <label>cited from <input name="ld_rate_source"></label>
+        <label>Rate basis <input name="ld_rate_basis" value="{% if error %}{{ entered.ld_rate_basis }}{% else %}{{ setup.ld_rate_basis }}{% endif %}"> <small>for example per calendar day</small></label>
+        <button type="submit">Save the contract record</button></fieldset></form>
+  </section>
+
+  <section id="differences" aria-label="Differences">
+    <h2>Differences between the bid and the award</h2>
+    {% if differences %}<table><thead><tr><th>No.</th><th>About</th><th>Bid line</th><th>Submitted</th><th>Awarded</th><th>Owner</th><th>Bid Manager</th><th>Pricing Approver</th><th></th></tr></thead><tbody>
+      {% for d in differences %}<tr><td>{{ d.row.diff_no }}</td><td>{{ d.row.area }}</td><td>{{ d.row.bid_line }}</td><td>{{ d.row.submitted }}</td><td>{{ d.row.awarded }}</td><td>{{ d.row.owner.username }}</td>
+        <td>{% if d.row.manager_approved_at %}{{ d.row.manager_approved_by.username }}{% else %}Not approved{% endif %}</td>
+        <td>{% if not d.row.price_differs %}Not needed{% elif d.row.pricing_approved_at %}{{ d.row.pricing_approved_by.username }}{% else %}Not approved{% endif %}</td>
+        <td>{% if not state.accepted %}{% for o in d.offers %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="approve"><input type="hidden" name="diff_no" value="{{ d.row.diff_no }}"><input type="hidden" name="designation" value="{{ o }}"><button type="submit">Approve as {{ o }}</button></form>{% endfor %}{% endif %}</td></tr>{% endfor %}
+    </tbody></table>{% else %}<p>None recorded.</p>{% endif %}
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="difference">
+      <fieldset{% if why.record %} disabled{% endif %}><legend>Add a difference</legend>
+        <label>About <select name="area">{% for a in areas %}<option{% if entered.area == a %} selected{% endif %}>{{ a }}</option>{% endfor %}</select></label>
+        <label>Bid line <input name="bid_line" value="{{ entered.bid_line }}"></label>
+        <label>As submitted <input name="submitted" value="{{ entered.submitted }}" required></label>
+        <label>As awarded <input name="awarded" value="{{ entered.awarded }}" required></label>
+        <label>Owner <select name="owner" required><option value="">Choose a person</option>{% for u in team %}<option value="{{ u.pk }}">{{ u.username }}</option>{% endfor %}</select></label>
+        <label><input type="checkbox" name="price_differs" value="yes"> The price differs</label>
+        <button type="submit">Add the difference</button></fieldset></form>
+  </section>
+
+  <section id="obligations" aria-label="Bonds and insurance">
+    <h2>Bonds and insurance after award</h2>
+    {% if obligations %}<table><thead><tr><th>Kind</th><th>Form</th><th>Due</th><th>Evidence</th></tr></thead><tbody>{% for row, due in obligations %}<tr><td>{{ row.kind }}</td><td>{{ row.form }}</td><td>{{ due }}</td><td>{{ row.evidence.name|default:"None" }}</td></tr>{% endfor %}</tbody></table>{% else %}<p>None recorded.</p>{% endif %}
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="obligation">
+      <fieldset{% if why.record %} disabled{% endif %}><legend>Add a bond or insurance item</legend>
+        <label>Kind <select name="kind">{% for k in kinds %}<option>{{ k }}</option>{% endfor %}</select></label>
+        <label>Form <input name="form"> <small>for example SF 25</small></label>
+        <label>Due <input type="date" name="due"></label> <label>cited from <input name="due_source"></label>
+        <label>Evidence <select name="evidence"><option value="">None yet</option>{% for f in files %}<option value="{{ f.file_id }}">{{ f.name }}</option>{% endfor %}</select></label>
+        <button type="submit">Add the item</button></fieldset></form>
+  </section>
+  {% endif %}
+</main>
+</body>
+</html>
