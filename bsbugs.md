@@ -238,14 +238,14 @@ easy to navigate; every page of the flows a person's role covers in an always av
 dashboard that explains what is shown, what needs doing and where, and guides people through pending tasks by
 priority. Log the work here, as it goes, so a new chat can continue.
 
-**Branch:** `interface-rework` (from main `bf9d788`, v1.0.6). **Not merged, not released.** The live test
+**Branch:** `interface-rework` (from main `bf9d788`, v1.0.6), PR #214. **Not merged, not released.** The live test
 instance does not show any of this until the branch is merged, a release is built and the server is updated.
 
 | Block | Content | State |
 |---|---|---|
-| B126 | Top bar and quick menu on every page; palette, type, forms, sign-in page | Built; tests running |
-| B127 | Guided My Bids and Administration ("Do this next", then an ordered list) | Built; tests running |
-| B128 | Bid page: holds to clear now first, step list, reference parts folded; hold links | Built; tests running |
+| B126 | Top bar and quick menu on every page; palette, type, forms, sign-in page | Built, PR #214 open |
+| B127 | Guided My Bids and Administration ("Do this next", then an ordered list) | Built, PR #214 open |
+| B128 | Bid page: holds to clear now first, step list, reference parts folded; hold links | Built, PR #214 open |
 | UI-3 | Side-panel edit and upload drawer | Not started |
 | UI-4 | Item panel; document beside more grids | Not started |
 | UI-5 | Grid column sets, totals row, money format (BS-004), label pass (BS-019) | Not started |
@@ -258,6 +258,17 @@ menu on each page; `app/core/signout.py` makes the top bar; `app/estimating/guid
 **Log**
 - 2026-12-26: read BS-UI-1 and all open items; researched menus, dashboards, forms (sources below); built
   B126 to B128; checked by eye at 1440, 1300, 1000 and 641 px with SAMPLE bids. Found BS-042 and BS-043.
+
+- 2026-12-26: full application suite run: 1,410 passed; 3 failures from this work fixed and rerun; 5 tests need
+  Docker images the workspace cannot pull, and the installer and release tests were left to GitHub CI. Lint, types and
+  secret scan clean. PR #214 opened.
+
+**Next, in order**
+1. Check CI on PR #214 (75 to 95 minutes in earlier runs); fix what fails.
+2. Owner reviews and approves the merge; then a release tag, the release build, and `sudo bidsuite update` on
+   the test instance.
+3. Walk the live PMI-27-002 bid as test.estimator, test.reviewer, test.officer and bsadmin; log findings here.
+4. BS-042 and BS-043 (tasks with no page), then UI-3, UI-4, UI-5.
 
 **Research used, and what it decided**
 - Visible menus beat hidden ones on desktop in a 179-person test (Nielsen Norman Group, 2016): the menu is
@@ -353,7 +364,7 @@ one main action per page) and checked with the AT-UI tests.
 - Seen: it always says "Until the SAM.gov re-check window is entered, no PO or subcontract can be
   released", even after the window is set (30 days) and no longer listed as missing.
 - Expected: show each explanation sentence only when its input is still missing.
-- **Fixed 2026-12-26 (B127), PR pending:** Administration lists only the settings still missing, each with its own
+- **Fixed 2026-12-26 (B127), PR #214:** Administration lists only the settings still missing, each with its own
   reason and button; the fixed paragraph is gone. Not merged or released.
 
 ### BS-005 – Pages have no header, navigation or way back (Medium)
@@ -362,7 +373,7 @@ one main action per page) and checked with the AT-UI tests.
   persistent element is the Find box; there is no link to My Bids, Administration or the previous page.
 - Expected: a consistent header with home, the bid in context, Approvals inbox and sign-out
   (see BS-001 and the interface proposal below).
-- **Fixed 2026-12-26 (B126), PR pending:** every signed-in page has a top bar (home, Find, the person, Sign out) and
+- **Fixed 2026-12-26 (B126), PR #214:** every signed-in page has a top bar (home, Find, the person, Sign out) and
   the quick menu with every page the person's role covers, the bid's pages grouped by step. Not merged or released.
 
 ### BS-013 – "Go to it" links and missing links make people hunt for pages (Medium)
@@ -370,7 +381,7 @@ one main action per page) and checked with the AT-UI tests.
 - Seen: hold items for gates link to `#gates` on the same page instead of the page that clears
   them (G-4 → Pricing inputs, G-7 → Release inputs); the bid page has no link to Takeoff; the
   Documents and Upload pages name the bid by its UUID and have no link back to the bid.
-- **Fixed 2026-12-26 (B126, B128), PR pending:** "Go to" opens the page that clears the hold; the bid page links
+- **Fixed 2026-12-26 (B126, B128), PR #214:** "Go to" opens the page that clears the hold; the bid page links
   Takeoff; Documents and Upload name the bid and link to it. G-2, G-3 and G-17 have no page that clears them, so
   they still point to the bid summary (BS-043). Not merged or released.
 
