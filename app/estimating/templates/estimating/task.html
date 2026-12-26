@@ -1,0 +1,4 @@
+<li><div class="task-text"><strong>{{ t.title }}</strong><br>
+  <a href="{% url 'bid_page' t.bid.bid_id %}">{{ t.bid.name }}</a> <small>{{ t.bid.bid_no }}</small> · {% if t.past_due %}<strong class="late">{{ t.due }}</strong>{% else %}{{ t.due }}{% endif %}<br>
+  <small>{{ t.why }}{% if t.who %} {{ t.who }}.{% endif %}</small></div>
+  <a class="button" href="{{ t.url }}" aria-label="{{ t.button }}: {{ t.title }}">{{ t.button }}</a></li>

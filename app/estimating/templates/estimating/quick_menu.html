@@ -1,0 +1,16 @@
+<nav id="quick-menu" aria-label="Quick menu">
+<a class="skip-link" href="#after-menu">Skip the menu</a>
+<ul class="menu-top">{% for l in menu.top %}<li><a href="{{ l.url }}"{% if l.current %} aria-current="page"{% endif %}>{{ l.label }}{% if l.count %} <span class="menu-count">{{ l.count }}</span>{% endif %}</a></li>{% endfor %}</ul>
+{% if menu.bid %}<div class="menu-bid"><p class="menu-heading">{% if menu.in_bid %}This bid{% else %}Last bid you worked on{% endif %}</p>
+<p class="menu-bid-name"><a href="{{ menu.bid_link.url }}"{% if menu.bid_link.current %} aria-current="page"{% endif %}>{{ menu.bid.name }}</a> <small>{{ menu.bid.bid_no }}</small></p>
+{% if menu.bids %}<details class="menu-switch"><summary>Switch bid</summary><ul>{% for l in menu.bids %}<li><a href="{{ l.url }}">{{ l.label }} <small>{{ l.code }}</small></a></li>{% endfor %}</ul></details>{% endif %}
+{% for s in menu.bid_sections %}{% include "estimating/quick_menu_section.html" %}{% endfor %}</div>{% endif %}
+<div class="menu-rest">{% if menu.bid %}<p class="menu-heading">Everything else</p>{% endif %}
+{% for s in menu.sections %}{% include "estimating/quick_menu_section.html" %}{% endfor %}</div>
+</nav><span id="after-menu" tabindex="-1"></span>
+<script nonce="{{ nonce }}">(function(){var m=document.getElementById('quick-menu'),b=document.getElementById('menu-toggle');
+if(b){b.hidden=false;document.documentElement.classList.add('menu-js');b.addEventListener('click',function(){var o=m.classList.toggle('is-open');b.setAttribute('aria-expanded',o?'true':'false');});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&m.classList.contains('is-open')){m.classList.remove('is-open');b.setAttribute('aria-expanded','false');b.focus();}});}
+var c=m.querySelector('[aria-current]');if(c&&c.offsetTop>m.clientHeight-80){m.scrollTop=c.offsetTop-m.clientHeight/3;}
+function show(){var t=location.hash.length>1&&document.getElementById(location.hash.slice(1)),d=t;if(!t){return;}while(d){if(d.tagName==='DETAILS'){d.open=true;}d=d.parentElement;}t.scrollIntoView();}
+window.addEventListener('hashchange',show);document.addEventListener('DOMContentLoaded',show);})();</script>

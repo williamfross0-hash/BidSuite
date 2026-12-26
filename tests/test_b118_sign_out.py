@@ -76,6 +76,7 @@ def test_b118_sign_in_pages() -> None:
 
 def test_b118_the_bar_stays_in_view_and_is_not_printed() -> None:
     css = theme.stylesheet()
-    rule = re.search(r"#sign-out \{([^}]*)\}", css)
+    rule = re.search(r"#top-bar \{([^}]*)\}", css)
     assert rule is not None and "position: sticky; top: 0" in rule.group(1)
+    assert "#top-bar" in theme.PRINT_HIDDEN  # B126: the bar holds the button
     assert "#sign-out" in theme.PRINT_HIDDEN

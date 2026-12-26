@@ -237,6 +237,63 @@ workaround · Low = wording, display or convenience.
   but no page records one.
 - Expected: a contract changes page for the bid team and Contracts Lead.
 
+### BS-042 – Some required inputs have no page to enter them (High)
+- Found: 2026-12-26, from the code, while building the guided My Bids page (B127).
+- Seen: Missing Inputs lists Host country and Host country verifier as blocking step 3, but `capture.record()`
+  is called by no page. Evaluated price rule and Responsiveness criteria have no page after bid start either.
+  Host country is listed on every bid, though its rule is "Required if the location is outside the US".
+- Expected: a page to enter each bid input the Missing Inputs panel asks for, with its source; and a way
+  to say the job is in the US. Until then My Bids counts these items and offers no button for them.
+
+### BS-043 – The set-aside type cannot be set or corrected after bid start (High)
+- Found: 2026-12-26, from the code (B127). Related: BS-008 (routing Q4), BS-028.
+- Seen: G-17 holds with "set-aside type is Unknown: the Contracts Lead sets it (4D.4 A)", but only the
+  bid-start wizard writes `set_aside_type`. The Contracts Lead has nothing to press.
+- Expected: a page for the Contracts Lead to set it with its source and reason.
+
+## Work log: interface rework (BS-UI-1) – read this first to pick the work up
+
+**Request (owner, 2026-12-26).** Rework the interface from human-interface research: professional, organized,
+easy to navigate; every page of the flows a person's role covers in an always available quick menu; a simple
+dashboard that explains what is shown, what needs doing and where, and guides people through pending tasks by
+priority. Log the work here, as it goes, so a new chat can continue.
+
+**Branch:** `interface-rework` (from main `bf9d788`, v1.0.6). **Not merged, not released.** The live test
+instance does not show any of this until the branch is merged, a release is built and the server is updated.
+
+| Block | Content | State |
+|---|---|---|
+| B126 | Top bar and quick menu on every page; palette, type, forms, sign-in page | Built; tests running |
+| B127 | Guided My Bids and Administration ("Do this next", then an ordered list) | Built; tests running |
+| B128 | Bid page: holds to clear now first, step list, reference parts folded; hold links | Built; tests running |
+| UI-3 | Side-panel edit and upload drawer | Not started |
+| UI-4 | Item panel; document beside more grids | Not started |
+| UI-5 | Grid column sets, totals row, money format (BS-004), label pass (BS-019) | Not started |
+
+**Where things are.** `app/estimating/navigation.py` is the map of every page (menu, hold links and dashboard
+all read it; add a new page there or `tests/test_b126_quick_menu.py` fails). `app/estimating/shell.py` puts the
+menu on each page; `app/core/signout.py` makes the top bar; `app/estimating/guide.py` orders the tasks;
+`app/core/static/core/bidsuite.css` and `app/core/theme.py` hold the look.
+
+**Log**
+- 2026-12-26: read BS-UI-1 and all open items; researched menus, dashboards, forms (sources below); built
+  B126 to B128; checked by eye at 1440, 1300, 1000 and 641 px with SAMPLE bids. Found BS-042 and BS-043.
+
+**Research used, and what it decided**
+- Visible menus beat hidden ones on desktop in a 179-person test (Nielsen Norman Group, 2016): the menu is
+  always open on a wide window; a narrow window gets a button that says "Menu".
+- Medium depth and breadth beat both extremes (Larson and Czerwinski, Microsoft Research, 1998): two levels,
+  grouped by the work.
+- A menu that moved items by use was slower than a fixed one (Findlater and McGrenere, CHI 2004): the menu
+  order never changes; priority is shown on My Bids instead.
+- People judge simple, familiar layouts better, within 50 ms (Tuch and others, 2012), and visual complexity
+  slows search (Baughan and others, CHI 2020): plain top bar, left menu, one white sheet, one accent colour.
+- Avoid indiscriminate colour on dashboards (Communications of the ACM, April 2016): colour only for status.
+- Cues to the next step help people resume after an interruption (Altmann and Trafton, 2004): "Do this next".
+- Label position: studies disagree. Penzo (2006) favours labels above; Das, McEwan and Douglas (2008) favoured
+  right-aligned labels on multi-column forms. Labels above were chosen because they also fit a narrow window.
+- Only the abstracts or summaries of these studies were read, not the full papers.
+
 ## Design proposal: interface update (BS-UI-1)
 
 **Goal.** A calm, professional look that is easy on the eyes, where related data is found

@@ -84,6 +84,8 @@ class BidRow:
     material: tuple[missing.MissingEntry, ...]
     next_action: str
     waiting_on_me: bool
+    step_number: int | None = None  # B127: the current step, None when every step is accepted
+    step_owner: str = ""  # B127: who is accountable for it
 
 
 def _person(user: User) -> str:
@@ -185,11 +187,14 @@ def _waiting(bid: Bid, user: User) -> list[InboxItem]:
     return items
 
 
+def waiting_items(bid: Bid, user: User) -> list[InboxItem]:
+    """B127: the bid's items in this person's Approvals inbox (as inbox(), for one bid)."""
+    return _waiting(bid, user) if bid.status in OPEN and reaches(bid, user) else []
+
+
 def waiting_steps(bid: Bid, user: User) -> set[int]:
     """B117: the bid's steps waiting in this person's Approvals inbox."""
-    if bid.status not in OPEN or not reaches(bid, user):
-        return set()
-    return {int(i.ref) for i in _waiting(bid, user) if i.kind != LATE}
+    return {int(i.ref) for i in waiting_items(bid, user) if i.kind != LATE}
 
 
 def inbox(user: User) -> list[InboxItem]:
@@ -239,10 +244,12 @@ def _next_action(
 def my_bids(user: User, now: datetime | None = None) -> list[BidRow]:
     """One row per open bid, items waiting on the person first (11.2a "One home page")."""
     now, rows = now or timezone.now(), []
+    owners = dict(StepDefinition.objects.values_list("number", "accountable_designation"))
     for bid in _bids_for(user):
         ev = evaluation.evaluation_for(bid)
         words, status = _status(bid, ev)
         items = _waiting(bid, user)
+        number = missing.current_step(bid)
         material = tuple(m for m in missing.missing_inputs(bid) if m.blocks)
         rows.append(
             BidRow(
@@ -258,6 +265,8 @@ def my_bids(user: User, now: datetime | None = None) -> list[BidRow]:
                 material,
                 _next_action(items, material, user),
                 bool(items),
+                number,
+                "" if number is None else owners.get(number, ""),
             )
         )
     return sorted(rows, key=lambda r: not r.waiting_on_me)  # stable: due-date order kept
