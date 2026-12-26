@@ -23,26 +23,12 @@ workaround · Low = wording, display or convenience.
   Cost-code system history shows "Person 3"; threshold and ROM requests show "asked by person 3".
 - Expected: the account's user name or full name, as the role-defaults history shows.
 
-### BS-003 – Administration explanation text mentions inputs that are already entered (Low)
-- Found: 2026-12-21, v1.0.2 test instance.
-- Where: `/administration/`, the paragraph under "Missing inputs".
-- Seen: it always says "Until the SAM.gov re-check window is entered, no PO or subcontract can be
-  released", even after the window is set (30 days) and no longer listed as missing.
-- Expected: show each explanation sentence only when its input is still missing.
-
 ### BS-004 – Money shown with four decimals and no thousands separators (Low)
 - Found: 2026-12-21, v1.0.2 test instance, during the example-bid run.
 - Where: Approval thresholds (`/administration/company/thresholds/`) shows "$0.0000 to $250000.0000";
   Bonding (`/administration/company/bonding/`) shows "$10000000".
 - Expected: money as "$250,000.00" or "$250,000" (stored values keep 4 places, design 5.1, but
   display should be readable).
-
-### BS-005 – Pages have no header, navigation or way back (Medium)
-- Found: 2026-12-21, v1.0.2 test instance, during the example-bid run.
-- Where: "Start a bid" (`/bids/new/`), company settings pages, ROM settings and others. The only
-  persistent element is the Find box; there is no link to My Bids, Administration or the previous page.
-- Expected: a consistent header with home, the bid in context, Approvals inbox and sign-out
-  (see BS-001 and the interface proposal below).
 
 ### BS-008 – Routing Q4 is free text but pricing needs an exact payment type (High)
 - Found: 2026-12-21, v1.0.2. Test: `test_bs008_*` (xfail). Known `TODO(design)` in `pricing.py`.
@@ -84,12 +70,6 @@ workaround · Low = wording, display or convenience.
 - Seen: the estimate form refuses any Item ID that is not on the takeoff ("…or of an
   estimate-only -EST item") but no page creates one. Option 2 (BAS graphics) and the unit-price
   CLIN 0004 had to be added as takeoff lines to be estimated.
-
-### BS-013 – "Go to it" links and missing links make people hunt for pages (Medium)
-- Found: 2026-12-21, v1.0.2.
-- Seen: hold items for gates link to `#gates` on the same page instead of the page that clears
-  them (G-4 → Pricing inputs, G-7 → Release inputs); the bid page has no link to Takeoff; the
-  Documents and Upload pages name the bid by its UUID and have no link back to the bid.
 
 ### BS-014 – Upload page accepts a file before saying uploads are closed (Medium)
 - Found: 2026-12-21, v1.0.2.
@@ -237,6 +217,74 @@ workaround · Low = wording, display or convenience.
   but no page records one.
 - Expected: a contract changes page for the bid team and Contracts Lead.
 
+### BS-042 – Some required inputs have no page to enter them (High)
+- Found: 2026-12-26, from the code, while building the guided My Bids page (B127).
+- Seen: Missing Inputs lists Host country and Host country verifier as blocking step 3, but `capture.record()`
+  is called by no page. Evaluated price rule and Responsiveness criteria have no page after bid start either.
+  Host country is listed on every bid, though its rule is "Required if the location is outside the US".
+- Expected: a page to enter each bid input the Missing Inputs panel asks for, with its source; and a way
+  to say the job is in the US. Until then My Bids counts these items and offers no button for them.
+
+### BS-043 – The set-aside type cannot be set or corrected after bid start (High)
+- Found: 2026-12-26, from the code (B127). Related: BS-008 (routing Q4), BS-028.
+- Seen: G-17 holds with "set-aside type is Unknown: the Contracts Lead sets it (4D.4 A)", but only the
+  bid-start wizard writes `set_aside_type`. The Contracts Lead has nothing to press.
+- Expected: a page for the Contracts Lead to set it with its source and reason.
+
+## Work log: interface rework (BS-UI-1) – read this first to pick the work up
+
+**Request (owner, 2026-12-26).** Rework the interface from human-interface research: professional, organized,
+easy to navigate; every page of the flows a person's role covers in an always available quick menu; a simple
+dashboard that explains what is shown, what needs doing and where, and guides people through pending tasks by
+priority. Log the work here, as it goes, so a new chat can continue.
+
+**Branch:** `interface-rework` (from main `bf9d788`, v1.0.6), PR #214. **Not merged, not released.** The live test
+instance does not show any of this until the branch is merged, a release is built and the server is updated.
+
+| Block | Content | State |
+|---|---|---|
+| B126 | Top bar and quick menu on every page; palette, type, forms, sign-in page | Built, PR #214 open |
+| B127 | Guided My Bids and Administration ("Do this next", then an ordered list) | Built, PR #214 open |
+| B128 | Bid page: holds to clear now first, step list, reference parts folded; hold links | Built, PR #214 open |
+| UI-3 | Side-panel edit and upload drawer | Not started |
+| UI-4 | Item panel; document beside more grids | Not started |
+| UI-5 | Grid column sets, totals row, money format (BS-004), label pass (BS-019) | Not started |
+
+**Where things are.** `app/estimating/navigation.py` is the map of every page (menu, hold links and dashboard
+all read it; add a new page there or `tests/test_b126_quick_menu.py` fails). `app/estimating/shell.py` puts the
+menu on each page; `app/core/signout.py` makes the top bar; `app/estimating/guide.py` orders the tasks;
+`app/core/static/core/bidsuite.css` and `app/core/theme.py` hold the look.
+
+**Log**
+- 2026-12-26: read BS-UI-1 and all open items; researched menus, dashboards, forms (sources below); built
+  B126 to B128; checked by eye at 1440, 1300, 1000 and 641 px with SAMPLE bids. Found BS-042 and BS-043.
+
+- 2026-12-26: full application suite run: 1,410 passed; 3 failures from this work fixed and rerun; 5 tests need
+  Docker images the workspace cannot pull, and the installer and release tests were left to GitHub CI. Lint, types and
+  secret scan clean. PR #214 opened.
+
+**Next, in order**
+1. Check CI on PR #214 (75 to 95 minutes in earlier runs); fix what fails.
+2. Owner reviews and approves the merge; then a release tag, the release build, and `sudo bidsuite update` on
+   the test instance.
+3. Walk the live PMI-27-002 bid as test.estimator, test.reviewer, test.officer and bsadmin; log findings here.
+4. BS-042 and BS-043 (tasks with no page), then UI-3, UI-4, UI-5.
+
+**Research used, and what it decided**
+- Visible menus beat hidden ones on desktop in a 179-person test (Nielsen Norman Group, 2016): the menu is
+  always open on a wide window; a narrow window gets a button that says "Menu".
+- Medium depth and breadth beat both extremes (Larson and Czerwinski, Microsoft Research, 1998): two levels,
+  grouped by the work.
+- A menu that moved items by use was slower than a fixed one (Findlater and McGrenere, CHI 2004): the menu
+  order never changes; priority is shown on My Bids instead.
+- People judge simple, familiar layouts better, within 50 ms (Tuch and others, 2012), and visual complexity
+  slows search (Baughan and others, CHI 2020): plain top bar, left menu, one white sheet, one accent colour.
+- Avoid indiscriminate colour on dashboards (Communications of the ACM, April 2016): colour only for status.
+- Cues to the next step help people resume after an interruption (Altmann and Trafton, 2004): "Do this next".
+- Label position: studies disagree. Penzo (2006) favours labels above; Das, McEwan and Douglas (2008) favoured
+  right-aligned labels on multi-column forms. Labels above were chosen because they also fit a narrow window.
+- Only the abstracts or summaries of these studies were read, not the full papers.
+
 ## Design proposal: interface update (BS-UI-1)
 
 **Goal.** A calm, professional look that is easy on the eyes, where related data is found
@@ -309,6 +357,33 @@ Each phase is reviewed against design 11.2a (plain-language labels, status in wo
 one main action per page) and checked with the AT-UI tests.
 
 ## Fixed
+
+### BS-003 – Administration explanation text mentions inputs that are already entered (Low)
+- Found: 2026-12-21, v1.0.2 test instance.
+- Where: `/administration/`, the paragraph under "Missing inputs".
+- Seen: it always says "Until the SAM.gov re-check window is entered, no PO or subcontract can be
+  released", even after the window is set (30 days) and no longer listed as missing.
+- Expected: show each explanation sentence only when its input is still missing.
+- **Fixed 2026-12-26 (B127), PR #214:** Administration lists only the settings still missing, each with its own
+  reason and button; the fixed paragraph is gone. Not merged or released.
+
+### BS-005 – Pages have no header, navigation or way back (Medium)
+- Found: 2026-12-21, v1.0.2 test instance, during the example-bid run.
+- Where: "Start a bid" (`/bids/new/`), company settings pages, ROM settings and others. The only
+  persistent element is the Find box; there is no link to My Bids, Administration or the previous page.
+- Expected: a consistent header with home, the bid in context, Approvals inbox and sign-out
+  (see BS-001 and the interface proposal below).
+- **Fixed 2026-12-26 (B126), PR #214:** every signed-in page has a top bar (home, Find, the person, Sign out) and
+  the quick menu with every page the person's role covers, the bid's pages grouped by step. Not merged or released.
+
+### BS-013 – "Go to it" links and missing links make people hunt for pages (Medium)
+- Found: 2026-12-21, v1.0.2.
+- Seen: hold items for gates link to `#gates` on the same page instead of the page that clears
+  them (G-4 → Pricing inputs, G-7 → Release inputs); the bid page has no link to Takeoff; the
+  Documents and Upload pages name the bid by its UUID and have no link back to the bid.
+- **Fixed 2026-12-26 (B126, B128), PR #214:** "Go to" opens the page that clears the hold; the bid page links
+  Takeoff; Documents and Upload name the bid and link to it. G-2, G-3 and G-17 have no page that clears them, so
+  they still point to the bid summary (BS-043). Not merged or released.
 
 ### BS-040 – No page for the award setup, so Purchasing can never start after an award (High, blocker)
 - Found: 2026-12-23, v1.0.5, from the code; the bid is not awarded yet.

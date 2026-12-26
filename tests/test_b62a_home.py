@@ -95,14 +95,16 @@ def test_at_ui1_my_bids_at_a_glance(team: Team) -> None:
         assert _accept(team, waiting, number).ok
     steps.start_step(waiting.bid_id, 3, by=str(team.estimator.pk))
     page = _text(_client(team.lead, team.lead_secret).get("/").content)
-    assert page.index("SAMPLE-B62-UI1B") < page.index("SAMPLE-B62-UI1A")  # waiting first
+    table = page[page.index('<table id="my-bids"') :]  # B126: the menu names bids too
+    assert table.index("SAMPLE-B62-UI1B") < table.index("SAMPLE-B62-UI1A")  # waiting first
     row = _row(page, "SAMPLE-B62-UI1B")
     assert waiting.name in row and BidType(waiting.bid_type).label() in row
     assert "Step 3 " in row and 'data-waiting="yes"' in row
     assert re.search(r'class="next"><a href="/approvals/">Accept step 3: ', row)
     other = _row(page, "SAMPLE-B62-UI1A")
     assert first_due.name in other and 'data-waiting="no"' in other
-    assert re.search(r'class="next">[^<]+</td>', other)  # one plain next action
+    # one plain next action; since B127 it links to the page where it is done
+    assert re.search(r'class="next">(?:<a href="[^"]+">)?[^<]+(?:</a>)?</td>', other)
     assert "Start a new bid" in page  # the one main action
 
 

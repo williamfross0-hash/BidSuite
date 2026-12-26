@@ -1,20 +1,35 @@
-{% load ui %}<!doctype html>
+{% load ui guide %}<!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><title>{{ bid.name }} – BidSuite</title></head>
 <body>
 <main>
   <h1>{{ bid.name }} <small>{{ bid.bid_no }}</small></h1>
-  <nav id="bid-nav" aria-label="Bid"><a href="{% url 'home' %}">My Bids</a> · <a href="{% url 'bid_documents' bid.bid_id %}">Documents</a> <small>4C</small> · <a href="{% url 'bid_data_handling' bid.bid_id %}" id="data-handling-link">Data handling</a> <small>5.5</small> · <a href="{% url 'bid_reports' bid.bid_id %}">Reports</a> · <a href="{% url 'bid_outputs' bid.bid_id %}">Outputs</a> <small>7.9</small> · <a href="{% url 'bid_forms' bid.bid_id %}">Forms</a> <small>7.10</small> · <a href="{% url 'bid_past_performance' bid.bid_id %}" id="past-performance-link">Past performance</a> <small>7.14</small> · <a href="{% url 'bid_award_setup' bid.bid_id %}">Award setup</a> <small>7.12</small> · <a href="{% url 'bid_closeout' bid.bid_id %}">Closeout</a> <small>step 10</small> · <a href="{% url 'bid_contract_closeout' bid.bid_id %}">Contract closeout</a> <small>7.12a</small> · <a href="#help">Help for this page</a> · <a href="{% url 'help' %}?page=bid_page" id="help-link">Help</a></nav>
+  <nav id="bid-nav" aria-label="Bid"><a href="{% url 'home' %}">My Bids</a> · <a href="{% url 'bid_documents' bid.bid_id %}">Documents</a> <small>4C</small> · <a href="{% url 'takeoff_page' bid.bid_id %}">Takeoff</a> <small>8.7</small> · <a href="{% url 'bid_data_handling' bid.bid_id %}" id="data-handling-link">Data handling</a> <small>5.5</small> · <a href="{% url 'bid_reports' bid.bid_id %}">Reports</a> · <a href="{% url 'bid_outputs' bid.bid_id %}">Outputs</a> <small>7.9</small> · <a href="{% url 'bid_forms' bid.bid_id %}">Forms</a> <small>7.10</small> · <a href="{% url 'bid_past_performance' bid.bid_id %}" id="past-performance-link">Past performance</a> <small>7.14</small> · <a href="{% url 'bid_award_setup' bid.bid_id %}">Award setup</a> <small>7.12</small> · <a href="{% url 'bid_closeout' bid.bid_id %}">Closeout</a> <small>step 10</small> · <a href="{% url 'bid_contract_closeout' bid.bid_id %}">Contract closeout</a> <small>7.12a</small> · <a href="#help">Help for this page</a> · <a href="{% url 'help' %}?page=bid_page" id="help-link">Help</a></nav>
+  <p id="bid-due"><strong>Due {{ due_local }}</strong> · {{ bid_type }} · {{ bid.owner_agency }}</p>
   {% include "estimating/copy_links.html" %}
   {% with ev=evaluation %}
   <p id="status">Status: {% status_badge ev.status_words ev.status %}
     <small>· worked out at revision {{ ev.revision }}</small></p>
   <section id="hold-reasons" aria-label="HOLD reasons">
     <h2>What is holding this bid</h2>
-    {% if ev.hold_reasons %}<ul>{% for h in ev.hold_reasons %}<li>{{ h.text }}
-      <small>owner: {{ h.owner }}</small> – <a href="{{ h.link }}">Go to it</a> <span class="clears">To clear it: {{ h.clears }}</span></li>{% endfor %}</ul>
+    {% if ev.hold_reasons %}
+    {% if holds_now %}<p>To clear now, for the current step:</p>
+    <ul id="holds-now">{% for h, place in holds_now %}<li>{{ h.text }}
+      <small>owner: {{ h.owner }}</small> – <a href="{% if h.link|slice:":6" == "#step-" %}{{ h.link }}{% else %}{{ place.url }}{% endif %}">Go to {{ place.label }}</a> <span class="clears">To clear it: {{ h.clears }}</span></li>{% endfor %}</ul>
+    {% else %}<p>Nothing to clear for the current step.</p>{% endif %}
+    {% if holds_later %}<details id="holds-later"><summary>Holds that belong to later steps ({{ holds_later|length }})</summary><ul>{% for h, place in holds_later %}<li>{{ h.text }}
+      <small>owner: {{ h.owner }}</small> – <a href="{% if h.link|slice:":6" == "#step-" %}{{ h.link }}{% else %}{{ place.url }}{% endif %}">Go to {{ place.label }}</a> <span class="clears">To clear it: {{ h.clears }}</span></li>{% endfor %}</ul></details>{% endif %}
     {% else %}<p>Nothing is holding this bid.</p>{% endif %}
     <p id="plug-summary">Plugs on this bid: <strong>{{ plugs }}</strong> <small>7.4g ROM carried as a package price</small> – <a href="{% url 'bid_rom' bid.bid_id %}">ROM estimates per package</a></p>
+  </section>
+  <section id="steps" aria-label="Steps">
+    <h2>Steps</h2>
+    <p class="hint">Work goes down this list. The marked step is where the bid is now; every page for each step is in the menu on the left.</p>
+    {% if step_error %}<p id="step-error" role="alert"><strong>{{ step_error }}</strong></p>{% endif %}
+    <ol start="0">{% for s in ev.steps %}<li id="step-{{ s.number }}" data-state="{{ s.state }}"{% if s.number == current_step %} class="is-current"{% endif %}>
+      Step {{ s.number }} {{ s.name }}: <strong>{{ s.words }}</strong> <small>{{ s.state }}</small>
+      <small>· {{ s.owner }}</small>{% if s.note %} <small>– {{ s.note }}</small>{% endif %}
+      {% for number, url in step_pages.items %}{% if number == s.number %}<a href="{{ url }}" aria-label="Open the work of step {{ s.number }}">Open</a> {% endif %}{% endfor %}{% include "estimating/step_action.html" %}</li>{% endfor %}</ol>
   </section>
   <section id="what-changed" aria-label="What changed">
     <h2>What changed since you last opened this bid <small>change log</small></h2>
@@ -31,8 +46,10 @@
     <p>The next second review covers {{ review_scope.words }}.</p>
     {% else %}<p>No late addendum on this bid.</p>{% endif %}
   </section>
+  <details id="missing-detail" class="fold"><summary>Missing inputs ({{ missing|length }})</summary>
   <section id="missing-inputs" aria-label="Missing inputs">
     <h2>Missing inputs <small>4D.2 5</small></h2>
+    <p class="hint">Values the bid still needs. Those that stop the current or next step come first.</p>
     {% if missing %}<table>
       <thead><tr><th>Input</th><th>Effect</th><th>Step blocked</th><th>Owner</th><th>Due</th><th>Materiality</th><th>Why it is needed</th><th>Default</th></tr></thead>
       <tbody>{% for m in missing %}<tr data-field="{{ m.field_key }}">
@@ -42,14 +59,7 @@
         <td>{{ m.why }} <small>{{ m.cite }}</small></td><td>{{ m.default }}</td></tr>{% endfor %}</tbody>
     </table>{% else %}<p>No required input is missing.</p>{% endif %}
   </section>
-  <section id="steps" aria-label="Steps">
-    <h2>Steps</h2>
-    {% if step_error %}<p id="step-error" role="alert"><strong>{{ step_error }}</strong></p>{% endif %}
-    <ol start="0">{% for s in ev.steps %}<li id="step-{{ s.number }}" data-state="{{ s.state }}">
-      Step {{ s.number }} {{ s.name }}: <strong>{{ s.words }}</strong> <small>{{ s.state }}</small>
-      <small>· {{ s.owner }}</small>{% if s.note %} <small>– {{ s.note }}</small>{% endif %}
-      {% include "estimating/step_action.html" %}</li>{% endfor %}</ol>
-  </section>
+  </details>
   <section id="review-list" aria-label="For the second review and price approval">
     <h2>For the second review and price approval <small>7.3b · 4D.3</small></h2>
     <p>The next second review covers <strong>{{ review_scope.words }}</strong>.</p>
@@ -58,6 +68,7 @@
     {% else %}<p>No labor rate changed on this bid.</p>{% endif %}
     <p><a href="{% url 'bid_record_change' bid.bid_id %}">Record a change</a> · <a href="{% url 'bid_refresh' bid.bid_id %}">Refresh from company settings</a></p>
   </section>
+  <details id="checks-detail" class="fold"><summary>Gates, release checks, QA and totals</summary>
   <section id="gates" aria-label="Gates">
     <h2>Gates</h2>
     <table><thead><tr><th>Gate</th><th>Result</th></tr></thead>
@@ -103,12 +114,14 @@
     <dl><dt>Items on this bid</dt><dd>{{ ev.item_count }}</dd>
       {% for t in ev.totals %}<dt>{{ t.label }}</dt><dd>{{ t.text }}</dd>{% empty %}<dt>Bid total</dt><dd>Unknown <small>no priced lines yet</small></dd>{% endfor %}</dl>
   </section>
+  </details>
   {% endwith %}
   <p>Bid type: <strong>{{ bid_type }}</strong>
     {% if bid.bid_type_confirmed_at %}<small>confirmed by {{ bid.bid_type_confirmed_by.get_username }} on {{ bid.bid_type_confirmed_at }}</small>
     {% else %}<small>proposed, not confirmed</small>{% endif %}
     – <a href="{% url 'bid_type' bid.bid_id %}">Confirm the bid type</a></p>
   {% if bid.bid_type_reason %}<p>Changed from {{ derived }}: {{ bid.bid_type_reason }}</p>{% endif %}
+  <details id="all-registers" class="fold"><summary>Every register and scope list</summary>
   <h2>Registers</h2>
   <ul id="registers">
     <li><a href="{% url 'bid_grid' bid.bid_id 'documents' %}">Document register</a> <small>T2</small> · <a href="{% url 'bid_upload_checks' bid.bid_id %}" id="upload-checks-link">New files to register</a> <small>7.8a</small></li>
@@ -143,6 +156,7 @@
     <li><a href="{% url 'bid_grid' bid.bid_id 'flowdown-exceptions' %}">Quote flowdown exceptions</a> <small>7.4f</small></li>
     <li><a href="{% url 'bid_grid' bid.bid_id 'quote-distribution' %}">Quote distribution log</a> <small>7.4e</small></li>
   </ul>
+  </details>
   <h2>Bid basics</h2>
   <dl>
     <dt>Business unit</dt><dd>{{ bid.business_unit_id }}</dd>
@@ -170,6 +184,7 @@
     signatory {{ a.signatory|default:"Unknown" }}</li>{% endfor %}</ul>{% endif %}
   <h2>Bid team</h2>
   <ul>{% for m in team %}<li>{{ m.user.get_username }}{% if m.designation %} – {{ m.designation }}{% endif %}</li>{% endfor %}</ul>
+  <details id="bid-settings" class="fold"><summary>Company settings, tiers, rates and size standard at bid start</summary>
   <h2>Company settings at bid start</h2>
   <p><small>Copied when the bid started; later changes to company settings do not change them (4D.6).</small></p>
   <table>
@@ -206,9 +221,10 @@
       <td>{{ size_as_of|date:"Y-m-d"|default:"Unknown" }}</td>
       <td>{{ size_standard.checked_date|date:"Y-m-d"|default:"Not verified" }}</td></tr></tbody>
   </table>{% else %}<p><strong>Unknown</strong> <small>no size standard recorded for the bid's NAICS code at bid start</small></p>{% endif %}
+  </details>
   <section id="help" aria-label="Help for this page">
     <h2>Help for this page</h2>
-    <p>The bid page shows the bid's status in words with the official status name beside it, then what is holding the bid (each reason with its owner, what clears it and a link), then the steps, gates, release checks, QA and totals. Checks the bid type makes not applicable are collected in "Not applicable to this bid", each with its reason. Every file and output of the bid is on its Documents page. <small>Design 7.9, 11.2a</small></p>
+    <p>The bid page shows the bid's status in words with the official status name beside it, then what is holding the bid: first what can be cleared now, then what belongs to later steps, each reason with its owner, what clears it and a link to the page that clears it. The steps follow. Gates, release checks, QA, totals, registers and the settings the bid started with are folded below; press a heading to open it. Checks the bid type makes not applicable are collected in "Not applicable to this bid", each with its reason. Every file and output of the bid is on its Documents page. <small>Design 7.9, 11.2a</small></p>
   </section>
 </main>
 </body>

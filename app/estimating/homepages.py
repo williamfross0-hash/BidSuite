@@ -17,7 +17,7 @@ from app.core import notify
 from app.core import walkthroughs as wt
 from app.core.access import is_administrator
 from app.core.models import User
-from app.estimating import deadlines, home, practice, reports, search
+from app.estimating import deadlines, guide, home, practice, reports, search
 from app.estimating.models import LATE_CHANGE_CHOICES
 from app.estimating.pages import _paths, _signed_in_user
 
@@ -31,8 +31,10 @@ def my_bids(request: HttpRequest) -> HttpResponse:
     if isinstance(user, HttpResponse):
         return user
     rows = home.my_bids(user)
+    found = guide.guide(user, rows)  # B127: what to do, most pressing first
     context = {
-        "rows": rows,
+        "rows": [(r, found.on(r.bid)) for r in rows],
+        "guide": found,
         "paths": _paths(),
         "waiting": sum(1 for r in rows if r.waiting_on_me),
         "inbox_count": len(home.inbox(user)),

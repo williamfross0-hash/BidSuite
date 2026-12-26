@@ -13,9 +13,10 @@ system", "Same layout on every page", 11.6 Accessibility, 6.3 user_preference.th
 - Print always uses the Light palette (paper), and the print rules hide only controls,
   never a table cell, a marker or a status (PRINT_HIDDEN).
 
-TODO(design): 11.2a names no typeface, colours, icons or spacing: DejaVu Sans as in the PDF
-outputs (B62c), the palette below, and a 0.25 rem spacing scale. 6.3 gives no default theme:
-Light. The person's operating-system dark setting is not followed (the choice is theirs).
+TODO(design): 11.2a names no typeface, colours, icons or spacing: since B126 the computer's
+own interface typeface (BS-UI-1; the PDF outputs keep DejaVu Sans, B62c), the palette below,
+and a 0.25 rem spacing scale. 6.3 gives no default theme: Light. The person's operating-system
+dark setting is not followed (the choice is theirs).
 """
 
 from __future__ import annotations
@@ -46,15 +47,17 @@ STYLESHEET = Path(__file__).resolve().parent / "static" / "core" / "bidsuite.css
 # (11.2). Everything else is neutral.
 PALETTES: dict[str, dict[str, str]] = {
     "Light": {
+        "page": "#eef1f5",
         "bg": "#ffffff",
-        "surface": "#f1f3f5",
-        "text": "#1b1e23",
-        "muted": "#4c5560",
-        "border": "#9aa3ad",
-        "control": "#6b7480",
-        "accent": "#0b5cad",
+        "surface": "#f5f7fa",
+        "text": "#1f2933",
+        "muted": "#52606d",
+        "border": "#d5dbe3",
+        "control": "#6b7785",
+        "accent": "#1f4e79",
         "on-accent": "#ffffff",
-        "focus": "#0b5cad",
+        "accent-soft": "#e3ecf5",
+        "focus": "#1f6fb5",
         "unknown-bg": "#ffe08a",
         "unknown-text": "#1b1e23",
         "nv": "#6a3fb5",
@@ -62,14 +65,16 @@ PALETTES: dict[str, dict[str, str]] = {
         "go": "#1d6b35",
     },
     "Dark": {
-        "bg": "#15181c",
+        "page": "#0f1215",
+        "bg": "#181c21",
         "surface": "#22262d",
         "text": "#e9ebee",
         "muted": "#adb5bf",
-        "border": "#59626e",
+        "border": "#3a424c",
         "control": "#8b95a3",
         "accent": "#7cb7ff",
         "on-accent": "#0d1626",
+        "accent-soft": "#22344a",
         "focus": "#7cb7ff",
         "unknown-bg": "#5a4300",
         "unknown-text": "#ffe9a8",
@@ -81,6 +86,13 @@ PALETTES: dict[str, dict[str, str]] = {
 TEXT, NON_TEXT = 4.5, 3.0  # WCAG 2.2 AA: 1.4.3 normal text; 1.4.11 non-text contrast
 # (foreground, background, minimum) for every colour pair the stylesheet draws.
 PAIRS: tuple[tuple[str, str, float], ...] = (
+    ("text", "page", TEXT),  # B126: the page behind the white sheet
+    ("muted", "page", TEXT),
+    ("accent", "page", TEXT),
+    ("text", "accent-soft", TEXT),  # B126: the current menu entry, the next-task card
+    ("muted", "accent-soft", TEXT),
+    ("accent", "accent-soft", TEXT),
+    ("stop", "accent-soft", TEXT),
     ("text", "bg", TEXT),
     ("text", "surface", TEXT),
     ("muted", "bg", TEXT),
@@ -104,6 +116,7 @@ PAIRS: tuple[tuple[str, str, float], ...] = (
 # What the print rules may hide (controls only): never table, th, td, tr, a marker or status.
 PRINT_HIDDEN = (
     "nav",
+    "#top-bar",
     "#sign-out",
     "#site-search",
     "#first-time-tip",

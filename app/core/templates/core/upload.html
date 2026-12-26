@@ -1,10 +1,10 @@
-<!doctype html>
+{% load guide %}<!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><title>Upload a file – BidSuite</title></head>
 <body>
 <main>
   <h1>Upload a file</h1>
-  <p>Bid {{ bid_ref }}</p>
+  {% bid_named bid_ref as bid %}<p>{% if bid and not refused %}<a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small>{% else %}Bid {{ bid_ref }}{% endif %}</p>
   {% if refused %}
   <p role="alert">You cannot add files to this bid.</p>
   {% else %}

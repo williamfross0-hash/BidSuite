@@ -23,7 +23,7 @@ from app.core.access import DbRoleTable, can_open_bid, is_administrator, is_user
 from app.core.companysettings import work_type_enabled
 from app.core.contracts import Designation
 from app.core.models import BidFile, User, WorkType
-from app.estimating import home, steps, teaming, whatchanged
+from app.estimating import home, missing, navigation, steps, teaming, whatchanged
 from app.estimating.bidrates import changed_rates
 from app.estimating.bids import DbBidTeam, confirm_bid_type
 from app.estimating.contracts import BidStartRefused, BidType, BidTypeRefused
@@ -270,6 +270,14 @@ def _render_bid(
         "waiting_steps": home.waiting_steps(bid, user),
         "price_owner": steps.second_price_approver(bid) or "Pricing Approver",  # B120
         "step_error": step_error,
+    }
+    now = missing.current_step(bid)
+    holds = [(h, navigation.hold_place(bid, h)) for h in evaluation_for(bid).hold_reasons]
+    context |= {  # B128: what can be cleared now comes first (11.2a "How to clear a hold")
+        "holds_now": [(h, p) for h, p in holds if now is not None and p.step <= now],
+        "holds_later": [(h, p) for h, p in holds if now is None or p.step > now],
+        "current_step": now,
+        "step_pages": {n: navigation.bid_url(bid, t) for n, t in navigation.STEP_PAGES.items()},
     }
     return render(request, "estimating/bid.html", context, status=status)
 

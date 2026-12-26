@@ -4,53 +4,65 @@
 <body>
 <main>
   <h1>Administration</h1>
-  <p>Signed in as an Administrator.</p>
-  <p><a href="{% url 'config_review' %}"><strong>Configuration review</strong></a>: every value
-    you can review and change after install, what ships as Not verified, and what is fixed
-    when BidSuite is built.</p>
-  <nav><a href="{% url 'defaults' %}">Company settings: Defaults</a>
-    · <a href="{% url 'business_units' %}">Business units</a>
-    · <a href="{% url 'work_types' %}">Work types</a>
-    · <a href="{% url 'cost_codes' %}">Cost-code system</a>
-    · <a href="{% url 'takeoff_intake_defaults' %}">Takeoff intake defaults</a>
-    · <a href="{% url 'takeoff_assemblies' %}">Assembly templates</a>
-    · <a href="{% url 'company_records' %}">Company records</a>
-    · <a href="{% url 'purchasing_qualification_requirements' %}">Qualification requirements</a>
-    · <a href="{% url 'thresholds' %}">Approval thresholds</a>
-    · <a href="{% url 'production_mode' %}">Production mode</a>
-    · <a href="{% url 'rate_cards' 'labor' %}">Labor rate card</a>
-    · <a href="{% url 'rate_cards' 'service' %}">Service process rate card</a>
-    · <a href="{% url 'role_defaults' %}">Role defaults</a>
-    · <a href="{% url 'markup_bases' %}">Standard markup bases</a>
-    · <a href="{% url 'bonding' %}">Bonding</a>
-    · <a href="{% url 'licences' %}">Licences</a>
-    · <a href="{% url 'registration' %}">Registration</a>
-    · <a href="{% url 'size_status' %}">Size status by NAICS code</a>
-    · <a href="{% url 'certifications' %}">Socioeconomic certifications</a>
-    · <a href="{% url 'cmmc' %}">CMMC detail by business unit</a>
-    · <a href="{% url 'timing' %}">Timing settings</a>
-    · <a href="{% url 'rom_settings' %}">ROM settings</a></nav>
-  <nav><a href="{% url 'system' %}">System and versions</a>
-    · <a href="{% url 'backups' %}">Backups</a>
-    · <a href="{% url 'ai_connectors' %}">AI connectors</a>
-    · <a href="{% url 'form_mapper' %}">Form mapper</a>
-    · <a href="{% url 'install_settings' %}">Install settings (ERP export, email, backup schedule)</a>
-    · <a href="{% url 'grid_views_shared' %}">Shared grid views</a>
-    · <a href="{% url 'help_topics_admin' %}">Help topics</a>
-    · <a href="{% url 'accounts' %}" id="accounts-link">Accounts (users, designations, account review)</a></nav>
+  <p class="hint">This page shows what BidSuite still needs from an Administrator, most pressing first. Every setting is in the menu on the left and listed below.</p>
+  {% if missing %}
+  <section id="next-task" aria-labelledby="next-task-title">
+    <h2 id="next-task-title">Do this next</h2>
+    {% with item=missing.0 %}<div class="task-card"><p class="task-title">{{ item.text }}</p>
+      <p>{% if "threshold tiers" in item.text %}Missing threshold tiers block production mode, and until they are entered bids stay "materiality Unknown" (G-1).{% elif "Authorized Official" in item.text %}Until an Authorized Official is named, the steps that need one stay blocked.{% else %}A required company setting has no value. The work that needs it stays blocked until it is entered.{% endif %}</p>
+      <p class="task-go"><a class="button primary" href="{{ item.url }}">Enter it</a></p></div>{% endwith %}
+  </section>
+  {% if missing|length > 1 %}<section id="then-tasks" aria-labelledby="then-title"><h2 id="then-title">Then, in this order</h2>
+    <ol class="task-list" start="2">{% for item in missing|slice:"1:" %}<li><div class="task-text">{{ item.text }}<br><small>{% if "threshold tiers" in item.text %}Missing threshold tiers block production mode, and until they are entered bids stay "materiality Unknown" (G-1).{% elif "Authorized Official" in item.text %}Until an Authorized Official is named, the steps that need one stay blocked.{% else %}A required company setting has no value. The work that needs it stays blocked until it is entered.{% endif %}</small></div> <a class="button" href="{{ item.url }}" aria-label="Enter it: {{ item.text }}">Enter it</a></li>{% endfor %}</ol></section>{% endif %}
+  {% else %}
+  <section id="next-task" aria-label="Setup tasks"><div class="task-card is-clear"><p class="task-title">No missing inputs.</p><p>Every required company setting has a value.</p></div></section>
+  {% endif %}
   <section>
     <h2>Instance mode: {{ mode.mode }}</h2>
     {% if bidsuite_mfa_waived %}<p role="alert"><strong>2FA off – test instance.</strong> Local accounts sign in without an authenticator app (<a href="{% url 'install_settings' %}#mfa-waiver">Install settings</a>).</p>{% endif %}
-    {% if missing %}
-      <p role="alert">Missing inputs (required company settings with no value):</p>
-      <ul>{% for item in missing %}<li><a href="{{ item.url }}">{{ item.text }}</a></li>{% endfor %}</ul>
-      <p>Missing threshold tiers block production mode, and until they are entered bids stay
-        "materiality Unknown" (G-1). Until an Authorized Official is named, the steps that
-        need one stay blocked. Until the SAM.gov re-check window is entered, no PO or subcontract
-        can be released.</p>
-    {% else %}
-      <p>No missing inputs.</p>
-    {% endif %}
+    <p><a href="{% url 'config_review' %}"><strong>Configuration review</strong></a>: every value
+      you can review and change after install, what ships as Not verified, and what is fixed
+      when BidSuite is built.</p>
+  </section>
+  <section id="all-settings" aria-labelledby="all-settings-title">
+    <h2 id="all-settings-title">All settings</h2>
+    <div class="setting-groups">
+      <div><h3>Company</h3><ul>
+        <li><a href="{% url 'business_units' %}">Business units</a></li>
+        <li><a href="{% url 'work_types' %}">Work types</a></li>
+        <li><a href="{% url 'role_defaults' %}">Role defaults</a></li>
+        <li><a href="{% url 'company_records' %}">Company records</a></li>
+        <li><a href="{% url 'defaults' %}">Company settings: Defaults</a></li>
+        <li><a href="{% url 'timing' %}">Timing settings</a></li></ul></div>
+      <div><h3>Registration and compliance</h3><ul>
+        <li><a href="{% url 'registration' %}">Registration</a></li>
+        <li><a href="{% url 'size_status' %}">Size status by NAICS code</a></li>
+        <li><a href="{% url 'certifications' %}">Socioeconomic certifications</a></li>
+        <li><a href="{% url 'cmmc' %}">CMMC detail by business unit</a></li>
+        <li><a href="{% url 'licences' %}">Licences</a></li>
+        <li><a href="{% url 'bonding' %}">Bonding</a></li>
+        <li><a href="{% url 'purchasing_qualification_requirements' %}">Qualification requirements</a></li></ul></div>
+      <div><h3>Pricing and approvals</h3><ul>
+        <li><a href="{% url 'thresholds' %}">Approval thresholds</a></li>
+        <li><a href="{% url 'rate_cards' 'labor' %}">Labor rate card</a></li>
+        <li><a href="{% url 'rate_cards' 'service' %}">Service process rate card</a></li>
+        <li><a href="{% url 'markup_bases' %}">Standard markup bases</a></li>
+        <li><a href="{% url 'rom_settings' %}">ROM settings</a></li>
+        <li><a href="{% url 'cost_codes' %}">Cost-code system</a></li></ul></div>
+      <div><h3>Takeoff and templates</h3><ul>
+        <li><a href="{% url 'takeoff_intake_defaults' %}">Takeoff intake defaults</a></li>
+        <li><a href="{% url 'takeoff_assemblies' %}">Assembly templates</a></li>
+        <li><a href="{% url 'form_mapper' %}">Form mapper</a></li>
+        <li><a href="{% url 'grid_views_shared' %}">Shared grid views</a></li>
+        <li><a href="{% url 'help_topics_admin' %}">Help topics</a></li></ul></div>
+      <div><h3>People and system</h3><ul>
+        <li><a href="{% url 'accounts' %}" id="accounts-link">Accounts (users, designations, account review)</a></li>
+        <li><a href="{% url 'ai_connectors' %}">AI connectors</a></li>
+        <li><a href="{% url 'install_settings' %}">Install settings (ERP export, email, backup schedule)</a></li>
+        <li><a href="{% url 'production_mode' %}">Production mode</a></li>
+        <li><a href="{% url 'backups' %}">Backups</a></li>
+        <li><a href="{% url 'system' %}">System and versions</a></li></ul></div>
+    </div>
   </section>
   <section>
     <h2>Export a log</h2>

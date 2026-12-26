@@ -1,4 +1,4 @@
-{% load ui %}<!doctype html>
+{% load ui guide %}<!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><title>My Bids – BidSuite</title></head>
 <body>
@@ -6,16 +6,36 @@
   <h1>My Bids <small>Home</small></h1>
   <p id="summary">{{ rows|length }} open bid{{ rows|length|pluralize }} · {{ waiting }} with something waiting on you
     · <a href="{% url 'approvals' %}">Approvals inbox ({{ inbox_count }})</a>
-    · <a href="{% url 'notifications' %}" id="notification-count">Notifications ({{ unread }} unread)</a>{% if reports %} · <a href="{% url 'reports' %}" id="reports-link">Reports</a>{% endif %} · <a href="{% url 'practice_bids' %}" id="practice-link">Practice bids</a> · <a href="{% url 'preferences' %}" id="preferences-link">Your settings</a> · <a href="#help">Help for this page</a> · <a href="{% url 'help' %}?page=home" id="help-link">Help</a></p>
-  <form method="get" action="{% url 'bid_new' %}" id="main-action">
-    <button type="submit"{% if not paths.construction %} disabled title="Construction bids are switched off in company settings"{% endif %}>Start a new bid</button>
-    <a href="{% url 'bid_new' %}"{% if not paths.service %} aria-disabled="true"{% endif %}>Start a new service quote</a>{% if not paths.service %} <small>Service quotes are switched off in company settings</small>{% endif %}
-    {% if paths.construction %}· <a href="{% url 'bid_copy' %}" id="copy-from-past">Copy from a past bid</a>{% endif %}
-  </form>
+    · <a href="{% url 'notifications' %}" id="notification-count">Notifications ({{ unread }} unread)</a> · <a href="#help">Help for this page</a> · <a href="{% url 'help' %}?page=home" id="help-link">Help</a></p>
   {% if rows %}
+  <section id="next-task" aria-labelledby="next-task-title">
+    <h2 id="next-task-title">Do this next</h2>
+    {% if guide.first %}{% with t=guide.first %}<div class="task-card">
+      <p class="task-title">{{ t.title }}</p>
+      <p class="task-bid"><a href="{% url 'bid_page' t.bid.bid_id %}">{{ t.bid.name }}</a> <small>{{ t.bid.bid_no }}</small> · {% if t.past_due %}<strong class="late">{{ t.due }}</strong>{% else %}{{ t.due }}{% endif %}</p>
+      <p>{{ t.why }}{% if t.who %} <small>{{ t.who }}.</small>{% endif %}</p>
+      <p class="task-go"><a class="button primary" href="{{ t.url }}">{{ t.button }}</a>{% if t.work_url %} <a href="{{ t.work_url }}">{{ t.work_label }}</a>{% endif %}</p>
+    </div>{% endwith %}
+    {% else %}<div class="task-card is-clear"><p class="task-title">Nothing needs you right now</p>
+      <p>{% if guide.waiting %}Your bids are waiting for the people listed below.{% else %}Every task on your open bids is done.{% endif %} New tasks appear here, and in Notifications.</p></div>{% endif %}
+  </section>
+  {% if guide.next %}<section id="then-tasks" aria-labelledby="then-title">
+    <h2 id="then-title">Then, in this order</h2>
+    <ol class="task-list" start="2">{% for t in guide.next %}{% include "estimating/task.html" %}{% endfor %}</ol>
+    {% if guide.more %}<details id="more-tasks"><summary>Show {{ guide.more|length }} more</summary><ol class="task-list" start="6">{% for t in guide.more %}{% include "estimating/task.html" %}{% endfor %}</ol></details>{% endif %}
+    <p class="hint">The bid due soonest comes first. Within a bid, decisions others wait for come first, then what stops the current step.{% if guide.later %} {{ guide.later }} more hold{{ guide.later|pluralize }} belong{{ guide.later|pluralize:"s," }} to later steps and can wait.{% endif %}</p>
+  </section>{% endif %}
+  {% if guide.nowhere %}<p class="hint" id="no-page">{{ guide.nowhere }} item{{ guide.nowhere|pluralize }} on the current steps cannot be cleared from a BidSuite page yet. Each bid's summary lists them under "What is holding this bid" and "Missing inputs".</p>{% endif %}
+  {% if guide.waiting %}<section id="waiting-others" aria-labelledby="waiting-title">
+    <h2 id="waiting-title">Waiting for someone else</h2>
+    <ul>{% for w in guide.waiting %}<li><a href="{{ w.url }}">{{ w.bid.name }}</a> <small>{{ w.bid.bid_no }}</small>: {{ w.step }} waits for {{ w.owner }}</li>{% endfor %}</ul>
+  </section>{% endif %}
+  <section id="all-bids" aria-labelledby="all-bids-title">
+  <h2 id="all-bids-title">All your open bids</h2>
+  <p class="hint">One row per bid. Open a bid's name to see its steps.</p>
   <table id="my-bids">
     <thead><tr><th scope="col">Bid</th><th scope="col">Type of bid</th><th scope="col">Due</th><th scope="col">Where it is</th><th scope="col">Status</th><th scope="col">Your next step</th></tr></thead>
-    <tbody>{% for r in rows %}
+    <tbody>{% for r, task in rows %}
       <tr id="bid-{{ r.bid.bid_no }}" data-waiting="{{ r.waiting_on_me|yesno:'yes,no' }}">
         <td>{% if r.bid.is_practice %}<strong class="practice-mark">PRACTICE</strong> {% endif %}<a href="{% url 'bid_page' r.bid.bid_id %}">{{ r.bid.name }}</a> <small>{{ r.bid.bid_no }}</small></td>
         <td>{{ r.bid_type }}</td>
@@ -23,13 +43,14 @@
         <td>{{ r.step }}</td>
         <td>{% status_badge r.status_words r.status %}{% if r.phase %}<br><span class="phase">{{ r.phase }}</span> <small>7.3a.5</small>{% endif %}
           {% if r.holds %}<details class="holds"><summary>Why it is on hold ({{ r.holds|length }})</summary><ul>{% for h in r.holds %}
-            <li>{{ h.text }} <small>owner: {{ h.owner }}</small>{% if h.clears %} <small>{{ h.clears }}</small>{% endif %} – <a href="{% url 'bid_page' r.bid.bid_id %}{{ h.link }}">Go to it</a></li>{% endfor %}</ul></details>{% endif %}
+            {% hold_place r.bid h as place %}<li>{{ h.text }} <small>owner: {{ h.owner }}</small>{% if h.clears %} <small>{{ h.clears }}</small>{% endif %} – <a href="{{ place.url }}">Go to {{ place.label }}</a></li>{% endfor %}</ul></details>{% endif %}
           {% if r.material %}<details class="material"><summary>Open material items ({{ r.material|length }})</summary><ul>{% for m in r.material %}
             <li>{{ m.label }} <small>{{ m.marker }}</small> · owner: {{ m.owner }} · deadline: {{ m.due|default:"Unknown" }} · {{ m.effect }}</li>{% endfor %}</ul></details>{% endif %}
         </td>
-        <td class="next">{% if r.waiting_on_me %}<a href="{% url 'approvals' %}">{{ r.next_action }}</a>{% else %}{{ r.next_action }}{% endif %}</td>
+        <td class="next">{% if task %}<a href="{{ task.url }}">{{ task.title }}</a>{% else %}Nothing waiting on you{% endif %}</td>
       </tr>{% endfor %}</tbody>
   </table>
+  </section>
   {% else %}
   <section id="empty" class="empty-page" aria-label="Nothing here yet">
     <p class="empty-what">No open bids for you yet. Each bid or service quote you start, or whose team you are on, is listed here with its due date, status and what it needs from you next.</p>
@@ -37,9 +58,14 @@
     <p><a class="empty-action" href="{% url 'bid_new' %}">Start a new bid</a></p>
   </section>
   {% endif %}
+  <form method="get" action="{% url 'bid_new' %}" id="start-something">
+    <button type="submit"{% if not rows %} class="primary"{% endif %}{% if not paths.construction %} disabled title="Construction bids are switched off in company settings"{% endif %}>Start a new bid</button>
+    <a href="{% url 'bid_new' %}"{% if not paths.service %} aria-disabled="true"{% endif %}>Start a new service quote</a>{% if not paths.service %} <small>Service quotes are switched off in company settings</small>{% endif %}
+    {% if paths.construction %}· <a href="{% url 'bid_copy' %}" id="copy-from-past">Copy from a past bid</a>{% endif %}{% if reports %} · <a href="{% url 'reports' %}" id="reports-link">Reports</a>{% endif %} · <a href="{% url 'practice_bids' %}" id="practice-link">Practice bids</a> · <a href="{% url 'preferences' %}" id="preferences-link">Your settings</a>
+  </form>
   <section id="help" aria-label="Help for this page">
     <h2>Help for this page</h2>
-    <p>My Bids lists every open bid you started or whose team you are on, one row each: its name, the type of bid, the due date and the time left in the bid's own time zone, the step it is at, its status in words with the official status name beside it, and the one next thing needed from you. Bids with something waiting on you come first. Open "Why it is on hold" to see each hold reason with its owner and a link to where it is cleared, and "Open material items" for missing inputs with their owner, deadline and effect. <small>Design 7.9, 11.2a</small></p>
+    <p>My Bids lists every open bid you started or whose team you are on, one row each: its name, the type of bid, the due date and the time left in the bid's own time zone, the step it is at, its status in words with the official status name beside it, and the one next thing needed from you. "Do this next" is the one task to do now and the page to do it on; the tasks after it follow in order. Bids with something waiting on you come first in the table. Open "Why it is on hold" to see each hold reason with its owner and a link to where it is cleared, and "Open material items" for missing inputs with their owner, deadline and effect. <small>Design 7.9, 11.2a</small></p>
   </section>
 </main>
 </body>
