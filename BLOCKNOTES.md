@@ -3007,3 +3007,25 @@ The page asks for the period and its check together; one without the other is re
 Tests: tests/test_b125_contract_closeout_page.py (3). No migration.
 Known gaps: the final payment is recorded once (B74a) and a wrong date has no correction; contract changes (7.13) still have no page (BS-041).
 TODO(design): 7.12a names no page and no T1 column for completion rows: the Contracts Lead ticks them.
+
+## B126 – Top bar and quick menu on every page (2026-12-26, bsbugs BS-005, BS-013, BS-UI-1; 11.2a)
+Owner request. Built: navigation.py (the map of every page: BID groups in step order, SERVICE, SETTINGS, PARENTS, GATE_PAGES, STEP_PAGES), shell.QuickMenuMiddleware, quick_menu.html; signout.top_bar_html (home, person, Sign out, "Test instance, 2FA off"). The menu is links and <details>; without JavaScript it still works.
+The bid's pages stay in the menu off the bid (the bid last opened, recent_view). A page the role cannot open is left out; the menu grants nothing.
+Look: theme.PALETTES (page, accent-soft added; every new pair in PAIRS, WCAG 2.2 AA), system typeface, labels above fields, sign-in card, bidsuite.css. PDF outputs unchanged.
+Public: navigation.menu(user, name, kwargs), bid_url(bid, target), hold_place(bid, hold), my_steps(bid, user).
+Tests: tests/test_b126_quick_menu.py (7), which fails when a new page or register has no place in the menu. No migration.
+Known gaps: each page works out the menu again (inbox and unread counts included); not measured on a large install.
+TODO(design): 11.2a names no menu; the grouping is the owner's request.
+
+## B127 – Guided My Bids and Administration (2026-12-26, bsbugs BS-003; 7.9, 11.2a)
+Built: guide.py turns the inbox, Missing Inputs, HOLD reasons and startable steps into one ordered list; My Bids shows the first as "Do this next", the next four, the rest folded, then who the other bids wait for, then the table. Administration does the same with missing company settings.
+Order: bid due soonest first, then past due, submitted, practice; within a bid: decisions, inputs, holds of the current step, accept, start. Read-only: no rule changed.
+Items no page clears are counted, never offered as a task (BS-042, BS-043).
+Public: guide.guide(user, rows) -> Guide; home.waiting_items(bid, user); BidRow.step_number, step_owner.
+Tests: tests/test_b127_guide.py (7); tests/test_b62a_home.py reads the order from the table. No migration.
+TODO(design): 7.9 gives no order among a person's tasks; gates mostly name no owner, so their holds go to the whole bid team.
+
+## B128 – The bid page in working order (2026-12-26, bsbugs BS-013; 11.2a)
+Built: holds of the current step first, later ones folded; the step list next, with the current step marked and a link to each step's work; missing inputs, gates and checks, registers and start settings folded. Links into a folded part open it (script in quick_menu.html).
+Tests: in tests/test_b126_quick_menu.py. No migration.
+Size: B126 to B128 together pass the 12.1 limit (6 files, 400 lines) because the owner asked for one rework; review them block by block.

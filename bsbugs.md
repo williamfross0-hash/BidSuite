@@ -23,26 +23,12 @@ workaround · Low = wording, display or convenience.
   Cost-code system history shows "Person 3"; threshold and ROM requests show "asked by person 3".
 - Expected: the account's user name or full name, as the role-defaults history shows.
 
-### BS-003 – Administration explanation text mentions inputs that are already entered (Low)
-- Found: 2026-12-21, v1.0.2 test instance.
-- Where: `/administration/`, the paragraph under "Missing inputs".
-- Seen: it always says "Until the SAM.gov re-check window is entered, no PO or subcontract can be
-  released", even after the window is set (30 days) and no longer listed as missing.
-- Expected: show each explanation sentence only when its input is still missing.
-
 ### BS-004 – Money shown with four decimals and no thousands separators (Low)
 - Found: 2026-12-21, v1.0.2 test instance, during the example-bid run.
 - Where: Approval thresholds (`/administration/company/thresholds/`) shows "$0.0000 to $250000.0000";
   Bonding (`/administration/company/bonding/`) shows "$10000000".
 - Expected: money as "$250,000.00" or "$250,000" (stored values keep 4 places, design 5.1, but
   display should be readable).
-
-### BS-005 – Pages have no header, navigation or way back (Medium)
-- Found: 2026-12-21, v1.0.2 test instance, during the example-bid run.
-- Where: "Start a bid" (`/bids/new/`), company settings pages, ROM settings and others. The only
-  persistent element is the Find box; there is no link to My Bids, Administration or the previous page.
-- Expected: a consistent header with home, the bid in context, Approvals inbox and sign-out
-  (see BS-001 and the interface proposal below).
 
 ### BS-008 – Routing Q4 is free text but pricing needs an exact payment type (High)
 - Found: 2026-12-21, v1.0.2. Test: `test_bs008_*` (xfail). Known `TODO(design)` in `pricing.py`.
@@ -84,12 +70,6 @@ workaround · Low = wording, display or convenience.
 - Seen: the estimate form refuses any Item ID that is not on the takeoff ("…or of an
   estimate-only -EST item") but no page creates one. Option 2 (BAS graphics) and the unit-price
   CLIN 0004 had to be added as takeoff lines to be estimated.
-
-### BS-013 – "Go to it" links and missing links make people hunt for pages (Medium)
-- Found: 2026-12-21, v1.0.2.
-- Seen: hold items for gates link to `#gates` on the same page instead of the page that clears
-  them (G-4 → Pricing inputs, G-7 → Release inputs); the bid page has no link to Takeoff; the
-  Documents and Upload pages name the bid by its UUID and have no link back to the bid.
 
 ### BS-014 – Upload page accepts a file before saying uploads are closed (Medium)
 - Found: 2026-12-21, v1.0.2.
@@ -366,6 +346,33 @@ Each phase is reviewed against design 11.2a (plain-language labels, status in wo
 one main action per page) and checked with the AT-UI tests.
 
 ## Fixed
+
+### BS-003 – Administration explanation text mentions inputs that are already entered (Low)
+- Found: 2026-12-21, v1.0.2 test instance.
+- Where: `/administration/`, the paragraph under "Missing inputs".
+- Seen: it always says "Until the SAM.gov re-check window is entered, no PO or subcontract can be
+  released", even after the window is set (30 days) and no longer listed as missing.
+- Expected: show each explanation sentence only when its input is still missing.
+- **Fixed 2026-12-26 (B127), PR pending:** Administration lists only the settings still missing, each with its own
+  reason and button; the fixed paragraph is gone. Not merged or released.
+
+### BS-005 – Pages have no header, navigation or way back (Medium)
+- Found: 2026-12-21, v1.0.2 test instance, during the example-bid run.
+- Where: "Start a bid" (`/bids/new/`), company settings pages, ROM settings and others. The only
+  persistent element is the Find box; there is no link to My Bids, Administration or the previous page.
+- Expected: a consistent header with home, the bid in context, Approvals inbox and sign-out
+  (see BS-001 and the interface proposal below).
+- **Fixed 2026-12-26 (B126), PR pending:** every signed-in page has a top bar (home, Find, the person, Sign out) and
+  the quick menu with every page the person's role covers, the bid's pages grouped by step. Not merged or released.
+
+### BS-013 – "Go to it" links and missing links make people hunt for pages (Medium)
+- Found: 2026-12-21, v1.0.2.
+- Seen: hold items for gates link to `#gates` on the same page instead of the page that clears
+  them (G-4 → Pricing inputs, G-7 → Release inputs); the bid page has no link to Takeoff; the
+  Documents and Upload pages name the bid by its UUID and have no link back to the bid.
+- **Fixed 2026-12-26 (B126, B128), PR pending:** "Go to" opens the page that clears the hold; the bid page links
+  Takeoff; Documents and Upload name the bid and link to it. G-2, G-3 and G-17 have no page that clears them, so
+  they still point to the bid summary (BS-043). Not merged or released.
 
 ### BS-040 – No page for the award setup, so Purchasing can never start after an award (High, blocker)
 - Found: 2026-12-23, v1.0.5, from the code; the bid is not awarded yet.

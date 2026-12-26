@@ -8,8 +8,8 @@ tests/test_b126_quick_menu.py checks it against the URL list: a page added later
 place in the menu fails that test.
 
 - Two levels, grouped by the work and in the order of steps 0 to 10; the order never changes
-  with use. What changes is only which groups are open: the page's own group, the current
-  step's group and the groups whose step the person is accountable for.
+  with use. What changes is only which groups are open (the page's own group and the current
+  step's) and which are marked "Your role" (the person is accountable for one of its steps).
 - A bid's groups stay in the menu on every page: the bid in the address, else the bid the
   person opened last (recent_view, 6.3), else their first open bid by due date.
 - The menu grants nothing. A page the person's role cannot open at all is left out; every

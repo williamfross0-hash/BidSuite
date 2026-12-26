@@ -2,7 +2,7 @@
 SAMPLE data only."""
 
 import re
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from django.urls import reverse
@@ -106,6 +106,6 @@ def test_b127_administration_shows_only_what_is_missing(team: Team) -> None:
     count = len(timing.missing_inputs())
     main = page.split("<main", 1)[1]
     assert len(re.findall(r">Enter it</a>", main)) == count
-    timing.save_timing(team.admin, TimingKey.SAM_RECHECK, 30, date.today(), "SAMPLE")
+    timing.save_setting(team.admin, TimingKey.SAM_RECHECK.value, "30", "SAMPLE")
     page = client.get(reverse("administration")).content.decode()
     assert "SAM.gov re-check window" not in page
