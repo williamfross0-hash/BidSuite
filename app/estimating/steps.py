@@ -61,6 +61,8 @@ DEFAULT_KEYS = {
 BUILD_RULES = {
     ChangeTrigger.PRICE_CHANGE: (6, 7),
     ChangeTrigger.BID_TYPE_CHANGE: (3,),
+    # Owner decision 2026-12-26 (B129): 7.3 has no row for it; step 3 as for the bid type.
+    ChangeTrigger.ELIGIBILITY_CHANGE: (3,),
     ChangeTrigger.STEP7_FAILURE: (4, 5, 6),
 }
 # 7.3 table "Approvals cleared": these also clear the Pricing Approver approval.
@@ -504,6 +506,20 @@ def record_new_version(bid: Bid, *, by: str, detail: str) -> ChangeEvent:
     approval. Whether earlier steps' approvals belong to the old version is not stated.
     """
     return _record(bid, ChangeTrigger.PRICE_CHANGE, by=by, detail=detail)
+
+
+def eligibility_reopens(bid: Bid) -> bool:
+    """Correcting the set-aside type or NAICS code would reopen work on step 3 now."""
+    (number,) = BUILD_RULES[ChangeTrigger.ELIGIBILITY_CHANGE]
+    return states(bid).get(number) in {s.value for s in LIVE}
+
+
+def record_eligibility_change(bid: Bid, *, by: str, detail: str) -> ChangeEvent | None:
+    """Called by set_routing_fact() inside its transaction (B129): a corrected set-aside type
+    or NAICS code reopens step 3. None when step 3 has no work to reopen yet."""
+    if not eligibility_reopens(bid):
+        return None
+    return _record(bid, ChangeTrigger.ELIGIBILITY_CHANGE, by=by, detail=detail)
 
 
 def record_bid_type_change(bid: Bid, *, by: str, detail: str) -> ChangeEvent:

@@ -3035,6 +3035,7 @@ Built: /bids/<id>/facts/ (bid_facts, bidfacts.py, bid_facts.html), in the menu u
 G-17 links to the page; it is a task on My Bids only while the bid's own fact is missing (setaside.fact_missing), since size status and certifications are company records. Missing inputs on the bid page link to the page that takes them.
 "In the United States" is host_country "United States" (capture.HOME_COUNTRY); Missing Inputs then stops asking for the verifier. The evaluated-price rule is listed as the Contracts Lead's.
 Public: bidfacts.facts, criteria, changes, save_*; guide.input_page(bid, entry); setaside.fact_missing(bid).
-Tests: tests/test_b129_bid_facts.py (9). No migration.
+Tests: tests/test_b129_bid_facts.py (11).
 Known gaps: earlier host countries and criteria are in the change log but not listed on the page; NAICS codes are checked only for length and spaces (sizestatus.normalise_naics).
-TODO(design): 4D.4 A has no "in the US" field and no source column on bid_routing; "becomes T1 rows" is left to a person; 7.3 does not say whether a changed routing fact reopens steps (none is).
+TODO(design): 4D.4 A has no "in the US" field and no source column on bid_routing; "becomes T1 rows" is left to a person; 7.3 has no row for a changed routing fact.
+Owner decision 2026-12-26: correcting the set-aside type or NAICS code reopens step 3 (ChangeTrigger.ELIGIBILITY_CHANGE, steps.record_eligibility_change, also for accepted EST-04 rows); entering an Unknown value does not. Migration: the change_event trigger list.

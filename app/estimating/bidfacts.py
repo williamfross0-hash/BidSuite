@@ -20,14 +20,16 @@ TODO(design): 4D.4 A "list of {criterion, source ref}" and "becomes T1 rows": th
 as one line per criterion; the T1 rows are entered on the compliance matrix by a person.
 TODO(design): bid_routing has no source column (B29b): the source of the evaluated-price rule is
 kept in its text ("Must cite a solicitation location"); the other sources are in the change log.
-TODO(design): 7.3 does not say whether a changed routing fact reopens steps: none is reopened,
-and a submitted bid's facts are fixed (as B122 does for the due date).
+TODO(design): 7.3 has no row for a changed routing fact. Owner decision 2026-12-26: correcting
+the set-aside type or NAICS code reopens step 3 (steps.record_eligibility_change); the other
+facts, and entering a value that was Unknown, reopen nothing. A submitted bid's facts are fixed
+(as B122 does for the due date).
 """
 
 from __future__ import annotations
 
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from django.db import transaction
 from django.http import HttpRequest, HttpResponse
@@ -38,11 +40,11 @@ from app.core.access import DbRoleTable, is_administrator, person_id
 from app.core.contracts import Designation
 from app.core.models import ChangeLog, User
 from app.estimating import capture, setaside
-from app.estimating.bids import RoutingRefused, set_routing_fact
+from app.estimating.bids import REOPENING_FACTS, RoutingRefused, set_routing_fact
 from app.estimating.contracts import SetAside, SubcontractingPlan
 from app.estimating.models import Bid, BidRouting
 from app.estimating.pages import _open_bid
-from app.estimating.steps import _on_team
+from app.estimating.steps import _on_team, eligibility_reopens
 from app.rules.status import BidStatus
 
 HOME_COUNTRY = capture.HOME_COUNTRY
@@ -68,6 +70,7 @@ class Fact:
     why: str
     value: str  # "" = Unknown
     choices: tuple[str, ...] = ()
+    reopens: bool = False  # saving a different value now reopens step 3
 
     @property
     def shown(self) -> str:
@@ -143,7 +146,10 @@ def why_not_team(bid: Bid, user: User) -> str:
 
 def facts(bid: Bid) -> list[Fact]:
     routing = BidRouting.objects.get(bid=bid)
-    return [Fact(n, label, why, getattr(routing, n), ch) for n, label, why, ch in FACTS]
+    found = [Fact(n, label, why, getattr(routing, n), ch) for n, label, why, ch in FACTS]
+    if not eligibility_reopens(bid):
+        return found
+    return [replace(f, reopens=f.name in REOPENING_FACTS and not f.missing) for f in found]
 
 
 def criteria(bid: Bid) -> list[Criterion]:

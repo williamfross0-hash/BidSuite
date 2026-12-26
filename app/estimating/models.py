@@ -879,6 +879,7 @@ class ChangeTrigger(models.TextChoices):
     WAGE_CHANGE = "Wage change", "Wage-decision modification"
     PRICE_CHANGE = "Price change", "Any change to the approved price"
     BID_TYPE_CHANGE = "Bid type change", "Bid type change (4D.4 A)"
+    ELIGIBILITY_CHANGE = "Eligibility change", "Set-aside type or NAICS code corrected (4D.4 A)"
     STEP7_FAILURE = "Step 7 failure", "Step 7 failure: return to steps 4–6"
 
 

@@ -18,6 +18,7 @@
       <fieldset{% if why_not_lead %} disabled{% endif %}>
         <legend>{{ f.label }}</legend>
         <p>Now: <strong>{{ f.shown }}</strong>{% if f.missing %} <small>needed</small>{% endif %}<br><small>{{ f.why }}</small></p>
+        {% if f.reopens %}<p class="reopens"><strong>Changing this reopens step 3.</strong> It must be checked and accepted again.</p>{% endif %}
         {% if f.choices %}<label>New value <select name="value" required><option value="">Choose</option>
           {% for c in f.choices %}<option value="{{ c }}"{% if entered.fact == f.name and entered.value == c %} selected{% endif %}>{{ c }}</option>{% endfor %}</select></label>
         {% else %}<label>New value <input name="value" value="{% if entered.fact == f.name %}{{ entered.value }}{% endif %}" required></label>{% endif %}
@@ -73,7 +74,7 @@
     {% if changes %}<table><thead><tr><th>Changed on</th><th>By</th><th>Fact</th><th>From</th><th>To</th><th>Source</th></tr></thead>
       <tbody>{% for c in changes %}<tr><td>{{ c.on|date:"Y-m-d" }}</td><td>{{ c.person }}</td><td>{{ c.label }}</td><td>{{ c.old }}</td><td>{{ c.new }}</td><td>{{ c.source }}</td></tr>{% endfor %}</tbody></table>
     {% else %}<p>No eligibility or evaluation fact has changed since the bid was started.</p>{% endif %}
-    <p><small>Saving here reopens no step. If an amendment changed a fact, record the amendment on <a href="{% url 'bid_record_change' bid.bid_id %}">Record a change</a>.</small></p>
+    <p><small>Correcting the set-aside type or NAICS code reopens step 3 if its work has started. Nothing else on this page reopens a step. If an amendment changed a fact, record the amendment on <a href="{% url 'bid_record_change' bid.bid_id %}">Record a change</a>.</small></p>
   </section>
 </main>
 </body>

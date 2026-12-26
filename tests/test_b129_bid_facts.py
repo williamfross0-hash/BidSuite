@@ -10,8 +10,8 @@ from test_b18a_steps import Team, _accept, _bid
 from test_b18a_steps import team as team
 
 from app.core.models import ChangeLog, User
-from app.estimating import bidfacts, capture, guide, home, missing, navigation, setaside
-from app.estimating.models import Bid, BidRouting
+from app.estimating import bidfacts, capture, guide, home, missing, navigation, setaside, steps
+from app.estimating.models import Bid, BidRouting, ChangeEvent, StepApproval
 
 pytestmark = pytest.mark.django_db
 
@@ -172,3 +172,36 @@ def test_b129_the_page_is_in_the_menu(team: Team) -> None:
     assert navigation.label("bid_facts") == "Bid facts"
     assert html.count('class="primary"') == 1  # 11.2a: one main action, the first missing fact
     assert bidfacts.main_action(bid, team.estimator) == "location"
+
+
+def test_b129_correcting_eligibility_reopens_step_3(team: Team) -> None:
+    """Owner decision 2026-12-26: a corrected set-aside type or NAICS code is checked again."""
+    bid = _facts_bid(team, "SAMPLE-B129-REOPEN")
+    BidRouting.objects.filter(bid=bid).update(set_aside_type="None", naics_code="238220")
+    for number in (0, 1, 2, 3):
+        assert _accept(team, bid, number).ok
+    lead = _client(team.lead, team.lead_secret)
+    assert lead.get(_url(bid)).content.decode().count("Changing this reopens step 3") == 2
+    assert lead.post(_url(bid), _fact("subcontracting_plan_required", "No")).status_code == 302
+    assert steps.states(bid)[3] == "accepted"  # the other facts reopen nothing
+    assert lead.post(_url(bid), _fact("naics_code", "238210")).status_code == 302
+    state = steps.states(bid)
+    assert state[3] == "reopened" and state[2] == "accepted"
+    change = ChangeEvent.objects.get(bid=bid)
+    assert (change.trigger, change.steps_reopened) == ("Eligibility change", [3])
+    assert change.detail == "NAICS code changed from 238220 to 238210"
+    assert not StepApproval.objects.filter(bid=bid, step_id=3, cleared_at__isnull=True).exists()
+    page = lead.get(reverse("bid_page", args=[bid.bid_id])).content.decode()
+    assert "NAICS code changed from 238220 to 238210" in page  # people see why
+
+
+def test_b129_entering_an_unknown_value_reopens_nothing(team: Team) -> None:
+    bid = _facts_bid(team, "SAMPLE-B129-FIRST")
+    BidRouting.objects.filter(bid=bid).update(set_aside_type="Unknown", naics_code="238220")
+    lead = _client(team.lead, team.lead_secret)
+    assert lead.post(_url(bid), _fact("naics_code", "238210")).status_code == 302
+    assert not ChangeEvent.objects.filter(bid=bid).exists()  # step 3 has not started
+    for number in (0, 1, 2, 3):
+        assert _accept(team, bid, number).ok
+    assert lead.post(_url(bid), _fact("set_aside_type", "None")).status_code == 302
+    assert steps.states(bid)[3] == "accepted"

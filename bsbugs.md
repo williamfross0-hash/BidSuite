@@ -256,6 +256,9 @@ menu on each page; `app/core/signout.py` makes the top bar; `app/estimating/guid
   PR #214 were not restarted. Checked by eye at 1300 and 700 px. Full application suite: 1,421 passed; one test
   (AT-UI1) changed because entering what a step needs now comes before accepting it; 5 need Docker images.
 
+- 2026-12-26 (owner decisions): correcting the set-aside type or NAICS code reopens step 3 (built in B129); merge
+  #214, then #215, each once its GitHub checks pass. A release still needs the owner's separate OK.
+
 **Next, in order**
 1. Check CI on PR #214 (75 to 95 minutes in earlier runs); fix what fails.
 2. Owner reviews and approves the merge; then a release tag, the release build, and `sudo bidsuite update` on
