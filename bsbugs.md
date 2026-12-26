@@ -231,11 +231,11 @@ instance does not show any of this until the branch is merged, a release is buil
 
 | Block | Content | State |
 |---|---|---|
-| B126 | Top bar and quick menu on every page; palette, type, forms, sign-in page | Built, PR #214 open |
-| B127 | Guided My Bids and Administration ("Do this next", then an ordered list) | Built, PR #214 open |
-| B128 | Bid page: holds to clear now first, step list, reference parts folded; hold links | Built, PR #214 open |
+| B126 | Top bar and quick menu on every page; palette, type, forms, sign-in page | Built, merged in #214 |
+| B127 | Guided My Bids and Administration ("Do this next", then an ordered list) | Built, merged in #214 |
+| B128 | Bid page: holds to clear now first, step list, reference parts folded; hold links | Built, merged in #214 |
 | B129 | Bid facts page: inputs that had no page (BS-042, BS-043) | Built, PR #215 open (stacked on #214) |
-| B130 | Past bids, won or lost, as templates: picker by result, search, lessons, "Use as a template" | Built, PR pending |
+| B130 | Past bids, won or lost, as templates: picker by result, search, lessons, "Use as a template" | Built, PR #216 open |
 | UI-3 | Side-panel edit and upload drawer | Not started |
 | UI-4 | Item panel; document beside more grids | Not started |
 | UI-5 | Grid column sets, totals row, money format (BS-004), label pass (BS-019) | Not started |
@@ -260,6 +260,7 @@ menu on each page; `app/core/signout.py` makes the top bar; `app/estimating/guid
 - 2026-12-26 (owner decisions): correcting the set-aside type or NAICS code reopens step 3 (built in B129); merge
   #214, then #215, each once its GitHub checks pass. A release still needs the owner's separate OK.
 
+- 2026-12-26: the GitHub checks of #214 passed and it was merged into `main`. Not released.
 - 2026-12-26 (owner request): built B130 on branch `b130-past-bid-template`, stacked on `b129-bid-facts`.
 
 **Next, in order**
@@ -268,7 +269,7 @@ menu on each page; `app/core/signout.py` makes the top bar; `app/estimating/guid
    the test instance.
 3. Walk the live PMI-27-002 bid as test.estimator, test.reviewer, test.officer and bsadmin; log findings here.
 4. After #214 is merged: point #215 (B129) at `main`, check its CI and merge it (owner approved 2026-12-26).
-   Then point the B130 pull request at `main`; its merge still needs the owner's OK.
+   Then point #216 (B130) at `main`; its merge still needs the owner's OK.
 5. UI-3, UI-4, UI-5.
 
 **Research used, and what it decided**
