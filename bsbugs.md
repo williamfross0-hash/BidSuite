@@ -146,7 +146,7 @@ workaround · Low = wording, display or convenience.
   bid page), but G-17 still says the size standard is Not verified. The gate reads the company size
   status, which an Administrator keeps; nothing on the bid says so.
 - Expected: G-17 uses the bid's own check, or its text links to the company size status page.
-- 2026-12-26 (B129, PR pending): the Bid facts page now lists what G-17 still needs and says that size status is a
+- 2026-12-26 (B129, PR #215): the Bid facts page now lists what G-17 still needs and says that size status is a
   company record, with a link for Administrators. Still open: whether G-17 should accept the bid's own check.
 
 ### BS-029 – Step 5 can be started before the bid decision (Low, design question)
@@ -234,7 +234,7 @@ instance does not show any of this until the branch is merged, a release is buil
 | B126 | Top bar and quick menu on every page; palette, type, forms, sign-in page | Built, PR #214 open |
 | B127 | Guided My Bids and Administration ("Do this next", then an ordered list) | Built, PR #214 open |
 | B128 | Bid page: holds to clear now first, step list, reference parts folded; hold links | Built, PR #214 open |
-| B129 | Bid facts page: inputs that had no page (BS-042, BS-043) | Built, PR pending |
+| B129 | Bid facts page: inputs that had no page (BS-042, BS-043) | Built, PR #215 open (stacked on #214) |
 | UI-3 | Side-panel edit and upload drawer | Not started |
 | UI-4 | Item panel; document beside more grids | Not started |
 | UI-5 | Grid column sets, totals row, money format (BS-004), label pass (BS-019) | Not started |
@@ -359,7 +359,7 @@ one main action per page) and checked with the AT-UI tests.
   Host country is listed on every bid, though its rule is "Required if the location is outside the US".
 - Expected: a page to enter each bid input the Missing Inputs panel asks for, with its source; and a way
   to say the job is in the US. Until then My Bids counts these items and offers no button for them.
-- **Fixed 2026-12-26 (B129), PR pending:** the Bid facts page takes the host country (or "In the United States",
+- **Fixed 2026-12-26 (B129), PR #215:** the Bid facts page takes the host country (or "In the United States",
   which drops the verifier), its verifier, the evaluated-price rule and the responsiveness criteria, each with its
   source. My Bids and Missing Inputs link to it. Not merged or released.
 
@@ -368,7 +368,7 @@ one main action per page) and checked with the AT-UI tests.
 - Seen: G-17 holds with "set-aside type is Unknown: the Contracts Lead sets it (4D.4 A)", but only the
   bid-start wizard writes `set_aside_type`. The Contracts Lead has nothing to press.
 - Expected: a page for the Contracts Lead to set it with its source and reason.
-- **Fixed 2026-12-26 (B129), PR pending:** the Contracts Lead sets the set-aside type, NAICS code and
+- **Fixed 2026-12-26 (B129), PR #215:** the Contracts Lead sets the set-aside type, NAICS code and
   subcontracting-plan requirement on the Bid facts page; G-17 links there. Not merged or released.
 
 ### BS-003 – Administration explanation text mentions inputs that are already entered (Low)
