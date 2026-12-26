@@ -103,7 +103,8 @@ def test_at_ui1_my_bids_at_a_glance(team: Team) -> None:
     assert re.search(r'class="next"><a href="/approvals/">Accept step 3: ', row)
     other = _row(page, "SAMPLE-B62-UI1A")
     assert first_due.name in other and 'data-waiting="no"' in other
-    assert re.search(r'class="next">[^<]+</td>', other)  # one plain next action
+    # one plain next action; since B127 it links to the page where it is done
+    assert re.search(r'class="next">(?:<a href="[^"]+">)?[^<]+(?:</a>)?</td>', other)
     assert "Start a new bid" in page  # the one main action
 
 

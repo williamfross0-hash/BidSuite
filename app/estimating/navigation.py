@@ -357,7 +357,7 @@ PARENTS: dict[str, str] = {
     "threshold_unit": "thresholds",
     "rate_card_new": "rate_cards",
     "form_mapper_form": "form_mapper",
-    "account_change_password": "preferences",
+    "account_change_password": "preferences",  # pragma: allowlist secret
 }
 
 # Where each hold is cleared (BS-013). A gate not listed has no page of its own that clears

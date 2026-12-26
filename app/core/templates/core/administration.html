@@ -9,11 +9,11 @@
   <section id="next-task" aria-labelledby="next-task-title">
     <h2 id="next-task-title">Do this next</h2>
     {% with item=missing.0 %}<div class="task-card"><p class="task-title">{{ item.text }}</p>
-      <p>A required company setting has no value. The work that needs it stays blocked until it is entered.</p>
+      <p>{% if "threshold tiers" in item.text %}Missing threshold tiers block production mode, and until they are entered bids stay "materiality Unknown" (G-1).{% elif "Authorized Official" in item.text %}Until an Authorized Official is named, the steps that need one stay blocked.{% else %}A required company setting has no value. The work that needs it stays blocked until it is entered.{% endif %}</p>
       <p class="task-go"><a class="button primary" href="{{ item.url }}">Enter it</a></p></div>{% endwith %}
   </section>
   {% if missing|length > 1 %}<section id="then-tasks" aria-labelledby="then-title"><h2 id="then-title">Then, in this order</h2>
-    <ol class="task-list" start="2">{% for item in missing|slice:"1:" %}<li><div class="task-text">{{ item.text }}</div> <a class="button" href="{{ item.url }}" aria-label="Enter it: {{ item.text }}">Enter it</a></li>{% endfor %}</ol></section>{% endif %}
+    <ol class="task-list" start="2">{% for item in missing|slice:"1:" %}<li><div class="task-text">{{ item.text }}<br><small>{% if "threshold tiers" in item.text %}Missing threshold tiers block production mode, and until they are entered bids stay "materiality Unknown" (G-1).{% elif "Authorized Official" in item.text %}Until an Authorized Official is named, the steps that need one stay blocked.{% else %}A required company setting has no value. The work that needs it stays blocked until it is entered.{% endif %}</small></div> <a class="button" href="{{ item.url }}" aria-label="Enter it: {{ item.text }}">Enter it</a></li>{% endfor %}</ol></section>{% endif %}
   {% else %}
   <section id="next-task" aria-label="Setup tasks"><div class="task-card is-clear"><p class="task-title">No missing inputs.</p><p>Every required company setting has a value.</p></div></section>
   {% endif %}

@@ -15,10 +15,10 @@
     {% if ev.hold_reasons %}
     {% if holds_now %}<p>To clear now, for the current step:</p>
     <ul id="holds-now">{% for h, place in holds_now %}<li>{{ h.text }}
-      <small>owner: {{ h.owner }}</small> – <a href="{{ place.url }}">Go to {{ place.label }}</a> <span class="clears">To clear it: {{ h.clears }}</span></li>{% endfor %}</ul>
+      <small>owner: {{ h.owner }}</small> – <a href="{% if h.link|slice:":6" == "#step-" %}{{ h.link }}{% else %}{{ place.url }}{% endif %}">Go to {{ place.label }}</a> <span class="clears">To clear it: {{ h.clears }}</span></li>{% endfor %}</ul>
     {% else %}<p>Nothing to clear for the current step.</p>{% endif %}
     {% if holds_later %}<details id="holds-later"><summary>Holds that belong to later steps ({{ holds_later|length }})</summary><ul>{% for h, place in holds_later %}<li>{{ h.text }}
-      <small>owner: {{ h.owner }}</small> – <a href="{{ place.url }}">Go to {{ place.label }}</a> <span class="clears">To clear it: {{ h.clears }}</span></li>{% endfor %}</ul></details>{% endif %}
+      <small>owner: {{ h.owner }}</small> – <a href="{% if h.link|slice:":6" == "#step-" %}{{ h.link }}{% else %}{{ place.url }}{% endif %}">Go to {{ place.label }}</a> <span class="clears">To clear it: {{ h.clears }}</span></li>{% endfor %}</ul></details>{% endif %}
     {% else %}<p>Nothing is holding this bid.</p>{% endif %}
     <p id="plug-summary">Plugs on this bid: <strong>{{ plugs }}</strong> <small>7.4g ROM carried as a package price</small> – <a href="{% url 'bid_rom' bid.bid_id %}">ROM estimates per package</a></p>
   </section>
