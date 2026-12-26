@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Bid facts – {{ bid.name }} – BidSuite</title></head>
+<body>
+<main>
+  <h1>Bid facts</h1>
+  <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small></p>
+  <p class="hint">What the solicitation says about this job. Fill in what is Unknown, or correct a value. Each one needs its source, and the old value is kept.</p>
+  {% if errors %}<ul id="errors" role="alert">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+
+  <section id="routing" aria-labelledby="routing-title">
+    <h2 id="routing-title">Eligibility and evaluation</h2>
+    <p class="hint">Set by the Contracts Lead.</p>
+    {% if why_not_lead %}<p><small>{{ why_not_lead }}</small></p>{% endif %}
+    {% for f in facts %}
+    <form method="post" id="fact-{{ f.name }}">{% csrf_token %}
+      <input type="hidden" name="action" value="fact"><input type="hidden" name="fact" value="{{ f.name }}">
+      <fieldset{% if why_not_lead %} disabled{% endif %}>
+        <legend>{{ f.label }}</legend>
+        <p>Now: <strong>{{ f.shown }}</strong>{% if f.missing %} <small>needed</small>{% endif %}<br><small>{{ f.why }}</small></p>
+        {% if f.choices %}<label>New value <select name="value" required><option value="">Choose</option>
+          {% for c in f.choices %}<option value="{{ c }}"{% if entered.fact == f.name and entered.value == c %} selected{% endif %}>{{ c }}</option>{% endfor %}</select></label>
+        {% else %}<label>New value <input name="value" value="{% if entered.fact == f.name %}{{ entered.value }}{% endif %}" required></label>{% endif %}
+        <label>Source <input name="source" value="{% if entered.fact == f.name %}{{ entered.source }}{% endif %}" required> <small>for example "SF 1442, block 10"</small></label>
+        <button type="submit" aria-label="Save {{ f.label }}"{% if main_action == f.name %} class="primary"{% endif %}>Save</button>
+      </fieldset>
+    </form>{% endfor %}
+    {% if eligibility %}<div id="eligibility"><p><strong>Still needed for eligibility</strong> <small>G-17</small></p>
+      <ul>{% for e in eligibility %}<li>{{ e }}</li>{% endfor %}</ul>
+      <p class="hint">Size status and certifications are company records that an Administrator keeps.{% if is_administrator %} Open <a href="{% url 'size_status' %}">Size status by NAICS code</a> or <a href="{% url 'certifications' %}">Socioeconomic certifications</a>.{% else %} Ask an Administrator to update them.{% endif %}</p></div>{% endif %}
+  </section>
+
+  <section id="location" aria-labelledby="location-title">
+    <h2 id="location-title">Where the work is</h2>
+    <p>Now: <strong>{% if country.known %}{{ country.value }}{% else %}{{ country.marker.value }}{% endif %}</strong>{% if country.source_ref %} <small>source: {{ country.source_ref }}</small>{% endif %}
+      {% if country.known and not at_home %}<br>Requirements verified by: <strong>{% if verifier.known %}{{ verifier.value }}{% else %}{{ verifier.marker.value }}{% endif %}</strong>{% endif %}</p>
+    <form method="post">{% csrf_token %}
+      <input type="hidden" name="action" value="location">
+      <fieldset{% if why_not_team %} disabled{% endif %}>
+        <legend>Record where the work is</legend>
+        <p><label><input type="radio" name="where" value="home" required{% if entered.where == "home" %} checked{% endif %}> In the United States</label>
+        <label><input type="radio" name="where" value="abroad"{% if entered.where == "abroad" %} checked{% endif %}> In another country</label></p>
+        <label>Country <input name="country" value="{{ entered.country }}"> <small>only for work in another country</small></label>
+        <label>Who verifies that country's requirements <input name="verifier" value="{{ entered.verifier }}"> <small>only for work in another country</small></label>
+        <label>Source <input name="source" value="{% if entered.action == "location" %}{{ entered.source }}{% endif %}" required> <small>for example "Section C, page 3"</small></label>
+        <button type="submit"{% if main_action == "location" %} class="primary"{% endif %}>Save where the work is</button>
+      </fieldset>
+      {% if why_not_team %}<p><small>{{ why_not_team }}</small></p>{% endif %}
+    </form>
+  </section>
+
+  <section id="criteria" aria-labelledby="criteria-title">
+    <h2 id="criteria-title">What makes the bid responsive</h2>
+    <p class="hint">Conditions that get the bid rejected if it misses them. Needed before step 8. Enter each one on the <a href="{% url 'bid_grid' bid.bid_id 'compliance' %}">compliance matrix</a> too, so it is tracked.</p>
+    {% if criteria %}<table><thead><tr><th>Criterion</th><th>Source</th><th>Change</th></tr></thead>
+      <tbody>{% for c in criteria %}<tr><td>{{ c.text }}</td><td>{{ c.source|default:"Unknown" }}</td>
+        <td><form method="post">{% csrf_token %}<input type="hidden" name="action" value="remove"><input type="hidden" name="criterion" value="{{ c.text }}"><button type="submit" aria-label="Remove {{ c.text }}"{% if why_not_team %} disabled{% endif %}>Remove</button></form></td></tr>{% endfor %}</tbody></table>
+    {% else %}<p>None recorded yet.</p>{% endif %}
+    <form method="post">{% csrf_token %}
+      <input type="hidden" name="action" value="criterion">
+      <fieldset{% if why_not_team %} disabled{% endif %}>
+        <legend>Add a criterion</legend>
+        <label>Criterion <input name="criterion" value="{% if entered.action == "criterion" %}{{ entered.criterion }}{% endif %}" required> <small>for example "Signed SF 1442"</small></label>
+        <label>Source <input name="source" value="{% if entered.action == "criterion" %}{{ entered.source }}{% endif %}" required></label>
+        <button type="submit"{% if main_action == "criterion" %} class="primary"{% endif %}>Add the criterion</button>
+      </fieldset>
+      {% if why_not_team %}<p><small>{{ why_not_team }}</small></p>{% endif %}
+    </form>
+  </section>
+
+  <section id="changes" aria-labelledby="changes-title">
+    <h2 id="changes-title">Earlier values</h2>
+    {% if changes %}<table><thead><tr><th>Changed on</th><th>By</th><th>Fact</th><th>From</th><th>To</th><th>Source</th></tr></thead>
+      <tbody>{% for c in changes %}<tr><td>{{ c.on|date:"Y-m-d" }}</td><td>{{ c.person }}</td><td>{{ c.label }}</td><td>{{ c.old }}</td><td>{{ c.new }}</td><td>{{ c.source }}</td></tr>{% endfor %}</tbody></table>
+    {% else %}<p>No eligibility or evaluation fact has changed since the bid was started.</p>{% endif %}
+    <p><small>Saving here reopens no step. If an amendment changed a fact, record the amendment on <a href="{% url 'bid_record_change' bid.bid_id %}">Record a change</a>.</small></p>
+  </section>
+</main>
+</body>
+</html>

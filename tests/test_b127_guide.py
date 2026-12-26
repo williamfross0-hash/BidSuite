@@ -59,8 +59,7 @@ def test_b127_every_task_leads_to_a_page_the_person_can_open(team: Team) -> None
     for number in (0, 1, 2):
         assert _accept(team, bid, number).ok
     found = _guide(team.estimator)
-    assert found.nowhere  # Host country and its verifier (bsbugs BS-042)
-    assert not any("Host country" in t.title for t in found.tasks)
+    assert any("Host country" in t.title for t in found.tasks)  # BS-042: has a page since B129
     client = _client(team.estimator, team.estimator_secret)
     for task in found.tasks:
         for url in filter(None, (task.url, task.work_url)):
@@ -70,7 +69,7 @@ def test_b127_every_task_leads_to_a_page_the_person_can_open(team: Team) -> None
                 assert f'id="{url.partition("#")[2]}"' in page
     html = client.get("/").content.decode()
     assert html.count('class="button primary"') == 1  # 11.2a: one main action
-    assert 'id="no-page"' in html
+    assert ('id="no-page"' in html) == bool(found.nowhere)
 
 
 def test_b127_nothing_to_do_says_who_the_bid_waits_for(team: Team) -> None:

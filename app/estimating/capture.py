@@ -36,6 +36,7 @@ CAPTURE_STORAGE = "bid_capture_value.value_json"
 COMPANY_DEFAULT = "CompanyDefault"
 USER_ENTERED = "UserEntered"
 COPIED_FROM_BID = "CopiedFromBid"
+HOME_COUNTRY = "United States"  # host_country when the work is not abroad (B129)
 RECORDABLE = frozenset({USER_ENTERED, "DocumentExtracted", "AIProposedAccepted", COPIED_FROM_BID})
 
 
