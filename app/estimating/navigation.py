@@ -521,7 +521,7 @@ def my_steps(bid: Bid, user: User) -> set[int]:
     return {number for number, owner in owners.items() if can[owner]}
 
 
-def _is_service(bid: Bid) -> bool:
+def is_service(bid: Bid) -> bool:
     from app.servicequote.models import ServiceQuote  # servicequote imports estimating
 
     return ServiceQuote.objects.filter(bid=bid).exists()
@@ -530,7 +530,7 @@ def _is_service(bid: Bid) -> bool:
 def _bid_sections(bid: Bid, user: User, here: _Here) -> tuple[Section, ...]:
     held, now, mine = steps.states(bid), missing.current_step(bid), my_steps(bid, user)
     groups = BID
-    if _is_service(bid):  # 7.11: its own shorter list of steps; no takeoff, quotes or T5
+    if is_service(bid):  # 7.11: its own shorter list of steps; no takeoff, quotes or T5
         groups = (SERVICE, *(g for g in BID if g.key not in ("takeoff", "quotes", "estimate")))
     return tuple(_bid_section(bid, g, here, now, held, mine) for g in groups)
 

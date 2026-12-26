@@ -229,3 +229,7 @@ body:not(:has(main)) > form button { width: 100%; background: var(--accent); col
 .setting-groups h3 { margin: 0 0 var(--space-1); }
 @media (max-width: 60rem) { .task-list .task-text { width: 100%; } .task-list .button { float: none; margin-top: var(--space-2); } }
 @media print { details.fold::details-content { content-visibility: visible; } }
+
+/* B130: past bids as templates: one bid per block, its details indented under its name. */
+.past-bid { border-top: 1px solid var(--border); padding: var(--space-2) 0 0; }
+.past-bid > details { margin-left: 1.6rem; }

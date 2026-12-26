@@ -4,26 +4,36 @@
 <body>
 <main>
   <h1>Copy from a past bid <small>7.3c</small></h1>
+  <p class="hint">Use any past bid as a template for a new one, whether it was won, lost or withdrawn. Pick the bid, then choose what to carry over.</p>
   <p><a href="{% url 'home' %}">My Bids</a> · <a href="{% url 'bid_new' %}">Start a blank bid instead</a> · <a href="#help">Help for this page</a></p>
   {% if error %}<p role="alert">{{ error }}</p>{% endif %}
-  {% if versions %}
+  {% if results or query %}
+  <form method="get" id="find-past" role="search"><label>Find a past bid <input type="search" name="q" value="{{ query }}"> <small>by name, number, buyer or place</small></label> <button type="submit">Find</button>{% if query %} <a href="{% url 'bid_copy' %}">Show all</a>{% endif %}</form>
+  {% endif %}
+  {% if results %}
   <form method="post" id="main-action">
     {% csrf_token %}
-    <fieldset><legend>Which bid version do you copy from?</legend>
-      {% for v, status in versions %}<p><label><input type="radio" name="version" value="{{ v.version_id }}">
-        {{ v.bid.name }} <small>{{ v.bid.bid_no }}</small> – version {{ v.seq }} <small>{{ status }}</small></label></p>{% endfor %}
+    <fieldset id="past-bids"><legend>Which bid is the template?</legend>
+      {% for title, bids in results %}<h2>{{ title }} <small>({{ bids|length }})</small></h2>
+      {% for p in bids %}{% with v=p.latest.0 %}<div class="past-bid"><p><label><input type="radio" name="version" value="{{ v.version_id }}"{% if p.chosen == v.version_id|stringformat:"s" %} checked{% endif %}>
+        <strong>{{ p.bid.name }}</strong> <small>{{ p.bid.bid_no }}</small></label><br>
+        <small>{{ p.bid.owner_agency }} · {{ p.bid_type }} · due {{ p.due }} · version {{ v.seq }} · {{ p.latest.1 }}{% if p.bid.is_practice %} · PRACTICE{% endif %}</small></p>
+        {% if p.older %}<details{% if p.older_chosen %} open{% endif %}><summary>Older versions ({{ p.older|length }})</summary>{% for o, status in p.older %}<p><label><input type="radio" name="version" value="{{ o.version_id }}"> Version {{ o.seq }} <small>{{ status }}</small></label></p>{% endfor %}</details>{% endif %}
+        {% if p.lessons %}<details class="lessons"><summary>Lessons learned ({{ p.lessons|length }})</summary><ul>{% for l in p.lessons %}<li>{{ l.lesson }}{% if l.action %} <small>Action: {{ l.action }}</small>{% endif %}</li>{% endfor %}</ul></details>{% endif %}
+      </div>{% endwith %}{% endfor %}{% endfor %}
     </fieldset>
     <fieldset><legend>What do you copy?</legend>
-      {% for key, label, ticked in groups %}<p><label><input type="checkbox" name="groups" value="{{ key }}"{% if ticked %} checked{% endif %}> {{ label }}</label>
-        {% if key == "risk" %}<small>not ticked by default: the past risk-log rows arrive as open rows, with no probability, cost or decision</small>{% endif %}</p>{% endfor %}
+      {% for key, label, ticked, words in groups %}<p><label><input type="checkbox" name="groups" value="{{ key }}"{% if ticked %} checked{% endif %}> {{ label }}</label> <small>{{ words }}</small></p>{% endfor %}
     </fieldset>
     <p><button type="submit">Next: check the copied answers</button></p>
   </form>
+  {% elif any_bid %}
+  <p id="no-match">No past bid you can open matches "{{ query }}".</p>
   {% else %}
   <p>There is no past bid you can open. A copy starts only from a bid you can see; <a href="{% url 'bid_new' %}">start a blank bid</a> instead.</p>
   {% endif %}
   <section id="help"><h2>Help for this page</h2>
-    <p>The new bid starts at the beginning, exactly like a blank bid. Only reusable starting values are copied; each is Not verified until you confirm it. Documents, the compliance matrix, the calendar, quantities, quotes, prices, wage decisions and approvals are never copied, and the past bid is not changed.</p>
+    <p>The new bid starts at the beginning, exactly like a blank bid. Only reusable starting values are copied; each is Not verified until you confirm it. Documents, the compliance matrix, the calendar, quantities, quotes, prices, wage decisions and approvals are never copied, and the past bid is not changed. Lessons learned are shown so you can use them; they are not copied. A bid is listed only if you started it or are on its team.</p>
   </section>
 </main>
 </body>
