@@ -16,7 +16,8 @@ from test_b18a_steps import Team, _accept, _bid
 from test_b18a_steps import team as team
 
 from app.core.models import BidFile, DownloadLog, Outcome, User
-from app.estimating import home, release, steps
+from app.estimating import capture, home, release, steps
+from app.estimating.bids import set_routing_fact
 from app.estimating.contracts import BidType
 from app.estimating.models import Bid, ReleaseCheck, StepApproval
 
@@ -100,6 +101,14 @@ def test_at_ui1_my_bids_at_a_glance(team: Team) -> None:
     row = _row(page, "SAMPLE-B62-UI1B")
     assert waiting.name in row and BidType(waiting.bid_type).label() in row
     assert "Step 3 " in row and 'data-waiting="yes"' in row
+    # B129: what step 3 still needs comes first; once it is entered, accepting the step does
+    facts = f"/bids/{waiting.bid_id}/facts/#location"
+    assert re.search(rf'class="next"><a href="{facts}">Enter [^<]*Host country', row)
+    by = str(team.lead.pk)
+    capture.record(waiting, "host_country", capture.HOME_COUNTRY, by=by, source_ref="SAMPLE")
+    set_routing_fact(waiting, "set_aside_type", "None", by=by, source_ref="SAMPLE")  # G-17
+    page = _text(_client(team.lead, team.lead_secret).get("/").content)
+    row = _row(page, "SAMPLE-B62-UI1B")
     assert re.search(r'class="next"><a href="/approvals/">Accept step 3: ', row)
     other = _row(page, "SAMPLE-B62-UI1A")
     assert first_due.name in other and 'data-waiting="no"' in other

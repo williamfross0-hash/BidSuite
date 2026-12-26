@@ -252,12 +252,17 @@ menu on each page; `app/core/signout.py` makes the top bar; `app/estimating/guid
   Docker images the workspace cannot pull, and the installer and release tests were left to GitHub CI. Lint, types and
   secret scan clean. PR #214 opened.
 
+- 2026-12-26 (second chat): built B129 on branch `b129-bid-facts`, stacked on `interface-rework` so the checks of
+  PR #214 were not restarted. Checked by eye at 1300 and 700 px. Full application suite: 1,421 passed; one test
+  (AT-UI1) changed because entering what a step needs now comes before accepting it; 5 need Docker images.
+
 **Next, in order**
 1. Check CI on PR #214 (75 to 95 minutes in earlier runs); fix what fails.
 2. Owner reviews and approves the merge; then a release tag, the release build, and `sudo bidsuite update` on
    the test instance.
 3. Walk the live PMI-27-002 bid as test.estimator, test.reviewer, test.officer and bsadmin; log findings here.
-4. BS-042 and BS-043 (tasks with no page), then UI-3, UI-4, UI-5.
+4. After #214 is merged: point the B129 pull request at `main`, check its CI, and merge it on the owner's word.
+5. UI-3, UI-4, UI-5.
 
 **Research used, and what it decided**
 - Visible menus beat hidden ones on desktop in a 179-person test (Nielsen Norman Group, 2016): the menu is
