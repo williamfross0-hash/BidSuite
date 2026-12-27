@@ -226,7 +226,7 @@ one main action per page) and checked with the AT-UI tests.
 - Seen: in "schema" output mode the clients sent `strict: true` with pydantic's plain schema. OpenAI's rules
   need `additionalProperties: false` on every object and every field listed as required; all 42 task schemas
   missed both. Test connection sends no schema, so it could succeed while every task failed.
-- **Fixed 2026-12-27, PR #NNN (B142):** the clients turn the schema into the strict form before sending it; the
+- **Fixed 2026-12-27, PR #226 (B142):** the clients turn the schema into the strict form before sending it; the
   gateway still checks answers against the task's own schema. Not yet released.
 
 ### BS-044 – No AI call could finish on an installed instance (High, blocker)
