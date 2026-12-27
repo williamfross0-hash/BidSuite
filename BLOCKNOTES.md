@@ -3056,3 +3056,11 @@ Row form: Save in its own strip (.row-save), always in view in the panel.
 Tests: tests/test_b131_edit_panel.py (2) hold what the script relies on. The script itself was checked by hand in Chrome (save, refusal, draft, Escape, conflict, cell then Edit, lost connection, 420 px, split view); CI has no browser test. No migration.
 Known gaps: takeoff grids keep their own pages; after a save the grid does not mark the saved row.
 Next: the upload drawer (UI-3, second half).
+
+## B132 – Uploads: several files, closed notice, one-step registering (2026-12-26, bsbugs BS-014, BS-UI-1 phase UI-3; 4C, 7.4c T2, 7.8a)
+Built: upload_form.html, on /bids/<ref>/files/upload/ and on Documents ("Add files"). Several files are chosen or dropped on the file box at once; the categories and the attestation cover them all; each file goes through store_upload by itself (checks, scan, log), so one refusal does not stop the others. The answer is 201 when at least one file is stored, else the first refusal's status.
+BS-014: documents.uploads_closed() turns the form off and names who opens it before the data approval; store_upload still checks every file.
+"Files to register" (was "New files to register", bid_upload_checks): lists the current files not in T2, one line each, and adds every line with a Doc ID through grids.save_row. A refused line keeps what was typed and does not stop the others. Files another record uses (evidence, outputs) are folded.
+Public: documents.uploads_closed(bid_ref), uploadchecks.unregistered(bid), received_on(bid, file), uploadcheckpages.register_files.
+Tests: tests/test_b132_uploads.py (3). No migration.
+TODO(design): 4C "drag-and-drop on any bid page": on these two pages. Registering stays open to the whole bid team, as the T2 grid is.

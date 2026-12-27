@@ -1,15 +1,31 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><title>Upload checks – {{ bid.name }} – BidSuite</title></head>
+<head><meta charset="utf-8"><title>Files to register – {{ bid.name }} – BidSuite</title></head>
 <body>
 <main>
-  <h1>New files to register <small>7.8a addendum and duplicate detection</small></h1>
+  <h1>Files to register <small>7.8a addendum and duplicate detection</small></h1>
   <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small> ·
     <a href="{% url 'bid_documents' bid.bid_id %}">Documents</a> ·
     <a href="{% url 'bid_grid' bid.bid_id 'documents' %}">Document register</a> <small>T2</small></p>
   <p id="summary"><strong>{{ waiting }}</strong> proposal{{ waiting|pluralize }} waiting for the Bid Coordinator.
     <small>BidSuite checks every upload without AI. A duplicate is listed and never registered twice. A file that names an addendum, an amendment, an SF 30 or a new revision is proposed for the register; the Bid Coordinator registers or dismisses it.</small></p>
   {% if error %}<p role="alert" id="error">Not recorded: {{ error }}</p>{% endif %}
+  {% if messages %}<ul id="messages" role="status">{% for m in messages %}<li>{{ m }}</li>{% endfor %}</ul>{% endif %}
+  <section id="to-register" aria-labelledby="to-register-title">
+    <h2 id="to-register-title">Not in the document register yet ({{ to_register|length }})</h2>
+    {% if to_register or used %}<p class="hint">Type a Doc ID and choose a marking for each file you want to add. Leave a line blank to do it later.</p>
+    <form method="post" id="main-action">{% csrf_token %}<input type="hidden" name="action" value="register">
+      <datalist id="document-types">{% for t in types %}<option value="{{ t }}">{% endfor %}</datalist>
+      {% if to_register %}<table class="register"><thead><tr><th>File</th><th>Doc ID</th><th>Title</th><th>Type</th><th>Revision</th><th>Marking</th></tr></thead><tbody>
+{% for l in to_register %}{% include "estimating/register_line.html" %}{% endfor %}      </tbody></table>{% endif %}
+      {% if used %}<details id="used-files"{% for l in used %}{% if l.error %} open{% endif %}{% endfor %}><summary>Files another record already uses ({{ used|length }})</summary>
+      <p class="hint">Evidence, filled forms and reports are listed here. Most need no line in the register.</p>
+      <table class="register"><thead><tr><th>File</th><th>Doc ID</th><th>Title</th><th>Type</th><th>Revision</th><th>Marking</th></tr></thead><tbody>
+{% for l in used %}{% include "estimating/register_line.html" %}{% endfor %}      </tbody></table></details>{% endif %}
+      <button type="submit">Add to the document register</button>
+    </form>{% else %}<p>Every file of this bid is in the register, or waits for a decision below.</p>{% endif %}
+  </section>
+  <h2>Duplicates, addenda and revisions BidSuite found</h2>
 {% if rows %}
   <table id="checks">
     <thead><tr><th>Uploaded</th><th>File</th><th>Found</th><th>What BidSuite saw</th><th>Status</th><th>Decision</th></tr></thead>

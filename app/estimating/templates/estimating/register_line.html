@@ -1,0 +1,6 @@
+        <tr data-file="{{ l.file.file_id }}"><td><a href="{% url 'bid_file_download' bid_ref=bid.bid_id file_id=l.file.file_id %}">{{ l.file.name }}</a><br><small>revision {{ l.file.revision }} · received {{ l.received }} · {{ l.file.categories|join:", "|default:"no category" }}</small>{% if l.error %}<br><span class="field-error" role="alert" id="line-{{ l.file.file_id }}-error">{{ l.error }}</span>{% endif %}</td>
+          <td><input name="doc_id-{{ l.file.file_id }}" value="{{ l.typed.doc_id }}" size="10" aria-label="Doc ID for {{ l.file.name }}"{% if l.error %} aria-invalid="true" aria-describedby="line-{{ l.file.file_id }}-error"{% endif %}></td>
+          <td><input name="title-{{ l.file.file_id }}" value="{{ l.typed.title }}" aria-label="Title of {{ l.file.name }}"></td>
+          <td><input name="document_type-{{ l.file.file_id }}" value="{{ l.typed.document_type }}" list="document-types" size="14" aria-label="Type of {{ l.file.name }}"></td>
+          <td><input name="revision-{{ l.file.file_id }}" value="{{ l.typed.revision }}" size="6" aria-label="Revision of {{ l.file.name }}"></td>
+          <td><select name="marking-{{ l.file.file_id }}" aria-label="Marking of {{ l.file.name }}"><option value="">Choose</option>{% for m in markings %}<option{% if m == l.typed.marking %} selected{% endif %}>{{ m }}</option>{% endfor %}</select></td></tr>

@@ -1,0 +1,21 @@
+{% comment %}B132: the one upload form, on the Upload page and on Documents. A browser's file box takes
+files dropped on it, so drag and drop (4C) needs no script.{% endcomment %}
+{% if uploads_closed %}<p id="uploads-closed" role="note"><strong>Uploads are closed for now.</strong> They open once the
+    Compliance Officer approves the bid's data handling (step 0).
+    <a href="/bids/{{ bid_ref }}/data-handling/">Go to Data handling</a></p>{% endif %}
+  <form method="post" enctype="multipart/form-data" action="{% url 'bid_file_upload' bid_ref=bid_ref %}" id="upload-form">
+    {% csrf_token %}
+    <fieldset{% if uploads_closed %} disabled{% endif %}><legend>Add files</legend>
+    <label class="drop-box">Choose one or more files, or drop them here <input type="file" name="file" multiple required></label>
+    <fieldset>
+      <legend>Information category of these files (tick every one that applies)</legend>
+      {% for category in categories %}
+      <label><input type="checkbox" name="category" value="{{ category }}"> {{ category }}</label>
+      {% endfor %}
+      <p class="hint">The ticks apply to every file you add together. Add files of another category separately.</p>
+    </fieldset>
+    <p><label><input type="checkbox" name="attest_unclassified" value="yes" required>
+      These files contain no classified material.</label></p>
+    <button type="submit" class="primary">Upload</button>
+    </fieldset>
+  </form>

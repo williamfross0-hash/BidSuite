@@ -224,6 +224,28 @@ def proposals(bid: Bid) -> list[UploadCheck]:
     return [c for c in checks(bid) if c.status == PROPOSED]
 
 
+def unregistered(bid: Bid) -> tuple[list[BidFile], list[BidFile]]:
+    """The bid's current files that are not in T2 and wait for no decision here (B132): plain
+    files, and files another record already uses (evidence, outputs), newest first."""
+    decided = UploadCheck.objects.filter(bid=bid, status__in=(PROPOSED, DUPLICATE))
+    files = (
+        BidFile.objects.filter(bid_ref=str(bid.bid_id), superseded=False)
+        .exclude(file_id__in=decided.values("file_id"))
+        .exclude(file_id__in=Document.objects.filter(bid=bid).values("attachment_id"))
+        .order_by("-uploaded_at", "name")
+    )
+    plain: list[BidFile] = []
+    used: list[BidFile] = []
+    for file in files:
+        (used if _generated(file) else plain).append(file)
+    return plain, used
+
+
+def received_on(bid: Bid, file: BidFile) -> str:
+    """T2 Date Received of an upload: its day in the bid's time zone, as confirm() uses."""
+    return f"{timezone.localtime(file.uploaded_at, ZoneInfo(bid.due_tz)).date():%Y-%m-%d}"
+
+
 def _decider(row: UploadCheck, by: User) -> None:
     if row.status != PROPOSED:
         raise CheckRefused(f"This upload check is {row.status.lower()}: nothing to decide.")
