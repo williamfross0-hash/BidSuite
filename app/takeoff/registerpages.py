@@ -51,7 +51,7 @@ from app.rules.contracts import Marker
 from app.rules.tracked import TrackedDate
 from app.takeoff import aids, intake, register
 from app.takeoff.contracts import Point
-from app.takeoff.models import SHEET_PROGRESS, DetailLine, Sheet
+from app.takeoff.models import SHEET_PROGRESS, DetailLine, Sheet, SupersededLine
 
 TEXT_FIELDS = ("sheet_number", "title", "discipline", "revision")
 ENTERED = "entered on the Sheet Register page"
@@ -118,7 +118,9 @@ def _do(action: str, bid: Bid, user: User, p: Any) -> str:
     if action == "revision":
         old = _sheet(bid, p.get("replaces", ""))
         moved = aids.mark_revision(old, sheet, p.get("revision_tag", ""), by=user)
-        return f"{sheet} replaces {old}: {len(moved)} line(s) moved and flagged for re-measure."
+        gone = SupersededLine.objects.filter(line__in=moved).count()
+        current = len(moved) - gone  # BS-016: a superseded line needs no new measurement
+        return f"{sheet} replaces {old}: {current} line(s) moved and flagged for re-measure."
     raise Refused("unknown action")
 
 

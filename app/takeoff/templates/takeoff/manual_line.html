@@ -1,4 +1,4 @@
-<!doctype html>
+{% load ui %}<!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><title>{% if line %}{{ line.item_id }}{% else %}New takeoff line{% endif %} – {{ bid.name }} – BidSuite</title></head>
 <body>
@@ -12,12 +12,12 @@
   {% if superseded %}<p role="status" id="superseded">Superseded{% if superseded.reason %}: {{ superseded.reason }}{% else %} at workbook upload{% endif %}. The line stays on the bid and is left out of QA, totals and the estimate.</p>{% endif %}
   {% if line %}
   <dl id="line-facts">
-    <dt>Item ID</dt><dd id="item-id">{{ line.item_id }}</dd>
+    <dt>Item ID</dt><dd id="item-id"><a href="{% url 'bid_item' bid.bid_id line.item_id %}">{{ line.item_id }}</a></dd>
     <dt>How it was entered</dt><dd id="entered">{% if entry %}{{ entry.way }}{% else %}Not recorded{% endif %}</dd>
     <dt>Source</dt><dd id="source">{% if line.sheet %}Sheet {{ line.sheet_ref }}{% if line.detail %}, detail {{ line.detail }}{% endif %}{% elif entry %}{{ entry.source_document }} ({{ entry.source_reason }}){% endif %}</dd>
-    <dt>Raw Quantity</dt><dd id="raw">{% with q=line.raw_quantity %}{% if q.value is None %}{{ q.marker }}{% else %}{{ q.value }} {{ line.unit }}{% endif %}{% endwith %}</dd>
-    <dt>Quantity with Waste</dt><dd>{% if quantity_with_waste.value is None %}Unknown{% else %}{{ quantity_with_waste.value }}{% endif %}</dd>
-    <dt>Rounded Purchase Quantity</dt><dd>{% if purchase_quantity.value is None %}Unknown{% else %}{{ purchase_quantity.value }}{% endif %}</dd>
+    <dt>Raw Quantity</dt><dd id="raw">{% with q=line.raw_quantity %}{% if q.value is None %}{{ q.marker }}{% else %}{{ q.value|number }} {{ line.unit }}{% endif %}{% endwith %}</dd>
+    <dt>Quantity with Waste</dt><dd>{% if quantity_with_waste.value is None %}Unknown{% else %}{{ quantity_with_waste.value|number }}{% endif %}</dd>
+    <dt>Rounded Purchase Quantity</dt><dd>{% if purchase_quantity.value is None %}Unknown{% else %}{{ purchase_quantity.value|number }}{% endif %}</dd>
   </dl>
   {% if expanded %}<p role="status" id="expanded">Component lines added: {{ expanded }}. Lines that start Unknown are counted from the drawing.</p>{% endif %}
   {% if expand_error %}<p role="alert" id="expand-error">Not expanded: {{ expand_error }}</p>{% endif %}
@@ -94,7 +94,7 @@
           {% for c in confidences %}<option{% if v.confidence == c %} selected{% endif %}>{{ c }}</option>{% endfor %}
         </select></label>{% if fix.field == "confidence" %}<span class="field-error" id="{{ fix.id }}" role="alert">{{ fix.text }}</span>{% endif %}
     </fieldset>
-    <button type="submit">Save line</button>
+    <p class="row-save"><button type="submit" class="primary">Save line</button></p>
   </form>
   {% if line %}
   <form method="post" id="typical-form">

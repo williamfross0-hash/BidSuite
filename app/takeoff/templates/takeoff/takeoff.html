@@ -9,7 +9,7 @@
     <small>Stored status: {{ bid.takeoff_status.status|default:"DRAFT, NOT READY FOR QUOTING" }}</small></p>
 {% if report.blockers %}
   <h2>What keeps this takeoff from READY FOR QUOTING</h2>
-  <ul id="blockers">{% for b in report.blockers %}<li>{{ b }}</li>{% endfor %}</ul>
+  <ul id="blockers">{% for r in report.blocking %}<li><strong>{{ r.name }}</strong>: {{ r.result }}{% if r.details|length > 3 %}<details><summary>{{ r.details|length }} open points</summary><ul>{% for d in r.details %}<li>{{ d }}</li>{% endfor %}</ul></details>{% elif r.details %}<ul>{% for d in r.details %}<li>{{ d }}</li>{% endfor %}</ul>{% endif %}</li>{% endfor %}</ul>
 {% endif %}
   <p><a id="main-action" href="{{ main.1 }}"><strong>{{ main.0 }}</strong></a></p>
   <p>Three ways feed the same Takeoff Detail, mixed package by package; the same rules, QA checks and READY FOR QUOTING test apply to all of them.</p>
@@ -44,17 +44,24 @@
 
   <section id="detail">
     <h2>Takeoff Detail <small>8.2</small></h2>
-{% if lines %}
-    <table id="lines">
-      <thead><tr><th>Item ID</th><th>Package</th><th>Description</th><th>Method</th><th>Raw Quantity</th><th>Confidence</th><th>How entered</th><th>Source reference</th></tr></thead>
+{% if all_lines %}
+    <p id="list-said" role="status"></p>
+    <form method="get" action="#detail" id="find-lines" role="search"><label>Find <input type="search" name="q" value="{{ query }}"> <small>Item ID, description, system, size, place or sheet</small></label>
+      <label>Package <select name="package"><option value="">Every package</option>{% for p in packages %}<option{% if p == package %} selected{% endif %}>{{ p }}</option>{% endfor %}</select></label>
+      <button type="submit">Show</button>{% if query or package %} <a href="{% url 'takeoff_page' bid.bid_id %}#detail">Show all</a>{% endif %}</form>
+    <p><a href="{% url 'takeoff_line_new' bid.bid_id %}" data-panel>Add a line</a> · <a href="{% url 'takeoff_grid' bid.bid_id %}">Add many lines</a> · <span id="line-count">{{ lines|length }} of {{ all_lines }} line{{ all_lines|pluralize }}</span></p>
+    {% if lines %}<table id="lines">
+      <thead><tr><th>Item ID</th><th>Package</th><th>Description</th><th>Method</th><th>Raw Quantity</th><th>Confidence</th><th>How entered</th><th>Source reference</th><th></th></tr></thead>
       <tbody>
 {% for row in lines %}
-        <tr data-item="{{ row.line.item_id }}"><td>{% if row.manual %}<a href="{% url 'takeoff_line' bid.bid_id row.line.item_id %}">{{ row.line.item_id }}</a>{% else %}{{ row.line.item_id }}{% endif %}</td>
-          <td>{{ row.line.package }}</td><td>{{ row.line.description }}</td><td>{{ row.line.method }}</td><td>{{ row.quantity }}</td>
-          <td>{{ row.line.confidence }}</td><td class="entered">{{ row.entered }}</td><td class="source">{{ row.source }}</td></tr>
+        <tr data-item="{{ row.line.item_id }}"><td><a href="{% url 'bid_item' bid.bid_id row.line.item_id %}">{{ row.line.item_id }}</a></td>
+          <td>{{ row.line.package }}</td><td>{{ row.line.description }}</td><td>{{ row.line.method }}</td><td class="{% if row.known %}num{% else %}marker-unknown{% endif %}">{{ row.quantity }}</td>
+          <td>{{ row.line.confidence }}</td><td class="entered">{{ row.entered }}</td><td class="source">{{ row.source }}{% if row.line.remeasure %} <strong>Measure again</strong>{% endif %}</td>
+          <td><a href="{% url 'takeoff_line' bid.bid_id row.line.item_id %}" data-panel aria-label="Edit {{ row.line.item_id }}">Edit</a></td></tr>
 {% endfor %}
       </tbody>
-    </table>
+    </table>{% else %}<p id="no-match">No takeoff line matches.</p>{% endif %}
+    {% include "estimating/row_panel.html" with takeoff=True %}
 {% else %}
     <p>No takeoff lines yet. Every quantity the bid prices comes from these lines: start with one of the three ways above.</p>
 {% endif %}
