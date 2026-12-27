@@ -17,27 +17,24 @@ workaround · Low = wording, display or convenience.
 
 ## Open
 
-### BS-044 – Test connection and Replace key and test can never succeed on an installed instance (High, blocker)
-- Found: 2026-12-27, test instance (release Not verified), `/administration/ai-connectors/`, OpenAI connector.
-- Seen: "Replace key and test" hung, then showed a bare "Internal Server Error". After a reload the old key
-  was still there and Last test still read "Not tested".
-- Cause, from the code (not reproduced locally; server logs not checked): `registry.rotate_key()` and
-  `registry.test_connection()` run the test call inside `transaction.atomic()`. In production the call goes
-  through `relay.RelayClient`, which adds a `django_tasks_db` row and waits for the worker. That row is not
-  committed until the wait ends, so the worker never sees it. The web request then hits BS-045, and the
-  key change is rolled back. `tests/test_b88_worker.py` misses it: it uses the immediate task backend.
-- Expected: save the key and commit first, run the test call outside any transaction, then record the result.
-  A failed test shows a message on the page and keeps the new key.
-- Workaround: add the connector again with the right key (adding runs no test), then enable it.
+### BS-047 – Every AI task's schema breaks OpenAI's strict output rules (High, blocker for OpenAI)
+- Found: 2026-12-27, from the code, while fixing BS-044. Not verified against the real service.
+- Seen: in "schema" output mode the OpenAI client sends `strict: true` with pydantic's plain schema. OpenAI's
+  strict mode needs `additionalProperties: false` on every object and every field listed as required; all
+  42 task schemas miss both. OpenAI is expected to refuse them (HTTP 400). Test connection sends no schema,
+  so it can succeed while every task fails. Other clients that send `strict: true` need the same check.
+- Expected: the provider client turns the schema into the strict form before sending it.
+- Workaround: add the connector with Structured output "prompt" (the schema goes in the prompt; the gateway
+  still checks every answer against it).
 
-### BS-045 – The web server stops any request at 30 seconds, but AI calls may take 150 (High)
-- Found: 2026-12-27, from the code, while looking into BS-044.
-- Seen: the Dockerfile starts gunicorn with no `--timeout` or `--workers`, and compose.yaml sets neither, so
-  its defaults apply (30 seconds, one worker). `BIDSUITE_AI_TIMEOUT_SECONDS` is 120 and the relay waits 30
-  more. An AI task over about 30 seconds would end in "Internal Server Error", and other people's pages
-  would wait while it runs. Not verified on a real AI task.
-- Expected: the web limit is longer than the AI wait, or the page does not wait for the answer; one AI
-  call does not hold up other users.
+### BS-046 – One slow AI answer holds up every other user (Medium, design question)
+- Found: 2026-12-27, from the code, while fixing BS-045.
+- Seen: gunicorn runs its default single worker, one request at a time, and a page waits for its AI answer
+  (up to 300 seconds with the one schema retry). Nobody else's page loads meanwhile.
+- Not a simple setting: pypdfium2 is used in page code and is not thread-safe, and with no CACHES
+  setting each process keeps its own cache (the used sign-in codes and rate limits are in it).
+- Expected: TODO(design): 4.4 does not say how many requests run at once. Either the page returns at once
+  and shows the answer when it is ready, or a shared cache comes first and then more processes.
 
 ### BS-028 – Checking the size standard on the bid does not clear G-17 (Medium)
 - Found: 2026-12-22, v1.0.3, PMI-27-002.
@@ -227,6 +224,22 @@ Each phase is reviewed against design 11.2a (plain-language labels, status in wo
 one main action per page) and checked with the AT-UI tests.
 
 ## Fixed
+
+### BS-044 – No AI call could finish on an installed instance (High, blocker)
+- Found: 2026-12-27, test instance (release Not verified), `/administration/ai-connectors/`, OpenAI connector.
+- Seen: "Replace key and test" hung, then showed a bare "Internal Server Error". The new key was not saved
+  and Last test still read "Not tested".
+- Cause (reproduced with gunicorn, the worker and PostgreSQL): `AuditMiddleware` runs each page in one
+  transaction, and the relay wrote the worker's queue row inside it. The worker sees only committed rows,
+  so it never got the call. This hit every AI task on every page, not only the connector test.
+- **Fixed 2026-12-27, B141:** the relay queues the call on its own connection; the connectors page commits a
+  new key before testing it, and keeps it when the test fails. Not yet released.
+
+### BS-045 – The web server stopped any page after 30 seconds, but an AI answer may take longer (High)
+- Found: 2026-12-27, while looking into BS-044.
+- Seen: the Dockerfile set no gunicorn `--timeout`, so its default of 30 seconds applied. One AI attempt may
+  take 150 seconds and 10.4 allows two.
+- **Fixed 2026-12-27, B141:** the limit is 330 seconds. One request at a time remains: BS-046. Not yet released.
 
 ### BS-002, BS-017, BS-018, BS-020, BS-021, BS-022 – Names, times and words that mislead (Low, Medium)
 - **Fixed 2026-12-27 (B140):** settings history shows the person's name, not a number (BS-002). The takeoff intake says

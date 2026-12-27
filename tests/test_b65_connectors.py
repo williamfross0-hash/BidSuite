@@ -10,7 +10,7 @@ from django.test import override_settings
 from test_b18a_steps import Team, _bid
 from test_b18a_steps import team as team  # noqa: F401 (fixture)
 from test_b27a_gateway import ALL, TASK, TICKS, Answer, Gate, Template
-from test_b27b_registry import NEW_KEY, _action, _logged
+from test_b27b_registry import NEW_KEY, _logged
 from test_b27b_registry import key_file as key_file  # noqa: F401 (fixture)
 from test_b65_clients import PNG, PNG_URL, FakeNet
 
@@ -21,6 +21,7 @@ from app.ai.gateway import Gateway
 from app.ai.models import AiCallLog, AiConnector
 from app.config.signin import SecurityProfile
 from app.core.access import DbRoleTable
+from app.core.models import AuditEvent
 from app.core.signin import policy
 from app.estimating.models import Bid
 from app.rules.categories import InformationCategory
@@ -182,7 +183,9 @@ def test_at_ai6_default_and_per_bid_connector(team: Team, key_file: None) -> Non
         before = _logged(row)
         change()
         assert _logged(row) > before, action
-        assert _action(row) == action, action
+        done = AuditEvent.objects.filter(detail__connector=row.pk, detail__action__isnull=False)
+        # B141: a new key is saved and logged first, then its test is logged.
+        assert done.order_by("-event_id")[0].detail["action"] == action, action
     second.refresh_from_db()
     assert second.is_default and second.last_test_ok is True
     first.refresh_from_db()

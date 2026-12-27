@@ -126,6 +126,8 @@ def add(
 def _test(
     person: str, row: AiConnector, clients: Mapping[Service, ProviderClient], timeout_s: int
 ) -> bool:
+    """One test call, then its result. The call runs outside any transaction here: the worker
+    makes it and reads the connector's committed row (B141, BS-044)."""
     try:
         clients[Service(row.service)].chat(
             row.as_connector(), TEST_SYSTEM, TEST_MESSAGES, timeout_s
@@ -134,14 +136,15 @@ def _test(
     except Exception as failure:  # noqa: BLE001 (any failure is a failed test; class only)
         ok, error = False, type(failure).__name__
     row.last_test_at, row.last_test_ok = timezone.now(), ok
-    row.save(update_fields=["last_test_at", "last_test_ok"])
-    record_event(
-        AuditKind.ADMIN_ACTION,
-        f"AI connector Test connection {'succeeded' if ok else 'failed'}: {row.name}",
-        person=person,
-        outcome=Outcome.ALLOWED if ok else Outcome.REFUSED,
-        detail={"connector": row.pk, "error": error},
-    )
+    with transaction.atomic(), audit_context(person=person, reason="Test connection"):
+        row.save(update_fields=["last_test_at", "last_test_ok"])
+        record_event(
+            AuditKind.ADMIN_ACTION,
+            f"AI connector Test connection {'succeeded' if ok else 'failed'}: {row.name}",
+            person=person,
+            outcome=Outcome.ALLOWED if ok else Outcome.REFUSED,
+            detail={"connector": row.pk, "error": error},
+        )
     return ok
 
 
@@ -151,8 +154,7 @@ def test_connection(
     """Test connection (10.0): one SAMPLE call through the connector's provider client."""
     person = _admin(by)
     _live(row)
-    with transaction.atomic(), audit_context(person=person, reason="Test connection"):
-        return _test(person, row, clients, timeout_s)
+    return _test(person, row, clients, timeout_s)
 
 
 def enable(by: User, row: AiConnector) -> None:
@@ -202,6 +204,7 @@ def rotate_key(
     timeout_s: int,
 ) -> bool:
     """Rotate AI key (10.1): replace the key and run a test call; returns the test result.
+    The new key is saved before the test, so it stays when the test fails.
     TODO(design): the host command "bidsuite rotate-ai-key --connector <name>" needs the
     provider clients (B65) and a person for the change log; not built here."""
     person = _admin(by)
@@ -210,7 +213,7 @@ def rotate_key(
         raise RegistryRefused(f"{row.service} needs a key (10.0).")
     with _change(person, "key rotated", row):
         keys.store_key(row, key)
-        return _test(person, row, clients, timeout_s)
+    return _test(person, row, clients, timeout_s)
 
 
 def _enclave() -> None:

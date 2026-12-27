@@ -3121,3 +3121,12 @@ Built: BidTimeZoneMiddleware (localtime.py): a bid's pages run in its due_tz, so
 QuoteLevel.internal_quote (column internal_pfc_quote, as 7.4 names it).
 Migration 0068 changes no table. Tests: tests/test_b140_labels.py (4).
 TODO(design): 4D.3 has no company time zone, so company pages show UTC.
+
+## B141 – AI calls reach the worker (2026-12-27, bsbugs BS-044, BS-045; 4.4, 10.0, 10.1)
+Built: relay._hand_over queues and awaits each call on a connection of its own (a short-lived thread), because a page is one transaction (AuditMiddleware) and the worker sees only committed rows. Before this no AI call could finish on an installed instance.
+The AI connectors page is non_atomic_requests: each registry action is its own transaction, so a new key is committed before its test and stays when the test fails. "key rotated" is now logged before "Test connection".
+Dockerfile: gunicorn --timeout 330, longer than two AI attempts (10.4) with the relay's slack.
+Rule for later blocks: a page must commit a connector change before it runs an AI call that depends on it.
+Checked by hand with gunicorn, run_worker, PostgreSQL 16 and a fake AI server: rotate, test and the Help assistant, answers after 0, 1 and 40 seconds. No real AI service was called.
+Tests: tests/test_b141_ai_calls.py (4). No migration. Known gap: BS-046, one request at a time.
+TODO(design): 4.4 names no web time limit and no number of requests at once.
