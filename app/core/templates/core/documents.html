@@ -44,8 +44,9 @@
   {% else %}
   <p>This bid has no files yet.</p>
   {% endif %}
-  <p><a href="{% url 'bid_file_upload' bid_ref=bid_ref %}">Upload a file</a> ·
-    <a href="{% url 'bid_library' bid_ref=bid_ref %}">Copy from the Master Library</a></p>
+  <details id="add-files"{% if not rows %} open{% endif %}><summary>Add files</summary>
+  {% include "core/upload_form.html" %}</details>
+  <p>{% if bid %}<a href="{% url 'bid_upload_checks' bid.bid_id %}">Add files to the document register</a> · {% endif %}<a href="{% url 'bid_library' bid_ref=bid_ref %}">Copy from the Master Library</a></p>
   {% endif %}
 </main>
 </body>

@@ -71,12 +71,6 @@ workaround · Low = wording, display or convenience.
   estimate-only -EST item") but no page creates one. Option 2 (BAS graphics) and the unit-price
   CLIN 0004 had to be added as takeoff lines to be estimated.
 
-### BS-014 – Upload page accepts a file before saying uploads are closed (Medium)
-- Found: 2026-12-21, v1.0.2.
-- Seen: before step 0 data approval, the Upload page lets you choose a file and press Upload,
-  then answers "Upload refused: data approval missing or stale". The bid page does not say
-  uploads wait for the Compliance Officer.
-
 ### BS-015 – Addendum detection flags supplier quotes (Medium)
 - Found: 2026-12-22, v1.0.2.
 - Seen: Q-AHU-1R and Q-BAS-2 were proposed as addenda because they acknowledge Amendment 0001;
@@ -237,7 +231,7 @@ instance does not show any of this until the branch is merged, a release is buil
 | B129 | Bid facts page: inputs that had no page (BS-042, BS-043) | Built, PR #215 open (stacked on #214) |
 | B130 | Past bids, won or lost, as templates: picker by result, search, lessons, "Use as a template" | Built, PR #216 open |
 | B131 | UI-3, first half: Edit and Add a row in a panel beside the grid | Built, PR #217 open |
-| UI-3 | Second half: upload drawer | Not started |
+| B132 | UI-3, second half: several files at once, on Documents too; register them in one step | Built, PR pending |
 | UI-4 | Item panel; document beside more grids | Not started |
 | UI-5 | Grid column sets, totals row, money format (BS-004), label pass (BS-019) | Not started |
 
@@ -265,6 +259,10 @@ menu on each page; `app/core/signout.py` makes the top bar; `app/estimating/guid
 - 2026-12-26 (owner request): built B130 on branch `b130-past-bid-template`, stacked on `b129-bid-facts`.
 
 - 2026-12-26: built B131 on branch `b131-edit-panel`, stacked on `b130-past-bid-template`.
+
+- 2026-12-26: #215 passed its GitHub checks and was merged. The owner approved the rest of the interface work,
+  its merges and its release ("now to the end of the design and final deployment"); each still waits for its checks.
+- 2026-12-26: built B132 on branch `b132-upload`, stacked on `b131-edit-panel`.
 
 **Next, in order**
 1. Check CI on PR #214 (75 to 95 minutes in earlier runs); fix what fails.
@@ -362,6 +360,14 @@ Each phase is reviewed against design 11.2a (plain-language labels, status in wo
 one main action per page) and checked with the AT-UI tests.
 
 ## Fixed
+
+### BS-014 – Upload page accepts a file before saying uploads are closed (Medium)
+- Found: 2026-12-21, v1.0.2.
+- Seen: before step 0 data approval, the Upload page lets you choose a file and press Upload,
+  then answers "Upload refused: data approval missing or stale". The bid page does not say
+  uploads wait for the Compliance Officer.
+- **Fixed 2026-12-26 (B132), PR pending:** the form is off and says that the Compliance Officer opens uploads at
+  step 0, with a link, on the Upload page and on Documents.
 
 ### BS-042 – Some required inputs have no page to enter them (High)
 - Found: 2026-12-26, from the code, while building the guided My Bids page (B127).

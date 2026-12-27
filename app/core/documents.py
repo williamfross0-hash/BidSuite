@@ -1,8 +1,9 @@
 """Bid file pages (design 4C). B13a: the upload page. B13b: the Documents page, checked
 downloads singly and as one zip (app.core.downloads).
 
-TODO(design): 4C "drag-and-drop on any bid page": no bid pages exist yet; this is a plain
-upload form (B13a plan Q11). The Bid block adds drag-and-drop to its pages.
+B132: several files at once, dropped on the file box or chosen, on the Upload page and on
+Documents; the form says so when uploads are closed (BS-014).
+TODO(design): 4C "drag-and-drop on any bid page": built on these two pages only.
 """
 
 from collections.abc import Callable
@@ -13,6 +14,7 @@ from django.http.response import HttpResponseBase
 from django.shortcuts import render
 from django.views.decorators.http import require_http_methods
 
+from app.core.access import DbRoleTable
 from app.core.downloads import (
     SIGNED_OUT,
     DownloadRefused,
@@ -24,49 +26,68 @@ from app.core.downloads import (
 )
 from app.core.files import UploadRefused, bid_files_hook, store_upload
 from app.core.library import newer_versions
+from app.core.models import BidFile
 from app.rules.categories import InformationCategory
+from app.rules.datagate import check_upload
+
+
+def uploads_closed(bid_ref: str) -> bool:
+    """No upload is allowed yet: the bid's data approval is missing or stale (5.5, BS-014).
+    store_upload() checks it again for every file."""
+    hook = bid_files_hook()
+    state = hook.data_state(bid_ref)
+    if state is None:
+        return True
+    return not check_upload(state, hook.approval(bid_ref), DbRoleTable()).allowed
+
+
+def _form(bid_ref: str) -> dict[str, object]:
+    """What the upload form needs, on this page and on Documents (B132)."""
+    return {
+        "bid_ref": bid_ref,
+        "categories": [c.value for c in InformationCategory],
+        "uploads_closed": uploads_closed(bid_ref),
+    }
 
 
 @require_http_methods(["GET", "POST"])
 def upload(request: HttpRequest, bid_ref: str) -> HttpResponse:
-    """GET: the upload form. POST: store one file (file, category, attest_unclassified)."""
+    """GET: the upload form. POST: store each file (file, category, attest_unclassified).
+
+    B132: several files at once; the categories and the attestation cover them all, and each
+    is checked, scanned and logged by itself, so one refused file does not stop the others.
+    """
     if not request.user.is_authenticated:
         return redirect_to_login(request.get_full_path())
-    context: dict[str, object] = {
-        "bid_ref": bid_ref,
-        "categories": [c.value for c in InformationCategory],
-    }
+    page = "core/upload.html"
     if request.method == "GET":
-        status = 200 if bid_files_hook().can_open(request.user, bid_ref) else 403
-        return render(
-            request, "core/upload.html", {**context, "refused": status == 403}, status=status
-        )
-    upload_file = request.FILES.get("file")
-    if upload_file is None:
-        return render(
-            request, "core/upload.html", {**context, "error": "Choose a file."}, status=400
-        )
-    try:
-        row = store_upload(
-            request.user,
-            bid_ref,
-            upload_file,
-            request.POST.getlist("category"),
-            request.POST.get("attest_unclassified") == "yes",
-        )
-    except UploadRefused as refused:
-        return render(
-            request,
-            "core/upload.html",
-            {
-                **context,
-                "error": refused.reason,
-                "gate_closed": refused.reason
-                in ("the bid has no data state", "data approval missing or stale"),
-            },
-            status=refused.status,
-        )
-    return render(request, "core/upload.html", {**context, "stored": row}, status=201)
+        if not bid_files_hook().can_open(request.user, bid_ref):
+            return render(request, page, {"bid_ref": bid_ref, "refused": True}, status=403)
+        return render(request, page, _form(bid_ref))
+    stored: list[BidFile] = []
+    failed: list[tuple[str, str]] = []
+    status = 400
+    for upload_file in request.FILES.getlist("file"):
+        try:
+            stored.append(
+                store_upload(
+                    request.user,
+                    bid_ref,
+                    upload_file,
+                    request.POST.getlist("category"),
+                    request.POST.get("attest_unclassified") == "yes",
+                )
+            )
+        except UploadRefused as refused:
+            status = refused.status if not failed else status
+            failed.append((upload_file.name or "", refused.reason))
+    if not bid_files_hook().can_open(request.user, bid_ref):
+        context: dict[str, object] = {"bid_ref": bid_ref, "refused": True}
+        return render(request, page, context, status=status if failed else 403)
+    context = {**_form(bid_ref), "stored": stored, "failed": failed}
+    if not stored and not failed:
+        context["error"] = "Choose a file."
+    return render(request, page, context, status=201 if stored else status)
 
 
 @require_http_methods(["GET"])
@@ -87,6 +108,7 @@ def documents(request: HttpRequest, bid_ref: str) -> HttpResponse:
         "rows": rows,
         "any_current": any(not row.superseded for row, _ in rows),
         "page_marking": sorted({c for _, marks in rows for c in marks}),
+        **_form(bid_ref),  # B132: files are added on this page
         "newer": newer_versions(bid_ref),  # B14: 4C "a notice offers the newer one"
     }
     return render(request, "core/documents.html", context)

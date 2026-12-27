@@ -112,8 +112,8 @@ BID: tuple[Group, ...] = (
         (2,),
         (
             Page("Documents", "bid_documents"),
-            Page("Upload a file", "bid_file_upload"),
-            Page("New files to register", "bid_upload_checks"),
+            Page("Upload files", "bid_file_upload"),
+            Page("Files to register", "bid_upload_checks"),
             Page("Document register", "bid_grid", "T2", "documents"),
             Page("Copy from the Master Library", "bid_library"),
         ),

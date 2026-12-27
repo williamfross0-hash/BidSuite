@@ -247,3 +247,10 @@ main:has(.split-on) #row-panel { inset: var(--bar) auto 0 var(--menu); border-le
 #row-panel .row-save { position: sticky; bottom: 0; background: var(--bg); border-top: 1px solid var(--border); padding: var(--space-2) 0; margin: 0; }
 #row-panel-status:empty { display: none; }
 @media print { #row-panel { display: none; } }
+
+/* B132: the file box is a clear place to drop files on. */
+main label.drop-box { display: block; }
+.drop-box input[type="file"] { display: block; width: 100%; box-sizing: border-box; padding: var(--space-6) var(--space-4); border: 2px dashed var(--control); background: var(--surface); margin: var(--space-2) 0 var(--space-3); }
+table.register th:first-child { width: 32%; }
+table.register td input, table.register td select { width: 100%; min-width: 4.5rem; box-sizing: border-box; }
+@media (max-width: 45rem) { table.register, table.register tbody, table.register tr, table.register td { display: block; } table.register thead { display: none; } }
