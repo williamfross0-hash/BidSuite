@@ -3145,3 +3145,17 @@ Unchanged: the task schemas, the request hash and the gateway's own check of eac
 A default of 0 is not suggested to the service (5.1: Unknown never becomes zero).
 Tests: tests/test_b143_strict_schemas.py checks all 42 task schemas against OpenAI's published rules (read 2026-12-27). No migration.
 Known gap: Not verified against the real OpenAI service.
+
+## B144 – The web serves several requests at once (2026-12-27, bsbugs BS-046; 4.4)
+Built: gunicorn runs one process with 16 threads. One process, because the sign-in limits and used codes are in its memory (no CACHES setting).
+app/core/pdflock.py: install() (from CoreConfig.ready) puts one lock around every native PDFium call, as PDFium is not thread-safe; html_to_pdf(html) makes every WeasyPrint PDF, one at a time.
+Rule for later blocks: make PDFs with html_to_pdf; module-level state may be filled at start only, never per request.
+Tests: tests/test_b145_ai_waits.py. No migration. TODO(design): 4.4 does not say how many requests run at once.
+
+## B145 – A page that waits for the AI holds nobody up (2026-12-27, bsbugs BS-046, BS-048, BS-049; 4.4, 7.8, 10.1)
+Built: audit.commit_as_it_goes(*actions), on the bid's AI page (run, offer), Ask AI (send) and supplier messages (aidraft): these requests have no transaction of their own, so the start is committed before the wait and the bid is not locked. Proposed rows are still saved all or none. Every other request stays one transaction.
+run_worker: BIDSUITE_AI_PARALLEL_CALLS (8) queue workers in threads of the one worker process.
+relay.RelayFailed is a TaskFailed, and the AI pages also catch BudgetExceeded: a failed call shows its reason. registry.add refuses a name already used.
+Checked by hand with gunicorn, run_worker, PostgreSQL 16 and a fake AI server (20-second answer; four at once).
+Tests: tests/test_b145_ai_waits.py. No migration. Known gap: the person who asked still waits on the page for the answer.
+TODO(design): 4.4 names no number of AI calls side by side.

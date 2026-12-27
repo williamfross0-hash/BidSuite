@@ -98,6 +98,9 @@ def add(
     person = _admin(by)
     if not name.strip() or not model.strip():
         raise RegistryRefused("A connector needs a name and a model (10.0).")
+    if AiConnector.objects.filter(name=name.strip()).exists():  # B145, BS-048
+        raise RegistryRefused("That name is already used, also by a removed connector: choose"
+                              " another.")  # fmt: skip
     if not key and service not in KEY_OPTIONAL:
         raise RegistryRefused(f"{service.value} needs a key (10.0).")
     try:

@@ -17,23 +17,6 @@ workaround · Low = wording, display or convenience.
 
 ## Open
 
-### BS-048 – Adding a connector with a name used before ends in an error page (Low)
-- Found: 2026-12-27, from the code (not tried on the page).
-- Seen: a connector name is unique and a removed connector keeps its row, but `registry.add()` does not check
-  the name first, so the database refuses the save and the page has no message for it.
-- Expected: "That name is already used, also by a removed connector: choose another."
-
-### BS-046 – One slow AI answer holds up every other user (Medium, design question)
-- Found: 2026-12-27, from the code, while fixing BS-045.
-- Seen: gunicorn runs its default single worker, one request at a time, and a page waits for its AI answer
-  (up to 300 seconds with the one schema retry). Nobody else's page loads meanwhile.
-- Not a simple setting: pypdfium2 is used in page code and is not thread-safe, and with no CACHES
-  setting each process keeps its own cache (the used sign-in codes and rate limits are in it).
-- Expected: TODO(design): 4.4 does not say how many requests run at once. Either the page returns at once
-  and shows the answer when it is ready, or a shared cache comes first and then more processes.
-
-Nothing is open (2026-12-27). Add new findings here with the next free number, BS-044.
-
 ## Work log: interface rework (BS-UI-1) – read this first to pick the work up
 
 **Request (owner, 2026-12-26).** Rework the interface from human-interface research: professional, organized,
@@ -191,6 +174,29 @@ Each phase is reviewed against design 11.2a (plain-language labels, status in wo
 one main action per page) and checked with the AT-UI tests.
 
 ## Fixed
+
+### BS-046 – One slow AI answer holds up every other user (Medium)
+- Found: 2026-12-27, from the code, while fixing BS-045.
+- Seen: gunicorn runs its default single worker, one request at a time, and a page waits for its AI answer
+  (up to 300 seconds with the one schema retry). Nobody else's page loads meanwhile.
+- Not a simple setting: pypdfium2 is used in page code and is not thread-safe, and with no CACHES
+  setting each process keeps its own cache (the used sign-in codes and rate limits are in it).
+- **Fixed 2026-12-27, PR #227 (B144, B145):** one web process serves 16 requests at once in threads, with the PDF
+  libraries taking turns; the worker makes 8 AI calls side by side; and a page that waits for the AI holds no lock
+  on its bid. Checked with a 20-second AI answer: another person's page took 0.5 seconds (17.7 before), and four AI
+  questions together took 9 seconds (36 before). Not yet released. TODO(design): 4.4 names no such numbers.
+
+### BS-049 – A failed AI call or a used-up AI budget shows a bare error page (Medium)
+- Found: 2026-12-27, while fixing BS-046: with a wrong key, or no answer in time, the page ended in "Internal Server
+  Error", because the pages did not expect the relay's own error; the bid's AI page and the company setup page did
+  not expect a used-up budget either.
+- **Fixed 2026-12-27, PR #227 (B145):** these pages show the reason. Not yet released.
+
+### BS-048 – Adding a connector with a name used before ends in an error page (Low)
+- Found: 2026-12-27, from the code (not tried on the page).
+- Seen: a connector name is unique and a removed connector keeps its row, but `registry.add()` does not check
+  the name first, so the database refuses the save and the page has no message for it.
+- **Fixed 2026-12-27, PR #227 (B145):** the page says the name is already used. Not yet released.
 
 ### BS-047 – Every AI task's schema breaks OpenAI's strict output rules (High, blocker for OpenAI)
 - Found: 2026-12-27, from the code, while fixing BS-044. Not verified against the real service.

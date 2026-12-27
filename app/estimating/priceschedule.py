@@ -17,6 +17,7 @@ from typing import Any
 from django.template.loader import render_to_string
 
 from app.core.licences import registration_in_effect
+from app.core.pdflock import html_to_pdf
 from app.core.templatetags.ui import dollars
 from app.estimating import outputs, reconcile
 from app.estimating.contracts import BidRole
@@ -100,10 +101,7 @@ def schedule_html(ctx: outputs.Context) -> str:
 
 
 def schedule(ctx: outputs.Context) -> bytes:
-    from weasyprint import HTML  # type: ignore[import-untyped]  # loaded for PDFs (needs Pango)
-
-    pdf: bytes = HTML(string=schedule_html(ctx)).write_pdf()
-    return pdf
+    return html_to_pdf(schedule_html(ctx))
 
 
 def load() -> None:

@@ -39,6 +39,7 @@ from app.core.access import DbRoleTable
 from app.core.audit import record_download
 from app.core.contracts import Designation
 from app.core.models import User
+from app.core.pdflock import html_to_pdf
 from app.estimating import cuidesignation
 from app.estimating.grids import tracked_text
 from app.estimating.models import Bid, BidCategory, BidTeamMember, ReportRun, ReportSchedule
@@ -236,10 +237,7 @@ def html(table: ReportTable, at: datetime) -> str:
 
 
 def to_pdf(table: ReportTable, at: datetime) -> bytes:
-    from weasyprint import HTML  # type: ignore[import-untyped]  # loaded for PDFs (needs Pango)
-
-    pdf: bytes = HTML(string=html(table, at)).write_pdf()
-    return pdf
+    return html_to_pdf(html(table, at))
 
 
 def build(user: User, key: str, filters: Mapping[str, str], now: datetime) -> ReportTable:

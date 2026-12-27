@@ -166,15 +166,16 @@ def start_task(
     finally:
         CURRENT_START.reset(token)
     rows: list[Any] = list(getattr(proposal.payload, spec.rows_field)) if spec.rows_field else []
-    for number, row in enumerate(rows, start=1):
-        AiReviewRow.objects.create(
-            call_log_id=proposal.call_log_id,
-            start=start,
-            bid=bid,
-            task_id=task_id,
-            row_no=number,
-            proposed=row.model_dump(mode="json") if isinstance(row, BaseModel) else row,
-        )
+    with transaction.atomic():  # every proposed row, or none
+        for number, row in enumerate(rows, start=1):
+            AiReviewRow.objects.create(
+                call_log_id=proposal.call_log_id,
+                start=start,
+                bid=bid,
+                task_id=task_id,
+                row_no=number,
+                proposed=row.model_dump(mode="json") if isinstance(row, BaseModel) else row,
+            )
     return start
 
 
