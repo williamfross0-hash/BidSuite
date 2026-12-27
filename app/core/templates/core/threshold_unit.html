@@ -44,9 +44,9 @@
       <th scope="col">Superseded</th></tr></thead>
     <tbody>
     {% for s in history %}
-      <tr><td>{{ s.status }}</td><td>{{ s.tiers.count }}</td><td>Person {{ s.requested_by }}</td>
+      <tr><td>{{ s.status }}</td><td>{{ s.tiers.count }}</td><td>{{ s.requested_by|person }}</td>
         <td>{{ s.reason }}{% if s.decision_reason %} (decline: {{ s.decision_reason }}){% endif %}</td>
-        <td>{% if s.decided_by %}Person {{ s.decided_by }}{% endif %}</td>
+        <td>{% if s.decided_by %}{{ s.decided_by|person }}{% endif %}</td>
         <td>{{ s.effective_from|date:"Y-m-d H:i e" }}</td><td>{{ s.superseded_at|date:"Y-m-d H:i e" }}</td></tr>
     {% endfor %}
     </tbody>

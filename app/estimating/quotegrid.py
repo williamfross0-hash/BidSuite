@@ -117,11 +117,11 @@ QUOTES = Grid(
         Column("work_package", "Work Package"),
         Column("bidder", "Bidder"),
         Column(
-            "internal_pfc_quote",
+            "internal_quote",
             "Internal (service) Quote (Y/N)",
             "choice",
             YN,
-            read=_yn("internal_pfc_quote"),
+            read=_yn("internal_quote"),
         ),  # fmt: skip
         Column("quote_ref", "Quote Ref"),
         Column("quote_date", "Quote Date", "date"),

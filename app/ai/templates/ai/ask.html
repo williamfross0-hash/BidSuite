@@ -21,7 +21,7 @@
   <section id="mine" aria-label="My conversations">
     <h2>My conversations</h2>
     {% for c in conversations %}
-      <p><a href="{% url 'ask_ai_conversation' c.pk %}">Conversation started {{ c.started_at|date:"Y-m-d H:i" }}</a>{% if c.bid %} <small>linked to {{ c.bid.name }}</small>{% endif %}</p>
+      <p><a href="{% url 'ask_ai_conversation' c.pk %}">Conversation started {{ c.started_at|date:"Y-m-d H:i T" }}</a>{% if c.bid %} <small>linked to {{ c.bid.name }}</small>{% endif %}</p>
     {% empty %}<p>No conversations yet.</p>{% endfor %}
   </section>
 </main>

@@ -13,7 +13,7 @@
     {% for offer in offers %}
       <form method="post">{% csrf_token %}
         <input type="hidden" name="action" value="offer"><input type="hidden" name="offer" value="{{ offer.pk }}">
-        <p>{{ offer.reason }} <small>{{ offer.task_id }} · offered {{ offer.offered_at|date:"Y-m-d H:i" }}</small>
+        <p>{{ offer.reason }} <small>{{ offer.task_id }} · offered {{ offer.offered_at|date:"Y-m-d H:i T" }}</small>
         <button type="submit"{% if forloop.first %} class="primary"{% endif %}>Run {{ offer.task_id }}</button></p>
       </form>
     {% empty %}
@@ -69,7 +69,7 @@
     <h2>Decided rows</h2>
     {% for item in decided %}{% with row=item.row %}
       <p id="row-{{ row.pk }}">{{ row.task_id }} row {{ row.row_no }}: <strong>{{ row.get_decision_display }}</strong>
-        <small>by {{ row.decided_by.get_full_name|default:row.decided_by.username }} on {{ row.decided_at|date:"Y-m-d H:i" }}</small></p>
+        <small>by {{ row.decided_by.get_full_name|default:row.decided_by.username }} on {{ row.decided_at|date:"Y-m-d H:i T" }}</small></p>
     {% endwith %}{% empty %}<p>No row decided yet.</p>{% endfor %}
   </section>
 </main>

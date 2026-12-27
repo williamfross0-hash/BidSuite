@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Contract changes – {{ bid.name }} – BidSuite</title></head>
+<body>
+<main>
+  <h1>Contract changes <small>7.13</small></h1>
+  <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small> · <a href="{% url 'bid_award_setup' bid.bid_id %}">Award setup</a></p>
+  {% if error %}<ul id="errors" role="alert"><li>{{ error }}</li></ul>{% endif %}
+  {% if held %}<p id="legal-hold" role="status"><strong>This contract is on legal hold.</strong> Its records are kept until the Contracts Lead releases the hold.</p>{% endif %}
+
+  <section id="changes" aria-label="Recorded changes">
+    <h2>Recorded changes ({{ changes|length }})</h2>
+    {% if changes %}<table><thead><tr><th scope="col">No.</th><th scope="col">What changed</th><th scope="col">Where it came from</th><th scope="col">Notice deadline</th><th scope="col">Owner</th><th scope="col">Status</th></tr></thead><tbody>
+      {% for c, due, ended in changes %}<tr id="change-{{ c.change_no }}"><td>{{ c.change_no }}</td><td>{{ c.description }}{% if c.clause_req_id %}<br><small>clause: {{ c.clause_req_id }}</small>{% endif %}</td><td>{{ c.source }}</td><td>{{ due }}</td><td>{{ c.owner.username }}</td>
+        <td><strong>{{ c.status }}</strong>{% if c.status_reason %} <small>{{ c.status_reason }}</small>{% endif %}
+          {% if not ended and not why_not %}<details{% if entered.change == c.change_no %} open{% endif %}><summary>Change the status</summary><form method="post">{% csrf_token %}<input type="hidden" name="action" value="status"><input type="hidden" name="change" value="{{ c.change_no }}">
+            <label>New status <select name="status">{% for s in statuses %}<option{% if s == c.status %} selected{% endif %}>{{ s }}</option>{% endfor %}</select></label>
+            <label>Reason <input name="reason"> <small>needed for "{{ disputed }}", which only the Contracts Lead may choose: it puts the contract on legal hold</small></label>
+            <button type="submit">Save the status</button></form></details>{% endif %}</td></tr>{% endfor %}
+    </tbody></table>{% else %}<p>None recorded.</p>{% endif %}
+  </section>
+
+  <section id="main-action" aria-label="Main action">
+    <h2>Record a contract change</h2>
+    {% if why_not %}<p id="why-not"><strong>{{ why_not }}.</strong>{% if bid.status != "AWARDED" %} Until then, changes to the bid go on <a href="{% url 'bid_record_change' bid.bid_id %}">Record a change</a>.{% endif %}</p>{% endif %}
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="record">
+      <fieldset{% if why_not %} disabled{% endif %}><legend>What changed</legend>
+        <label>What changed <textarea name="description" required>{{ entered.description }}</textarea></label>
+        <label>Where it came from <select name="source" required><option value="">Choose</option>{% for s in sources %}<option{% if entered.source == s %} selected{% endif %}>{{ s }}</option>{% endfor %}</select></label>
+        <label>Owner <select name="owner" required><option value="">Choose</option>{% for u in team %}<option value="{{ u.pk }}"{% if entered.owner == u.pk|stringformat:"s" %} selected{% endif %}>{{ u.username }}</option>{% endfor %}</select> <small>gets the reminders before the deadline</small></label></fieldset>
+      <fieldset{% if why_not %} disabled{% endif %}><legend>Clause and notice deadline</legend>
+        <p class="hint">Leave the deadline empty when the clause states none: it then shows Unknown.</p>
+        <label>Clause <select name="clause"><option value="">Unknown</option>{% for r in clauses %}<option value="{{ r.req_id }}"{% if entered.clause == r.req_id %} selected{% endif %}>{{ r.req_id }} {{ r.requirement|truncatechars:70 }}</option>{% endfor %}</select> <small>a row of the compliance matrix</small></label>
+        <label>Notice deadline <input type="datetime-local" name="due" value="{{ entered.due }}"> <small>{{ bid.due_tz }} time</small></label>
+        <label>The rule that states it <select name="check"><option value="">None</option>{% for c in checks %}<option value="{{ c.pk }}"{% if entered.check == c.pk|stringformat:"s" %} selected{% endif %}>{{ c.citation }}</option>{% endfor %}</select> <small>from <a href="{% url 'bid_regulatory_checks' bid.bid_id %}">Regulatory checks</a>; needed with a deadline</small></label></fieldset>
+      <button type="submit" class="primary"{% if why_not %} disabled{% endif %}>Record the contract change</button></form>
+  </section>
+  <section id="help" aria-label="Help for this page">
+    <h2>Help for this page</h2>
+    <p>Record every change to the awarded contract here: a modification, a change order, a differing site condition, one the company found, or a prime's change to its subcontract. The owner is reminded 24 hours and 1 hour before the notice deadline.</p>
+  </section>
+</main>
+</body>
+</html>

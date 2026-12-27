@@ -42,3 +42,6 @@ SESSION_COOKIE_AGE = BIDSUITE_SIGNIN.session_end_minutes * 60
 BIDSUITE_AI_PRODUCTION_GATEWAY = False
 # B88: background tasks run at once, in the test process.
 TASKS = {"default": {"BACKEND": "django.tasks.backends.immediate.ImmediateBackend"}}
+
+# B140: tests compare dates with UTC "today"; tests/test_b140_labels.py turns this on.
+BIDSUITE_BID_LOCAL_TIMES = False

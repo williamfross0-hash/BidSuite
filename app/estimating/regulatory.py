@@ -52,6 +52,7 @@ SUBJECT_TYPES = ("Clause", "Threshold", "DayCount", "FormEdition", "WageDecision
 OFFICIAL_HOSTS = ("acquisition.gov", "sam.gov", "ecfr.gov")  # 4D.4 D, agency list Unknown
 GATE_ID = "G-6"
 CHECK_ID = "03"  # T12 "No material Not verified rows in the compliance matrix."
+BEFORE_BASELINE = "checked before the regulation baseline was recorded: check it again (4D.4 D)"
 NO_BASELINE = (
     "no regulation baseline recorded (4D.4 D: a check with no baseline stays Not verified)"
 )
@@ -110,7 +111,8 @@ def state(check: RegulatoryCheck, current: Current | None = None) -> tuple[Marke
         why.append("url host not on the official list and no alternate reason")
     base = check.baseline
     if base is None:
-        why.append(NO_BASELINE)
+        recorded = current.get(check.version_id) is not None
+        why.append(BEFORE_BASELINE if recorded else NO_BASELINE)
     elif current.get(base.version_id) != base.pk:
         why.append(OLD_BASELINE)
     if why:

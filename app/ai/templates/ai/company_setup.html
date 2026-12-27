@@ -49,7 +49,7 @@
     <h2>Decided proposals</h2>
     {% for item in decided %}{% with row=item.row %}
       <p id="row-{{ row.pk }}">{{ row.proposed.field_key }}: <strong>{{ row.get_decision_display }}</strong>
-        <small>by {{ row.decided_by.get_full_name|default:row.decided_by.username }} on {{ row.decided_at|date:"Y-m-d H:i" }}</small></p>
+        <small>by {{ row.decided_by.get_full_name|default:row.decided_by.username }} on {{ row.decided_at|date:"Y-m-d H:i T" }}</small></p>
     {% endwith %}{% empty %}<p>No proposal decided yet.</p>{% endfor %}
   </section>
 </main>

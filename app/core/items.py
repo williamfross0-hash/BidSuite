@@ -15,7 +15,8 @@ triggers that refuse the same rows.
 
 TODO(design): 6.2 "Items created in estimating with no takeoff line get the suffix -EST;
 items created in purchasing get -PUR": the rest of such an ID is not stated, so
-create_item() accepts any non-empty Item ID and next_item_id() builds <PKG>-<NNNN> only.
+create_item() accepts any non-empty Item ID. next_suffixed_id() builds <PKG>-<NNNN>-EST or
+-PUR, numbered after every <PKG>-<NNNN> of the bid, with or without a suffix (B138).
 TODO(design): 6.2 "Revisions add an item_revision row": item_revision's columns are not
 stated; not built. The first current_rev value is not stated; the caller gives it.
 TODO(design): 6.2 <NNNN> after 9999: Unknown; next_item_id() refuses.
@@ -55,6 +56,20 @@ def next_item_id(bid_id: uuid.UUID, prefix: str) -> str:
     if nxt >= 10**NUMBER_DIGITS:
         raise ValueError(f"no {prefix}-<NNNN> number left on this bid (Unknown, 6.2)")
     return f"{prefix}-{nxt:0{NUMBER_DIGITS}d}"
+
+
+def next_suffixed_id(bid_id: uuid.UUID, prefix: str, suffix: str) -> str:
+    """<PKG>-<NNNN><suffix> ("-EST" or "-PUR"), one more than any number the prefix has."""
+    if not _PREFIX.match(prefix):
+        raise ValueError(f"package prefix {prefix!r} must be letters and digits only")
+    pattern = re.compile(rf"^{re.escape(prefix)}-(\d{{{NUMBER_DIGITS}}})(?:-EST|-PUR)?$")
+    used = Item.objects.filter(bid_id=bid_id, item_id__startswith=f"{prefix}-")
+    numbers = [int(m.group(1)) for i in used.values_list("item_id", flat=True)
+               if (m := pattern.match(i))]  # fmt: skip
+    nxt = max(numbers, default=0) + 1
+    if nxt >= 10**NUMBER_DIGITS:
+        raise ValueError(f"no {prefix}-<NNNN>{suffix} number left on this bid (Unknown, 6.2)")
+    return f"{prefix}-{nxt:0{NUMBER_DIGITS}d}{suffix}"
 
 
 def create_item(

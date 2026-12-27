@@ -26,7 +26,7 @@
   <h2>Baselines of this version</h2>
   {% if rows %}<table id="baselines">
     <thead><tr><th>Recorded</th><th>Basis</th><th>Clause dates</th><th>Source</th><th>By</th></tr></thead>
-    <tbody>{% for r in rows %}<tr><td>{{ r.created_at|date:"Y-m-d H:i" }}{% if r.pk == current.pk %} <strong>current</strong>{% else %} <small>replaced</small>{% endif %}</td>
+    <tbody>{% for r in rows %}<tr><td>{{ r.created_at|date:"Y-m-d H:i T" }}{% if r.pk == current.pk %} <strong>current</strong>{% else %} <small>replaced</small>{% endif %}</td>
       <td>{{ r.basis }}{% if r.deviation %} – {{ r.deviation }} ({{ r.deviation_date|date:"Y-m-d" }}){% endif %}</td><td>{{ r.clause_dates }}</td><td>{{ r.source_ref }}</td><td>{{ r.created_by.username }}</td></tr>{% endfor %}</tbody>
   </table>{% else %}<p>No baseline yet. Record which regulations the solicitation incorporates so the regulatory checks can be verified against it.</p>{% endif %}
 </main>

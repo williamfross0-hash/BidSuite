@@ -35,6 +35,8 @@ from decimal import Decimal
 
 from django.db import transaction
 
+from app.core import items
+from app.core.audit import audit_context
 from app.core.models import BusinessUnit, Item, ItemOrigin, ItemStatus, User
 from app.estimating import evaluation
 from app.estimating.grids import GridInputError, team_people
@@ -252,6 +254,23 @@ def _service_line(calc: Mapping[str, Tracked]) -> None:
         raise GridInputError(errors)
 
 
+def new_est_item(bid: Bid, prefix: str, description: str, *, by: User) -> Item:
+    """BS-012 (6.2): an item estimated with no takeoff line, <PKG>-<NNNN>-EST."""
+    if by.pk not in {u.pk for u in team_people(bid)}:
+        raise GridInputError({"": "only the bid team may add estimate items"})
+    if not description.strip():
+        raise GridInputError({"description": "say what the item is"})
+    with transaction.atomic(), audit_context(person=str(by.pk), source="user"):
+        try:
+            item_id = items.next_suffixed_id(bid.bid_id, prefix.strip().upper(), "-EST")
+        except ValueError as exc:
+            raise GridInputError({"prefix": str(exc)}) from exc
+        return items.create_item(
+            bid_id=bid.bid_id, item_id=item_id, origin=ItemOrigin.EST,
+            description=description.strip(), current_rev="", created_by=by,
+        )  # fmt: skip
+
+
 # B136: fn(bid, by) after a T5 line is saved: the T6 bases and the T10 bid form follow it.
 type AfterSave = Callable[[Bid, User], None]
 _after_save: list[AfterSave] = []
@@ -316,6 +335,23 @@ def _store(bid: Bid, item: Item, inputs: LineInputs, by: User) -> EstimateLine:
     for after in _after_save:
         after(bid, by)
     return line
+
+
+def use_wage_decision(bid: Bid, line: EstimateLine, text: str, *, by: User) -> EstimateLine:
+    """Name another wage decision on a line and work it out again from its own inputs (B139)."""
+    calculated = line.quantity_source == "Calculated"
+    inputs = LineInputs(
+        quantity_source=line.quantity_source,
+        **{name: getattr(line, name) for name in INPUT_COLUMNS},
+        qty=getattr(line, "qty") if calculated else None,  # noqa: B009 (TrackedField)
+        unit=line.unit if calculated else "",
+        texts={k: getattr(line, k) for k in TEXT_COLUMNS} | {"wage_decision": text},
+        business_unit=line.business_unit_id,
+        estimator=line.estimator,
+        mat_asof=line.mat_asof,
+        equip_owned=line.equip_owned,
+    )
+    return save_line(bid, line.item_id, inputs, by=by)
 
 
 def refresh_takeoff_quantity(bid: Bid, item_id: str, *, by: User) -> EstimateLine | None:

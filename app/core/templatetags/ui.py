@@ -20,6 +20,8 @@ from django import template
 from django.utils.html import format_html
 from django.utils.safestring import SafeString
 
+from app.core.models import User
+
 register = template.Library()
 
 UNKNOWN, NOT_VERIFIED = "Unknown", "Not verified"
@@ -44,6 +46,15 @@ def dollars(value: Decimal) -> str:
     more (BS-004). Shown only: records and exports keep the plain number."""
     whole, _, places = f"{value.normalize():,f}".partition(".")
     return f"${whole}.{places.ljust(2, '0')}"
+
+
+@register.filter
+def person(value: object) -> str:
+    """{{ v.changed_by|person }}: the name of the account a record keeps by its number
+    (BS-002); the number itself when there is no such account."""
+    text = str(value or "")
+    found = User.objects.filter(pk=int(text)).first() if text.isdecimal() else None
+    return text if found is None else found.get_full_name() or found.get_username()
 
 
 @register.filter

@@ -32,11 +32,11 @@
     <tbody>
 {% for r in rows %}
       <tr data-check="{{ r.pk }}" data-kind="{{ r.kind }}" data-status="{{ r.status }}">
-        <td>{{ r.created_at|date:"Y-m-d H:i" }}</td><td>{{ r.file.name }}</td>
+        <td>{{ r.created_at|date:"Y-m-d H:i T" }}</td><td>{{ r.file.name }}</td>
         <td>{% if r.kind == "Duplicate" %}Same file as {{ r.doc_id }}{% elif r.kind == "Revision" %}New revision of {{ r.doc_id }}{% else %}Addendum or amendment{% endif %}</td>
         <td>{{ r.found }}</td>
         <td>{% if r.status == "Duplicate" %}Not registered (duplicate){% elif r.status == "Proposed" %}<strong>Waiting</strong>{% elif r.status == "Confirmed" %}Registered as {{ r.registered_doc_id }}{% else %}Dismissed: {{ r.reason }}{% endif %}
-          <small>{{ r.status }}</small>{% if r.decided_by %}<br><small>{{ r.decided_by.username }} {{ r.decided_at|date:"Y-m-d H:i" }}</small>{% endif %}</td>
+          <small>{{ r.status }}</small>{% if r.decided_by %}<br><small>{{ r.decided_by.username }} {{ r.decided_at|date:"Y-m-d H:i T" }}</small>{% endif %}</td>
         <td>{% if r.status == "Proposed" %}
           <form method="post">{% csrf_token %}<input type="hidden" name="check" value="{{ r.pk }}">
             <label>New Doc ID <input name="doc_id" required></label>

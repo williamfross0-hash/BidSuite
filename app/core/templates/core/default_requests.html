@@ -1,4 +1,4 @@
-<!doctype html>
+{% load ui %}<!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><title>Changes waiting for approval – Defaults – BidSuite</title></head>
 <body>
@@ -11,7 +11,7 @@
       <h2><a href="{% url 'default_detail' r.key %}">{{ r.key }}</a></h2>
       <p>New value: {{ r.value }}</p>
       <p>Reason: {{ r.reason }}</p>
-      <p>Asked by person {{ r.requested_by }} on {{ r.requested_at|date:"Y-m-d H:i e" }}.</p>
+      <p>Asked by {{ r.requested_by|person }} on {{ r.requested_at|date:"Y-m-d H:i e" }}.</p>
       {% if r.requested_by == me %}
         <form method="post" action="{% url 'default_request_action' r.request_id 'withdraw' %}">
           {% csrf_token %}<button type="submit">Withdraw my request</button></form>

@@ -242,6 +242,7 @@ BID: tuple[Group, ...] = (
         (
             Page("Award setup", "bid_award_setup", "G-14"),
             Page("PO and subcontract packages", "bid_packages", "G-15"),
+            Page("Contract changes", "bid_contract_changes"),
             Page("Submittal checks", "bid_submittal_checks"),
             Page("Closeout and lessons", "bid_closeout", "step 10"),
             Page("Contract closeout", "bid_contract_closeout"),

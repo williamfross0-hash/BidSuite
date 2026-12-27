@@ -18,7 +18,7 @@ from dataclasses import replace
 from typing import Any
 
 from app.core.models import RATE_UNITS, User
-from app.estimating import estimate, repricing
+from app.estimating import estimate, repricing, wagedecisions
 from app.estimating.grids import Column, Grid, GridInputError, register, tracked_input
 from app.estimating.models import CONFIDENCE, LINE_MARKERS, QTY_SOURCES, Bid, EstimateLine
 from app.rules.tracked import Marker, Tracked
@@ -73,6 +73,8 @@ def _mark_unused(values: dict[str, Any]) -> None:
     for name in unused:
         if values[name].marker is Marker.UNKNOWN:
             values[name] = Tracked.not_applicable(f"{kind} line")
+    if "prod_rate" in unused and not values["wage_class"]:
+        values["wage_decision"] = ""  # no labor: the decision a new line starts with is not used
 
 
 def _formula(name: str, header: str) -> Column:
@@ -144,6 +146,7 @@ GRID = Grid(
     title="Estimate",
     model=EstimateLine,
     save=save,
+    initial=wagedecisions.line_start,
     notices=lambda bid: [*repricing.price_notes(bid), *repricing.other_item_quotes(bid)],
     columns=(
         Column("item_id", "Item ID", required=True),

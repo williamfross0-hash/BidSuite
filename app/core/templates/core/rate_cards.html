@@ -1,4 +1,4 @@
-<!doctype html>
+{% load ui %}<!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><title>{{ title }} – BidSuite</title></head>
 <body>
@@ -14,7 +14,7 @@
       <h2>{{ card.name }} <small>{% if card.unit_id %}{{ card.unit_id }}{% else %}All units{% endif %}</small></h2>
       <p>In effect {{ card.effective_from|date:"Y-m-d" }} to {% if card.effective_to %}{{ card.effective_to|date:"Y-m-d" }}{% else %}open{% endif %}
         {% if card.effective_from <= today and not card.effective_to or card.effective_from <= today and card.effective_to >= today %}<strong>(in effect today)</strong>{% endif %}.
-        Saved by Person {{ card.changed_by }} on {{ card.changed_at|date:"Y-m-d H:i e" }}: {{ card.reason }}{% if card.source_ref %} (source: {{ card.source_ref }}){% endif %}</p>
+        Saved by {{ card.changed_by|person }} on {{ card.changed_at|date:"Y-m-d H:i e" }}: {{ card.reason }}{% if card.source_ref %} (source: {{ card.source_ref }}){% endif %}</p>
       <table>
         <thead><tr>{% if slug == "labor" %}<th scope="col">Classification</th><th scope="col">Unit</th>
           <th scope="col">Base rate ($/hr)</th><th scope="col">Fringe ($/hr)</th><th scope="col">Burden</th>

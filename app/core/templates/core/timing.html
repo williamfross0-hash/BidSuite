@@ -1,4 +1,4 @@
-<!doctype html>
+{% load ui %}<!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><title>Timing settings – Company settings – BidSuite</title></head>
 <body>
@@ -29,7 +29,7 @@
         <tbody>
         {% for v in s.versions %}<tr><td>{{ v.effective_from }}</td>
           <td>{{ v.value_value.normalize }} {{ s.unit }}{% if v.value_m %} <small>({{ v.value_m }})</small>{% endif %}</td>
-          <td>{{ v.reason }}</td><td>{% if v.changed_by %}{{ v.changed_by }}{% else %}Seeded{% endif %}</td>
+          <td>{{ v.reason }}</td><td>{% if v.changed_by %}{{ v.changed_by|person }}{% else %}Seeded{% endif %}</td>
           <td>{{ v.changed_at }}</td></tr>
         {% empty %}<tr><td colspan="5">No value entered (Unknown).</td></tr>{% endfor %}
         </tbody>

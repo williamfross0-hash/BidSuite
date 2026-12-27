@@ -147,6 +147,7 @@ def _intake_context(bid: Bid) -> dict[str, Any]:
     return context | {
         "questions": questions,
         "unanswered": intake.unanswered(bid),
+        "with_default": [label for key, label in intake.QUESTIONS if defaults.get(key)],
         "tolerance": shown(tolerance),
         "tolerance_source": tolerance.source_ref or tolerance.reason or "",
         "cost_codes": costcodes.cost_code_system(),

@@ -17,9 +17,9 @@
     <button type="submit">Open the intake</button>
   </form>
 {% else %}
-  <p>Status: {% if intake.completed_at %}<strong>Complete</strong> <small>{{ intake.completed_at|date:"Y-m-d H:i" }}</small>{% else %}<strong>Open</strong>{% endif %}</p>
+  <p>Status: {% if intake.completed_at %}<strong>Complete</strong> <small>{{ intake.completed_at|date:"Y-m-d H:i T" }}</small>{% else %}<strong>Open</strong>{% endif %}</p>
   {% if unanswered %}<section id="hold-reasons" aria-label="Hold reasons"><h2>Unanswered · {{ unanswered|length }} <small>blocks completion</small></h2>
-    <ul>{% for label in unanswered %}<li>{{ label }}: answer it below, or ask an Administrator to set a company default and press Use defaults for the rest.</li>{% endfor %}</ul></section>{% endif %}
+    <ul>{% for label in unanswered %}<li>{{ label }}: answer it below{% if label in with_default %}, or press Use defaults for the rest: the company default is ready{% else %}. There is no company default for it{% endif %}.</li>{% endfor %}</ul></section>{% endif %}
   {% if not intake.completed_at %}
   <form method="post" id="main-action">
     {% csrf_token %}<input type="hidden" name="action" value="complete">
@@ -70,7 +70,7 @@
     <form method="post">
       {% csrf_token %}<input type="hidden" name="action" value="package">
       <label>Item ID prefix <input name="prefix" size="8" required> <small>1 to 8 of A-Z and 0-9</small></label>
-      <label>Cost code <input name="cost_code" size="12"> <small>optional, from the company list</small></label>
+      <label>Cost code <input name="cost_code" size="12"{% if not cost_codes.code_list %} disabled{% endif %}> <small>{% if cost_codes.code_list %}optional, from the company list{% else %}not available: no cost-code list is loaded{% endif %}</small></label>
       <label>Scope description <input name="scope_description" required></label>
       <label>Inclusions <textarea name="inclusions"></textarea></label>
       <label>Exclusions <textarea name="exclusions"></textarea></label>

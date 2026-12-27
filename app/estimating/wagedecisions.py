@@ -24,7 +24,11 @@ PD-10, NotApplicable marking and "a prevailing-wage line with no wd_id" (rule 5:
 a line as prevailing-wage when its Wage Decision ID/Mod is blank) are not built.
 TODO(design): 4D.5 places G-5 on step 3, 7.4d rule 5 on step 6 and 4D.4 C on price
 approval: the gate guards steps 3, 6 and 7. Who records decisions, rates and checks (not
-stated): the bid team. A modification's rates are entered anew (not copied).
+stated): the bid team.
+TODO(design): 7.4d does not say what a modification's rates start from: they are carried over
+from the decision it replaces, Not verified, until someone checks the new decision against its
+published text (BS-032, B139). 7.4d names no link between labor classes and classifications:
+map_class() keeps a person's choice when the names differ (BS-011).
 """
 
 from __future__ import annotations
@@ -49,6 +53,7 @@ from app.estimating.models import (
     ChangeTrigger,
     EstimateLine,
     RegulatoryCheck,
+    WageClassMap,
     WageDecision,
     WageDetermination,
     WageRate,
@@ -93,8 +98,16 @@ def _checked(d: WageDecision) -> bool:
     return d.checked_by_id is not None and d.checked_date is not None
 
 
-def _rate(d: WageDecision, classification: str) -> WageRate | None:
-    return next((r for r in d.rates.all() if r.classification == classification), None)
+def class_map(bid: Bid) -> dict[str, str]:
+    """Labor class → the classification of the wage decisions a person said it is (BS-011)."""
+    rows = WageClassMap.objects.filter(bid=bid)
+    return dict(rows.values_list("wage_class", "classification"))
+
+
+def _rate(d: WageDecision, wage_class: str, names: dict[str, str]) -> WageRate | None:
+    """The decision's row of the same name, or of the classification the class is mapped to."""
+    rates = {r.classification: r for r in d.rates.all()}
+    return rates.get(wage_class) or rates.get(names.get(wage_class, ""))
 
 
 def line_wage(bid: Bid, wage_class: str, text: str) -> tuple[Tracked, Tracked] | None:
@@ -111,7 +124,7 @@ def line_wage(bid: Bid, wage_class: str, text: str) -> tuple[Tracked, Tracked] |
         raise GridInputError(
             {"wage_decision": f"not a wage decision of this bid version: {text} (7.4d rule 4)"}
         )
-    row = _rate(d, wage_class)
+    row = _rate(d, wage_class, class_map(bid))
     if row is None:
         missing = Tracked.unknown(
             f"classification {wage_class or '(blank)'} not in wage decision {label(d)} (AT-E10)"
@@ -225,6 +238,116 @@ def record_check(d: WageDecision, *, by: User, checked_date: date | None = None)
     d.checked_by, d.checked_date, d.updated_by = by, day, by
     with audit_context(person=str(by.pk), source="user", reason="wage decision checked"):
         d.save()
+        for row in carried(d):  # the check compared every rate with the published text
+            for name in ("base_rate", "fringe"):
+                t: Tracked = getattr(row, name)
+                if t.marker is Marker.NOT_VERIFIED and (t.reason or "").startswith(CARRIED):
+                    setattr(row, name, replace(t, marker=Marker.NONE, reason=None))
+            row.updated_by = by
+            row.save()
+
+
+CARRIED = "carried over from "
+
+
+def carried(d: WageDecision) -> list[WageRate]:
+    """The rates of d that were carried over from the decision it replaces and not checked."""
+    return [
+        r
+        for r in WageRate.objects.filter(decision=d).order_by("classification")
+        if any((getattr(r, n).reason or "").startswith(CARRIED) for n in ("base_rate", "fringe"))
+    ]
+
+
+def _carry_rates(old: WageDecision, new: WageDecision, by: User) -> None:
+    """BS-032: a modification often changes one rate; the others are not typed again."""
+    for row in WageRate.objects.filter(decision=old).order_by("classification"):
+        kept: dict[str, Tracked] = {}
+        for name in ("base_rate", "fringe"):
+            t: Tracked = getattr(row, name)
+            if t.value is not None and t.marker is not Marker.KNOWN_ZERO:
+                t = Tracked(
+                    t.value, Marker.NOT_VERIFIED, f"Wage decision {label(new)}",
+                    reason=f"{CARRIED}{label(old)}",
+                )  # fmt: skip
+            kept[name] = t
+        add_rate(new, row.classification, by=by, **kept)
+
+
+def governing(bid: Bid) -> WageDecision | None:
+    """The bid's one Governing decision; None when there is none or more than one (each then
+    covers its own part of the work, and the line has to say which)."""
+    found = [d for d in decisions(bid) if d.status == "Governing" and not d.successors.all()]
+    return found[0] if len(found) == 1 else None
+
+
+def line_start(bid: Bid) -> dict[str, str]:
+    """What a new T5 line starts with (BS-011): the governing decision."""
+    d = governing(bid)
+    return {} if d is None else {"wage_decision": label(d)}
+
+
+def to_link(bid: Bid) -> list[EstimateLine]:
+    """Lines with labor that name no decision, or one the governing decision replaced."""
+    d = governing(bid)
+    if d is None:
+        return []
+    found = decisions(bid)
+    out = []
+    for line in EstimateLine.objects.filter(bid=bid, item__status=ItemStatus.ACTIVE).order_by(
+        "item_id"
+    ):
+        named = resolve(found, line.wage_decision)
+        labor = getattr(line, "labor_cost").marker is not Marker.NOT_APPLICABLE  # noqa: B009
+        if labor and line.wage_class and (
+            not line.wage_decision or (named is not None and d.supersedes_id == named.pk)
+        ):  # fmt: skip
+            out.append(line)
+    return out
+
+
+@transaction.atomic
+def link_lines(bid: Bid, *, by: User) -> list[str]:
+    """Name the governing decision on every line of to_link() and price them again."""
+    _team(bid, by)
+    d = governing(bid)
+    if d is None:
+        raise GridInputError({"": "the bid has no single governing wage decision"})
+    rows = to_link(bid)
+    with audit_context(person=str(by.pk), source="user", reason=f"wage decision {label(d)}"):
+        for line in rows:
+            estimate.use_wage_decision(bid, line, label(d), by=by)
+    return [line.item_id for line in rows]
+
+
+def unmapped(bid: Bid) -> list[str]:
+    """Labor classes of the estimate that the governing decision has no rate for."""
+    d = governing(bid)
+    if d is None:
+        return []
+    names = class_map(bid)
+    used = {line.wage_class for line in [*_lines(bid), *to_link(bid)] if line.wage_class}
+    return sorted(c for c in used if _rate(d, c, names) is None)
+
+
+@transaction.atomic
+def map_class(bid: Bid, wage_class: str, classification: str, *, by: User) -> None:
+    """Record that a labor class is a classification of the governing decision (BS-011)."""
+    _team(bid, by)
+    d = governing(bid)
+    if d is None:
+        raise GridInputError({"": "the bid has no single governing wage decision"})
+    if not wage_class or classification not in {r.classification for r in d.rates.all()}:
+        raise GridInputError({"classification": f"choose a classification of {label(d)}"})
+    row = WageClassMap.objects.filter(bid=bid, wage_class=wage_class).first()
+    if row is None:
+        row = WageClassMap(bid=bid, wage_class=wage_class, created_by=by)
+    row.classification, row.updated_by = classification, by
+    with audit_context(person=str(by.pk), source="user", reason="wage class"):
+        row.save()
+        for line in _lines(bid):
+            if line.wage_class == wage_class and line.wage_decision == label(d):
+                estimate.use_wage_decision(bid, line, label(d), by=by)
 
 
 @transaction.atomic
@@ -257,6 +380,7 @@ def receive_modification(
         issuing_authority=old.issuing_authority,
         authority_ref=old.authority_ref,
     )
+    _carry_rates(old, new, by)
     try:
         steps.record_change(
             old.bid.bid_id,
@@ -369,7 +493,7 @@ def problems(bid: Bid) -> list[str]:
     found = decisions(bid)
     if not found:
         return []  # TODO(design): not triggered (see the module docstring)
-    lines = _lines(bid)
+    lines, names = _lines(bid), class_map(bid)
     live = [d for d in found if d.status in LIVE]
     reasons = [f"{label(d)}: {NOT_CHECKED}" for d in live if not _checked(d)]
     for scope in sorted({d.applies_to for d in live}):
@@ -390,7 +514,7 @@ def problems(bid: Bid) -> list[str]:
             reasons.append(f"{where}: {REPRICE} ({label(d)})")
         elif d.status != "Governing":
             reasons.append(f"{where}: {label(d)} is {d.status}, not Governing (7.4d rule 5)")
-        elif _rate(d, line.wage_class) is None:
+        elif _rate(d, line.wage_class, names) is None:
             reasons.append(
                 f"{where}: classification {line.wage_class or '(blank)'} not in {label(d)}: "
                 "labor cost Unknown (G-5)"

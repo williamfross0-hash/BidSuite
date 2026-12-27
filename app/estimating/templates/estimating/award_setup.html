@@ -8,7 +8,7 @@
   {% if error %}<ul id="errors" role="alert"><li>{{ error }}</li></ul>{% endif %}
 
   <section id="state" aria-label="Where it stands">
-    {% if state.accepted %}<p><strong>Accepted</strong> by {{ setup.accepted_by.username }} on {{ setup.accepted_at|date:"Y-m-d" }}. Purchasing can start.</p>
+    {% if state.accepted %}<p><strong>Accepted</strong> by {{ setup.accepted_by.username }} on {{ setup.accepted_at|date:"Y-m-d" }}. Purchasing can start. Later changes go on <a href="{% url 'bid_contract_changes' bid.bid_id %}">Contract changes</a>.</p>
     {% elif not setup %}<p><strong>Not awarded yet.</strong> This page opens when the award is recorded on the <a href="{% url 'bid_status' bid.bid_id %}">status page</a>.</p>
     {% else %}<p><strong>Open.</strong> Purchasing waits for:</p><ul>{% for r in state.reasons %}<li>{{ r }}</li>{% endfor %}</ul>{% endif %}
   </section>

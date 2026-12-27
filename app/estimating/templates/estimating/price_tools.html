@@ -5,3 +5,7 @@
   <select id="spread-method" name="method"><option value="">Typed on each line</option>{% for m in tools.methods %}<option value="{{ m }}"{% if m == tools.method %} selected{% endif %}>{{ m }}</option>{% endfor %}</select>
   <button type="submit">Apply</button>
   <small>{% if tools.method %}BidSuite works out Allocated Indirects and Allocated Markup, to the cent. What is typed there is replaced.{% else %}You type Allocated Indirects and Allocated Markup on each line.{% endif %} Estimate Cost Rollup always follows the estimate.</small></form>{% endif %}
+{% if tools.kind == "estimate" %}<details id="est-item"><summary>Add an item that is not on the takeoff</summary><form method="post" action="{% url 'bid_price_tools' bid.bid_id %}">{% csrf_token %}<input type="hidden" name="action" value="item">
+  <label>Package prefix <input name="prefix" required list="prefixes" size="8"> <small>the letters before the number, such as MECH</small></label><datalist id="prefixes">{% for p in tools.prefixes %}<option value="{{ p }}">{% endfor %}</datalist>
+  <label>What it is <input name="description" required></label>
+  <button type="submit">Make the item and estimate it</button> <small>It gets its own Item ID ending in -EST. Its quantity is typed on the estimate line with its formula and source.</small></form></details>{% endif %}

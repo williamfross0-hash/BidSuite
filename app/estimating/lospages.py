@@ -25,7 +25,7 @@ from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods
 
 from app.core.models import User
-from app.estimating import los
+from app.estimating import los, regulatory
 from app.estimating.changepages import _files
 from app.estimating.grids import GridInputError
 from app.estimating.models import (
@@ -99,7 +99,9 @@ def _save(bid: Bid, user: User, data: dict[str, str]) -> None:
     action = data.get("action", "category")
     if action == "cap":
         rationale = data.get("rationale", "")
-        los.verify_cap(bid, by=user, cap=_cap(data.get("cap", "")), rationale=rationale)
+        los.verify_cap(
+            bid, by=user, cap=_cap(data.get("cap", "")), rationale=rationale, official=data
+        )
     elif action == "performer":
         los.record_status(
             bid, data.get("performer", ""), data.get("similarly_situated", ""), by=user,
@@ -134,10 +136,12 @@ def subcontracting_limit_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpRe
     context = {
         "bid": bid,
         "record": record,
-        "category": "" if record is None else LosCategory(record.los_category).label,
+        # BS-031: the clause's own words, not the short list labels
+        "category": "" if record is None else record.los_category,
+        "cap_waits": "" if record is None else regulatory.state(record.cap_check)[1],
         "clauses": clauses,
         "rows": clauses or ComplianceReq.objects.filter(bid=bid).order_by("req_id"),
-        "categories": LosCategory.choices,
+        "categories": [(v, v) for v in LosCategory.values],
         "share": share,
         "share_text": los._percent(share.share),
         "cap_text": los._percent(share.cap),

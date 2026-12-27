@@ -36,7 +36,7 @@
             <label>Item IDs <input name="item_ids" value="{{ r.item_ids|join:'; ' }}"></label>
             <button type="submit" name="action" value="edit">Save the edit</button></form></details>
         {% else %}<strong>{{ r.status }}</strong>{% if r.edited %} <small>as edited: {{ r.edited.kind }} “{{ r.edited.text_before }}” → “{{ r.edited.text_after }}”</small>{% endif %}
-          <br><small>{{ r.decided_by.username }} {{ r.decided_at|date:"Y-m-d H:i" }}</small>{% endif %}</td>
+          <br><small>{{ r.decided_by.username }} {{ r.decided_at|date:"Y-m-d H:i T" }}</small>{% endif %}</td>
       </tr>
 {% endfor %}
     </tbody>

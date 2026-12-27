@@ -143,6 +143,12 @@ def _deadline(data: dict[str, str]) -> tuple[datetime | None, str]:
 # --- regulation baseline ------------------------------------------------------------------
 
 
+NO_FORMS = (  # BS-018: nothing recorded is not "Complete"
+    "No form is listed on the package index yet: list the forms the solicitation requires, or "
+    "record N/A on release check 10 when it requires none"
+)
+
+
 @require_http_methods(["GET", "POST"])
 def baseline_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
     """Record the latest version's regulation baseline (4D.4 D)."""
@@ -373,7 +379,8 @@ def release_inputs_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse
             "guarantee": _guarantee_missing(bid, row),
             "validity": releaseterms.validity_missing(row),
             "delivery": releaseterms.delivery_missing(row),
-            "editions": release.edition_problems(bid),
+            "editions": release.edition_problems(bid)
+            or ([] if release.editions_recorded(bid) else [NO_FORMS]),
             "reps": releaseterms.reps_certs_missing(bid, row),
             "cmmc": releaseterms.cmmc_missing(bid, row),
         },

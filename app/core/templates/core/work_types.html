@@ -1,4 +1,4 @@
-<!doctype html>
+{% load ui %}<!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><title>Work types – Company settings – BidSuite</title></head>
 <body>
@@ -26,7 +26,7 @@
         {% for v in history %}
           <tr><td>{{ v.version }}</td><td>{% if v.enabled %}On{% else %}Off{% endif %}</td>
             <td>{{ v.effective_from|date:"Y-m-d H:i e" }}</td>
-            <td>{% if v.changed_by %}Person {{ v.changed_by }}{% else %}Install default (both on){% endif %}</td>
+            <td>{% if v.changed_by %}{{ v.changed_by|person }}{% else %}Install default (both on){% endif %}</td>
             <td>{{ v.reason }}</td></tr>
         {% endfor %}
         </tbody>

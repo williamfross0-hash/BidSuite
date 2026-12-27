@@ -3102,3 +3102,22 @@ Built: addendumdocs.py and the addendum_document table (document to recorded add
 uploadchecks: a "Proprietary quotes" file is only checked for being a duplicate.
 Migration 0066. Tests: tests/test_b137_addenda.py (3).
 TODO(design): 7.4c has no column that ties a document to its change: a table of its own.
+
+## B138 – Pages for rules that had none (2026-12-27, bsbugs BS-012, BS-023, BS-041; 6.2, 7.3b, 7.13)
+Built: /bids/<id>/contract-changes/ (bid_contract_changes, contractchangepages.py) over contractchange.py: record, notice deadline in the bid's time zone, owner, status, legal hold.
+Approvals inbox: a step 7 review or price approval can be returned to steps 4 to 6 with a reason (home.send_back, steps.fail_step).
+Estimate: "Add an item that is not on the takeoff" (estimate.new_est_item) makes <PKG>-<NNNN>-EST and opens its line with the ID filled in. items.next_suffixed_id serves -EST and -PUR; numbers are shared by all three origins. A grid's "add a row" page takes starting values from its address.
+Tests: tests/test_b138_missing_pages.py (3). No migration.
+Known gap: the effects of a contract change (EST-17, 7.13) still have no page of their own.
+
+## B139 – Wage decisions reach the estimate (2026-12-27, bsbugs BS-011, BS-030, BS-031, BS-032; 7.4d, 4D.4 C and D, 7.4f)
+Built: wagedecisions.governing, line_start (a new T5 line), to_link and link_lines (one button on the Wage decisions page), unmapped and map_class (wage_class_map), carried (rates a modification takes over, Not verified until record_check). estimate.use_wage_decision re-saves a line from its own inputs.
+los.verify_cap takes official source, section and url and the current baseline; the page shows what G-6 still needs.
+Migration 0067. Tests: tests/test_b139_wages.py (4).
+TODO(design): 7.4d names no link between labor classes and classifications, nor what a modification's rates start from.
+
+## B140 – Names, local times and plainer words (2026-12-27, bsbugs BS-002, BS-017, BS-018, BS-020 to BS-022; 11.2a, 11.6)
+Built: BidTimeZoneMiddleware (localtime.py): a bid's pages run in its due_tz, so times and "today" are local; other pages stay in UTC and every time shown names its zone. Off in the test settings (BIDSUITE_BID_LOCAL_TIMES). The `person` template filter. release.editions_recorded. Undo is offered only on the list it was made on.
+QuoteLevel.internal_quote (column internal_pfc_quote, as 7.4 names it).
+Migration 0068 changes no table. Tests: tests/test_b140_labels.py (4).
+TODO(design): 4D.3 has no company time zone, so company pages show UTC.
