@@ -199,12 +199,12 @@ instance does not show any of this until the branch is merged, a release is buil
 | B126 | Top bar and quick menu on every page; palette, type, forms, sign-in page | Built, merged in #214 |
 | B127 | Guided My Bids and Administration ("Do this next", then an ordered list) | Built, merged in #214 |
 | B128 | Bid page: holds to clear now first, step list, reference parts folded; hold links | Built, merged in #214 |
-| B129 | Bid facts page: inputs that had no page (BS-042, BS-043) | Built, PR #215 open (stacked on #214) |
-| B130 | Past bids, won or lost, as templates: picker by result, search, lessons, "Use as a template" | Built, PR #216 open |
+| B129 | Bid facts page: inputs that had no page (BS-042, BS-043) | Built, merged in #215 |
+| B130 | Past bids, won or lost, as templates: picker by result, search, lessons, "Use as a template" | Built, merged in #216 |
 | B131 | UI-3, first half: Edit and Add a row in a panel beside the grid | Built, PR #217 open |
-| B132 | UI-3, second half: several files at once, on Documents too; register them in one step | Built, PR pending |
-| B133 | UI-4 and UI-5: item page, item links, totals, number format, column sets | Built, PR pending |
-| B134 | UI-5: plain labels, payment type list, readable money, percent warning | Built, PR pending |
+| B132 | UI-3, second half: several files at once, on Documents too; register them in one step | Built, PR #218 open |
+| B133 | UI-4 and UI-5: item page, item links, totals, number format, column sets | Built, PR #219 open |
+| B134 | UI-5: plain labels, payment type list, readable money, percent warning | Built, PR #219 open |
 
 **Where things are.** `app/estimating/navigation.py` is the map of every page (menu, hold links and dashboard
 all read it; add a new page there or `tests/test_b126_quick_menu.py` fails). `app/estimating/shell.py` puts the
@@ -327,8 +327,8 @@ columns; edit forms are one long column of fields.
 | UI-1 | Design tokens, base template with top bar and sign-out, bid header and left nav on all bid pages | 1–2 blocks |
 | UI-2 | Step-map overview with start/accept/approve buttons (with the BS-006 service change) | 1 block |
 | UI-3 | Side-panel edit and upload drawer for grids and Documents | 2 blocks |
-| B133 | UI-4 and UI-5: item page, item links, totals, number format, column sets | Built, PR pending |
-| B134 | UI-5: plain labels, payment type list, readable money, percent warning | Built, PR pending |
+| B133 | UI-4 and UI-5: item page, item links, totals, number format, column sets | Built, PR #219 open |
+| B134 | UI-5: plain labels, payment type list, readable money, percent warning | Built, PR #219 open |
 
 Each phase is reviewed against design 11.2a (plain-language labels, status in words first,
 one main action per page) and checked with the AT-UI tests.
@@ -341,7 +341,7 @@ one main action per page) and checked with the AT-UI tests.
   number". The first run typed 12, 1.5, 1.2 and 10; the selling price read $25,160,700.92 instead of
   $1,220,832.46, and the markup check (7.6-MM) still read Passed at 594.59 % markup on cost.
 - Expected: say "enter 12 % as 0.12" on the field, or take a percent; warn above a set limit.
-- **Fixed 2026-12-26 (B134), PR pending:** the field says to enter 12 % as 0.12, and a rate above 100 % is listed as a
+- **Fixed 2026-12-26 (B134), PR #219:** the field says to enter 12 % as 0.12, and a rate above 100 % is listed as a
   warning above the grid. The 7.6-MM check itself is unchanged.
 
 ### BS-019 – Fields without labels and raw codes on screens (Medium, accessibility)
@@ -349,7 +349,7 @@ one main action per page) and checked with the AT-UI tests.
 - Seen: several Release inputs text boxes (surety, sources, address) have no programmatic
   label; the wizard shows codes ("SealedBid", "DirectFederal", "QualificationsOnly") instead of
   plain labels (11.2a); the time zone is a free-text box; routing has two fields labelled "Q3.".
-- **Fixed 2026-12-26 (B134), PR pending:** plain words for the wizard choices, a list of common time zones, two different
+- **Fixed 2026-12-26 (B134), PR #219:** plain words for the wizard choices, a list of common time zones, two different
   Q3 labels, and a name for every source box on Release inputs.
 
 ### BS-008 – Routing Q4 is free text but pricing needs an exact payment type (High)
@@ -360,7 +360,7 @@ one main action per page) and checked with the AT-UI tests.
   The first test bid (PMI-27-001) is stuck; a second bid had to be started.
 - Expected: Q4 is a choice list of the registered payment types (with free-text notes beside
   it), and routing answers can be corrected after start with a logged reason.
-- **Fixed 2026-12-26 (B134), PR pending:** Q4 is a list of the payment types, and the Contracts Lead can correct it on
+- **Fixed 2026-12-26 (B134), PR #219:** Q4 is a list of the payment types, and the Contracts Lead can correct it on
   Bid facts. PMI-27-001 can be unstuck there. Notes beside Q4 are not built (no column in the design).
 
 ### BS-004 – Money shown with four decimals and no thousands separators (Low)
@@ -369,7 +369,7 @@ one main action per page) and checked with the AT-UI tests.
   Bonding (`/administration/company/bonding/`) shows "$10000000".
 - Expected: money as "$250,000.00" or "$250,000" (stored values keep 4 places, design 5.1, but
   display should be readable).
-- **Fixed 2026-12-26 (B133, B134), PR pending:** money reads as $250,000.00 on those pages and with separators in the
+- **Fixed 2026-12-26 (B133, B134), PR #219:** money reads as $250,000.00 on those pages and with separators in the
   grids. Exports and stored values are unchanged.
 
 ### BS-014 – Upload page accepts a file before saying uploads are closed (Medium)
@@ -377,7 +377,7 @@ one main action per page) and checked with the AT-UI tests.
 - Seen: before step 0 data approval, the Upload page lets you choose a file and press Upload,
   then answers "Upload refused: data approval missing or stale". The bid page does not say
   uploads wait for the Compliance Officer.
-- **Fixed 2026-12-26 (B132), PR pending:** the form is off and says that the Compliance Officer opens uploads at
+- **Fixed 2026-12-26 (B132), PR #218:** the form is off and says that the Compliance Officer opens uploads at
   step 0, with a link, on the Upload page and on Documents.
 
 ### BS-042 – Some required inputs have no page to enter them (High)
