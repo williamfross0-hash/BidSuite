@@ -251,7 +251,7 @@ def test_pages_administrators_only_units_from_settings_and_logged() -> None:
         kind=AuditKind.ADMIN_ACTION, detail__action="bonding saved"
     ).exists()
     shown = client.get(BONDING).content.decode()
-    assert "$2500000" in shown and "SAMPLE Surety Co." in shown and "Unknown" in shown
+    assert "$2,500,000.00" in shown and "SAMPLE Surety Co." in shown and "Unknown" in shown
     assert "$0" not in shown  # the blank aggregate capacity is never shown as zero
     administration = client.get("/administration/").content.decode()
     assert MARKUPS in administration and BONDING in administration

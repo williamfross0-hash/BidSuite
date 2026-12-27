@@ -146,10 +146,11 @@ def test_b20b_estimate_grid_edit_and_export(
 
     page = client.get(grid_url).content.decode()
     assert "T = IF(COUNT(N,Q,R,S)=4, N*(Q+R)*(1+S), &quot;Unknown&quot;)" in page
-    assert "Formula, not typed" in page and "<td>3900</td>" in page and "<td>5500</td>" in page
+    assert "Formula, not typed" in page and '<td class="num">3,900.00</td>' in page
+    assert '<td class="num">5,500.00</td>' in page  # B133: money with separators
     # B83c: a Not verified cell also carries the dotted-outline class (11.2), words kept.
     assert "<td>Not applicable</td>" in page
-    assert '<td class="marker-nv">40 (Not verified)</td>' in page
+    assert '<td class="marker-nv num">40.00 (Not verified)</td>' in page
     assert "<td>0</td>" not in page  # Unknown never shows as 0
 
     edit_url = reverse("bid_grid_row", args=[bid.bid_id, "estimate", "MP-EST-0001"])

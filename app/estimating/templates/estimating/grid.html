@@ -44,7 +44,7 @@
       </thead>
       <tbody>
         {% for row_id, values, version, raws in cells %}
-        <tr data-row="{{ row_id }}" data-version="{{ version }}" data-raw="{{ raws }}">{% for v in values %}<td{% if v.text|marker or v.number %} class="{{ v.text|marker }}{% if v.number %} num{% endif %}"{% endif %}>{% if v.links %}{% for id, url in v.links %}<a href="{{ url }}">{{ id }}</a>{% if not forloop.last %}; {% endif %}{% endfor %}{% else %}{{ v.text }}{% endif %}</td>{% endfor %}<td><a href="{% url 'bid_grid_row' bid.bid_id grid.key row_id %}" data-panel>Edit</a></td></tr>
+        <tr data-row="{{ row_id }}" data-version="{{ version }}" data-raw="{{ raws }}">{% for v in values %}<td{% if v.text|marker or v.number %} class="{{ v.text|marker }}{% if v.number %}{% if v.text|marker %} {% endif %}num{% endif %}"{% endif %}>{% if v.links %}{% for id, url in v.links %}<a href="{{ url }}">{{ id }}</a>{% if not forloop.last %}; {% endif %}{% endfor %}{% else %}{{ v.text }}{% endif %}</td>{% endfor %}<td><a href="{% url 'bid_grid_row' bid.bid_id grid.key row_id %}" data-panel>Edit</a></td></tr>
         {% empty %}
         <tr><td colspan="{{ headers|length|add:1 }}">No rows yet.</td></tr>
         {% endfor %}

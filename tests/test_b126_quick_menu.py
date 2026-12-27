@@ -142,6 +142,8 @@ def test_b128_holds_link_to_the_page_that_clears_them(team: Team) -> None:
     holds = {h.text.split(" ", 1)[0]: h for h in evaluation_for(bid).hold_reasons}
     for gate, target in navigation.GATE_PAGES.items():
         if gate in holds:
+            if gate == "G-4" and navigation.payment_unknown(bid):
+                target = navigation.FACTS_PAGE  # B134: the payment type itself is missing
             assert navigation.hold_place(bid, holds[gate]).url == navigation.bid_url(bid, target)
     client = _client(team.estimator, team.estimator_secret)
     page = client.get(reverse("bid_page", args=[bid.bid_id])).content.decode()
