@@ -77,6 +77,18 @@ def amount(basis: str, rate: Tracked, base: Tracked, duration: Tracked) -> Track
     return Tracked(result.value, result.marker, SOURCE, reason=result.reason).rounded()
 
 
+type BaseSource = Callable[[Markup], Tracked | None]
+_base_sources: list[BaseSource] = []
+
+
+def register_base_source(fn: BaseSource | None) -> None:
+    """B136 (repricing): fn(row) → the base of a % of Cost row that names where it comes
+    from (Markup.base_from), or None to keep the typed base."""
+    _base_sources.clear()
+    if fn is not None:
+        _base_sources.append(fn)
+
+
 type DurationSource = Callable[[Markup], Tracked | None]
 _duration_sources: list[DurationSource] = []
 
@@ -99,6 +111,10 @@ def prepare(row: Markup) -> None:
         found = source(row)
         if found is not None:
             setattr(row, "duration", found)  # noqa: B010 (TrackedField property)
+    for base_source in _base_sources:
+        base = base_source(row)
+        if base is not None:
+            setattr(row, "base_amount", base)  # noqa: B010 (TrackedField property)
     value = amount(
         row.basis,
         getattr(row, "rate"),  # noqa: B009

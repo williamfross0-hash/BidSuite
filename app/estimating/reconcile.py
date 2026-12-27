@@ -9,15 +9,17 @@ lines and evaluated total (5). A zero difference passes; a non-zero one passes o
 allowed category (Appendix B Q4) with a written explanation and a Pricing Approver
 approval; any other difference, or an Unknown one, fails and keeps the bid on HOLD.
 
-TODO(design): 7.7 step 2 "by the documented method (stored on the bid)": no method field
-is defined, so alloc_indirects and alloc_markup are typed per line; AT-S6 fails unless
-they (with the rollups) total the 7.6 cost and price.
+TODO(design): 7.7 step 2 "by the documented method (stored on the bid)": no method is named.
+alloc_indirects and alloc_markup are typed per line until a person chooses the method of
+app.estimating.repricing (B136); AT-S6 fails unless they (with the rollups) total the 7.6
+cost and price.
 TODO(design): 7.7 "approved selling price": price approval is step 7, after AT-S6 (step
 6); the 7.6 selling price (markups.price_summary) is used. "internal estimate total" is
 the 7.6 cost (T5 direct + T6 indirects).
 TODO(design): 7.7 step 3 "the buyer's rounding rule": rounding_rule is a half-up step
-written as a power of ten ("0.01", "1"); blank or any other text makes the unit price
-Unknown. LumpSumLine: unit price = extended = selling price.
+written as a power of ten ("0.01", "1") or in the words of ROUNDING_WORDS (B136); blank
+makes the unit price Unknown, and the grid refuses any other text.
+LumpSumLine: unit price = extended = selling price.
 TODO(design): 7.7 step 4 bid_routing.evaluated_price_rule is free text: the lines'
 in_evaluated_total flags give the evaluated total; a line outside it is a difference
 (one category per line, 7.4) that needs an explanation and approval.
@@ -29,7 +31,8 @@ from __future__ import annotations
 
 import uuid
 from collections import defaultdict
-from dataclasses import dataclass, field
+from collections.abc import Callable
+from dataclasses import dataclass, field, replace
 from decimal import Decimal, InvalidOperation
 
 from django.db import transaction
@@ -121,7 +124,7 @@ def lines(bid: Bid) -> list[BidformLine]:
     """The latest version's T10 lines, in bid_line order (one query)."""
     return list(
         BidformLine.objects.filter(bid=bid, version=latest_version(bid))
-        .select_related("explanation_approval")
+        .select_related("explanation_approval", "version")
         .order_by("bid_line")
     )
 
@@ -133,7 +136,19 @@ def _rollups(bid: Bid) -> dict[str, list[Tracked]]:
     return out
 
 
+# BS-009: the plain words for the two steps bid forms use
+ROUNDING_WORDS = {
+    "cent": Decimal("0.01"), "nearest cent": Decimal("0.01"), "whole cent": Decimal("0.01"),
+    "dollar": Decimal(1), "nearest dollar": Decimal(1), "whole dollar": Decimal(1),
+}  # fmt: skip
+
+
 def _step(rule: str) -> Decimal | None:
+    words = " ".join(rule.lower().strip(" .").split())
+    for start in ("round each line to the ", "round to the ", "to the "):
+        words = words.removeprefix(start)
+    if words in ROUNDING_WORDS:
+        return ROUNDING_WORDS[words]
     try:
         step = Decimal(rule.strip())
     except InvalidOperation:
@@ -145,13 +160,43 @@ def _step(rule: str) -> Decimal | None:
 rounding_step = _step  # the buyer's rounding step of a rule ("0.01"); None = Unknown (B24b)
 
 
+def rollup_cost(inputs: LineInputs, rollup: list[Tracked]) -> Tracked:
+    """7.7 step 1 for one line."""
+    if rollup:
+        return total(rollup).as_tracked()
+    return Tracked.unknown(f"no T5 line for bid item {inputs.bid_item or '(blank)'}")
+
+
+def inputs_of(row: BidformLine) -> LineInputs:
+    """A saved line's own inputs, to work it out again (B136)."""
+    return LineInputs(
+        bid_item=row.bid_item, unit_rate_basis=row.unit_rate_basis, line_type=row.line_type,
+        in_evaluated_total=row.in_evaluated_total, owner_qty=tracked(row, "owner_qty"),
+        internal_qty=tracked(row, "internal_qty"),
+        alloc_indirects=tracked(row, "alloc_indirects"),
+        alloc_markup=tracked(row, "alloc_markup"), rounding_rule=row.rounding_rule,
+        form=row.form, description=row.description, unit=row.unit,
+        qty_variance_risk_id=row.qty_variance_risk_id,
+    )  # fmt: skip
+
+
+def with_allocation(inputs: LineInputs, indirects: Tracked, markup: Tracked) -> LineInputs:
+    return replace(inputs, alloc_indirects=indirects, alloc_markup=markup)
+
+
+# B136: fn(bid, by) after a T10 line is saved (the bid's allocation method, repricing)
+_after_save: list[Callable[[Bid, User], None]] = []
+
+
+def register_after_save(fn: Callable[[Bid, User], None] | None) -> None:
+    _after_save.clear()
+    if fn is not None:
+        _after_save.append(fn)
+
+
 def compute(inputs: LineInputs, rollup: list[Tracked]) -> dict[str, Tracked]:
     """7.7 steps 1–4 for one line: every worked-out Tracked column."""
-    cost = (
-        total(rollup).as_tracked()
-        if rollup
-        else Tracked.unknown(f"no T5 line for bid item {inputs.bid_item or '(blank)'}")
-    )
+    cost = rollup_cost(inputs, rollup)
     selling = cost + inputs.alloc_indirects + inputs.alloc_markup
     step = _step(inputs.rounding_rule)
     na_variance = Tracked.not_applicable(
@@ -227,6 +272,9 @@ def save_line(bid: Bid, bid_line: str, inputs: LineInputs, *, by: User) -> Bidfo
             setattr(line, name, value)
         line.difference_category, line.explanation, line.explanation_approval = None, "", None
         line.save()
+        for after in _after_save:
+            after(bid, by)
+        line.refresh_from_db()
     return line
 
 

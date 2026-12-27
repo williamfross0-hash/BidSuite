@@ -60,6 +60,10 @@ class Stamped(models.Model):
         raise BidDeleteRefused("bid records are never deleted")
 
 
+# 7.7 step 2 "the documented method (stored on the bid)" (B136); "" = typed per bid line.
+ALLOC_METHODS = ("In proportion to Estimate Cost Rollup",)
+
+
 class Bid(Stamped):
     """7.4 bid, with the 4B bid basics. bid_type is proposed from the routing (derived)
     and confirmed by the Contracts Lead (4D.4 A); until then it is unconfirmed."""
@@ -68,6 +72,7 @@ class Bid(Stamped):
     bid_no = models.TextField(unique=True)  # TODO(design): bid_no format not stated (7.4)
     project_id = models.TextField()  # TODO(design): 7.4 project_id meaning not stated
     name = models.TextField()
+    alloc_method = models.TextField(blank=True, default="")  # 7.7 step 2, ALLOC_METHODS
     location = models.TextField()
     owner_agency = models.TextField()
     business_unit = models.ForeignKey(
@@ -1133,6 +1138,30 @@ UPLOAD_KINDS = ("Duplicate", "Addendum", "Revision")  # 7.8a (B81a)
 UPLOAD_STATUSES = ("Duplicate", "Proposed", "Confirmed", "Dismissed")
 
 
+class AddendumDocument(Stamped):
+    """Which recorded addendum (7.3 change) an addendum document of T2 belongs to (B137,
+    BS-036). One addendum may bring several documents; a document belongs to one."""
+
+    link_id = models.BigAutoField(primary_key=True)
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    doc_id = models.TextField()  # checked by app.estimating.addendumdocs.link()
+    change = models.ForeignKey(ChangeEvent, on_delete=models.PROTECT, related_name="documents")
+
+    class Meta:
+        db_table = "addendum_document"
+        constraints = [
+            models.UniqueConstraint(fields=["bid", "doc_id"], name="addendum_document_once"),
+            models.CheckConstraint(condition=~Q(doc_id=""), name="addendum_document_filled"),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} document {self.doc_id} of change {self.change_id}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
 class UploadCheck(models.Model):
     """7.8a "Addendum and duplicate detection" (block B81a): what the program found on one
     upload of a bid file. kind Duplicate (status Duplicate: shown, never registered) or a
@@ -1646,6 +1675,7 @@ T6_CATEGORIES = (
     "Fee",
 )
 T6_BASES = ("Fixed", "% of Cost", "Per Duration")
+T6_BASE_SOURCES = ("Total direct cost (T5)", "Direct cost plus indirects")  # B136
 T6_TYPES = ("Markup on Cost", "Margin on Revenue")
 T6_TRACKED = ("rate", "base_amount", "duration", "amount")
 
@@ -1671,6 +1701,8 @@ class Markup(Stamped):
     applies_to = models.TextField(blank=True, default="")
     rate = TrackedField()  # Rate or Amount (a fraction for % of Cost: 0.10 = 10%)
     base_amount = TrackedField()
+    # B136 (BS-009): where a % of Cost base comes from; "" = the base amount is typed
+    base_from = models.TextField(blank=True, default="")
     duration = TrackedField()
     duration_unit = models.TextField(blank=True, default="")
     amount = TrackedField()
@@ -1690,6 +1722,10 @@ class Markup(Stamped):
         constraints = [
             models.CheckConstraint(condition=Q(category__in=T6_CATEGORIES), name="markup_category"),
             models.CheckConstraint(condition=Q(basis__in=T6_BASES), name="markup_basis"),
+            models.CheckConstraint(
+                condition=Q(base_from="") | Q(base_from__in=T6_BASE_SOURCES),
+                name="markup_base_from",
+            ),
             models.CheckConstraint(
                 condition=Q(on_cost_or_margin="") | Q(on_cost_or_margin__in=T6_TYPES),
                 name="markup_type",

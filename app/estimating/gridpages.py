@@ -48,6 +48,7 @@ from app.core import drafts, gridviews, splitview
 from app.core.audit import audit_context, record_download
 from app.core.fixes import grid_fix, grid_fixes, row_fix
 from app.core.models import User
+from app.estimating import pricetoolpages
 from app.estimating.grids import (
     GRIDS,
     Grid,
@@ -193,6 +194,7 @@ def render_grid(
             "query": query.urlencode(),
             "sort": sort,
             "notices": grid.notices(bid),
+            "tools": pricetoolpages.tools(bid, grid.key),
             "base": urlencode(base),
             "state": state,
             "views": gridviews.visible(user, grid.key),

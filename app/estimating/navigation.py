@@ -31,7 +31,17 @@ from app.core.access import DbRoleTable, is_administrator, is_user, person_id
 from app.core.companysettings import work_type_enabled
 from app.core.contracts import Designation
 from app.core.models import User, WorkType
-from app.estimating import deadlines, evaluation, home, missing, pricing, setaside, steps
+from app.estimating import (
+    addendumdocs,
+    deadlines,
+    evaluation,
+    home,
+    missing,
+    pricing,
+    repricing,
+    setaside,
+    steps,
+)
 from app.estimating.contracts import BidType
 from app.estimating.models import Bid, BidRouting, RecentView, StepDefinition, StepState
 from app.estimating.reports import is_bid_manager
@@ -451,6 +461,12 @@ def hold_place(bid: Bid, hold: evaluation.HoldReason) -> HoldPlace:
     home_page = reverse("bid_page", args=[bid.bid_id])
     if hold.text.startswith("G-4 ") and payment_unknown(bid):  # BS-008 (B134)
         return HoldPlace(bid_url(bid, FACTS_PAGE), label(FACTS_PAGE), 6, FACTS_PAGE)
+    if hold.text.startswith(f"QA {addendumdocs.QA_ID} "):  # BS-036 (B137)
+        page = "bid_record_change"
+        return HoldPlace(bid_url(bid, page), label(page), 0, page)
+    if hold.text.startswith(f"QA {repricing.CHECK} "):  # BS-034 (B136)
+        page = "bid_grid:quotes"
+        return HoldPlace(bid_url(bid, page), label(page), _step_of(page), page)
     if hold.link.startswith("#step-"):
         number = int(hold.link.removeprefix("#step-"))
         return HoldPlace(home_page + hold.link, f"step {number}", number, hold.link)

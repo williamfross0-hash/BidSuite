@@ -21,7 +21,7 @@ the row form, not exported.
 from typing import Any
 
 from app.core.models import User
-from app.estimating import reconcile
+from app.estimating import reconcile, repricing
 from app.estimating.grids import Column, Grid, register
 from app.estimating.models import T10_LINE_TYPES, T10_RATE_BASES, Bid, BidformLine, Risk
 
@@ -70,6 +70,14 @@ def save(bid: Bid, user: User, bid_line: str, values: dict[str, Any], row: Any) 
     return reconcile.save_line(bid, bid_line, inputs, by=user)
 
 
+def _check(values: dict[str, Any]) -> dict[str, str]:
+    """BS-009: a rounding rule BidSuite cannot read made the unit price Unknown, unsaid."""
+    rule = values["rounding_rule"]
+    if not rule or reconcile.rounding_step(rule) is not None:
+        return {}
+    return {"rounding_rule": 'write the step: 0.01 (or "cent") or 1 (or "whole dollar")'}
+
+
 def load() -> None:
     """Called by apps.py; the grid is registered when this module is imported."""
 
@@ -85,6 +93,8 @@ GRID = register(
         title="Bid-form reconciliation",
         model=BidformLine,
         save=save,
+        check=_check,
+        notices=repricing.price_notes,
         scope=_scope,
         prefetch=("explanation_approval",),
         columns=(

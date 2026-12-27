@@ -118,6 +118,9 @@ class Grid:
     # review warnings on the Package index)
     notices: Callable[[Bid], list[str]] = field(default=lambda bid: [])
 
+    # after(bid, user): what follows a save of the generic path (B136: T6 → T10)
+    after: Callable[[Bid, User], None] = field(default=lambda bid, user: None)
+
     def of(self, bid: Bid) -> QuerySet[Any]:
         """The bid's rows of this grid (before any filter or sort)."""
         qs = self.model._default_manager.filter(bid=bid, **self.scope(bid))
@@ -529,6 +532,7 @@ def save_row(
             row.save()
             for name, wanted in links.items():
                 _save_links(grid, grid.column(name), row, user, wanted)  # type: ignore[arg-type]
+            grid.after(bid, user)
     except (IntegrityError, ValueError) as exc:
         raise GridInputError({"": f"refused by the database: {exc}"}) from exc
     return row

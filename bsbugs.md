@@ -23,24 +23,6 @@ workaround · Low = wording, display or convenience.
   Cost-code system history shows "Person 3"; threshold and ROM requests show "asked by person 3".
 - Expected: the account's user name or full name, as the role-defaults history shows.
 
-### BS-009 – Bid-form rollup and markups stay Unknown with a fully priced estimate (High)
-- Found: 2026-12-22, v1.0.2, PMI-27-002.
-- Seen: with every T5 line priced (direct cost 894,015.60 known), T10 "Estimate Cost Rollup"
-  stays Unknown for CLIN 0001 and 0004; allocated indirects and markup are typed per bid line
-  (no pro-rata allocation), and every T6 "% of Cost" row needs its base amount typed by hand,
-  otherwise markups are Unknown. The bid total cannot be produced without hand arithmetic.
-- Also (2026-12-22, v1.0.3, from the code): a T10 row keeps the rollup worked out when it was last
-  saved, and the free-text Rounding Rule works only as a step such as "0.01"; "Round each line to
-  the cent" gives an Unknown unit price on a unit-price line, with no message.
-- Expected: base amounts and allocations computed from T5/T6 (7.6), rollup shown per CLIN.
-
-### BS-010 – Estimate lines need "Known zero" typed in every unused cost part (Medium)
-- Found: 2026-12-22, v1.0.2.
-- Seen: a self-performed line with labor and material still reads Total Direct Cost Unknown
-  until Subcontract, ODC, Equipment hours and Equipment rate each get "Known zero: <reason>"
-  (29 lines × 4 fields on this bid). Subcontract lines need "Not applicable" in labor and material.
-- Expected: a line-type choice (self-perform / subcontract / supply) that marks the unused parts.
-
 ### BS-011 – Wage decision changes do not reach estimate lines (Medium)
 - Found: 2026-12-22, v1.0.2.
 - Seen: receiving Modification 1 of FL-TEST-0099 reopened steps 2, 3, 6 and cleared the price
@@ -55,16 +37,9 @@ workaround · Low = wording, display or convenience.
   estimate-only -EST item") but no page creates one. Option 2 (BAS graphics) and the unit-price
   CLIN 0004 had to be added as takeoff lines to be estimated.
 
-### BS-015 – Addendum detection flags supplier quotes (Medium)
-- Found: 2026-12-22, v1.0.2.
-- Seen: Q-AHU-1R and Q-BAS-2 were proposed as addenda because they acknowledge Amendment 0001;
-  Q-ELE-1 was proposed as a new revision of the drawings because it names sheet M-401. Each had to
-  be dismissed by hand. Files uploaded with the "Proprietary quotes" category should be skipped.
-
 ### BS-017 – Company defaults not carried into the bid (Medium)
 - Found: 2026-12-22, v1.0.2.
-- Seen: the company standard markup bases (overhead 12 %, fee 10 %, insurance 1.5 %) are copied
-  into the bid's snapshot but T6 starts empty; the takeoff intake says "ask an Administrator to
+- Fixed in B136: the company markup bases reach T6 with one button. Still open: the takeoff intake says "ask an Administrator to
   set a company default" although defaults exist and "Use defaults for the rest" applies them.
 
 ### BS-018 – Release inputs show "Form editions: Complete" with nothing recorded (Medium)
@@ -132,29 +107,6 @@ workaround · Low = wording, display or convenience.
   amendment changes one rate. All six had to be typed again, and nothing says so.
 - Expected: copy the replaced decision's rates, marked as carried over, or warn that rates are missing.
 
-### BS-033 – An option price inside a quote is easily left out of the subcontracting share (Medium)
-- Found: 2026-12-23, v1.0.4, PMI-27-002.
-- Seen: T5 CTRL-0002 (option, $14,700) named quote L-04, whose amount is the base price only. The share
-  counted $278,400 instead of $293,100 until the option was added as its own quote row (L-14).
-- Expected: flag an estimate line whose subcontract cost names a quote of another Item ID.
-
-### BS-034 – The price looks complete while selected quotes have Unknown sales tax (High)
-- Found: 2026-12-23, v1.0.4, PMI-27-002.
-- Seen: 9 of 14 T7 rows show Unknown tax and an Unknown leveled amount; 7 of them are selected ($366,800).
-  T5, T6 and T10 still show a full price ($1,223,981.96) with no warning, and none of the hold items
-  names the tax. The pricing inputs say materials are taxable.
-- Expected: a hold or a count of unpriced items while a selected quote's leveled amount is Unknown
-  (5.1: Unknown never becomes zero).
-
-### BS-036 – SF 1442 can be filled with no amendment acknowledged, without a warning (High)
-- Found: 2026-12-23, v1.0.5, PMI-27-002, from the Forms page and the code; the form was not filled.
-- Seen: both amendments were uploaded and registered as addenda (D-004 to D-006), and the Forms page says
-  "No amendment recorded yet". Registering a document as an addendum records no addendum change, and
-  `fill_sf1442()` only refuses when a recorded addendum has no acknowledgment. With none recorded, it
-  would fill the form with item 19 blank.
-- Expected: an addendum document with no recorded change is listed as unacknowledged, and holds the SF 1442
-  and release check 1. A bid that misses an amendment may be nonresponsive.
-
 ### BS-037 – SF 24 and SF 1442 leave blank what the bid already holds (Medium)
 - Found: 2026-12-23, v1.0.5, PMI-27-002.
 - Seen: SF 24 leaves the bond percent, the penal sum limit and the invitation number blank, though the
@@ -199,6 +151,8 @@ the owner runs the update. B135 is built and waits for its checks.
 | B133 | UI-4 and UI-5: item page, item links, totals, number format, column sets | Built, merged in #219 |
 | B134 | UI-5: plain labels, payment type list, readable money, percent warning | Built, merged in #219 |
 | B135 | Takeoff lines: panel, search, item links, number format | Built |
+| B136 | The price follows the estimate; unpriced quotes hold; kind of line; company rates | Built |
+| B137 | Addendum documents that nobody recorded hold the bid; quotes are not addenda | Built |
 
 **Where things are.** `app/estimating/navigation.py` is the map of every page (menu, hold links and dashboard
 all read it; add a new page there or `tests/test_b126_quick_menu.py` fails). `app/estimating/shell.py` puts the
@@ -328,6 +282,34 @@ Each phase is reviewed against design 11.2a (plain-language labels, status in wo
 one main action per page) and checked with the AT-UI tests.
 
 ## Fixed
+
+### BS-009 – Bid-form rollup and markups stay Unknown with a fully priced estimate (High)
+- Found: 2026-12-22, v1.0.2, PMI-27-002: base amounts and allocations were typed by hand; a bid-form row kept the
+  rollup of its last save; a rounding rule in words gave an Unknown unit price without a message.
+- **Fixed 2026-12-27 (B136):** a T6 "% of Cost" row can let BidSuite work out its base (direct cost, or direct cost plus
+  indirects). The bid form can spread indirects and markups in proportion to cost, to the cent. Both follow every
+  change of the estimate. "To the cent" and "whole dollar" are understood; other text is refused with the fix.
+
+### BS-034 – The price looks complete while selected quotes have Unknown sales tax (High)
+- Found: 2026-12-23, v1.0.4, PMI-27-002.
+- **Fixed 2026-12-27 (B136):** a selected quote with an Unknown part holds the bid and step 6 (QA 7.6-QT), and the
+  estimate, markups, quotes and bid form each show the count, the quotes and what is missing.
+
+### BS-036 – SF 1442 can be filled with no amendment acknowledged, without a warning (High)
+- Found: 2026-12-23, v1.0.5, PMI-27-002.
+- **Fixed 2026-12-27 (B137):** an addendum document that no recorded addendum names holds the bid, the SF 1442 and
+  release check 1. "Record a change" lists them to tick; a document of an addendum recorded earlier is tied to it
+  without reopening steps. Importing the SF 30 ties its own document.
+
+### BS-010 – Estimate lines need "Known zero" typed in every unused cost part (Medium)
+- **Fixed 2026-12-27 (B136):** "Kind of line" on the estimate form writes "Not applicable" in the parts that kind does not
+  use. An amount already there is refused, never overwritten.
+
+### BS-015 – Addendum detection flags supplier quotes (Medium)
+- **Fixed 2026-12-27 (B137):** a file uploaded as "Proprietary quotes" is only checked for being a duplicate.
+
+### BS-033 – An option price inside a quote is easily left out of the subcontracting share (Medium)
+- **Fixed 2026-12-27 (B136):** the estimate lists each line whose subcontract quote was entered for another Item ID.
 
 ### BS-016 – Takeoff and grid forms lose or hide recorded values (Medium)
 - Found: 2026-12-21/22, v1.0.2: a takeoff line's dropdowns looked blank; Escalation bearer looked blank after it was

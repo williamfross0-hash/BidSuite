@@ -1,0 +1,7 @@
+{% if tools.kind == "markups" and tools.rates %}<form method="post" action="{% url 'bid_price_tools' bid.bid_id %}" id="standard-rows">{% csrf_token %}<input type="hidden" name="action" value="standard">
+  <button type="submit">Add the company's standard rows</button> <small>{{ tools.rates|join:", " }}: the rates copied into this bid from company settings. You can change every row afterwards.</small></form>{% endif %}
+{% if tools.kind == "bidform" %}<form method="post" action="{% url 'bid_price_tools' bid.bid_id %}" id="spread">{% csrf_token %}<input type="hidden" name="action" value="spread">
+  <label for="spread-method">How indirects and markups reach the bid lines</label>
+  <select id="spread-method" name="method"><option value="">Typed on each line</option>{% for m in tools.methods %}<option value="{{ m }}"{% if m == tools.method %} selected{% endif %}>{{ m }}</option>{% endfor %}</select>
+  <button type="submit">Apply</button>
+  <small>{% if tools.method %}BidSuite works out Allocated Indirects and Allocated Markup, to the cent. What is typed there is replaced.{% else %}You type Allocated Indirects and Allocated Markup on each line.{% endif %} Estimate Cost Rollup always follows the estimate.</small></form>{% endif %}

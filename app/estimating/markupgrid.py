@@ -8,9 +8,9 @@ TODO(design): a % of Cost rate is typed as a fraction (0.10 = 10%), as Product 3
 implies; Approver is a person on the bid team (Product 3's example cell reads "Unknown").
 """
 
-from app.estimating import markups
+from app.estimating import markups, repricing
 from app.estimating.grids import Column, Grid, register
-from app.estimating.models import T6_BASES, T6_CATEGORIES, T6_TYPES, Bid, Markup
+from app.estimating.models import T6_BASE_SOURCES, T6_BASES, T6_CATEGORIES, T6_TYPES, Bid, Markup
 from app.rules.tracked import Tracked
 
 YN = ("Y", "N")  # 7.4b Lists YN
@@ -42,7 +42,8 @@ GRID = Grid(
     title="Indirects and Markups",
     model=Markup,
     prepare=markups.prepare,
-    notices=_large_rates,
+    notices=lambda bid: [*repricing.price_notes(bid), *_large_rates(bid)],
+    after=repricing.refresh,
     columns=(
         Column("markup_id", "Markup ID", required=True),
         Column("category", "Category", "choice", T6_CATEGORIES, required=True),
@@ -50,6 +51,15 @@ GRID = Grid(
         Column("applies_to", "Applies To"),
         Column("rate", "Rate or Amount", "tracked"),
         Column("base_amount", "Base Amount (for % of Cost)", "tracked"),
+        # B136: a row-form input, not a T6 column (the Word header set stays as it is)
+        Column(
+            "base_from",
+            "Let BidSuite work out the base from",
+            "choice",
+            T6_BASE_SOURCES,
+            export=False,
+            listed=False,
+        ),
         Column("duration", "Duration (for Per Duration)", "tracked"),
         Column("duration_unit", "Duration Unit"),
         Column("amount", "Calculated Amount", "formula", formula=markups.FORMULA),

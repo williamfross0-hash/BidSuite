@@ -200,7 +200,7 @@ def _estimate(c: _Copy) -> None:
         row = Markup(
             bid=c.new, markup_id=m.markup_id, category=m.category, basis=m.basis,
             applies_to=m.applies_to, duration_unit=m.duration_unit,
-            on_cost_or_margin=m.on_cost_or_margin, created_by=c.user,
+            on_cost_or_margin=m.on_cost_or_margin, base_from=m.base_from, created_by=c.user,
         )  # fmt: skip
         source_rate: Tracked = getattr(m, "rate")  # noqa: B009
         rate = c.copied(source_rate) if m.basis == "% of Cost" else _unknown()
