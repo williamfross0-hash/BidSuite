@@ -10,7 +10,7 @@ runs: the web deletes it once it has read the answer.
 
 A page runs in one database transaction (app.core.audit.AuditMiddleware), and the worker sees
 only committed rows. So the queue row is written, watched and deleted on a connection of its
-own (B141, BS-044): inside the page's transaction the worker would never find it. For the
+own (B142, BS-044): inside the page's transaction the worker would never find it. For the
 same reason a page must commit a connector change before it runs a call that depends on it.
 
 TODO(design): 4.4 names no wait limit; the web waits the call's timeout plus RELAY_SLACK_S.

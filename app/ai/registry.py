@@ -127,7 +127,7 @@ def _test(
     person: str, row: AiConnector, clients: Mapping[Service, ProviderClient], timeout_s: int
 ) -> bool:
     """One test call, then its result. The call runs outside any transaction here: the worker
-    makes it and reads the connector's committed row (B141, BS-044)."""
+    makes it and reads the connector's committed row (B142, BS-044)."""
     try:
         clients[Service(row.service)].chat(
             row.as_connector(), TEST_SYSTEM, TEST_MESSAGES, timeout_s

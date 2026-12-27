@@ -1,7 +1,7 @@
-"""Block B141: AI calls reach the worker from inside a page (bsbugs BS-044, BS-045; design
+"""Block B142: AI calls reach the worker from inside a page (bsbugs BS-044, BS-045; design
 4.4, 10.0, 10.1, 10.4). SAMPLE data only; no network (a fake client answers).
 
-The real two-process case (gunicorn, worker, PostgreSQL) was run by hand (BLOCKNOTES B141):
+The real two-process case (gunicorn, worker, PostgreSQL) was run by hand (BLOCKNOTES B142):
 the test settings use one in-memory SQLite database and the immediate task backend.
 """
 
@@ -51,7 +51,7 @@ class WatchingClient:
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("fail", [False, True])
-def test_b141_key_is_committed_before_its_test(
+def test_b142_key_is_committed_before_its_test(
     fail: bool, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """BS-044: no transaction is open during the test call, so the worker sees the new key;
@@ -63,7 +63,7 @@ def test_b141_key_is_committed_before_its_test(
     store_key(row, "sk-SAMPLE-old-1234")  # pragma: allowlist secret (SAMPLE)
     fake = WatchingClient(fail)
     monkeypatch.setattr(production, "clients", lambda: {Service(row.service): fake})
-    admin, secret = _account("b141-admin", role=Role.ADMINISTRATOR)
+    admin, secret = _account("b142-admin", role=Role.ADMINISTRATOR)
     page = _client(admin, secret)
     sent = page.post(URL, {"action": "rotate", "connector": row.pk, "key": NEW_KEY})
     assert sent.status_code == 302
@@ -76,7 +76,7 @@ def test_b141_key_is_committed_before_its_test(
 
 
 @pytest.mark.django_db
-def test_b141_queue_row_has_its_own_connection(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_b142_queue_row_has_its_own_connection(monkeypatch: pytest.MonkeyPatch) -> None:
     """BS-044: with the database queue, the call is queued and awaited outside the page's
     transaction (another thread, so another connection); its errors reach the page."""
     row = _connector()
@@ -106,7 +106,7 @@ def test_b141_queue_row_has_its_own_connection(monkeypatch: pytest.MonkeyPatch) 
         client.chat(row.as_connector(), "S", [], 5)
 
 
-def test_b141_web_limit_is_longer_than_the_ai_wait(settings: SettingsWrapper) -> None:
+def test_b142_web_limit_is_longer_than_the_ai_wait(settings: SettingsWrapper) -> None:
     """BS-045: gunicorn must not stop a page that still waits for its AI answer."""
     lines = re.findall(r"^CMD (\[.*\])$", (REPO / "Dockerfile").read_text("utf-8"), re.M)
     command = json.loads(lines[-1])

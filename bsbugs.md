@@ -226,7 +226,7 @@ one main action per page) and checked with the AT-UI tests.
 - Seen: in "schema" output mode the clients sent `strict: true` with pydantic's plain schema. OpenAI's rules
   need `additionalProperties: false` on every object and every field listed as required; all 42 task schemas
   missed both. Test connection sends no schema, so it could succeed while every task failed.
-- **Fixed 2026-12-27, PR #226 (B142):** the clients turn the schema into the strict form before sending it; the
+- **Fixed 2026-12-27, PR #226 (B143):** the clients turn the schema into the strict form before sending it; the
   gateway still checks answers against the task's own schema. Not yet released.
 
 ### BS-044 – No AI call could finish on an installed instance (High, blocker)
@@ -236,14 +236,14 @@ one main action per page) and checked with the AT-UI tests.
 - Cause (reproduced with gunicorn, the worker and PostgreSQL): `AuditMiddleware` runs each page in one
   transaction, and the relay wrote the worker's queue row inside it. The worker sees only committed rows,
   so it never got the call. This hit every AI task on every page, not only the connector test.
-- **Fixed 2026-12-27, PR #225 (B141):** the relay queues the call on its own connection; the connectors page commits a
+- **Fixed 2026-12-27, PR #226 (B142):** the relay queues the call on its own connection; the connectors page commits a
   new key before testing it, and keeps it when the test fails. Not yet released.
 
 ### BS-045 – The web server stopped any page after 30 seconds, but an AI answer may take longer (High)
 - Found: 2026-12-27, while looking into BS-044.
 - Seen: the Dockerfile set no gunicorn `--timeout`, so its default of 30 seconds applied. One AI attempt may
   take 150 seconds and 10.4 allows two.
-- **Fixed 2026-12-27, PR #225 (B141):** the limit is 330 seconds. One request at a time remains: BS-046. Not yet released.
+- **Fixed 2026-12-27, PR #226 (B142):** the limit is 330 seconds. One request at a time remains: BS-046. Not yet released.
 
 ### BS-002, BS-017, BS-018, BS-020, BS-021, BS-022 – Names, times and words that mislead (Low, Medium)
 - **Fixed 2026-12-27 (B140):** settings history shows the person's name, not a number (BS-002). The takeoff intake says

@@ -151,7 +151,7 @@ def _row_action(request: HttpRequest, action: str) -> str:
     return f"Done: {action} on {row.name}."
 
 
-@transaction.non_atomic_requests  # B141: a new key is committed before the worker tests it
+@transaction.non_atomic_requests  # B142: a new key is committed before the worker tests it
 @require_http_methods(["GET", "POST"])
 def ai_connectors(request: HttpRequest) -> HttpResponse:
     """Each registry action is its own transaction (the change and its log rows together)."""

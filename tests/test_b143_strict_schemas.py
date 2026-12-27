@@ -1,4 +1,4 @@
-"""Block B142: task schemas in OpenAI's strict form (bsbugs BS-047; design 10.0 "schema:
+"""Block B143: task schemas in OpenAI's strict form (bsbugs BS-047; design 10.0 "schema:
 strict JSON schema", 10.4). SAMPLE data only; no network. The rules checked here are those of
 OpenAI's "Supported schemas" page, read 2026-12-27; no real service was called."""
 
@@ -42,7 +42,7 @@ def _nodes(schema: dict[str, Any]) -> Iterator[dict[str, Any]]:
 
 
 @pytest.mark.parametrize("task_id", sorted(SCHEMAS))
-def test_b142_every_task_schema_is_strict(task_id: str) -> None:
+def test_b143_every_task_schema_is_strict(task_id: str) -> None:
     own = SCHEMAS[task_id].model_json_schema()
     before = copy.deepcopy(own)
     strict: Any = strict_schema(own)
@@ -72,7 +72,7 @@ class Sample(BaseModel):
     parts: list[Part] = []
 
 
-def test_b142_left_out_values_can_still_be_said() -> None:
+def test_b143_left_out_values_can_still_be_said() -> None:
     """A field with a default is still answered: null or "" where the task allows it. A default
     of 0 is never suggested (5.1: Unknown never becomes zero)."""
     fields: Any = strict_schema(Sample.model_json_schema())["properties"]

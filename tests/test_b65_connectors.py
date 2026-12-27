@@ -184,7 +184,7 @@ def test_at_ai6_default_and_per_bid_connector(team: Team, key_file: None) -> Non
         change()
         assert _logged(row) > before, action
         done = AuditEvent.objects.filter(detail__connector=row.pk, detail__action__isnull=False)
-        # B141: a new key is saved and logged first, then its test is logged.
+        # B142: a new key is saved and logged first, then its test is logged.
         assert done.order_by("-event_id")[0].detail["action"] == action, action
     second.refresh_from_db()
     assert second.is_default and second.last_test_ok is True

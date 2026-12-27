@@ -116,7 +116,7 @@ EMPTY_HINT = 'Use "" when there is none.'
 
 def strict_schema(schema: Mapping[str, object]) -> dict[str, object]:
     """The task schema in the form OpenAI's strict mode accepts (10.0 "strict JSON schema";
-    B142, BS-047): every object lists all its fields as required and allows no others, no
+    B143, BS-047): every object lists all its fields as required and allows no others, no
     defaults, and nothing beside a $ref. A field that may be left empty is still answered: null
     where the schema allows null, else "" where that is its default. The gateway checks every
     answer against the task's own schema, which this does not change."""
