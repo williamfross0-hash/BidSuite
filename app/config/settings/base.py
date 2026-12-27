@@ -68,6 +68,7 @@ MIDDLEWARE = [
     "app.core.signin.SignInPolicyMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "app.estimating.localtime.BidTimeZoneMiddleware",  # B140: the bid's own time zone (BS-021)
     "app.estimating.practice.PracticeBannerMiddleware",  # B82b1: PRACTICE on every page (11.2a)
     "app.core.signout.SignOutMiddleware",  # B118: Sign out on every page (BS-001)
     "app.estimating.shell.QuickMenuMiddleware",  # B126: the quick menu on every page (BS-005)

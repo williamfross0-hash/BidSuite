@@ -1,4 +1,4 @@
-<!doctype html>
+{% load ui %}<!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><title>Cost-code system – Company settings – BidSuite</title></head>
 <body>
@@ -50,7 +50,7 @@
         <tr><td>{{ v.version }}</td><td>{{ v.system }}</td>
           <td>{% if v.code_list %}{{ v.code_list.name }} ({{ v.code_list.code_count }} codes,
             SHA-256 <small>{{ v.code_list.sha256 }}</small>){% else %}None loaded{% endif %}</td>
-          <td>{{ v.effective_from|date:"Y-m-d H:i e" }}</td><td>Person {{ v.changed_by }}</td>
+          <td>{{ v.effective_from|date:"Y-m-d H:i e" }}</td><td>{{ v.changed_by|person }}</td>
           <td>{{ v.reason }}</td></tr>
       {% empty %}
         <tr><td colspan="6">Nothing saved yet: CSI divisions, marked assumed (default).</td></tr>

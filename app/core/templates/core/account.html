@@ -8,7 +8,7 @@
   {% if error %}<p role="alert" id="error">Not done: {{ error }}</p>{% endif %}
   {% if done %}<p role="status" id="done">{{ done }}</p>{% endif %}
   <p>Status: <strong>{% if not account.is_active %}Disabled{% elif account.locked_at %}Locked after failed sign-ins{% else %}Active{% endif %}</strong>.
-    Last sign-in: {% if account.last_login %}{{ account.last_login|date:"Y-m-d H:i" }}{% else %}never{% endif %}.</p>
+    Last sign-in: {% if account.last_login %}{{ account.last_login|date:"Y-m-d H:i T" }}{% else %}never{% endif %}.</p>
 
   <section id="status-actions">
     <h2>Disable or enable</h2>

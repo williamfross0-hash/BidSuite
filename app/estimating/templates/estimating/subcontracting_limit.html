@@ -38,6 +38,10 @@
         {% if record %}<p>{{ record.cap_check.rationale }}{% if record.cap_check.checked_by %} <small>checked by {{ record.cap_check.checked_by }} on {{ record.cap_check.checked_date }}</small>{% else %} <small>Not verified: a suggestion until it is checked on this bid</small>{% endif %}</p>{% endif %}
         <label>Cap <input name="cap" inputmode="decimal" value="{% if entered.cap %}{{ entered.cap }}{% elif record %}{{ record.cap_check.verified_value }}{% endif %}"> <small>a fraction: enter 75 % as 0.75</small></label>
         <label>Where it was checked <input name="rationale" value="{{ entered.rationale }}"></label>
+        <label>Official source <input name="official_source" value="{% if entered %}{{ entered.official_source }}{% elif record %}{{ record.cap_check.official_source }}{% endif %}"> <small>for example the agency that publishes the rule</small></label>
+        <label>Section <input name="section" value="{% if entered %}{{ entered.section }}{% elif record %}{{ record.cap_check.section }}{% endif %}"></label>
+        <label>Web address <input name="url" type="url" value="{% if entered %}{{ entered.url }}{% elif record %}{{ record.cap_check.url }}{% endif %}"> <small>of the official text</small></label>
+        {% if cap_waits %}<p id="cap-waits"><strong>Still needed for Regulatory checks (G-6):</strong> {{ cap_waits }}. <a href="{% url 'bid_regulatory_checks' bid.bid_id %}">Open Regulatory checks</a></p>{% endif %}
         <button type="submit">Save the cap check</button>
       </fieldset>
     </form>

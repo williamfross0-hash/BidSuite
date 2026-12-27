@@ -300,6 +300,15 @@ def verified_editions(bid: Bid, version: BidVersion, required: dict[str, str]) -
     }
 
 
+def editions_recorded(bid: Bid) -> bool:
+    """Whether the package index (T11) of the latest version has a form row at all (BS-018)."""
+    return (
+        PackageItem.objects.filter(bid=bid, version=latest_version(bid))
+        .exclude(form_number="", form_edition_required="")
+        .exists()
+    )
+
+
 def edition_problems(bid: Bid) -> list[str]:
     """Why the latest version's T11 form rows fail check 10 (empty = none fail); two
     set queries."""

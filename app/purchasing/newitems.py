@@ -14,36 +14,25 @@ documented quantity and in the notes. The quantity basis is the caller's (9.2a l
 User-entered when not given. The basis-of-estimate amount is Unknown (no estimate line).
 """
 
-import re
 import uuid
 from dataclasses import replace
 
 from django.db import transaction
 
 from app.core.audit import audit_context
-from app.core.items import NUMBER_DIGITS, create_item
-from app.core.models import Item, ItemOrigin
+from app.core.items import create_item, next_suffixed_id
+from app.core.models import ItemOrigin
 from app.purchasing.contracts import PurchasingStartRefused, QuantityBasis
 from app.purchasing.initialbuild import SOURCE, _bid, _person
 from app.purchasing.models import PurchasingItem, PurchasingWorkbook
 from app.rules.tracked import Tracked
 
 SUFFIX = "-PUR"
-_PREFIX = re.compile(r"^[A-Za-z0-9]+$")
 
 
 def next_pur_id(bid_id: uuid.UUID, prefix: str) -> str:
     """<PKG>-<NNNN>-PUR, numbered after every <PKG>-<NNNN>[-PUR] Item ID on the bid."""
-    if not _PREFIX.match(prefix):
-        raise ValueError(f"package prefix {prefix!r} must be letters and digits only")
-    pattern = re.compile(rf"^{re.escape(prefix)}-(\d{{{NUMBER_DIGITS}}})(?:{SUFFIX})?$")
-    used = Item.objects.filter(bid_id=bid_id, item_id__startswith=f"{prefix}-")
-    numbers = [int(m.group(1)) for i in used.values_list("item_id", flat=True)
-               if (m := pattern.match(i))]  # fmt: skip
-    nxt = max(numbers, default=0) + 1
-    if nxt >= 10**NUMBER_DIGITS:
-        raise ValueError(f"no {prefix}-<NNNN>{SUFFIX} number left on this bid (Unknown, 6.2)")
-    return f"{prefix}-{nxt:0{NUMBER_DIGITS}d}{SUFFIX}"
+    return next_suffixed_id(bid_id, prefix, SUFFIX)
 
 
 def add_item(

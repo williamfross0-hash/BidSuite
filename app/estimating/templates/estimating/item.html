@@ -21,7 +21,7 @@
   {% if children %}<section id="item-children"><h2>Parts of this item</h2><ul>{% for c in children %}<li><a href="{% url 'bid_item' bid.bid_id c.item_id %}">{{ c.item_id }}</a> {{ c.description }}</li>{% endfor %}</ul></section>{% endif %}
   <section id="item-changes"><h2>Latest changes</h2>
     {% if changes %}<table><thead><tr><th>When</th><th>Who</th><th>Record</th><th>What</th><th>From</th><th>To</th></tr></thead>
-      <tbody>{% for c in changes %}<tr><td>{{ c.on|date:"Y-m-d H:i" }}</td><td>{{ c.person }}</td><td>{{ c.record }}</td><td>{{ c.field }}</td><td>{{ c.old|default:"blank" }}</td><td>{{ c.new|default:"blank" }}</td></tr>{% endfor %}</tbody></table>
+      <tbody>{% for c in changes %}<tr><td>{{ c.on|date:"Y-m-d H:i T" }}</td><td>{{ c.person }}</td><td>{{ c.record }}</td><td>{{ c.field }}</td><td>{{ c.old|default:"blank" }}</td><td>{{ c.new|default:"blank" }}</td></tr>{% endfor %}</tbody></table>
     {% else %}<p>Nothing has changed since these records were made.</p>{% endif %}
   </section>
 </main>

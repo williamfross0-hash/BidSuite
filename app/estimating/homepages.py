@@ -55,6 +55,9 @@ def approvals(request: HttpRequest) -> HttpResponse:
     if request.method == "POST":
         key = request.POST.get("item", "")
         try:
+            if request.POST.get("action") == "return":  # B138 (7.3b, BS-023)
+                home.send_back(user, key, reason=request.POST.get("return_reason", ""))
+                return redirect("approvals")
             home.approve(
                 user,
                 key,

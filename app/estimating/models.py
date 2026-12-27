@@ -1854,7 +1854,8 @@ class QuoteLevel(Stamped):
     )
     work_package = models.TextField(blank=True, default="")
     bidder = models.TextField(blank=True, default="")
-    internal_pfc_quote = models.BooleanField(null=True, blank=True)  # Y / N / not given
+    # BS-020: 7.4 names the column after a company; the code does not (CLAUDE.md 1)
+    internal_quote = models.BooleanField(null=True, blank=True, db_column="internal_pfc_quote")
     quote_ref = models.TextField(blank=True, default="")
     quote_date = models.DateField(null=True, blank=True)
     as_of = models.DateField()
@@ -3329,6 +3330,32 @@ class WageRate(Stamped):
     @property
     def audit_bid_ref(self) -> str:
         return str(self.decision.bid_id)
+
+
+class WageClassMap(Stamped):
+    """BS-011 (B139): which classification of a wage decision a labor class of the company
+    rate card is, when their names differ. A person records it; one per class and bid."""
+
+    map_id = models.BigAutoField(primary_key=True)
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    wage_class = models.TextField()
+    classification = models.TextField()
+
+    class Meta:
+        db_table = "wage_class_map"
+        constraints = [
+            models.UniqueConstraint(fields=["bid", "wage_class"], name="wage_class_map_once"),
+            models.CheckConstraint(
+                condition=~Q(wage_class="") & ~Q(classification=""), name="wage_class_map_filled"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} {self.wage_class} = {self.classification}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
 
 
 class WageDetermination(Stamped):

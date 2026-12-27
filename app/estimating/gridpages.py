@@ -190,7 +190,7 @@ def render_grid(
             "totals": totals(grid, bid, params, cols),
             "column_sets": column_sets(grid, state),
             "typed": {c.name for c in typed},
-            "undo": drafts.last(request.session),
+            "undo": _own_undo(request, bid, grid),
             "query": query.urlencode(),
             "sort": sort,
             "notices": grid.notices(bid),
@@ -206,6 +206,14 @@ def render_grid(
         | extra,
         status=status,
     )
+
+
+def _own_undo(request: HttpRequest, bid: Bid, grid: Grid) -> drafts.UndoEntry | None:
+    """The person's last save, offered on the list it was made on (BS-022): on another list
+    "Undo my last save – Estimate, row X" read as if it were about the list shown."""
+    entry = drafts.last(request.session)
+    here = entry is not None and (entry.page, entry.bid_id) == (grid.key, str(bid.bid_id))
+    return entry if here else None
 
 
 def _form(
@@ -352,6 +360,8 @@ def grid_row(
             return _form(request, bid, grid, data, row, exc.errors, status=400, version=base)
         return redirect("bid_grid", bid_id=bid.bid_id, key=grid.key)
     values = grid.initial(bid) if row is None else _values(grid, row)
+    if row is None:  # B138: a page that made the row's ID may name it, and what follows from it
+        values |= {c.name: request.GET[c.name] for c in grid.columns if c.name in request.GET}
     ident = "" if row is None else grid.ident(row)
     draft = drafts.draft_for(user, grid.model._meta.label, ident, str(bid.bid_id))
     if draft is not None:

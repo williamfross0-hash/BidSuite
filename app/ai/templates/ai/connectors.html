@@ -31,7 +31,7 @@
           <td>{% if row.key_last4 %}…{{ row.key_last4 }}{% else %}None{% endif %}</td>
           <td>{% if row.removed_at %}Removed{% elif row.enabled %}Enabled{% if row.is_default %}, default{% endif %}{% else %}Disabled{% endif %}
             {% if row.monthly_token_budget %}<br><small>Budget {{ row.monthly_token_budget }} tokens a month</small>{% endif %}</td>
-          <td>{% if row.last_test_at %}{{ row.last_test_ok|yesno:"Succeeded,Failed" }} {{ row.last_test_at|date:"Y-m-d H:i" }}{% else %}Not tested{% endif %}</td>
+          <td>{% if row.last_test_at %}{{ row.last_test_ok|yesno:"Succeeded,Failed" }} {{ row.last_test_at|date:"Y-m-d H:i T" }}{% else %}Not tested{% endif %}</td>
           {% if enclave %}<td>{% if row.cui_itar_mark %}Marked (confirmed {{ row.cui_confirmed_at|date:"Y-m-d" }}){% elif row.cui_basis %}Basis entered; waits for the Compliance Officer{% else %}Not marked{% endif %}</td>{% endif %}
           <td>{% if not row.removed_at %}
             {% if admin %}

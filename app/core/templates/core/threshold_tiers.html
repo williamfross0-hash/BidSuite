@@ -28,7 +28,7 @@
       <ol>{% for t in s.tiers.all %}
         <li>{{ t.lower_amount.value|money }} to {% if t.upper_amount.marker == "Not applicable" %}no upper limit{% else %}{{ t.upper_amount.value|money }}{% endif %}: {{ t.approver_designation }}</li>
       {% endfor %}</ol>
-      <p>Reason: {{ s.reason }}. Asked by person {{ s.requested_by }} on {{ s.requested_at|date:"Y-m-d H:i e" }}.</p>
+      <p>Reason: {{ s.reason }}. Asked by {{ s.requested_by|person }} on {{ s.requested_at|date:"Y-m-d H:i e" }}.</p>
       {% if s.requested_by == me %}
         <form method="post" action="{% url 'threshold_action' s.set_id 'withdraw' %}">
           {% csrf_token %}<button type="submit">Withdraw my request</button></form>

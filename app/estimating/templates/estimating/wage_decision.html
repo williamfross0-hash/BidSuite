@@ -14,7 +14,7 @@
   {% if received %}
   <section id="result" aria-label="Modification received">
     <h2>Modification {{ received.label }} received <small>Proposed</small></h2>
-    <p><a href="{% url 'bid_wage_decision' bid.bid_id received.decision.wd_id %}">Open {{ received.label }}</a>: enter its rates, record the check, then the Contracts Lead's determination.</p>
+    <p><a href="{% url 'bid_wage_decision' bid.bid_id received.decision.wd_id %}">Open {{ received.label }}</a>: its rates are carried over from {{ row.label }}. Change the ones the modification changes, record the check, then the Contracts Lead's determination.</p>
     <p id="reopened">Steps reopened: {% for s in received.reopened %}{{ s }}{% if not forloop.last %}, {% endif %}{% empty %}none{% endfor %} <small>the Pricing Approver's approval was cleared</small></p>
     <p id="flagged">Lines to re-price: {% for i in received.flagged %}{{ i }}{% if not forloop.last %}, {% endif %}{% empty %}none{% endfor %} <small>re-price: wage modification</small></p>
   </section>
@@ -38,6 +38,7 @@
 
   <section id="rates" aria-label="Classification rates">
     <h2>Classification rates</h2>
+    {% if carried %}<p id="carried" role="alert"><strong>{{ carried|length }} rate{{ carried|length|pluralize }} carried over and not checked.</strong> Compare every rate with the published text and change what differs. Recording the check below confirms the rest.</p>{% endif %}
     {% if rates %}<table><thead><tr><th>Classification</th><th>Base rate</th><th>Fringe</th></tr></thead>
       <tbody>{% for name, base, fringe in rates %}<tr><td>{{ name }}</td><td>{{ base }}</td><td>{{ fringe }}</td></tr>{% endfor %}</tbody></table>
     {% else %}<p>No classification recorded: a T5 line on this decision shows labor cost Unknown.</p>{% endif %}

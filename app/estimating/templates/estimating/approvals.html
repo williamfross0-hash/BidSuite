@@ -29,6 +29,11 @@
         <small>Upload the evidence file to the bid's <a href="{% url 'bid_documents' item.bid.bid_id %}">Documents</a> first.</small>
         {% endif %}
       </form>
+      {% if item.can_return %}<details class="return"{% if error %} open{% endif %}><summary>Do not approve: return to steps 4–6</summary><form method="post">{% csrf_token %}
+        <input type="hidden" name="item" value="{{ item.key }}"><input type="hidden" name="action" value="return">
+        <label>What must change <textarea name="return_reason" required></textarea></label>
+        <button type="submit">Return to steps 4–6</button>
+        <small>Steps 4, 5 and 6 open again and their approvals are cleared. The bid team sees your reason.</small></form></details>{% endif %}
     </li>{% endfor %}</ul>
   {% else %}
   <section id="empty" class="empty-page" aria-label="Nothing here yet">

@@ -9,7 +9,7 @@
   <section id="messages" aria-label="Messages">
     {% for m in chat_messages %}
       <article class="{{ m.role }}">
-        <h2>{% if m.role == "answer" %}AI answer <strong>{{ not_verified }}</strong>{% else %}You{% if m.sent_summary %} <small>bid summary sent</small>{% endif %}{% endif %} <small>{{ m.at|date:"Y-m-d H:i" }}</small></h2>
+        <h2>{% if m.role == "answer" %}AI answer <strong>{{ not_verified }}</strong>{% else %}You{% if m.sent_summary %} <small>bid summary sent</small>{% endif %}{% endif %} <small>{{ m.at|date:"Y-m-d H:i T" }}</small></h2>
         <p>{{ m.text|linebreaksbr }}</p>
       </article>
     {% empty %}<p>No messages yet.</p>{% endfor %}

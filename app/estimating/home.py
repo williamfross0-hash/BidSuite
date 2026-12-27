@@ -64,6 +64,11 @@ class InboxItem:
     designation: str
 
     @property
+    def can_return(self) -> bool:
+        """Step 7 may go back to steps 4–6 instead of being approved (7.3b, B138)."""
+        return self.kind in (SECOND_REVIEW, PRICE_APPROVAL)
+
+    @property
     def needs_decision(self) -> bool:
         return self.kind == "step" and self.ref == "1"
 
@@ -289,6 +294,19 @@ def not_applicable(bid: Bid) -> list[tuple[str, str]]:
         bid=bid, version=version, check_id__in=FEDERAL_ONLY, result="N/A"
     )
     return [(r.check_id, r.na_reason) for r in rows.order_by("check_id")]
+
+
+def send_back(user: User, key: str, *, reason: str) -> InboxItem:
+    """7.3b "Return to steps 4–6": the Second Reviewer or the Pricing Approver does not
+    agree with the price (BS-023). steps.fail_step() keeps the rules."""
+    item = next((i for i in inbox(user) if i.key == key), None)
+    if item is None or not item.can_return:
+        raise InboxRefused("this item is not waiting for you (it may already be done)")
+    try:
+        steps.fail_step(item.bid.bid_id, steps.PRICE_STEP, by=_person(user), reason=reason)
+    except steps.StepRefused as refused:
+        raise InboxRefused(str(refused)) from refused
+    return item
 
 
 def approve(

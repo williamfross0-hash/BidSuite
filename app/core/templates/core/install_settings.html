@@ -1,4 +1,4 @@
-<!doctype html>
+{% load ui %}<!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><title>Install settings – Administration – BidSuite</title></head>
 <body>
@@ -112,7 +112,7 @@
         <tbody>
         {% for v, shown in versions %}<tr><td>{{ v.effective_from }}</td>
           <td>{% if shown %}{{ shown }}{% else %}<em>not set</em>{% endif %}</td>
-          <td>{{ v.reason }}</td><td>{% if v.changed_by %}{{ v.changed_by }}{% else %}Seeded{% endif %}</td>
+          <td>{{ v.reason }}</td><td>{% if v.changed_by %}{{ v.changed_by|person }}{% else %}Seeded{% endif %}</td>
           <td>{{ v.changed_at }}</td></tr>
         {% empty %}<tr><td colspan="5">No value entered.</td></tr>{% endfor %}
         </tbody>

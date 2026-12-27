@@ -107,7 +107,7 @@ def test_b22_original_quotes_unchanged_after_leveling(
     with django_capture_on_commit_callbacks(execute=True):
         r = client.post(new, {"level_id": "LV-001", "item_id": "MP-0001",
                               "work_package": "SAMPLE 23 HVAC", "bidder": "SAMPLE Mech Supply",
-                              "internal_pfc_quote": "N", "quote_ref": "SAMPLE-Q-1",
+                              "internal_quote": "N", "quote_ref": "SAMPLE-Q-1",
                               "as_of": "2026-11-20", "original_amount": "10000",
                               "original_attachment": quote_file.file_id, "tax": "500",
                               "freight": "Known zero: SAMPLE FOB jobsite",
@@ -115,7 +115,7 @@ def test_b22_original_quotes_unchanged_after_leveling(
         assert r.status_code == 302
     quote = QuoteLevel.objects.get(bid=bid, level_id="LV-001")
     assert _t(quote, "leveled_amount").marker is Marker.UNKNOWN  # Bond not entered: Unknown
-    assert quote.selected is True and quote.internal_pfc_quote is False and quote.confidential
+    assert quote.selected is True and quote.internal_quote is False and quote.confidential
 
     edit = reverse("bid_grid_row", args=[bid.bid_id, "quotes", "LV-001"])
     base = {"item_id": "MP-0001", "bidder": "SAMPLE Mech Supply", "as_of": "2026-11-20",

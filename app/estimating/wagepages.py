@@ -34,6 +34,7 @@ from __future__ import annotations
 import uuid
 from dataclasses import dataclass
 
+from django.contrib import messages
 from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods
@@ -112,6 +113,15 @@ def wage_decisions_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse
         try:
             if blocked:
                 raise GridInputError({"": blocked})
+            if data.get("action") in ("link", "map"):  # B139 (BS-011)
+                if data["action"] == "link":
+                    done = wd.link_lines(bid, by=user)
+                    messages.success(request, f"{len(done)} lines updated: {', '.join(done)}")
+                else:
+                    name, kind = data.get("wage_class", ""), data.get("classification", "")
+                    wd.map_class(bid, name, kind, by=user)
+                    messages.success(request, f"{name} is {kind}. Its lines are priced again.")
+                return redirect("bid_wage_decisions", bid_id=bid_id)
             published = _date(data.get("published_date", ""), "published date")
             made = wd.add_decision(
                 bid,
@@ -132,11 +142,20 @@ def wage_decisions_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse
             errors = _listed(refused.errors)
         except ValueError as refused:
             errors = [str(refused)]
+    governing = wd.governing(bid)
     context = {
         "bid": bid,
         "version": latest_version(bid),
         "rows": [_row(d) for d in wd.decisions(bid)],
         "reasons": wd.problems(bid),
+        "governing": governing,
+        "governing_label": "" if governing is None else wd.label(governing),
+        "to_link": wd.to_link(bid),
+        "unmapped": wd.unmapped(bid),
+        "mapped": sorted(wd.class_map(bid).items()),
+        "classifications": (
+            [] if governing is None else sorted(r.classification for r in governing.rates.all())
+        ),
         "types": CONSTRUCTION_TYPES,
         "authorities": WD_AUTHORITIES,
         "blocked": blocked,
@@ -275,6 +294,7 @@ def wage_decision_page(request: HttpRequest, bid_id: uuid.UUID, wd_id: uuid.UUID
         "lead_blocked": lead_blocked,
         "received": received,
         "action": action,
+        "carried": wd.carried(d),
         "errors": errors,
         "entered": data if errors else {},
     }

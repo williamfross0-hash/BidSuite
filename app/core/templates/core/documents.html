@@ -28,7 +28,7 @@
       <tr>
         <td>{% for category in marks %}<span class="marking-banner" data-category="{{ category }}">{{ category }}</span> {% endfor %}{{ row.name }}</td>
         <td>Revision {{ row.revision }}</td>
-        <td>{{ row.uploaded_at|date:"Y-m-d H:i" }}</td>
+        <td>{{ row.uploaded_at|date:"Y-m-d H:i T" }}</td>
         <td>{{ row.size }}</td>
         <td>{{ row.categories|join:", "|default:"None" }}</td>
         <td>{% if row.superseded %}Superseded{% else %}Current{% endif %}</td>

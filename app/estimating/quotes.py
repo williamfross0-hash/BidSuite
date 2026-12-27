@@ -82,7 +82,7 @@ def _tagged(bid_id: Any) -> QuerySet[QuoteConflict]:
 
 def prepare(row: QuoteLevel) -> None:
     """The T7 grid's prepare hook: Y/N to the boolean columns, then T7 Y."""
-    for name in ("internal_pfc_quote", "selected"):
+    for name in ("internal_quote", "selected"):
         value: object = getattr(row, name)
         if isinstance(value, str):
             setattr(row, name, YN.get(value))

@@ -31,6 +31,7 @@ Build choices (B71a plan, standing approval 2026-12-14), each TODO(design):
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 
@@ -39,7 +40,7 @@ from django.utils import timezone
 
 from app.core.audit import audit_context
 from app.core.models import BidFile, User
-from app.estimating import acceptance, evaluation, release
+from app.estimating import acceptance, evaluation, regulatory, release
 from app.estimating.acceptance import Outcome, TestResult
 from app.estimating.grids import GridInputError, team_people
 from app.estimating.markups import price_summary
@@ -152,8 +153,11 @@ def record_los(bid: Bid, *, by: User, los_category: str, req_id: str) -> LosReco
     return row
 
 
-def verify_cap(bid: Bid, *, by: User, cap: Decimal, rationale: str) -> RegulatoryCheck:
-    """Record the cap as checked on the bid (applies Yes, checked by and date)."""
+def verify_cap(
+    bid: Bid, *, by: User, cap: Decimal, rationale: str, official: Mapping[str, str] | None = None
+) -> RegulatoryCheck:
+    """Record the cap as checked on the bid (applies Yes, checked by and date). official:
+    official_source, section and url, which G-6 needs too (BS-030); a blank one is kept."""
     _team(bid, by)
     record = LosRecord.objects.filter(bid=bid).select_related("cap_check").first()
     if record is None:
@@ -164,6 +168,10 @@ def verify_cap(bid: Bid, *, by: User, cap: Decimal, rationale: str) -> Regulator
         raise GridInputError({"rationale": "say where the cap was checked"})
     check = record.cap_check
     check.verified_value, check.applies, check.rationale = str(cap), "Yes", rationale.strip()
+    for name in ("official_source", "section", "url"):
+        if (official or {}).get(name, "").strip():
+            setattr(check, name, (official or {})[name].strip())
+    check.baseline = regulatory.current_baseline(bid, check.version) or check.baseline
     check.checked_by, check.checked_date = by.username, timezone.localdate()
     check.updated_by = by
     with transaction.atomic(), audit_context(person=str(by.pk), source="user", reason=SOURCE):

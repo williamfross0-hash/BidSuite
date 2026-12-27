@@ -92,6 +92,8 @@ def grid_fix(col: Any, message: str, options: list[tuple[str, str]] | None = Non
     if col.kind in ("date", "time") and message != "required":
         if message.startswith(("Invalid", "invalid", "month", "day", "year", "hour")):
             message = f"not a {col.kind}"  # Python's own parse error, put in plain words
+    if message.endswith("is already used on this bid"):  # BS-022
+        return say(col.header, message, "Enter an ID that no other row of this bid has")
     if message == "required":
         message = "required, and nothing was entered"
     return say(col.header, message, grid_enter(col, options))

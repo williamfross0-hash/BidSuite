@@ -1,4 +1,4 @@
-<!doctype html>
+{% load ui %}<!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><title>ROM settings – Company settings – BidSuite</title></head>
 <body>
@@ -43,14 +43,14 @@
     <button type="submit">Ask for approval</button></form>
   <h2>Waiting for approval</h2>
   {% if pending %}<ul>{% for part, row in pending %}
-    <li>{{ row }} – asked by person {{ row.requested_by }}: {{ row.reason }}
+    <li>{{ row }} – asked by {{ row.requested_by|person }}: {{ row.reason }}
       {% if row.requested_by == me %}<form method="post" action="{% url 'rom_action' part row.pk 'withdraw' %}">{% csrf_token %}<button type="submit">Withdraw</button></form>
       {% else %}<form method="post" action="{% url 'rom_action' part row.pk 'approve' %}">{% csrf_token %}<button type="submit">Approve</button></form>
       <form method="post" action="{% url 'rom_action' part row.pk 'decline' %}">{% csrf_token %}<label>Reason <input name="reason" required></label><button type="submit">Decline</button></form>{% endif %}</li>{% endfor %}
   </ul>{% else %}<p>Nothing is waiting.</p>{% endif %}
   <h2>History</h2>
-  {% for part, rows in history %}<ul>{% for row in rows %}<li>{{ row }}: asked {{ row.requested_at }} by person {{ row.requested_by }}
-    {% if row.decided_by %}; decided by person {{ row.decided_by }}{% endif %}{% if row.effective_from %}; in effect from {{ row.effective_from }}{% endif %}{% if row.superseded_at %}; superseded {{ row.superseded_at }}{% endif %}</li>{% endfor %}</ul>{% endfor %}
+  {% for part, rows in history %}<ul>{% for row in rows %}<li>{{ row }}: asked {{ row.requested_at }} by {{ row.requested_by|person }}
+    {% if row.decided_by %}; decided by {{ row.decided_by|person }}{% endif %}{% if row.effective_from %}; in effect from {{ row.effective_from }}{% endif %}{% if row.superseded_at %}; superseded {{ row.superseded_at }}{% endif %}</li>{% endfor %}</ul>{% endfor %}
 </main>
 </body>
 </html>

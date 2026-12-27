@@ -1,4 +1,4 @@
-<!doctype html>
+{% load ui %}<!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><title>{{ entry.key }} – Defaults – BidSuite</title></head>
 <body>
@@ -33,9 +33,9 @@
     <tbody>
     {% for v in history %}
       <tr><td>{{ v.version }}</td><td>{{ v.value }}</td><td>{{ v.effective_from|date:"Y-m-d H:i e" }}</td>
-        <td>{% if v.changed_by %}Person {{ v.changed_by }}{% else %}Appendix B (seeded){% endif %}</td>
+        <td>{% if v.changed_by %}{{ v.changed_by|person }}{% else %}Appendix B (seeded){% endif %}</td>
         <td>{{ v.reason }}</td>
-        <td>{% if v.approved_by %}Person {{ v.approved_by }}, {{ v.approved_at|date:"Y-m-d H:i e" }}{% endif %}</td></tr>
+        <td>{% if v.approved_by %}{{ v.approved_by|person }}, {{ v.approved_at|date:"Y-m-d H:i e" }}{% endif %}</td></tr>
     {% endfor %}
     </tbody>
   </table>

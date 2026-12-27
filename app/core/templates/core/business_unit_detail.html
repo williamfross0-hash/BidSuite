@@ -1,4 +1,4 @@
-<!doctype html>
+{% load ui %}<!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><title>{{ current.unit_id }} – Business units – BidSuite</title></head>
 <body>
@@ -26,7 +26,7 @@
     {% for v in history %}
       <tr><td>{{ v.version }}</td><td>{{ v.name }}</td><td>{{ v.location }}</td><td>{{ v.item_id_prefix }}-</td>
         <td>{% if v.active %}Active{% else %}Inactive{% endif %}</td>
-        <td>{{ v.effective_from|date:"Y-m-d H:i e" }}</td><td>Person {{ v.changed_by }}</td><td>{{ v.reason }}</td></tr>
+        <td>{{ v.effective_from|date:"Y-m-d H:i e" }}</td><td>{{ v.changed_by|person }}</td><td>{{ v.reason }}</td></tr>
     {% endfor %}
     </tbody>
   </table>

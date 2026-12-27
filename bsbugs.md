@@ -17,62 +17,6 @@ workaround · Low = wording, display or convenience.
 
 ## Open
 
-### BS-002 – "Changed by" shows a number instead of a name (Low)
-- Found: 2026-12-21, v1.0.1/v1.0.2 test instance.
-- Where: Timing settings history (`/administration/company/timing/`) shows "Changed by: 3";
-  Cost-code system history shows "Person 3"; threshold and ROM requests show "asked by person 3".
-- Expected: the account's user name or full name, as the role-defaults history shows.
-
-### BS-011 – Wage decision changes do not reach estimate lines (Medium)
-- Found: 2026-12-22, v1.0.2.
-- Seen: receiving Modification 1 of FL-TEST-0099 reopened steps 2, 3, 6 and cleared the price
-  approval, but "Lines to re-price: none": estimate lines are not linked to the wage decision
-  unless their wage_decision text is typed, so the wage-rate floor (PD-10) never compares them.
-  Classification names on the decision must also match the labor card names exactly.
-- Expected: new estimate lines default to the bid's governing decision; a classification map.
-
-### BS-012 – No way to create an estimate-only (-EST) item (Medium)
-- Found: 2026-12-22, v1.0.2.
-- Seen: the estimate form refuses any Item ID that is not on the takeoff ("…or of an
-  estimate-only -EST item") but no page creates one. Option 2 (BAS graphics) and the unit-price
-  CLIN 0004 had to be added as takeoff lines to be estimated.
-
-### BS-017 – Company defaults not carried into the bid (Medium)
-- Found: 2026-12-22, v1.0.2.
-- Fixed in B136: the company markup bases reach T6 with one button. Still open: the takeoff intake says "ask an Administrator to
-  set a company default" although defaults exist and "Use defaults for the rest" applies them.
-
-### BS-018 – Release inputs show "Form editions: Complete" with nothing recorded (Medium)
-- Found: 2026-12-21, v1.0.2.
-- Seen: before any package-index row or FormEdition check exists, the Release inputs page marks
-  Form editions "Complete" (T12 check 10).
-
-### BS-020 – Company name in a generic field label (Low)
-- Found: 2026-12-22, v1.0.2.
-- Seen: the quote-leveling form field is `internal_pfc_quote` ("Internal PFC quote"); the code
-  must not name a company (CLAUDE.md 1).
-
-### BS-021 – Dates and times shown in UTC without saying so (Low)
-- Found: 2026-12-21/22, v1.0.2.
-- Seen: Documents and Upload checks list times such as "2026-12-22 00:24" (UTC) for uploads made
-  at 19:24 ET; regulatory checks and wage checks record "checked on 2026-12-22" on the evening of
-  2026-12-21 ET.
-
-### BS-022 – Smaller wording and consistency items (Low)
-- Data handling heading says "Compliance statements C1 to C7" but lists C1–C5.
-- A regulatory check keeps "no regulation baseline recorded" in its reason after the baseline is
-  recorded, until it is checked again.
-- Duplicate Req ID error reads "R-001 is already used on this bid. Enter the text for this column."
-- Grid pages show "Undo my last save Estimate, row TAB-0001" on unrelated grids (T6, T10).
-- Number fields such as Cost Impact and Impact on Price refuse text but are labelled as if free text.
-- A package with a cost code is refused (silently) when MasterFormat is chosen without a loaded list.
-
-### BS-023 – No page to fail step 7 and return to steps 4–6 (Medium)
-- Found: 2026-12-21, reading the code during B117 (not yet seen on the live instance).
-- Seen: `steps.fail_step()` ("Return to steps 4–6", design 7.3b, AT-E7) is not called by any page,
-  so a Second Reviewer or Pricing Approver who disagrees with the price has nothing to press.
-- Expected: beside the step 7 approval, a "Return to steps 4–6" action that asks for the reason.
-
 ### BS-028 – Checking the size standard on the bid does not clear G-17 (Medium)
 - Found: 2026-12-22, v1.0.3, PMI-27-002.
 - Seen: 13 CFR 121.201 was verified on the bid ($19.0 million, applies Yes, checked 2026-12-22 on the
@@ -80,7 +24,7 @@ workaround · Low = wording, display or convenience.
   status, which an Administrator keeps; nothing on the bid says so.
 - Expected: G-17 uses the bid's own check, or its text links to the company size status page.
 - 2026-12-26 (B129, PR #215): the Bid facts page now lists what G-17 still needs and says that size status is a
-  company record, with a link for Administrators. Still open: whether G-17 should accept the bid's own check.
+  company record, with a link for Administrators. Still open (design question): whether G-17 should accept the bid's own check.
 
 ### BS-029 – Step 5 can be started before the bid decision (Low, design question)
 - Found: 2026-12-22, v1.0.3, PMI-27-002.
@@ -88,24 +32,6 @@ workaround · Low = wording, display or convenience.
   Not started. The engine follows the 7.3b seed (`output:scope_map` only).
 - Expected: TODO(design): 7.3b says step 4 produces the scope map and step 4 waits for the bid
   decision, so step 5 probably should too.
-
-### BS-030 – The cap check on "Limit on subcontracting" is not enough for G-6 (Medium)
-- Found: 2026-12-23, v1.0.4, PMI-27-002.
-- Seen: saving the cap on the page clears G-18, but the same check then holds the bid under G-6
-  ("missing: official source, section, url") until it is verified again on Regulatory checks.
-- Expected: the page asks for the official source, section and address too, or says where to add them.
-
-### BS-031 – "Kind of contract" shows short names that the clause does not use (Low)
-- Found: 2026-12-23, v1.0.4, PMI-27-002.
-- Seen: the list and the "Recorded" line on "Limit on subcontracting" say "Special Trade"; the stored
-  value and the clause say "Construction by special trade contractors".
-- Expected: show the clause's wording.
-
-### BS-032 – A received wage modification starts with no rates (Medium)
-- Found: 2026-12-23, v1.0.4, PMI-27-002, Amendment 0002.
-- Seen: "Receive a modification" made FL-TEST-0099 / Mod 1 with an empty rate list, although the
-  amendment changes one rate. All six had to be typed again, and nothing says so.
-- Expected: copy the replaced decision's rates, marked as carried over, or warn that rates are missing.
 
 ### BS-037 – SF 24 and SF 1442 leave blank what the bid already holds (Medium)
 - Found: 2026-12-23, v1.0.5, PMI-27-002.
@@ -121,13 +47,6 @@ workaround · Low = wording, display or convenience.
   include, though the bid form (T10) holds every line and price. It was made outside BidSuite. The Form
   mapper may be able to fill a customer's own schedule (not tested).
 - Expected: TODO(design): 7.9 names no such output; add one made from T10, with each amount rounded to the cent.
-
-### BS-041 – No page to record a contract change after award (Medium)
-- Found: 2026-12-23, from the code while building B125.
-- Seen: `contractchange.py` (7.13: modifications, notice deadlines, disputes and the legal hold they start)
-  is used only by the notification command. The award setup page says later changes are contract changes,
-  but no page records one.
-- Expected: a contract changes page for the bid team and Contracts Lead.
 
 ## Work log: interface rework (BS-UI-1) – read this first to pick the work up
 
@@ -153,6 +72,9 @@ the owner runs the update. B135 is built and waits for its checks.
 | B135 | Takeoff lines: panel, search, item links, number format | Built |
 | B136 | The price follows the estimate; unpriced quotes hold; kind of line; company rates | Built |
 | B137 | Addendum documents that nobody recorded hold the bid; quotes are not addenda | Built |
+| B138 | Pages: contract changes, return of step 7, items that are not on the takeoff | Built |
+| B139 | Wage decisions reach the estimate; the cap check asks for its source | Built |
+| B140 | Names, local times and plainer words | Built |
 
 **Where things are.** `app/estimating/navigation.py` is the map of every page (menu, hold links and dashboard
 all read it; add a new page there or `tests/test_b126_quick_menu.py` fails). `app/estimating/shell.py` puts the
@@ -191,7 +113,8 @@ menu on each page; `app/core/signout.py` makes the top bar; `app/estimating/guid
 - 2026-12-27: v1.0.7 published. Built B135 on branch `b135-takeoff-grid`; panel tried in a real browser.
 
 **Next, in order**
-1. The open items above, High first (owner, 2026-12-27); then a new release.
+1. The items still open above are design questions for the owner (BS-028, BS-029, BS-037, BS-038).
+   Merge B135 to B140 once their checks pass; then a new release.
 2. `sudo bidsuite update` on the test instance (owner).
 3. Walk the live PMI-27-002 bid as test.estimator, test.reviewer, test.officer and bsadmin; log findings here.
 
@@ -282,6 +205,28 @@ Each phase is reviewed against design 11.2a (plain-language labels, status in wo
 one main action per page) and checked with the AT-UI tests.
 
 ## Fixed
+
+### BS-002, BS-017, BS-018, BS-020, BS-021, BS-022 – Names, times and words that mislead (Low, Medium)
+- **Fixed 2026-12-27 (B140):** settings history shows the person's name, not a number (BS-002). The takeoff intake says
+  whether a company default exists (BS-017; the markup rates came in B136). Form editions says that no form is listed
+  yet instead of "Complete" (BS-018). The quote field is `internal_quote`; the 7.4 column keeps its name (BS-020).
+  Times and "today" on a bid's pages are in the bid's own time zone, and every time names its zone (BS-021). BS-022:
+  the C1 to C5 heading, the baseline reason, the used-ID message, Undo only on the list it belongs to, "an amount such
+  as 1250.00" beside money fields, and the cost-code box is closed with the reason when no list is loaded.
+
+### BS-011 and BS-032 – Wage decisions and the estimate (Medium)
+- **Fixed 2026-12-27 (B139):** a new estimate line starts with the governing decision; one button names it on lines with
+  labor that do not, or that name the one it replaced. A labor class with another name is matched to a classification
+  once. A modification starts with the replaced decision's rates, marked carried over until the check is recorded.
+
+### BS-030 and BS-031 – Limit on subcontracting (Medium, Low)
+- **Fixed 2026-12-27 (B139):** the cap check asks for the official source, section and address, and says what G-6 still
+  needs. The kinds of contract use the clause's words.
+
+### BS-012, BS-023 and BS-041 – Rules that had no page (Medium)
+- **Fixed 2026-12-27 (B138):** "Add an item that is not on the takeoff" on the estimate makes an Item ID ending in -EST
+  (BS-012). In the Approvals inbox, step 7 can be returned to steps 4 to 6 with a reason (BS-023). Contract changes has
+  its own page after award: record, deadline, owner, status, legal hold (BS-041).
 
 ### BS-009 – Bid-form rollup and markups stay Unknown with a fully priced estimate (High)
 - Found: 2026-12-22, v1.0.2, PMI-27-002: base amounts and allocations were typed by hand; a bid-form row kept the
