@@ -138,6 +138,13 @@ def problems(bid: Bid) -> tuple[list[str], list[str]]:
     return size_failed + cert_failed, size_unverified + cert_unverified
 
 
+def fact_missing(bid: Bid) -> bool:
+    """The bid itself lacks a fact G-17 needs (set-aside type or NAICS code), as opposed to a
+    company record; the Contracts Lead sets it on the Bid facts page (B129)."""
+    set_aside, _plan, naics = _routing(bid)
+    return set_aside is SetAside.UNKNOWN or (set_aside is not SetAside.NONE and not naics)
+
+
 def _result(failed: list[str], unverified: list[str]) -> TestResult:
     if failed:
         return TestResult(Outcome.FAILED, tuple(failed + unverified))

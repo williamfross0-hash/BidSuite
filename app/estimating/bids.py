@@ -41,7 +41,7 @@ from app.estimating.contracts import (
     SubcontractingPlan,
 )
 from app.estimating.models import Bid, BidCategory, BidRouting, BidTeamMember
-from app.estimating.steps import record_bid_type_change
+from app.estimating.steps import record_bid_type_change, record_eligibility_change
 
 _FUNDING_TYPE = {
     FundingSource.DIRECT_FEDERAL: BidType.FEDERAL,
@@ -267,6 +267,10 @@ ROUTING_FACTS = frozenset(
 )
 
 
+# Who may bid depends on these: correcting one reopens step 3 (owner decision, 2026-12-26).
+REOPENING_FACTS = {"set_aside_type": "Set-aside type", "naics_code": "NAICS code"}
+
+
 def _routing_value(name: str, value: str) -> str:
     text = value.strip()
     if not text:
@@ -298,6 +302,11 @@ def set_routing_fact(bid: Bid, name: str, value: str, *, by: str, source_ref: st
     text = _routing_value(name, value)
     with transaction.atomic(), audit_context(person=by, source="user", reason=source_ref):
         routing = BidRouting.objects.select_for_update().get(bid=bid)
+        old = getattr(routing, name)
         setattr(routing, name, text)
         routing.updated_by_id = int(by)
         routing.save()
+        # A correction reopens step 3; entering a value that was Unknown does not (B129).
+        if name in REOPENING_FACTS and old not in ("", SetAside.UNKNOWN.value, text):
+            detail = f"{REOPENING_FACTS[name]} changed from {old} to {text}"
+            record_eligibility_change(bid, by=by, detail=detail)

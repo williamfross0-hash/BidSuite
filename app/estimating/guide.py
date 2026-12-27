@@ -37,6 +37,13 @@ from app.rules.status import BidStatus
 
 LATE, DECIDE, ENTER, CLEAR, ACCEPT, START = range(6)  # the order within one bid
 ESTIMATOR, UNKNOWN = "Estimator", "Unknown"
+# Inputs entered on the Bid facts page (B129), and the part of the page that takes each.
+FACT_PARTS = {
+    "host_country": "location",
+    "host_country_verifier": "location",
+    "evaluated_price_rule": "fact-evaluated_price_rule",
+    "responsiveness_criteria": "criteria",
+}
 SHOWN = 5  # tasks listed on My Bids; the rest are folded
 
 # What each step is for, in one plain sentence (from the step names and D3 acceptance tests).
@@ -87,7 +94,7 @@ class Guide:
     tasks: tuple[Task, ...]
     waiting: tuple[Waiting, ...]
     later: int  # holds that belong to later steps, over all the bids
-    nowhere: int  # inputs and holds of the current steps that no page clears (BS-042, BS-043)
+    nowhere: int  # inputs and holds of the current steps that no page clears
 
     def on(self, bid: Bid) -> Task | None:
         """The person's first task on one bid (the "Your next step" column)."""
@@ -125,11 +132,13 @@ def _due(row: home.BidRow) -> str:
     return "submitted" if row.bid.status == BidStatus.SUBMITTED.value else row.countdown
 
 
-def _input_page(bid: Bid, entry: missing.MissingEntry) -> str:
+def input_page(bid: Bid, entry: missing.MissingEntry) -> str:
     """The page that takes this input, or "" when BidSuite has none (bsbugs BS-042)."""
     key = entry.field_key.split(pricingterms.SEP)[0]
     if key == "bid_type":
         return navigation.bid_url(bid, "bid_type")
+    if key in FACT_PARTS:
+        return f"{navigation.bid_url(bid, navigation.FACTS_PAGE)}#{FACT_PARTS[key]}"
     if key in pricingterms.SPECS:
         return navigation.bid_url(bid, "bid_pricing_inputs")
     return entry.url
@@ -165,7 +174,7 @@ def _inputs(row: home.BidRow, held: frozenset[str], now: datetime) -> tuple[list
     pages: dict[str, list[missing.MissingEntry]] = {}
     for entry in row.material:
         if entry.blocks_now and _owned(entry.owner, held):
-            pages.setdefault(_input_page(row.bid, entry), []).append(entry)
+            pages.setdefault(input_page(row.bid, entry), []).append(entry)
     nowhere = len(pages.pop("", []))
     found = []
     for url, needed in pages.items():

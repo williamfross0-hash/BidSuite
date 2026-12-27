@@ -146,6 +146,8 @@ workaround · Low = wording, display or convenience.
   bid page), but G-17 still says the size standard is Not verified. The gate reads the company size
   status, which an Administrator keeps; nothing on the bid says so.
 - Expected: G-17 uses the bid's own check, or its text links to the company size status page.
+- 2026-12-26 (B129, PR #215): the Bid facts page now lists what G-17 still needs and says that size status is a
+  company record, with a link for Administrators. Still open: whether G-17 should accept the bid's own check.
 
 ### BS-029 – Step 5 can be started before the bid decision (Low, design question)
 - Found: 2026-12-22, v1.0.3, PMI-27-002.
@@ -217,20 +219,6 @@ workaround · Low = wording, display or convenience.
   but no page records one.
 - Expected: a contract changes page for the bid team and Contracts Lead.
 
-### BS-042 – Some required inputs have no page to enter them (High)
-- Found: 2026-12-26, from the code, while building the guided My Bids page (B127).
-- Seen: Missing Inputs lists Host country and Host country verifier as blocking step 3, but `capture.record()`
-  is called by no page. Evaluated price rule and Responsiveness criteria have no page after bid start either.
-  Host country is listed on every bid, though its rule is "Required if the location is outside the US".
-- Expected: a page to enter each bid input the Missing Inputs panel asks for, with its source; and a way
-  to say the job is in the US. Until then My Bids counts these items and offers no button for them.
-
-### BS-043 – The set-aside type cannot be set or corrected after bid start (High)
-- Found: 2026-12-26, from the code (B127). Related: BS-008 (routing Q4), BS-028.
-- Seen: G-17 holds with "set-aside type is Unknown: the Contracts Lead sets it (4D.4 A)", but only the
-  bid-start wizard writes `set_aside_type`. The Contracts Lead has nothing to press.
-- Expected: a page for the Contracts Lead to set it with its source and reason.
-
 ## Work log: interface rework (BS-UI-1) – read this first to pick the work up
 
 **Request (owner, 2026-12-26).** Rework the interface from human-interface research: professional, organized,
@@ -246,6 +234,7 @@ instance does not show any of this until the branch is merged, a release is buil
 | B126 | Top bar and quick menu on every page; palette, type, forms, sign-in page | Built, PR #214 open |
 | B127 | Guided My Bids and Administration ("Do this next", then an ordered list) | Built, PR #214 open |
 | B128 | Bid page: holds to clear now first, step list, reference parts folded; hold links | Built, PR #214 open |
+| B129 | Bid facts page: inputs that had no page (BS-042, BS-043) | Built, PR #215 open (stacked on #214) |
 | UI-3 | Side-panel edit and upload drawer | Not started |
 | UI-4 | Item panel; document beside more grids | Not started |
 | UI-5 | Grid column sets, totals row, money format (BS-004), label pass (BS-019) | Not started |
@@ -263,12 +252,20 @@ menu on each page; `app/core/signout.py` makes the top bar; `app/estimating/guid
   Docker images the workspace cannot pull, and the installer and release tests were left to GitHub CI. Lint, types and
   secret scan clean. PR #214 opened.
 
+- 2026-12-26 (second chat): built B129 on branch `b129-bid-facts`, stacked on `interface-rework` so the checks of
+  PR #214 were not restarted. Checked by eye at 1300 and 700 px. Full application suite: 1,421 passed; one test
+  (AT-UI1) changed because entering what a step needs now comes before accepting it; 5 need Docker images.
+
+- 2026-12-26 (owner decisions): correcting the set-aside type or NAICS code reopens step 3 (built in B129); merge
+  #214, then #215, each once its GitHub checks pass. A release still needs the owner's separate OK.
+
 **Next, in order**
 1. Check CI on PR #214 (75 to 95 minutes in earlier runs); fix what fails.
 2. Owner reviews and approves the merge; then a release tag, the release build, and `sudo bidsuite update` on
    the test instance.
 3. Walk the live PMI-27-002 bid as test.estimator, test.reviewer, test.officer and bsadmin; log findings here.
-4. BS-042 and BS-043 (tasks with no page), then UI-3, UI-4, UI-5.
+4. After #214 is merged: point the B129 pull request at `main`, check its CI, and merge it on the owner's word.
+5. UI-3, UI-4, UI-5.
 
 **Research used, and what it decided**
 - Visible menus beat hidden ones on desktop in a 179-person test (Nielsen Norman Group, 2016): the menu is
@@ -357,6 +354,25 @@ Each phase is reviewed against design 11.2a (plain-language labels, status in wo
 one main action per page) and checked with the AT-UI tests.
 
 ## Fixed
+
+### BS-042 – Some required inputs have no page to enter them (High)
+- Found: 2026-12-26, from the code, while building the guided My Bids page (B127).
+- Seen: Missing Inputs lists Host country and Host country verifier as blocking step 3, but `capture.record()`
+  is called by no page. Evaluated price rule and Responsiveness criteria have no page after bid start either.
+  Host country is listed on every bid, though its rule is "Required if the location is outside the US".
+- Expected: a page to enter each bid input the Missing Inputs panel asks for, with its source; and a way
+  to say the job is in the US. Until then My Bids counts these items and offers no button for them.
+- **Fixed 2026-12-26 (B129), PR #215:** the Bid facts page takes the host country (or "In the United States",
+  which drops the verifier), its verifier, the evaluated-price rule and the responsiveness criteria, each with its
+  source. My Bids and Missing Inputs link to it. Not merged or released.
+
+### BS-043 – The set-aside type cannot be set or corrected after bid start (High)
+- Found: 2026-12-26, from the code (B127). Related: BS-008 (routing Q4), BS-028.
+- Seen: G-17 holds with "set-aside type is Unknown: the Contracts Lead sets it (4D.4 A)", but only the
+  bid-start wizard writes `set_aside_type`. The Contracts Lead has nothing to press.
+- Expected: a page for the Contracts Lead to set it with its source and reason.
+- **Fixed 2026-12-26 (B129), PR #215:** the Contracts Lead sets the set-aside type, NAICS code and
+  subcontracting-plan requirement on the Bid facts page; G-17 links there. Not merged or released.
 
 ### BS-003 – Administration explanation text mentions inputs that are already entered (Low)
 - Found: 2026-12-21, v1.0.2 test instance.

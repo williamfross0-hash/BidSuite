@@ -178,7 +178,7 @@ main form > p > label:first-child:not(:has(input, select, textarea)), main field
 main form > p > input:not([type="checkbox"], [type="radio"], [type="file"]), main form > p > select, main form > p > textarea, main fieldset > p > input:not([type="checkbox"], [type="radio"], [type="file"]), main fieldset > p > select { min-width: min(24rem, 100%); max-width: 100%; box-sizing: border-box; }
 main label:has(> input:not([type="checkbox"], [type="radio"], [type="hidden"]), > select, > textarea) { display: inline-flex; flex-direction: column; vertical-align: top; gap: 0.15rem; margin: 0 var(--space-4) var(--space-3) 0; max-width: 100%; }
 main label > input:not([type="checkbox"], [type="radio"]), main label > select, main label > textarea { box-sizing: border-box; max-width: 100%; }
-main form:has(> label > input, > label > select) > button { margin-top: 1.45rem; }
+main form:has(> label > input, > label > select) > button, main fieldset:has(> label > input:not([type="checkbox"], [type="radio"]), > label > select) > button { margin-top: 1.45rem; }
 table.grid thead input, table.grid thead select { width: 8.5rem; box-sizing: border-box; }
 fieldset { border: 1px solid var(--border); border-radius: var(--radius); margin: 0 0 var(--space-4); }
 legend { font-weight: 600; }

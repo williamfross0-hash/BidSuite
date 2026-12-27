@@ -3029,3 +3029,13 @@ TODO(design): 7.9 gives no order among a person's tasks; gates mostly name no ow
 Built: holds of the current step first, later ones folded; the step list next, with the current step marked and a link to each step's work; missing inputs, gates and checks, registers and start settings folded. Links into a folded part open it (script in quick_menu.html).
 Tests: in tests/test_b126_quick_menu.py. No migration.
 Size: B126 to B128 together pass the 12.1 limit (6 files, 400 lines) because the owner asked for one rework; review them block by block.
+
+## B129 – Bid facts page (2026-12-26, bsbugs BS-042, BS-043; 4D.4 A, 4D.2, 4D.5 G-17, 11.2a)
+Built: /bids/<id>/facts/ (bid_facts, bidfacts.py, bid_facts.html), in the menu under "Set up the bid". The Contracts Lead sets the set-aside type, NAICS code, subcontracting-plan requirement and evaluated-price rule through bids.set_routing_fact; the bid team records where the work is and the responsiveness criteria through capture.record. Each needs its source; earlier routing values are listed from the change log.
+G-17 links to the page; it is a task on My Bids only while the bid's own fact is missing (setaside.fact_missing), since size status and certifications are company records. Missing inputs on the bid page link to the page that takes them.
+"In the United States" is host_country "United States" (capture.HOME_COUNTRY); Missing Inputs then stops asking for the verifier. The evaluated-price rule is listed as the Contracts Lead's.
+Public: bidfacts.facts, criteria, changes, save_*; guide.input_page(bid, entry); setaside.fact_missing(bid).
+Tests: tests/test_b129_bid_facts.py (11).
+Known gaps: earlier host countries and criteria are in the change log but not listed on the page; NAICS codes are checked only for length and spaces (sizestatus.normalise_naics).
+TODO(design): 4D.4 A has no "in the US" field and no source column on bid_routing; "becomes T1 rows" is left to a person; 7.3 has no row for a changed routing fact.
+Owner decision 2026-12-26: correcting the set-aside type or NAICS code reopens step 3 (ChangeTrigger.ELIGIBILITY_CHANGE, steps.record_eligibility_change, also for accepted EST-04 rows); entering an Unknown value does not. Migration: the change_event trigger list.

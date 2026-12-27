@@ -17,7 +17,8 @@ TODO(design): 4D.2 5 "due date from the T3 calendar" and "materiality": T3 rows 
 are not linked to capture fields, so both are Unknown for registry entries; the order falls
 back to blocking, then the step needed, then the label.
 TODO(design): "Required if the location is outside the US": the location is free text, so
-whether the condition holds is Unknown; the entry is listed with the condition as its why.
+whether the condition holds is Unknown until the bid team records where the work is on the Bid
+facts page (B129); for work in the United States the host-country verifier is not asked for.
 TODO(design): 4D.7 2/4 (AI missing_inputs, EST-02 merge, the gateway's refusal) belong to
 the AI blocks; they can merge their entries into this list.
 B29b: register_entries() lets a source add whole lines (EST-02's accepted lines). They come
@@ -30,6 +31,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from app.core import timing
+from app.core.contracts import Designation
 from app.estimating import capture, steps
 from app.estimating.models import Bid, CaptureField, StepDefinition, StepState
 from app.rules.contracts import Marker
@@ -37,6 +39,8 @@ from app.rules.contracts import Marker
 BLOCKS = "Blocks"
 UNKNOWN = "Unknown"
 NO_DEFAULT_RULES = frozenset({"", "none", "None", UNKNOWN})
+# The registry names no owner, but only this designation can set it (bids.set_routing_fact).
+OWNERS = {"evaluated_price_rule": Designation.CONTRACTS_LEAD.value}
 MISSING = (Marker.UNKNOWN, Marker.NOT_VERIFIED)
 
 # Services whose capture fields live in their own tables add their own entries (B59a: the
@@ -103,7 +107,7 @@ def _entry(
         label=spec.label,
         field_key=spec.field_key,
         marker=marker.value,
-        owner=spec.owner_designation or UNKNOWN,
+        owner=OWNERS.get(spec.field_key, spec.owner_designation) or UNKNOWN,
         step=step,
         step_name=names.get(step, "") if step is not None else "",
         blocks=blocks,
@@ -114,6 +118,10 @@ def _entry(
         cite=spec.source_cite,
         default=_default(spec.default_rule),
     )
+
+
+def _at_home(bid: Bid) -> bool:
+    return capture.resolve(bid, "host_country").value == capture.HOME_COUNTRY
 
 
 def _bid_entries(bid: Bid) -> Iterable[MissingEntry]:
@@ -127,6 +135,8 @@ def _bid_entries(bid: Bid) -> Iterable[MissingEntry]:
             found = capture.resolve(bid, spec.field_key)
         except capture.CaptureRefused:
             continue  # kept in its own table: its own gate or service reports it
+        if spec.field_key == "host_country_verifier" and _at_home(bid):
+            continue
         if spec.field_key == "bid_type" and found.known and not bid.bid_type_confirmed:
             why = "Derived from the routing; the Contracts Lead has not confirmed it (4D.4 A)"
             yield _entry(spec, Marker.NOT_VERIFIED, now, names, why)

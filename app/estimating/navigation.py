@@ -31,7 +31,7 @@ from app.core.access import DbRoleTable, is_administrator, is_user, person_id
 from app.core.companysettings import work_type_enabled
 from app.core.contracts import Designation
 from app.core.models import User, WorkType
-from app.estimating import deadlines, evaluation, home, missing, steps
+from app.estimating import deadlines, evaluation, home, missing, setaside, steps
 from app.estimating.contracts import BidType
 from app.estimating.models import Bid, RecentView, StepDefinition, StepState
 from app.estimating.reports import is_bid_manager
@@ -98,6 +98,7 @@ BID: tuple[Group, ...] = (
         (
             Page("Data handling", "bid_data_handling", "step 0"),
             Page("Confirm the bid type", "bid_type"),
+            Page("Bid facts", "bid_facts", "G-17"),
             Page("Move the due date", "bid_due_date"),
             Page("Record a change", "bid_record_change"),
             Page("Refresh from company settings", "bid_refresh", "G-10"),
@@ -379,6 +380,7 @@ GATE_PAGES: dict[str, str] = {
     "G-18": "bid_subcontracting_limit",
 }
 RELEASE_PAGE = "bid_grid:release"
+FACTS_PAGE = "bid_facts"
 # The first page to open for each step's work (the group's other pages are in the menu).
 STEP_PAGES: dict[int, str] = {
     0: "bid_data_handling",
@@ -446,6 +448,9 @@ def hold_place(bid: Bid, hold: evaluation.HoldReason) -> HoldPlace:
     if hold.link == "#release-checks":
         return HoldPlace(bid_url(bid, RELEASE_PAGE), label(RELEASE_PAGE), 9, RELEASE_PAGE)
     gate = hold.text.split(" ", 1)[0]
+    if gate == "G-17":  # part of it is company records, which the page points to (B129)
+        cleared = FACTS_PAGE if setaside.fact_missing(bid) else hold.link
+        return HoldPlace(bid_url(bid, FACTS_PAGE), label(FACTS_PAGE), _step_of(FACTS_PAGE), cleared)
     target = GATE_PAGES.get(gate)
     if target is None:
         return HoldPlace(home_page + hold.link, "the bid summary", 0, hold.link)
