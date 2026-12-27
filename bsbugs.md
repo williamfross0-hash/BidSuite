@@ -236,7 +236,7 @@ instance does not show any of this until the branch is merged, a release is buil
 | B128 | Bid page: holds to clear now first, step list, reference parts folded; hold links | Built, merged in #214 |
 | B129 | Bid facts page: inputs that had no page (BS-042, BS-043) | Built, PR #215 open (stacked on #214) |
 | B130 | Past bids, won or lost, as templates: picker by result, search, lessons, "Use as a template" | Built, PR #216 open |
-| B131 | UI-3, first half: Edit and Add a row in a panel beside the grid | Built, PR pending |
+| B131 | UI-3, first half: Edit and Add a row in a panel beside the grid | Built, PR #217 open |
 | UI-3 | Second half: upload drawer | Not started |
 | UI-4 | Item panel; document beside more grids | Not started |
 | UI-5 | Grid column sets, totals row, money format (BS-004), label pass (BS-019) | Not started |
