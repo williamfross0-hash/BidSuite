@@ -4,6 +4,7 @@
 from datetime import date
 from decimal import Decimal
 from io import BytesIO
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -28,6 +29,11 @@ from app.rules.contracts import Marker
 from app.rules.tracked import Tracked
 
 pytestmark = pytest.mark.django_db
+
+
+@pytest.fixture(autouse=True)
+def files_root(settings: Any, tmp_path: Path) -> None:
+    settings.BIDSUITE_FILES_ROOT = tmp_path
 
 
 def _name(team: Team, bid: Bid) -> None:
