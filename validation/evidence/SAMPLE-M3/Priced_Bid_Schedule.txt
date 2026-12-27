@@ -1,0 +1,17 @@
+Priced bid schedule
+DRAFT, do not submit: not verified: line 1, 2.
+Project SAMPLE machined valve bodies (defense manufacturing subcontract)
+Location SAMPLE Plant, FL
+Submitted to SAMPLE Defense Prime LLC
+Offeror SAMPLE Validation Company, Inc.
+Base
+Line Item/CLIN Description Quantity Unit Unit price Amount
+1 1 Valve body,
+machined
+240 EA $319.01 $76,562.40
+2 2 First article
+and tooling
+1 LS $18,216.17 $18,216.17
+Total of the base lines $94,778.57
+CUI · DRAFT
+CUI Page 1 of 1

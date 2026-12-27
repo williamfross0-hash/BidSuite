@@ -36,10 +36,12 @@ from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods
 
 from app.core import cmmc
-from app.estimating import bidguarantee, regulatory, release, releaseterms
+from app.core.models import User
+from app.estimating import bidguarantee, fascsa, home, regulatory, release, releaseterms
 from app.estimating.grids import GridInputError
 from app.estimating.models import (
     BASELINE_BASES,
+    FASCSA_RESULTS,
     MATERIAL,
     YES_NO_UNKNOWN,
     Bid,
@@ -196,6 +198,42 @@ def _state_words(check: RegulatoryCheck, current: regulatory.Current) -> tuple[s
     return ("Verified", "") if marker is Marker.NONE else ("Not verified", why)
 
 
+def _fascsa(bid: Bid, user: User, data: dict[str, str]) -> None:
+    """BS-051: the two parts of release check 21 that no page called before (9.4): the three
+    FASCSA checks, and the bid's own SAM.gov search. The rules stay in fascsa."""
+    if data["action"] == "fascsa-checks":
+        fascsa.seed_checks(bid, by=user)
+        return
+    searched = _date(data.get("searched_on", ""), "Date searched")
+    if searched is None:
+        raise GridInputError({"searched_on": "enter the date of the SAM.gov search"})
+    fascsa.record_search(
+        bid,
+        by=user,
+        searched_on=searched,
+        result=data.get("result", ""),
+        order_ref=data.get("order_ref", ""),
+        evidence_file_id=data.get("evidence", "") or None,
+        note=data.get("note", ""),
+    )
+
+
+def _fascsa_shown(bid: Bid) -> dict[str, object]:
+    if bid.bid_type not in release.FEDERAL_TYPES:
+        return {}
+    result = fascsa.check21(bid)
+    have = RegulatoryCheck.objects.filter(
+        bid=bid, version=regulatory.latest_version(bid), citation__in=fascsa.CLAUSES
+    )
+    return {
+        "missing": len(set(have.values_list("citation", flat=True))) < len(fascsa.CLAUSES),
+        "reasons": result.reasons,
+        "search": fascsa.latest_search(bid),
+        "results": FASCSA_RESULTS,
+        "files": home.current_files(bid),
+    }
+
+
 @require_http_methods(["GET", "POST"])
 def checks_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
     """The latest version's regulatory checks; main action "Add a check" (4D.4 D)."""
@@ -207,6 +245,9 @@ def checks_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
     if request.method == "POST":
         data = request.POST
         try:
+            if data.get("action", "").startswith("fascsa-"):
+                _fascsa(bid, user, data.dict())
+                return redirect("bid_regulatory_checks", bid_id=bid_id)
             check = regulatory.add_check(
                 bid,
                 data.get("subject_type", ""),
@@ -235,6 +276,7 @@ def checks_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
         "materials": [m for m in MATERIAL if m],
         "errors": errors,
         "entered": request.POST,
+        "fascsa": _fascsa_shown(bid),
     }
     return render(request, "estimating/reg_checks.html", context, status=400 if errors else 200)
 

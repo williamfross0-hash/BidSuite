@@ -144,6 +144,9 @@ def _met(bid: Bid, entry: str) -> bool:
     if kind == "decision" and name == "price_approved":
         return _active(bid, PRICE_STEP, ApprovalAction.PRICE_APPROVAL).exists()
     if kind == "status":
+        if name == "SUBMITTED":  # BS-054: a bid with a recorded result was submitted
+            # TODO(design): D3 step 10 "after submission" names no later status.
+            return bid.status in (BidStatus.SUBMITTED, BidStatus.AWARDED, BidStatus.NOT_AWARDED)
         return bool(bid.status == getattr(BidStatus, name, None))
     if kind == "output":
         return OUTPUT_PROBES.get(name, _not_built)(bid)

@@ -506,6 +506,8 @@ def problems(bid: Bid) -> list[str]:
         if d.supersedes_id is not None and d.status == "Proposed"
     ]
     for line in lines:
+        if getattr(line, "labor_cost").marker is Marker.NOT_APPLICABLE:  # noqa: B009
+            continue  # BS-052: 7.4d rule 1 covers only lines "using prevailing-wage labor"
         d = resolve(found, line.wage_decision)
         where = f"T5 {line.item_id}"
         if d is None:
