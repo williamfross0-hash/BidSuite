@@ -28,6 +28,7 @@ from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
+from functools import wraps
 from typing import Any
 
 from django.apps import apps
@@ -236,6 +237,9 @@ def _request_person(request: HttpRequest) -> Callable[[], str]:
     return person
 
 
+type View = Callable[..., HttpResponse]
+
+
 class AuditMiddleware:
     """Runs after AuthenticationMiddleware. One transaction per request (writes and their
     log rows commit or roll back together); the signed-in person is read at each write.
@@ -253,6 +257,24 @@ class AuditMiddleware:
                 return self.get_response(request)
             with transaction.atomic():
                 return self.get_response(request)
+
+
+def commit_as_it_goes(*actions: str) -> Callable[[View], View]:
+    """For a page whose POST waits for an AI answer (B145, BS-046): with one of these values
+    in "action", the request has no transaction of its own, so what is written before the wait
+    is committed and holds no lock on the bid. Every other request stays one transaction."""
+
+    def wrap(view: View) -> View:
+        @wraps(view)
+        def page(request: HttpRequest, *args: Any, **kwargs: Any) -> HttpResponse:
+            if request.method == "POST" and request.POST.get("action", "") in actions:
+                return view(request, *args, **kwargs)
+            with transaction.atomic():
+                return view(request, *args, **kwargs)
+
+        return transaction.non_atomic_requests(page)
+
+    return wrap
 
 
 def _non_atomic(request: HttpRequest) -> bool:

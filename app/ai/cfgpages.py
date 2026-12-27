@@ -19,7 +19,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods
 
 from app.ai import cfgtask, tasks
-from app.ai.contracts import DataGateError, TaskFailed
+from app.ai.contracts import BudgetExceeded, DataGateError, TaskFailed
 from app.ai.models import AiReviewRow, Decision
 from app.core import defaults
 from app.core.access import is_administrator
@@ -55,7 +55,9 @@ def company_setup_ai(request: HttpRequest) -> HttpResponse:
     if request.method == "POST":
         try:
             _post(request)
-        except (cfgtask.SetupRefused, tasks.StartRefused, DataGateError, TaskFailed) as refused:
+        except (
+            cfgtask.SetupRefused, tasks.StartRefused, DataGateError, BudgetExceeded, TaskFailed,
+        ) as refused:  # fmt: skip
             error = str(refused)
         if error is None:
             return redirect("company_setup_ai")

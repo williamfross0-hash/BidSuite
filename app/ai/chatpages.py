@@ -22,6 +22,7 @@ from app.ai import chat, tasks
 from app.ai.contracts import BudgetExceeded, DataGateError, MissingGateInputs, TaskFailed
 from app.ai.models import AiConversation
 from app.ai.transport import ProviderError
+from app.core.audit import commit_as_it_goes
 from app.core.models import User
 from app.estimating.models import Bid
 
@@ -74,6 +75,7 @@ def ask_ai(request: HttpRequest) -> HttpResponse:
     return render(request, "ai/ask.html", context, status=400 if error else 200)
 
 
+@commit_as_it_goes("send")  # B145: these wait for the AI
 @require_http_methods(["GET", "POST"])
 def ask_ai_conversation(request: HttpRequest, conversation_id: int) -> HttpResponse:
     user = _user(request)

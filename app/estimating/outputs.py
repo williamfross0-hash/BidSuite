@@ -35,6 +35,7 @@ from django.utils import timezone
 from app.core.access import person_id
 from app.core.files import files_root
 from app.core.models import BidFile, User
+from app.core.pdflock import html_to_pdf
 from app.estimating import bidrecords, cuidesignation, evaluation
 from app.estimating.contracts import BidType
 from app.estimating.models import (
@@ -317,10 +318,7 @@ def release_record_html(ctx: Context) -> str:
 
 
 def release_record(ctx: Context) -> bytes:
-    from weasyprint import HTML  # type: ignore[import-untyped]  # loaded for PDFs (needs Pango)
-
-    pdf: bytes = HTML(string=release_record_html(ctx)).write_pdf()
-    return pdf
+    return html_to_pdf(release_record_html(ctx))
 
 
 BUILDERS: dict[str, Callable[[Context], bytes]] = {

@@ -183,3 +183,5 @@ TASKS = {"default": {"BACKEND": "django_tasks_db.DatabaseBackend"}}
 # 11.6 name no interval; every job is safe to rerun.
 BIDSUITE_SCHEDULE_MINUTES = 5
 BIDSUITE_AI_TIMEOUT_SECONDS = 120
+# B145 (BS-046): AI calls the worker makes side by side. TODO(design): 4.4 names no number.
+BIDSUITE_AI_PARALLEL_CALLS = 8

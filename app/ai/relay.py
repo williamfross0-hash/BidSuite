@@ -30,7 +30,14 @@ from django.conf import settings
 from django.db import connection
 from django.tasks import TaskResult, TaskResultStatus, task
 
-from app.ai.contracts import Connector, ProviderClient, ProviderResult, Service, Usage
+from app.ai.contracts import (
+    Connector,
+    ProviderClient,
+    ProviderResult,
+    Service,
+    TaskFailed,
+    Usage,
+)
 
 WORKER_ENV = "BIDSUITE_PROCESS"  # "worker" in the worker container (deploy/compose.yaml)
 QUEUE = "default"
@@ -38,8 +45,9 @@ RELAY_SLACK_S = 30
 POLL_S = 0.5
 
 
-class RelayFailed(Exception):
-    """The worker could not make the call; the message names the error class only."""
+class RelayFailed(TaskFailed):
+    """The worker could not make the call; the message names the error class only. A TaskFailed,
+    so each AI page shows the message instead of an error page (B145, BS-049)."""
 
 
 def in_worker() -> bool:

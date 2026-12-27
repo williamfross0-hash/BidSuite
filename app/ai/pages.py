@@ -31,8 +31,9 @@ from app.ai import (
     tkoscan,
     tkotasks,
 )
-from app.ai.contracts import DataGateError, MissingGateInputs, TaskFailed
+from app.ai.contracts import BudgetExceeded, DataGateError, MissingGateInputs, TaskFailed
 from app.ai.models import AiOffer, AiReviewRow, Decision
+from app.core.audit import commit_as_it_goes
 from app.estimating.models import Document
 from app.estimating.pages import _open_bid
 from app.takeoff.models import Sheet
@@ -119,6 +120,7 @@ def _post(request: HttpRequest, bid: Any, user: Any) -> str | None:
     return None
 
 
+@commit_as_it_goes("run", "offer")  # B145: these wait for the AI
 @require_http_methods(["GET", "POST"])
 def bid_ai(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
     opened = _open_bid(request, bid_id)
@@ -133,6 +135,7 @@ def bid_ai(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
             tasks.StartRefused,
             tasks.DecisionRefused,
             DataGateError,
+            BudgetExceeded,
             MissingGateInputs,
             TaskFailed,
         ) as refused:

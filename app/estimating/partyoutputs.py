@@ -33,6 +33,7 @@ from collections.abc import Sequence
 from django.template.loader import render_to_string
 from django.utils import timezone
 
+from app.core.pdflock import html_to_pdf
 from app.estimating import cuidesignation, ethics, outputs, pricing, pricingterms, strategies
 from app.estimating.contracts import BidRole
 from app.estimating.models import (
@@ -105,10 +106,7 @@ def _prime(ctx: Context) -> BidPrime:
 
 
 def _pdf(html: str) -> bytes:
-    from weasyprint import HTML  # type: ignore[import-untyped]  # loaded for PDFs (needs Pango)
-
-    pdf: bytes = HTML(string=html).write_pdf()
-    return pdf
+    return html_to_pdf(html)
 
 
 Section = tuple[str, str, tuple[str, ...], Sequence[Line]]  # id, heading, columns, rows

@@ -17,8 +17,9 @@ from django.core.management import call_command
 from django.core.management.base import BaseCommand, CommandParser
 from django.db import DatabaseError, connection
 from django.db.migrations.executor import MigrationExecutor
+from django.tasks import DEFAULT_TASK_BACKEND_ALIAS
 
-from app.ai.relay import WORKER_ENV
+from app.ai.relay import QUEUE, WORKER_ENV
 from app.core import jobs
 
 WAIT_SECONDS = 5
@@ -53,6 +54,24 @@ def _schedule(stop: threading.Event, minutes: float) -> None:
         stop.wait(minutes * 60)
 
 
+def _more_ai_calls(number: int, stop: threading.Event) -> None:
+    """One more queue worker in this process (B145): an AI call mostly waits for the service,
+    so several run side by side. The database hands each queued call to one worker only."""
+    from django_tasks_db.management.commands.db_worker import Worker
+
+    while not stop.is_set():
+        worker = Worker(
+            queue_names=[QUEUE], interval=1, batch=False, backend_name=DEFAULT_TASK_BACKEND_ALIAS,
+            startup_delay=True, max_tasks=None, worker_id=f"ai-{number}-{os.getpid()}",
+            excluded_queue_names=[],
+        )  # fmt: skip
+        try:
+            worker.run()
+        except DatabaseError:
+            connection.close()  # a lost connection; try again
+            stop.wait(WAIT_SECONDS)
+
+
 class Command(BaseCommand):
     help = "Run the background worker: AI calls and the scheduled jobs (design 4.4)."
 
@@ -74,6 +93,10 @@ class Command(BaseCommand):
             target=_schedule, args=(stop, minutes), name="schedule", daemon=True
         )
         thread.start()
+        for number in range(2, int(getattr(settings, "BIDSUITE_AI_PARALLEL_CALLS", 1)) + 1):
+            threading.Thread(
+                target=_more_ai_calls, args=(number, stop), name=f"ai-{number}", daemon=True
+            ).start()
         try:
             call_command("db_worker", "--interval", "1")
         finally:

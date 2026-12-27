@@ -47,4 +47,8 @@ EXPOSE 8000
 # B142 (BS-045): a page waits for the worker's AI answer, at most two attempts (10.4) of
 # BIDSUITE_AI_TIMEOUT_SECONDS plus the relay's slack (app/ai/relay.py). Gunicorn's own limit
 # (30 seconds unless set) must be longer, or it stops the page first.
-CMD ["gunicorn", "--bind", "0.0.0.0:8000", "--timeout", "330", "app.config.wsgi:application"]
+# B144 (BS-046): 16 requests at once in threads of one process, so a page that waits for the AI
+# does not hold up the others. One process, because sign-in limits and used codes are kept in its
+# memory (no CACHES setting). PDF libraries take turns (app/core/pdflock.py).
+# TODO(design): 4.4 does not say how many requests run at once.
+CMD ["gunicorn", "--bind", "0.0.0.0:8000", "--timeout", "330", "--worker-class", "gthread", "--threads", "16", "app.config.wsgi:application"]

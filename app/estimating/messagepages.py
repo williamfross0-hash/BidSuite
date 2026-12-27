@@ -46,6 +46,7 @@ from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import render
 from django.views.decorators.http import require_http_methods
 
+from app.core.audit import commit_as_it_goes
 from app.core.installsettings import email_settings
 from app.core.models import BidFile, User
 from app.estimating import suppliermail
@@ -178,6 +179,7 @@ def _post_ai(bid: Bid, user: User, post: Any) -> str:
     return "AI draft rejected."
 
 
+@commit_as_it_goes("aidraft")  # B145: these wait for the AI
 @require_http_methods(["GET", "POST"])
 def supplier_messages_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
     opened = _open_bid(request, bid_id)
