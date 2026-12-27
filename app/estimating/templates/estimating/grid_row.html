@@ -20,7 +20,7 @@
       {% else %}<input id="id_{{ f.col.name }}" name="{{ f.col.name }}" value="{{ f.value }}"{% if f.error %} aria-invalid="true" aria-describedby="id_{{ f.col.name }}-error"{% endif %}>{% if f.col.kind == "rank" or f.col.kind == "days" or f.col.kind == "money" %} <small>blank = Unknown</small>{% elif f.col.kind == "tracked" %} <small>a number; "Not applicable: reason" or "Known zero: reason"; blank = Unknown</small>{% elif f.col.kind == "items" %} <small>Item IDs of this bid, separated by commas</small>{% endif %}{% endif %}
       {% if f.error %}<br><span class="field-error" id="id_{{ f.col.name }}-error" role="alert">{{ f.error }}</span>{% endif %}</p>
     {% endfor %}
-    <button type="submit">Save</button> <span id="draft-status" role="status">{% if draft %}Draft saved{% endif %}</span>
+    <p class="row-save"><button type="submit" class="primary">Save</button> <span id="draft-status" role="status">{% if draft %}Draft saved{% endif %}</span></p>
   </form>
   <script nonce="{{ csp_nonce }}">(function(){var f=document.getElementById('row-form'),s=document.getElementById('draft-status'),t;
   f.addEventListener('input',function(){clearTimeout(t);t=setTimeout(function(){var d=new FormData(f);d.append('row',f.dataset.row);
