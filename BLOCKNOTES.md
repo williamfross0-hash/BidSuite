@@ -3079,3 +3079,11 @@ Release inputs: each source box has its own name for screen readers. Approval th
 T6: the rate field says "enter 12 % as 0.12", and a % of Cost rate above 1 is listed as a warning above the grid. No limit is set and nothing is refused (BS-026).
 Tests: tests/test_b134_labels.py (5); test_bs008 is no longer xfail; the B17b wizard sample answers Q4 with "not known yet".
 TODO(design): BS-008 asks for notes beside Q4: bid_routing has no column for them. BS-026 asks for a limit: none is designed.
+
+## B135 – The takeoff lines work like the other grids (2026-12-27, bsbugs BS-UI-1, BS-016, BS-022; 8.2, 8.7, 11.2a)
+Built: on the Takeoff page every line has Edit in the panel beside the list (before, only lines typed by hand had a link, though B109b lets every line be changed), a search box, a package filter, a line count, Item IDs that lead to the item page, a "Measure again" flag and readable numbers.
+row_panel.html serves both kinds of page: `takeoff=True` uses the line page's own forms. A takeoff line has no draft, so closing with unsaved typing asks for a second press.
+Lists of more than three open points are folded with their count on the Takeoff and QA pages; QaReport.blockers (the text) is unchanged.
+Public: QaReport.blocking, takeoffpage.matching(rows, query, package), the `number` template filter.
+Tests: tests/test_b135_takeoff_list.py (5). No migration.
+Known gap: the many-lines entry grid (8.7a) keeps its own page: it is for new lines only.

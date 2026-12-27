@@ -13,6 +13,10 @@ lines, each with how it was entered and its source reference (8.7a).
 - Takeoff workbook (8.7): Download (B38b) and Upload (B39a), moved here from the QA Checks
   page now that the Takeoff page exists.
 
+B135: the lines work like the other grids: every line opens its line page in the side panel
+(any line can be changed there since B109b), its Item ID leads to the item's page, and the list
+can be searched and shown for one package. Long lists of open points are folded.
+
 TODO(design): 11.2a "one main action per page", but 8.7 offers three equal paths; built: the
 main action is Measure on screen (the first register sheet's viewer) when the bid has
 register sheets, otherwise Enter lines by hand (the grid).
@@ -23,12 +27,14 @@ before B39b have no LineEntry and show "Not recorded".
 
 import uuid
 from dataclasses import dataclass
+from typing import cast
 
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import render
 from django.urls import reverse
 from django.views.decorators.http import require_GET
 
+from app.core.templatetags.ui import number
 from app.estimating.pages import _open_bid
 from app.rules.tracked import Tracked
 from app.takeoff import aids, qa
@@ -46,6 +52,7 @@ class ListedLine:
     entered: str
     source: str
     manual: bool
+    known: bool  # the Raw Quantity has a value (else its marker is shown)
 
 
 def source_reference(line: DetailLine, entry: LineEntry | None) -> str:
@@ -60,7 +67,27 @@ def source_reference(line: DetailLine, entry: LineEntry | None) -> str:
 
 def _quantity(line: DetailLine) -> str:
     raw: Tracked = getattr(line, "raw_quantity")  # noqa: B009
-    return f"{raw.marker.value}" if raw.value is None else f"{raw.value.normalize():f} {line.unit}"
+    return f"{raw.marker.value}" if raw.value is None else f"{number(raw.value)} {line.unit}"
+
+
+def _known(line: DetailLine) -> bool:
+    return cast(Tracked, getattr(line, "raw_quantity")).value is not None  # noqa: B009
+
+
+def matching(rows: list[ListedLine], query: str, package: str) -> list[ListedLine]:
+    """The lines of one package, and those that hold every word looked for (B135)."""
+    words = query.casefold().split()
+    return [
+        r
+        for r in rows
+        if (not package or r.line.package == package)
+        and all(
+            w
+            in f"{r.line.item_id} {r.line.description} {r.line.system} {r.line.size} "
+            f"{r.line.location} {r.source}".casefold()
+            for w in words
+        )
+    ]
 
 
 def listed(bid_id: uuid.UUID) -> list[ListedLine]:
@@ -72,7 +99,7 @@ def listed(bid_id: uuid.UUID) -> list[ListedLine]:
         entry = entries.get(line.pk)
         way = entry.way if entry else NOT_RECORDED
         rows.append(ListedLine(line, _quantity(line), way, source_reference(line, entry),
-                               way == SOURCE))  # fmt: skip
+                               way == SOURCE, _known(line)))  # fmt: skip
     return rows
 
 
@@ -93,6 +120,10 @@ def takeoff_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
             "replaced_by", flat=True
         )
     )
+    lines = listed(bid.bid_id)
+    query, package = request.GET.get("q", "").strip(), request.GET.get("package", "")
     context = {"bid": bid, "report": qa.run(bid), "sheets": sheets, "main": main,
-               "lines": listed(bid.bid_id), "revised": revised}  # fmt: skip
+               "lines": matching(lines, query, package), "all_lines": len(lines),
+               "query": query, "package": package,
+               "packages": sorted({r.line.package for r in lines}), "revised": revised}  # fmt: skip
     return render(request, "takeoff/takeoff.html", context)

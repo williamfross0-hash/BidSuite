@@ -61,12 +61,6 @@ workaround · Low = wording, display or convenience.
   Q-ELE-1 was proposed as a new revision of the drawings because it names sheet M-401. Each had to
   be dismissed by hand. Files uploaded with the "Proprietary quotes" category should be skipped.
 
-### BS-016 – Takeoff and grid forms lose or hide recorded values (Medium)
-- Found: 2026-12-21/22, v1.0.2.
-- Seen: a takeoff line's edit page shows its dropdowns blank (package, sheet, method, unit,
-  confidence), so saving risks clearing them; Pricing inputs shows Escalation bearer blank after
-  it was saved as Company. Sheet revision reported "12 line(s) moved" counting 3 superseded lines.
-
 ### BS-017 – Company defaults not carried into the bid (Medium)
 - Found: 2026-12-22, v1.0.2.
 - Seen: the company standard markup bases (overhead 12 %, fee 10 %, insurance 1.5 %) are copied
@@ -97,7 +91,6 @@ workaround · Low = wording, display or convenience.
 - Grid pages show "Undo my last save Estimate, row TAB-0001" on unrelated grids (T6, T10).
 - Number fields such as Cost Impact and Impact on Price refuse text but are labelled as if free text.
 - A package with a cost code is refused (silently) when MasterFormat is chosen without a loaded list.
-- The Easy-to-miss checklist lists 99 incomplete items in one paragraph on the Takeoff page.
 
 ### BS-023 – No page to fail step 7 and return to steps 4–6 (Medium)
 - Found: 2026-12-21, reading the code during B117 (not yet seen on the live instance).
@@ -191,8 +184,8 @@ easy to navigate; every page of the flows a person's role covers in an always av
 dashboard that explains what is shown, what needs doing and where, and guides people through pending tasks by
 priority. Log the work here, as it goes, so a new chat can continue.
 
-**State.** Everything in the table is on `main` (`db97990`). Release v1.0.7 was tagged from it on 2026-12-26; the test
-instance shows it once the build is published and the server is updated.
+**State.** B126 to B134 are on `main` and in release v1.0.7 (published 2026-12-27); the test instance shows them once
+the owner runs the update. B135 is built and waits for its checks.
 
 | Block | Content | State |
 |---|---|---|
@@ -205,6 +198,7 @@ instance shows it once the build is published and the server is updated.
 | B132 | UI-3, second half: several files at once, on Documents too; register them in one step | Built, merged in #218 |
 | B133 | UI-4 and UI-5: item page, item links, totals, number format, column sets | Built, merged in #219 |
 | B134 | UI-5: plain labels, payment type list, readable money, percent warning | Built, merged in #219 |
+| B135 | Takeoff lines: panel, search, item links, number format | Built |
 
 **Where things are.** `app/estimating/navigation.py` is the map of every page (menu, hold links and dashboard
 all read it; add a new page there or `tests/test_b126_quick_menu.py` fails). `app/estimating/shell.py` puts the
@@ -240,10 +234,12 @@ menu on each page; `app/core/signout.py` makes the top bar; `app/estimating/guid
 
 - 2026-12-26: #217, #218 and #219 passed their GitHub checks and were merged. Release build v1.0.7 started.
 
+- 2026-12-27: v1.0.7 published. Built B135 on branch `b135-takeoff-grid`; panel tried in a real browser.
+
 **Next, in order**
-1. Check the v1.0.7 release build and that it is published; then `sudo bidsuite update` on the test instance (owner).
-2. Walk the live PMI-27-002 bid as test.estimator, test.reviewer, test.officer and bsadmin; log findings here.
-3. The takeoff grid keeps its own edit pages: bring them to the same panel, item links and number format.
+1. The open items above, High first (owner, 2026-12-27); then a new release.
+2. `sudo bidsuite update` on the test instance (owner).
+3. Walk the live PMI-27-002 bid as test.estimator, test.reviewer, test.officer and bsadmin; log findings here.
 
 **Research used, and what it decided**
 - Visible menus beat hidden ones on desktop in a 179-person test (Nielsen Norman Group, 2016): the menu is
@@ -332,6 +328,14 @@ Each phase is reviewed against design 11.2a (plain-language labels, status in wo
 one main action per page) and checked with the AT-UI tests.
 
 ## Fixed
+
+### BS-016 – Takeoff and grid forms lose or hide recorded values (Medium)
+- Found: 2026-12-21/22, v1.0.2: a takeoff line's dropdowns looked blank; Escalation bearer looked blank after it was
+  saved; a sheet revision counted superseded lines as moved.
+- **Fixed 2026-12-27 (B135):** Pricing inputs says "Keep: <what is recorded>" on Escalation bearer. A revision counts
+  current lines only. The takeoff dropdowns were checked: the page sends the saved values as selected, so nothing
+  was lost there; a test now holds it (`tests/test_b135_takeoff_list.py`).
+- Also (BS-022): long lists of open checklist points on the Takeoff and QA pages are folded, with their count.
 
 ### BS-026 – A percentage markup typed as 12 is taken as 1,200 % without a warning (High)
 - Found: 2026-12-22, v1.0.3, PMI-27-002 T6 rows M-02 to M-05.

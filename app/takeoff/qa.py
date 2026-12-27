@@ -307,6 +307,11 @@ class QaReport:
     notice: str = NOTICE
 
     @property
+    def blocking(self) -> tuple[CheckRow, ...]:
+        """The checks that keep the takeoff a draft, for a list that can be folded (BS-022)."""
+        return tuple(r for r in self.rows if r.blocks)
+
+    @property
     def ready(self) -> bool:
         return self.label is TakeoffStatus.READY
 

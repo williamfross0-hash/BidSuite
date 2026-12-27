@@ -52,6 +52,12 @@ def money(value: object) -> str:
     return dollars(value) if isinstance(value, Decimal) else UNKNOWN
 
 
+@register.filter
+def number(value: object) -> str:
+    """{{ quantity|number }}: 1234.5000 as 1,234.5; every digit that counts is kept."""
+    return f"{value.normalize():,f}" if isinstance(value, Decimal) else UNKNOWN
+
+
 def tone(official: str) -> str:
     """stop, go or neutral for an official status name."""
     name = official.strip().upper()

@@ -12,7 +12,7 @@
     <small>Stored status: {{ bid.takeoff_status.status|default:"DRAFT, NOT READY FOR QUOTING" }}</small></p>
 {% if report.blockers %}
   <h2>What keeps this takeoff from READY FOR QUOTING</h2>
-  <ul id="blockers">{% for b in report.blockers %}<li>{{ b }}</li>{% endfor %}</ul>
+  <ul id="blockers">{% for r in report.blocking %}<li><strong>{{ r.name }}</strong>: {{ r.result }}{% if r.details|length > 3 %}<details><summary>{{ r.details|length }} open points</summary><ul>{% for d in r.details %}<li>{{ d }}</li>{% endfor %}</ul></details>{% elif r.details %}<ul>{% for d in r.details %}<li>{{ d }}</li>{% endfor %}</ul>{% endif %}</li>{% endfor %}</ul>
 {% endif %}
   <h2>Checks</h2>
   <p>Warnings and information rows are listed for the estimator and do not block the label.</p>
