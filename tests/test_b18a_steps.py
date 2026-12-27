@@ -164,7 +164,10 @@ def test_b18a_step_seed_matches_d3_and_the_permission_matrix() -> None:
         9: "Authorized Official",
         10: "Bid Manager",
     }
-    assert rows[5].start_after == ["output:scope_map|output:preliminary_scope_map"]
+    assert rows[5].start_after == [
+        "decision:bid",
+        "output:scope_map|output:preliminary_scope_map",
+    ]
     assert rows[6].start_after == ["step:2", "step:3", "step:4", "step:5"]
     assert rows[7].failure_action == "Return to steps 4–6"
     assert [n for n, d in rows.items() if d.required_before_price_approval] == list(range(8))

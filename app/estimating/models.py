@@ -4209,6 +4209,7 @@ OUTPUT_KINDS = (
     "estimate-boe",
     "compliance-xref",
     "release-record",
+    "price-schedule",  # B141 (BS-038): the priced bid schedule from T10
     # B63b2: per prime, then the JV and GMP records
     "scope-letter",
     "flowdown-review",

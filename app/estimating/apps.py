@@ -33,6 +33,7 @@ class EstimatingConfig(AppConfig):
             partyoutputs,
             phases,
             postgates,
+            priceschedule,
             pricingterms,
             qualifications,
             quotegrid,
@@ -77,6 +78,7 @@ class EstimatingConfig(AppConfig):
         strategies.load()  # 7.5 pricing strategies and the 7.5b CostProposal (B23)
         reconcile.load()  # AT-S6 bid-form reconciliation (B24a)
         bidformgrid.load()  # T10 grid (B24b)
+        priceschedule.load()  # 7.9 priced bid schedule (B141)
         repricing.load()  # T6 bases, T10 kept up to date, unpriced quotes (B136)
         release.load()  # the 21 T12 release checks (B25a)
         addendumdocs.load()  # release check 1, automatic part, and its hold (B137)

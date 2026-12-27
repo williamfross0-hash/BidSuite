@@ -14,6 +14,8 @@ Build choices (B18a plan, standing approval 2026-11-29), each a TODO(design):
   need the role table and any bid team row.
 - Q5–Q8 steps are read from the bid's own snapshot of the Appendix B defaults (4D.6);
   the price-change, bid-type and step 7 failure rows are build rules (7.3 table, 7.3b).
+- 7.3b: step 5 starts after the scope map AND the bid decision (owner decision 2026-12-27,
+  BS-029: 7.3b's scope map comes from step 4 or step 2, which both wait for the decision).
 - Reopening is per step; 7.3 "only the rows each change affects" needs the T1–T12 rows.
 """
 
