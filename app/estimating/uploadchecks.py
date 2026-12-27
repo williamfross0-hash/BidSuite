@@ -25,7 +25,9 @@ TODO(design): 7.8a names no order when a file is both: an addendum is proposed f
 TODO(design): confirm() needs the new Doc ID and marking from the Bid Coordinator (T2 has no
 default for either); an addendum's Document Type is "Addendum"; a revision supersedes the
 revised row (Superseded By) and keeps its type. No ChangeEvent is recorded here (the 7.3
-record-change action and the SF 30 import do that). No page yet: services only.
+record-change action and the SF 30 import do that).
+TODO(design): 7.8a names no exception: a file uploaded as "Proprietary quotes" is only checked
+for being a duplicate (BS-015, B137); an addendum is never uploaded in that category.
 """
 
 from __future__ import annotations
@@ -46,6 +48,7 @@ from app.core.files import files_root
 from app.core.models import BidFile, User
 from app.estimating import steps
 from app.estimating.models import MARKINGS, Bid, Document, UploadCheck
+from app.rules.categories import InformationCategory
 
 log = logging.getLogger("bidsuite.uploadchecks")
 
@@ -152,6 +155,8 @@ def check(bid: Bid, file: BidFile) -> Finding | None:
     found = _duplicate(bid, file)
     if found is not None:
         return found
+    if InformationCategory.PROPRIETARY_QUOTES.value in file.categories:
+        return None  # BS-015: a supplier's quote names addenda and sheets, and is neither
     text = first_page_text(file)
     return _addendum(file, text) or _revision(bid, file, text)
 

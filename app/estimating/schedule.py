@@ -23,7 +23,7 @@ from django.db import transaction
 
 from app.core.audit import audit_context
 from app.core.models import User
-from app.estimating import markups, versions
+from app.estimating import markups, repricing, versions
 from app.estimating.bidrecords import RecordRefused, _on_team, latest
 from app.estimating.models import Activity, Bid, BidVersion, Markup
 from app.rules.contracts import Marker, NotApplicableFactor
@@ -94,6 +94,8 @@ def refresh(bid: Bid, by: User) -> int:
         row.updated_by = by
         row.save()
         count += 1
+    if count:
+        repricing.refresh(bid, by)  # B136: the bid form follows T6
     return count
 
 
@@ -109,6 +111,7 @@ def link_markup(row: Markup, ref: str, *, by: User) -> Markup:
         markups.prepare(row)
         row.updated_by = by
         row.save()
+        repricing.refresh(row.bid, by)
     return row
 
 

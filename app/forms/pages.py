@@ -22,6 +22,7 @@ from django.shortcuts import render
 from django.views.decorators.http import require_http_methods
 
 from app.core.models import BidFile, User
+from app.estimating import addendumdocs
 from app.estimating.contracts import BidType
 from app.estimating.models import Bid
 from app.estimating.pages import _open_bid
@@ -129,6 +130,7 @@ def forms_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
         "acks": acks,
         "sf30_acks": [a for a in acks if a.sf30_file_id],
         "unacknowledged": unacknowledged(bid),
+        "unrecorded": addendumdocs.unrecorded(bid),
         "files": BidFile.objects.filter(bid_ref=str(bid.bid_id), superseded=False).order_by("name"),
         "customer": customer,
         "fills": [

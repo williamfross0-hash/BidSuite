@@ -25,6 +25,7 @@ from pypdf.errors import PdfReadError
 
 from app.core.files import files_root
 from app.core.models import BidFile, User
+from app.estimating import addendumdocs
 from app.estimating.contracts import BidType
 from app.estimating.models import Bid, BidTeamMember, ChangeEvent, ChangeTrigger
 from app.estimating.steps import StepRefused, record_change
@@ -120,6 +121,8 @@ def import_sf30(bid: Bid, file_id: str, *, by: User) -> ChangeEvent:
             raise FormRefused(str(error)) from None
         _ack(change, fields.amendment_no, _tracked(fields.effective_date, source),
              str(row.file_id), by)  # fmt: skip
+        docs = [d.doc_id for d in addendumdocs.unrecorded(bid) if d.attachment_id == row.file_id]
+        addendumdocs.link(change, docs, by=by)  # BS-036
     return change
 
 

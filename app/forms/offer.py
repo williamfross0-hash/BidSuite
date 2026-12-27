@@ -23,6 +23,7 @@ from app.core.contracts import Designation
 from app.core.files import files_root
 from app.core.licences import registration_in_effect
 from app.core.models import BidFile, LibraryVersion, User
+from app.estimating import addendumdocs
 from app.estimating.contracts import BidRole
 from app.estimating.models import ApprovalAction, Bid, BidTeamMember, JvDetail, StepApproval
 from app.forms.contracts import FilledForm, FilledValue, FormRefused
@@ -113,6 +114,9 @@ def fill_sf1442(bid: Bid, *, by: User) -> FilledForm:
     _team(bid, by)
     if unacknowledged(bid):
         raise FormRefused("every addendum must be acknowledged before the SF 1442 is filled")
+    waiting = addendumdocs.problems(bid)  # BS-036
+    if waiting:
+        raise FormRefused(f"{'; '.join(waiting)}. Record it on Record a change first.")
     approved = StepApproval.objects.filter(
         bid=bid, step_id=PRICE_STEP, action=ApprovalAction.PRICE_APPROVAL, cleared_at__isnull=True
     )

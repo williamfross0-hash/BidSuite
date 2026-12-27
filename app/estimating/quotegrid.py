@@ -30,7 +30,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
 from app.core.models import Item
-from app.estimating import quotes, quotevalidity, romestimate
+from app.estimating import quotes, quotevalidity, repricing, romestimate
 from app.estimating.grids import Column, Grid, register, tracked_text
 from app.estimating.models import B3_RESPONSES, LevelAdjustment, QuoteLevel, SubInvitation
 from app.rules.tracked import Tracked
@@ -110,6 +110,7 @@ QUOTES = Grid(
     prepare=quotes.prepare,
     prefetch=("adjustments",),
     preload=_preload,
+    notices=repricing.price_notes,
     columns=(
         Column("level_id", "Level ID", required=True),
         Column("item_id", "Item ID", "ref", target=Item, target_id="item_id"),

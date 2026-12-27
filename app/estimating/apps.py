@@ -15,6 +15,7 @@ class EstimatingConfig(AppConfig):
 
     def ready(self) -> None:
         from app.estimating import (
+            addendumdocs,
             bidformgrid,
             bidguarantee,
             capturegates,
@@ -44,6 +45,7 @@ class EstimatingConfig(AppConfig):
             release,
             releasegrid,
             releaseterms,
+            repricing,
             reviewstages,
             revision,
             riskgrid,
@@ -75,7 +77,9 @@ class EstimatingConfig(AppConfig):
         strategies.load()  # 7.5 pricing strategies and the 7.5b CostProposal (B23)
         reconcile.load()  # AT-S6 bid-form reconciliation (B24a)
         bidformgrid.load()  # T10 grid (B24b)
+        repricing.load()  # T6 bases, T10 kept up to date, unpriced quotes (B136)
         release.load()  # the 21 T12 release checks (B25a)
+        addendumdocs.load()  # release check 1, automatic part, and its hold (B137)
         releasegrid.load()  # T12 grid (B25a)
         packagegrid.load()  # T11 grid (B25b)
         costproposal.load()  # gate G-16 and its hold on steps 6 and 7 (B50)

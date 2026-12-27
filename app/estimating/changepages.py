@@ -28,15 +28,17 @@ from __future__ import annotations
 import uuid
 from decimal import Decimal, InvalidOperation
 
+from django.contrib import messages
+from django.db import transaction
 from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods
 
 from app.core.access import person_id
 from app.core.companysettings import SettingRefused
-from app.core.models import BidFile
+from app.core.models import BidFile, User
 from app.core.thresholds import MAX_TIERS, tiers_from_form
-from app.estimating import bidrates, refresh
+from app.estimating import addendumdocs, bidrates, refresh
 from app.estimating.capture import latest_version
 from app.estimating.models import (
     Bid,
@@ -212,6 +214,16 @@ def override_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
     return render(request, "estimating/bid_override.html", context, status=400 if errors else 200)
 
 
+def _link(request: HttpRequest, bid: Bid, user: User, docs: list[str]) -> HttpResponse:
+    chosen = request.POST.get("change", "")
+    change = next((c for c in addendumdocs.addenda(bid) if str(c.pk) == chosen), None)
+    if change is None or not docs:
+        raise StepRefused("tick the documents and choose the recorded addendum they belong to")
+    done = addendumdocs.link(change, docs, by=user)
+    messages.success(request, f'{", ".join(done)}: part of the addendum "{change.detail}".')
+    return redirect("bid_record_change", bid_id=bid.bid_id)
+
+
 @require_http_methods(["GET", "POST"])
 def record_change_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
     """Record a change and the rows it reopens (7.3; the bid team, as steps.record_change)."""
@@ -223,14 +235,24 @@ def record_change_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
     if request.method == "POST":
         trigger = request.POST.get("trigger", "")
         rows = tuple(request.POST.get("rows", "").splitlines())
+        docs = request.POST.getlist("doc")
         try:
+            if request.POST.get("action") == "link":  # B137: an addendum recorded earlier
+                return _link(request, bid, user, docs)
             if trigger not in RECORDED:
                 raise StepRefused("choose what kind of change arrived")
-            change = record_change(
-                bid.bid_id, trigger, by=person_id(user),
-                detail=request.POST.get("detail", ""), rows=rows,
-            )  # fmt: skip
-        except StepRefused as refused:
+            if docs and trigger != ChangeTrigger.ADDENDUM:
+                raise StepRefused(
+                    "the documents ticked are addenda: choose Addendum, or untick them"
+                )
+            with transaction.atomic():
+                change = record_change(
+                    bid.bid_id, trigger, by=person_id(user),
+                    detail=request.POST.get("detail", ""), rows=rows,
+                )  # fmt: skip
+                if docs:
+                    addendumdocs.link(change, docs, by=user)
+        except (StepRefused, addendumdocs.LinkRefused) as refused:
             errors.append(str(refused))
         else:
             if LateChangeDecision.objects.filter(change=change).exists():
@@ -239,6 +261,9 @@ def record_change_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
     context = {
         "bid": bid,
         "triggers": [(t.value, t.label) for t in RECORDED],
+        "waiting": addendumdocs.unrecorded(bid),
+        "addenda": addendumdocs.addenda(bid),
+        "ticked": request.POST.getlist("doc"),
         "errors": errors,
         "entered": request.POST,
     }

@@ -83,6 +83,9 @@
         <td>{% if a.sf30_file_id %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="fill"><input type="hidden" name="form" value="FL-008"><input type="hidden" name="ack" value="{{ a.change_id }}"><button type="submit">Fill item 15A</button></form>{% else %}<small>No SF 30 file</small>{% endif %}</td></tr>{% endfor %}</tbody></table>
     {% else %}<p>No amendment recorded yet.</p>{% endif %}
 
+    {% if unrecorded %}
+    <div id="unrecorded" role="alert"><p><strong>{{ unrecorded|length }} addendum document{{ unrecorded|length|pluralize }} not recorded yet.</strong> The SF 1442 cannot be filled until {% if unrecorded|length == 1 %}it is{% else %}they are{% endif %}. Import the SF 30 below, or <a href="{% url 'bid_record_change' bid.bid_id %}">record the addendum</a> and acknowledge it here.</p>
+      <ul>{% for d in unrecorded %}<li>{{ d.doc_id }} {{ d.title|default:d.file_name }}</li>{% endfor %}</ul></div>{% endif %}
     <h3>Import an SF 30 from this bid's files</h3>
     <form method="post">{% csrf_token %}<input type="hidden" name="action" value="import">
       <label for="file_id">Which file is the SF 30?</label>

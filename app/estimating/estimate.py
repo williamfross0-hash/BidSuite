@@ -252,6 +252,17 @@ def _service_line(calc: Mapping[str, Tracked]) -> None:
         raise GridInputError(errors)
 
 
+# B136: fn(bid, by) after a T5 line is saved: the T6 bases and the T10 bid form follow it.
+type AfterSave = Callable[[Bid, User], None]
+_after_save: list[AfterSave] = []
+
+
+def register_after_save(fn: AfterSave | None) -> None:
+    _after_save.clear()
+    if fn is not None:
+        _after_save.append(fn)
+
+
 @transaction.atomic
 def save_line(bid: Bid, item_id: str, inputs: LineInputs, *, by: User) -> EstimateLine:
     """Create or change the T5 line for an item: recompute every formula column and save the
@@ -302,6 +313,8 @@ def _store(bid: Bid, item: Item, inputs: LineInputs, by: User) -> EstimateLine:
     for k, t in values.items():
         setattr(line, k, t)
     line.save()
+    for after in _after_save:
+        after(bid, by)
     return line
 
 

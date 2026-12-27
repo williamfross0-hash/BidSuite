@@ -22,6 +22,7 @@ from app.estimating import (
     outputpages,
     pages,
     plugpages,
+    pricetoolpages,
     pricingpages,
     primecloseoutpages,
     recordpages,
@@ -136,6 +137,7 @@ urlpatterns: list[URLPattern] = [
         pricingpages.pricing_inputs_page,
         name="bid_pricing_inputs",
     ),
+    path("bids/<uuid:bid_id>/price-tools/", pricetoolpages.save_tools, name="bid_price_tools"),
     path("bids/<uuid:bid_id>/new-version/", pricingpages.new_version_page, name="bid_new_version"),
     path(
         "bids/<uuid:bid_id>/contract-terms/",

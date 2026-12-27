@@ -10,6 +10,7 @@
   {% if notices %}<section id="notices" aria-label="Warnings"><h2>Warnings ({{ notices|length }})</h2><ul>{% for n in notices %}<li>{{ n }}</li>{% endfor %}</ul>{% if grid.key == "package" %}<p><a href="{% url 'bid_forms' bid.bid_id %}">Review the filled forms</a> <small>7.10 form fill review</small></p>{% endif %}</section>{% endif %}
   {% if messages %}<ul id="messages" role="status">{% for m in messages %}<li>{{ m }}</li>{% endfor %}</ul>{% endif %}
   {% if undo %}<form method="post" action="{% url 'undo' %}" id="undo">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button type="submit">Undo my last save</button> <small>{{ undo.label }}</small></form>{% endif %}
+  {% if tools %}{% include "estimating/price_tools.html" %}{% endif %}
   <p><a href="{% url 'bid_grid_new' bid.bid_id grid.key %}" data-panel>Add a row</a>
     · <a href="{% url 'bid_grid_export' bid.bid_id grid.key %}?{{ query }}">Export these rows (CSV)</a></p>
   {% if column_sets %}<p id="column-sets">Show: {% for name, q, chosen in column_sets %}{% if chosen %}<strong>{{ name }}</strong>{% else %}<a href="?{{ q }}{% if split.doc %}&amp;doc={{ split.doc }}{% endif %}">{{ name }}</a>{% endif %} · {% endfor %}{% if state.cols %}<a href="{% url 'bid_grid' bid.bid_id grid.key %}{% if split.doc %}?doc={{ split.doc }}{% endif %}">Every column</a>{% else %}<strong>Every column</strong>{% endif %}</p>{% endif %}

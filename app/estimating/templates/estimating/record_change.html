@@ -6,6 +6,7 @@
   <h1>Record a change <small>7.3 reopen rules</small></h1>
   <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small></p>
   {% if errors %}<ul id="errors" role="alert">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+  {% if messages %}<ul id="messages" role="status">{% for m in messages %}<li>{{ m }}</li>{% endfor %}</ul>{% endif %}
   <p><small>The change reopens the steps its 7.3 row names and clears their approvals. An addendum recorded inside the bid's late-change window goes to the Bid Manager for a decision.</small></p>
 
   <section id="main-action" aria-label="Main action">
@@ -13,9 +14,15 @@
       <fieldset>
         <legend>What arrived</legend>
         {% for value, label in triggers %}<label><input type="radio" name="trigger" value="{{ value }}"{% if entered.trigger == value %} checked{% endif %}> {{ label }}</label>{% endfor %}
+        {% if waiting %}<fieldset id="addendum-docs"><legend>Addendum documents not recorded yet ({{ waiting|length }})</legend>
+          <p class="hint">Tick the documents that came with this addendum and choose Addendum above. They hold the bid until they are recorded.</p>
+          {% for d in waiting %}<label><input type="checkbox" name="doc" value="{{ d.doc_id }}"{% if d.doc_id in ticked %} checked{% endif %}> {{ d.doc_id }} {{ d.title|default:d.file_name }} <small>received {{ d.date_received|date:"Y-m-d" }}</small></label>{% endfor %}</fieldset>{% endif %}
         <label>What changed <input name="detail" value="{{ entered.detail }}"> <small>for example "Addendum 4: revised valve schedule"</small></label>
         <label>Rows it reopens, one per line <textarea name="rows">{{ entered.rows }}</textarea> <small>for example "T5 MP-EST-0001"; none listed means the next second review covers the whole bid</small></label>
-        <button type="submit">Record the change</button>
+        <button type="submit" class="primary">Record the change</button>
+        {% if waiting and addenda %}<details id="link-docs"><summary>The addendum is already recorded</summary>
+          <label>It is <select name="change"><option value="">Choose</option>{% for c in addenda %}<option value="{{ c.pk }}">{{ c.detail }} ({{ c.created_at|date:"Y-m-d" }})</option>{% endfor %}</select></label>
+          <button type="submit" name="action" value="link">The ticked documents belong to it</button> <small>Reopens nothing: that was done when it was recorded.</small></details>{% endif %}
       </fieldset>
     </form>
   </section>

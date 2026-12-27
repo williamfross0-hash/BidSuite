@@ -18,7 +18,7 @@ from dataclasses import replace
 from typing import Any
 
 from app.core.models import RATE_UNITS, User
-from app.estimating import estimate
+from app.estimating import estimate, repricing
 from app.estimating.grids import Column, Grid, GridInputError, register, tracked_input
 from app.estimating.models import CONFIDENCE, LINE_MARKERS, QTY_SOURCES, Bid, EstimateLine
 from app.rules.tracked import Marker, Tracked
@@ -45,6 +45,34 @@ FORMULAS = {
     " applicable component counts with its reason (5.1)",
 }
 ERROR_COLUMN = {"qty": "calc_qty"}  # save_line's key → the form field the person typed
+
+
+# BS-010: the cost parts each kind of line does not use. The person picks the kind; BidSuite
+# only writes "Not applicable" in the parts that kind leaves out. Nothing is stored for it.
+LINE_KINDS = {
+    "Labor only": ("mat_unit_cost", "equip_hours", "sub_cost", "odc"),
+    "Labor and material": ("equip_hours", "sub_cost", "odc"),
+    "Labor, material and equipment": ("sub_cost", "odc"),
+    "Material or supply only": ("prod_rate", "equip_hours", "sub_cost", "odc"),
+    "Subcontract only": ("prod_rate", "mat_unit_cost", "equip_hours", "odc"),
+}
+
+
+def _mark_unused(values: dict[str, Any]) -> None:
+    """Not applicable in every part the chosen kind of line leaves out; a part that holds an
+    amount is refused, never overwritten."""
+    kind = values["line_kind"]
+    unused = LINE_KINDS.get(kind, ())
+    amounts = {
+        n: f'has an amount, but the kind of line is "{kind}"'
+        for n in (*unused, *(("equip_rate",) if "equip_hours" in unused else ()))
+        if values[n].value is not None and values[n].marker is not Marker.KNOWN_ZERO
+    }
+    if amounts:
+        raise GridInputError(amounts)
+    for name in unused:
+        if values[name].marker is Marker.UNKNOWN:
+            values[name] = Tracked.not_applicable(f"{kind} line")
 
 
 def _formula(name: str, header: str) -> Column:
@@ -86,6 +114,7 @@ def save(bid: Bid, user: User, item_id: str, values: dict[str, Any], row: Any) -
                 {"calc_basis": "a Calculated quantity needs its formula and source"}
             )
         qty = replace(qty, source_ref=basis)
+    _mark_unused(values)
     unit_cell = values["business_unit"]
     inputs = estimate.LineInputs(
         quantity_source=source,
@@ -115,6 +144,7 @@ GRID = Grid(
     title="Estimate",
     model=EstimateLine,
     save=save,
+    notices=lambda bid: [*repricing.price_notes(bid), *repricing.other_item_quotes(bid)],
     columns=(
         Column("item_id", "Item ID", required=True),
         Column("takeoff_rev", "Takeoff Revision"),
@@ -156,6 +186,16 @@ GRID = Grid(
         Column("estimator", "Estimator", "person"),
         Column("confidence", "Confidence", "choice", CONFIDENCE),
         Column("marker", "Marker", "choice", LINE_MARKERS),
+        # BS-010: a row-form input only, blank on every opening; not a T5 column.
+        Column(
+            "line_kind",
+            "Kind of line (fills the unused cost parts with Not applicable)",
+            "choice",
+            tuple(LINE_KINDS),
+            export=False,
+            listed=False,
+            read=lambda r: "",
+        ),
         # Row-form inputs for a Calculated quantity (-EST lines, 7.6); not T5 columns.
         Column(
             "calc_qty",

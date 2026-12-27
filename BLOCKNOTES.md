@@ -3087,3 +3087,18 @@ Lists of more than three open points are folded with their count on the Takeoff 
 Public: QaReport.blocking, takeoffpage.matching(rows, query, package), the `number` template filter.
 Tests: tests/test_b135_takeoff_list.py (5). No migration.
 Known gap: the many-lines entry grid (8.7a) keeps its own page: it is for new lines only.
+
+## B136 – The price follows the estimate (2026-12-27, bsbugs BS-009, BS-010, BS-017, BS-033, BS-034; 5.1, 7.6, 7.7)
+Built: repricing.py. A T6 % of Cost row may name its base (Markup.base_from); Bid.alloc_method spreads T6 over the T10 lines in proportion to cost, to the cent, the last cent on the largest line. refresh() runs after every T5, T6, T10 and schedule save and saves only rows that changed; submitted, decided and withdrawn versions are not touched. A changed difference clears its approval, as a save does.
+Buttons on the T6 and T10 lists (bid_price_tools): "Add the company's standard rows" (from the bid's own snapshot) and how indirects and markups reach the bid lines.
+QA 7.6-QT holds the bid and step 6 while a selected quote has an Unknown leveled amount; price_notes() says it above T5, T6, T7 and T10.
+"Kind of line" on the T5 form (estimategrid.LINE_KINDS) is not stored. Grid.after: a hook after the generic save. Rounding words: reconcile.ROUNDING_WORDS.
+Migration 0065. Tests: tests/test_b136_pricing.py (7).
+TODO(design): 7.6 and 7.7 name no list of bases or allocation methods: a person chooses each, nothing is applied unasked (the standard rows arrive with a base that is shown and can be changed).
+
+## B137 – Addendum documents that nobody recorded (2026-12-27, bsbugs BS-036, BS-015; 7.3, 7.8a, 7.10, 7.4c T12 check 1)
+Built: addendumdocs.py and the addendum_document table (document to recorded addendum). unrecorded() documents hold the bid (QA 7.3-AD), the SF 1442 and release check 1, whose automatic part also needs every addendum acknowledged on Federal and Defense bids.
+"Record a change" lists the documents to tick, or ties them to an addendum recorded earlier without reopening steps. import_sf30 ties its own document. The Forms page lists what waits.
+uploadchecks: a "Proprietary quotes" file is only checked for being a duplicate.
+Migration 0066. Tests: tests/test_b137_addenda.py (3).
+TODO(design): 7.4c has no column that ties a document to its change: a table of its own.
