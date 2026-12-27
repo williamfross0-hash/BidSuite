@@ -44,4 +44,7 @@ RUN useradd --system --uid 10001 --user-group --no-create-home --shell /usr/sbin
 USER bidsuite
 
 EXPOSE 8000
-CMD ["gunicorn", "--bind", "0.0.0.0:8000", "app.config.wsgi:application"]
+# B142 (BS-045): a page waits for the worker's AI answer, at most two attempts (10.4) of
+# BIDSUITE_AI_TIMEOUT_SECONDS plus the relay's slack (app/ai/relay.py). Gunicorn's own limit
+# (30 seconds unless set) must be longer, or it stops the page first.
+CMD ["gunicorn", "--bind", "0.0.0.0:8000", "--timeout", "330", "app.config.wsgi:application"]

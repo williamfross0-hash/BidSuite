@@ -21,6 +21,7 @@ from typing import TYPE_CHECKING, cast
 
 from django.contrib.auth.views import redirect_to_login
 from django.core.exceptions import PermissionDenied
+from django.db import transaction
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods
@@ -150,8 +151,10 @@ def _row_action(request: HttpRequest, action: str) -> str:
     return f"Done: {action} on {row.name}."
 
 
+@transaction.non_atomic_requests  # B142: a new key is committed before the worker tests it
 @require_http_methods(["GET", "POST"])
 def ai_connectors(request: HttpRequest) -> HttpResponse:
+    """Each registry action is its own transaction (the change and its log rows together)."""
     if not request.user.is_authenticated:
         return redirect_to_login(request.get_full_path())
     admin = is_administrator(request.user)

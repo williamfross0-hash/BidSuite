@@ -9,12 +9,15 @@ signature left blank".
 B31b plan (standing approval 2026-12-07): no bid field holds the acceptance period, the offer
 date or the signer's title, so the bid team enters them in OfferData; the signer's name is
 the bid's Authorized Official; item 19 is read from the AmendmentAck rows; "approved bid" is
-an uncleared step 7 Price approval. Each fill returns the FilledForm (bytes and blank list);
+an uncleared step 7 Price approval. B141 (owner decision 2026-12-27, BS-037) adds the values
+the bid already holds: item 14 name, item 17 amounts, the bond percentage and limit, and the
+invitation number of an imported SF 30. Each fill returns the FilledForm (bytes and blank list);
 nothing is stored here.
 """
 
 import hashlib
 from datetime import date
+from decimal import Decimal
 from zoneinfo import ZoneInfo
 
 from django.db import transaction
@@ -23,16 +26,18 @@ from app.core.contracts import Designation
 from app.core.files import files_root
 from app.core.licences import registration_in_effect
 from app.core.models import BidFile, LibraryVersion, User
-from app.estimating import addendumdocs
+from app.core.templatetags.ui import dollars
+from app.estimating import addendumdocs, bidguarantee, reconcile, releaseterms
 from app.estimating.contracts import BidRole
 from app.estimating.models import ApprovalAction, Bid, BidTeamMember, JvDetail, StepApproval
 from app.forms.contracts import FilledForm, FilledValue, FormRefused
 from app.forms.fill import P1, P2, S0, SF24, SF30, SF1442, field_map, fill_form
 from app.forms.models import AmendmentAck, FormRecord, OfferData
-from app.forms.sf30 import SF30_BID_TYPES, unacknowledged
+from app.forms.sf30 import SF30_BID_TYPES, _bytes, read_sf30, unacknowledged
 from app.rules.contracts import Marker
 from app.rules.tracked import Tracked, TrackedDate
 
+AMOUNT_LINES = 8  # item 17 is one box: a longer bid form stays on the priced bid schedule
 PRICE_STEP = 7  # 7.3b step 7 part 2: Price approval
 SLOTS = 10  # SF 1442 item 19 has ten amendment slots
 F_15A = P1 + "NameandTitleSigner[0]"
@@ -145,8 +150,67 @@ def fill_sf1442(bid: Bid, *, by: User) -> FilledForm:
             _put(values, P2 + "OfferDate[0]",
                  FilledValue("", _mmddyyyy(offered.value), "offer data: offer date"))  # fmt: skip
     _put(values, P2 + "NameandTitle[0]", _signer(bid, offer))
+    _put(values, P2 + "NameofOfferor[0]", _principal(bid))
+    _put(values, P2 + "Amounts[0]", _amounts(bid))
     record, pdf = _blank_form(SF1442.form_id)
     return fill_form(field_map(record.form_id, record.form_no, record.edition, pdf), pdf, values)
+
+
+def _amounts(bid: Bid) -> FilledValue | None:
+    """Item 17: every bid line of T10 with its price to the cent. Blank when one is not a
+    confirmed amount, or when there are more lines than the box holds (B141, BS-037)."""
+    rows = reconcile.lines(bid)
+    prices = [reconcile.tracked(r, "extended") for r in rows]
+    if not rows or len(rows) > AMOUNT_LINES or not all(p.usable for p in prices):
+        return None
+    text = "; ".join(
+        f"{r.bid_line}: {dollars(p.to_cents().value or Decimal(0))}"
+        for r, p in zip(rows, prices, strict=True)
+    )
+    return FilledValue("", text, "bid form (T10), approved price")
+
+
+def _solicitation_no(bid: Bid) -> FilledValue | None:
+    """The number on the bid's imported SF 30s (item 9A) when they all give the same one: no
+    other bid field holds it (BS-037)."""
+    ids = AmendmentAck.objects.filter(bid=bid).exclude(sf30_file_id="")
+    numbers = set()
+    for file_id in ids.values_list("sf30_file_id", flat=True):
+        row = BidFile.objects.filter(bid_ref=str(bid.bid_id), file_id=int(file_id)).first()
+        if row is not None:
+            numbers.add(read_sf30(_bytes(row)).solicitation_no)
+    numbers.discard("")
+    if len(numbers) != 1:
+        return None
+    return FilledValue("", numbers.pop(), "imported SF 30, item 9A")
+
+
+def _penal_sum(bid: Bid, values: dict[str, FilledValue]) -> None:
+    """The percentage and the "not to exceed" amount, as the release inputs give them. An
+    unconfirmed value is left blank."""
+    terms = releaseterms.terms(bid)
+    if terms is None or terms.security_required != "Yes":
+        return
+    percent = reconcile.tracked(terms, "penal_pct")
+    limit, source = reconcile.tracked(terms, "penal_sum"), "release inputs: penal sum"
+    if percent.usable and percent.value:
+        shown = f"{(percent.value * 100).normalize():f}"
+        _put(values, S0 + "PERCENTBID[0]", FilledValue("", shown, "release inputs: penal sum %"))
+        if limit.value is None and terms.guarantee_rule == bidguarantee.CAPPED:
+            limit = reconcile.tracked(terms, "guarantee_cap")
+            source = "release inputs: cap of the bid guarantee"
+    if not limit.usable or not limit.value:
+        return
+    whole, _, cents = f"{limit.to_cents().value:.2f}".partition(".")
+    millions, rest = divmod(int(whole), 1_000_000)
+    parts = {
+        "MILLIONS": str(millions) if millions else "",
+        "THOUSANDS": f"{rest // 1000:03d}" if millions else str(rest // 1000 or ""),
+        "HUNDERDS": f"{rest % 1000:03d}",
+        "CENTS": cents,
+    }
+    for name, text in parts.items():
+        _put(values, S0 + f"{name}[0]", FilledValue("", text, source))
 
 
 def _principal(bid: Bid) -> FilledValue | None:
@@ -168,6 +232,8 @@ def fill_sf24(bid: Bid, *, by: User) -> FilledForm:
     values: dict[str, FilledValue] = {}
     _put(values, S0 + "princple[0]", _principal(bid))
     _put(values, S0 + "BIDDATE[0]", FilledValue("", _mmddyyyy(due), "bid due date"))
+    _put(values, S0 + "INVITATIONNO[0]", _solicitation_no(bid))
+    _penal_sum(bid, values)
     # The bid record is the construction bid; service quotes are 7.11 (SF 1449/SF 18).
     _put(values, S0 + "FORCONSTRUCTION[0]",
          FilledValue("", "Construction", "bid record (construction bid)"))  # fmt: skip

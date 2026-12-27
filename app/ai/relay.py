@@ -8,6 +8,11 @@ code that reads a connector's key (app.ai.keys.DbKeyStore.reveal refuses elsewhe
 settings.BIDSUITE_AI_IN_WORKER is True). The task row holds the prompt only while the call
 runs: the web deletes it once it has read the answer.
 
+A page runs in one database transaction (app.core.audit.AuditMiddleware), and the worker sees
+only committed rows. So the queue row is written, watched and deleted on a connection of its
+own (B142, BS-044): inside the page's transaction the worker would never find it. For the
+same reason a page must commit a connector change before it runs a call that depends on it.
+
 TODO(design): 4.4 names no wait limit; the web waits the call's timeout plus RELAY_SLACK_S.
 """
 
@@ -17,10 +22,12 @@ import base64
 import os
 import time
 from collections.abc import Mapping
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import Any
 
 from django.conf import settings
+from django.db import connection
 from django.tasks import TaskResult, TaskResultStatus, task
 
 from app.ai.contracts import Connector, ProviderClient, ProviderResult, Service, Usage
@@ -84,14 +91,20 @@ def provider_call(connector_id: str, method: str, call: dict[str, Any]) -> dict[
     return _result(answer)
 
 
+def _queued() -> bool:
+    """True when calls wait in the database queue for the worker (every installed instance)."""
+    if "django_tasks_db" not in settings.INSTALLED_APPS:
+        return False
+    from django_tasks_db.backend import DatabaseBackend
+
+    return isinstance(provider_call.get_backend(), DatabaseBackend)
+
+
 def _forget(result: TaskResult[Any, Any]) -> None:
     """Delete the task row (it holds the prompt) once the answer is read."""
-    if "django_tasks_db" not in settings.INSTALLED_APPS:
-        return
-    from django_tasks_db.backend import DatabaseBackend
-    from django_tasks_db.models import DBTaskResult
+    if _queued():
+        from django_tasks_db.models import DBTaskResult
 
-    if isinstance(result.task.get_backend(), DatabaseBackend):
         DBTaskResult.objects.filter(pk=result.id).delete()  # not change-logged: queue row
 
 
@@ -109,6 +122,28 @@ def _wait(result: TaskResult[Any, Any], timeout_s: int) -> ProviderResult:
         return _back(result.return_value)
     finally:
         _forget(result)
+
+
+def _hand_over(
+    connector: Connector, method: str, call: dict[str, Any], timeout_s: int
+) -> ProviderResult:
+    """Queue the call and wait for the worker's answer. Django keeps one connection per
+    thread, so a short-lived thread commits the queue row at once, whatever transaction the
+    page has open."""
+
+    def ask() -> ProviderResult:
+        return _wait(provider_call.enqueue(connector.connector_id, method, call), timeout_s)
+
+    def ask_and_close() -> ProviderResult:
+        try:
+            return ask()
+        finally:
+            connection.close()  # this thread's own connection
+
+    if not _queued():  # the immediate backend (tests) has no queue
+        return ask()
+    with ThreadPoolExecutor(max_workers=1, thread_name_prefix="ai-relay") as pool:
+        return pool.submit(ask_and_close).result()
 
 
 @dataclass(frozen=True)
@@ -135,15 +170,13 @@ class RelayClient:
             "schema": schema,
             "timeout_s": timeout_s,
         }
-        result = provider_call.enqueue(connector.connector_id, "complete", call)
-        return _wait(result, timeout_s)
+        return _hand_over(connector, "complete", call, timeout_s)
 
     def chat(
         self, connector: Connector, system: str, messages: list[dict[str, str]], timeout_s: int
     ) -> ProviderResult:
         call = {"system": system, "messages": messages, "timeout_s": timeout_s}
-        result = provider_call.enqueue(connector.connector_id, "chat", call)
-        return _wait(result, timeout_s)
+        return _hand_over(connector, "chat", call, timeout_s)
 
 
 def relay_clients() -> dict[Service, ProviderClient]:
