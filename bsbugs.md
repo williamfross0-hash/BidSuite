@@ -17,15 +17,11 @@ workaround · Low = wording, display or convenience.
 
 ## Open
 
-### BS-047 – Every AI task's schema breaks OpenAI's strict output rules (High, blocker for OpenAI)
-- Found: 2026-12-27, from the code, while fixing BS-044. Not verified against the real service.
-- Seen: in "schema" output mode the OpenAI client sends `strict: true` with pydantic's plain schema. OpenAI's
-  strict mode needs `additionalProperties: false` on every object and every field listed as required; all
-  42 task schemas miss both. OpenAI is expected to refuse them (HTTP 400). Test connection sends no schema,
-  so it can succeed while every task fails. Other clients that send `strict: true` need the same check.
-- Expected: the provider client turns the schema into the strict form before sending it.
-- Workaround: add the connector with Structured output "prompt" (the schema goes in the prompt; the gateway
-  still checks every answer against it).
+### BS-048 – Adding a connector with a name used before ends in an error page (Low)
+- Found: 2026-12-27, from the code (not tried on the page).
+- Seen: a connector name is unique and a removed connector keeps its row, but `registry.add()` does not check
+  the name first, so the database refuses the save and the page has no message for it.
+- Expected: "That name is already used, also by a removed connector: choose another."
 
 ### BS-046 – One slow AI answer holds up every other user (Medium, design question)
 - Found: 2026-12-27, from the code, while fixing BS-045.
@@ -224,6 +220,14 @@ Each phase is reviewed against design 11.2a (plain-language labels, status in wo
 one main action per page) and checked with the AT-UI tests.
 
 ## Fixed
+
+### BS-047 – Every AI task's schema breaks OpenAI's strict output rules (High, blocker for OpenAI)
+- Found: 2026-12-27, from the code, while fixing BS-044. Not verified against the real service.
+- Seen: in "schema" output mode the clients sent `strict: true` with pydantic's plain schema. OpenAI's rules
+  need `additionalProperties: false` on every object and every field listed as required; all 42 task schemas
+  missed both. Test connection sends no schema, so it could succeed while every task failed.
+- **Fixed 2026-12-27, PR #NNN (B142):** the clients turn the schema into the strict form before sending it; the
+  gateway still checks answers against the task's own schema. Not yet released.
 
 ### BS-044 – No AI call could finish on an installed instance (High, blocker)
 - Found: 2026-12-27, test instance (release Not verified), `/administration/ai-connectors/`, OpenAI connector.

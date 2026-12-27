@@ -3130,3 +3130,10 @@ Rule for later blocks: a page must commit a connector change before it runs an A
 Checked by hand with gunicorn, run_worker, PostgreSQL 16 and a fake AI server: rotate, test and the Help assistant, answers after 0, 1 and 40 seconds. No real AI service was called.
 Tests: tests/test_b141_ai_calls.py (4). No migration. Known gap: BS-046, one request at a time.
 TODO(design): 4.4 names no web time limit and no number of requests at once.
+
+## B142 – Task schemas in OpenAI's strict form (2026-12-27, bsbugs BS-047; 10.0, 10.4)
+Built: clients.strict_schema(schema): every object lists all fields as required and allows no others; defaults and anything beside a $ref are dropped; a field whose default is "" says so in its description. Used by OpenAIClient and CompatibleClient in "schema" output mode only.
+Unchanged: the task schemas, the request hash and the gateway's own check of each answer.
+A default of 0 is not suggested to the service (5.1: Unknown never becomes zero).
+Tests: tests/test_b142_strict_schemas.py checks all 42 task schemas against OpenAI's published rules (read 2026-12-27). No migration.
+Known gap: Not verified against the real OpenAI service.

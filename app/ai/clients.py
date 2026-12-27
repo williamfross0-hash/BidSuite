@@ -111,6 +111,40 @@ def _schema_text(system: str, schema: Mapping[str, object]) -> str:
     )
 
 
+EMPTY_HINT = 'Use "" when there is none.'
+
+
+def strict_schema(schema: Mapping[str, object]) -> dict[str, object]:
+    """The task schema in the form OpenAI's strict mode accepts (10.0 "strict JSON schema";
+    B142, BS-047): every object lists all its fields as required and allows no others, no
+    defaults, and nothing beside a $ref. A field that may be left empty is still answered: null
+    where the schema allows null, else "" where that is its default. The gateway checks every
+    answer against the task's own schema, which this does not change."""
+
+    def node(value: Mapping[str, object]) -> dict[str, object]:
+        if "$ref" in value and "$defs" not in value:
+            return {"$ref": value["$ref"]}
+        out: dict[str, object] = {k: v for k, v in value.items() if k != "default"}
+        if value.get("default") == "":
+            out["description"] = f"{value.get('description', '')} {EMPTY_HINT}".strip()
+        for group in ("properties", "$defs"):
+            members = value.get(group)
+            if isinstance(members, Mapping):
+                out[group] = {k: node(v) for k, v in members.items()}
+        items, choices = value.get("items"), value.get("anyOf")
+        if isinstance(items, Mapping):
+            out["items"] = node(items)
+        if isinstance(choices, list):
+            out["anyOf"] = [node(c) for c in choices]
+        if value.get("type") == "object":
+            fields = out.setdefault("properties", {})
+            out["required"] = list(fields) if isinstance(fields, dict) else []
+            out["additionalProperties"] = False
+        return out
+
+    return node(schema)
+
+
 def _count(report: object, name: str) -> int | None:
     value = report.get(name) if isinstance(report, dict) else None
     return value if isinstance(value, int) and not isinstance(value, bool) else None
@@ -183,7 +217,7 @@ class CompatibleClient(_RequestsClient):
             ]
         extra: dict[str, object] = {}
         if connector.output_mode is OutputMode.SCHEMA:
-            spec = {"name": schema_name, "schema": schema, "strict": True}
+            spec = {"name": schema_name, "schema": strict_schema(schema), "strict": True}
             extra["response_format"] = {"type": "json_schema", "json_schema": spec}
         else:
             system = _schema_text(system, schema)
@@ -313,7 +347,10 @@ class OpenAIClient:
         content += [{"type": "input_image", "image_url": _data_url(i)} for i in images]
         request: dict[str, object] = {"input": [{"role": "user", "content": content}]}
         if connector.output_mode is OutputMode.SCHEMA:
-            fmt = {"type": "json_schema", "name": schema_name, "schema": schema, "strict": True}
+            fmt = {
+                "type": "json_schema", "name": schema_name, "schema": strict_schema(schema),
+                "strict": True,
+            }  # fmt: skip
             request["text"] = {"format": fmt}
         else:
             system = _schema_text(system, schema)
