@@ -191,8 +191,8 @@ easy to navigate; every page of the flows a person's role covers in an always av
 dashboard that explains what is shown, what needs doing and where, and guides people through pending tasks by
 priority. Log the work here, as it goes, so a new chat can continue.
 
-**Branch:** `interface-rework` (from main `bf9d788`, v1.0.6), PR #214. **Not merged, not released.** The live test
-instance does not show any of this until the branch is merged, a release is built and the server is updated.
+**State.** Everything in the table is on `main` (`db97990`). Release v1.0.7 was tagged from it on 2026-12-26; the test
+instance shows it once the build is published and the server is updated.
 
 | Block | Content | State |
 |---|---|---|
@@ -201,10 +201,10 @@ instance does not show any of this until the branch is merged, a release is buil
 | B128 | Bid page: holds to clear now first, step list, reference parts folded; hold links | Built, merged in #214 |
 | B129 | Bid facts page: inputs that had no page (BS-042, BS-043) | Built, merged in #215 |
 | B130 | Past bids, won or lost, as templates: picker by result, search, lessons, "Use as a template" | Built, merged in #216 |
-| B131 | UI-3, first half: Edit and Add a row in a panel beside the grid | Built, PR #217 open |
-| B132 | UI-3, second half: several files at once, on Documents too; register them in one step | Built, PR #218 open |
-| B133 | UI-4 and UI-5: item page, item links, totals, number format, column sets | Built, PR #219 open |
-| B134 | UI-5: plain labels, payment type list, readable money, percent warning | Built, PR #219 open |
+| B131 | UI-3, first half: Edit and Add a row in a panel beside the grid | Built, merged in #217 |
+| B132 | UI-3, second half: several files at once, on Documents too; register them in one step | Built, merged in #218 |
+| B133 | UI-4 and UI-5: item page, item links, totals, number format, column sets | Built, merged in #219 |
+| B134 | UI-5: plain labels, payment type list, readable money, percent warning | Built, merged in #219 |
 
 **Where things are.** `app/estimating/navigation.py` is the map of every page (menu, hold links and dashboard
 all read it; add a new page there or `tests/test_b126_quick_menu.py` fails). `app/estimating/shell.py` puts the
@@ -238,14 +238,12 @@ menu on each page; `app/core/signout.py` makes the top bar; `app/estimating/guid
 - 2026-12-26: built B133 and B134 on branch `b133-item-page-and-lists`, stacked on `b132-upload`. BS-UI-1 is then
   built except the takeoff grid's own pages.
 
+- 2026-12-26: #217, #218 and #219 passed their GitHub checks and were merged. Release build v1.0.7 started.
+
 **Next, in order**
-1. Check CI on PR #214 (75 to 95 minutes in earlier runs); fix what fails.
-2. Owner reviews and approves the merge; then a release tag, the release build, and `sudo bidsuite update` on
-   the test instance.
-3. Walk the live PMI-27-002 bid as test.estimator, test.reviewer, test.officer and bsadmin; log findings here.
-4. After #214 is merged: point #215 (B129) at `main`, check its CI and merge it (owner approved 2026-12-26).
-   Then point #216 (B130) at `main`; its merge still needs the owner's OK.
-5. Release v1.0.7 once all of it is on `main`, update the test instance, then step 3.
+1. Check the v1.0.7 release build and that it is published; then `sudo bidsuite update` on the test instance (owner).
+2. Walk the live PMI-27-002 bid as test.estimator, test.reviewer, test.officer and bsadmin; log findings here.
+3. The takeoff grid keeps its own edit pages: bring them to the same panel, item links and number format.
 
 **Research used, and what it decided**
 - Visible menus beat hidden ones on desktop in a 179-person test (Nielsen Norman Group, 2016): the menu is
@@ -327,8 +325,8 @@ columns; edit forms are one long column of fields.
 | UI-1 | Design tokens, base template with top bar and sign-out, bid header and left nav on all bid pages | 1–2 blocks |
 | UI-2 | Step-map overview with start/accept/approve buttons (with the BS-006 service change) | 1 block |
 | UI-3 | Side-panel edit and upload drawer for grids and Documents | 2 blocks |
-| B133 | UI-4 and UI-5: item page, item links, totals, number format, column sets | Built, PR #219 open |
-| B134 | UI-5: plain labels, payment type list, readable money, percent warning | Built, PR #219 open |
+| UI-4 | Item panel and document split view across T1, T5, T7, takeoff | 2 blocks |
+| UI-5 | Grid column sets, totals, money formatting, accessibility pass (labels, plain labels) | 1 block |
 
 Each phase is reviewed against design 11.2a (plain-language labels, status in words first,
 one main action per page) and checked with the AT-UI tests.
@@ -389,7 +387,7 @@ one main action per page) and checked with the AT-UI tests.
   to say the job is in the US. Until then My Bids counts these items and offers no button for them.
 - **Fixed 2026-12-26 (B129), PR #215:** the Bid facts page takes the host country (or "In the United States",
   which drops the verifier), its verifier, the evaluated-price rule and the responsiveness criteria, each with its
-  source. My Bids and Missing Inputs link to it. Not merged or released.
+  source. My Bids and Missing Inputs link to it. Merged; released with v1.0.7.
 
 ### BS-043 – The set-aside type cannot be set or corrected after bid start (High)
 - Found: 2026-12-26, from the code (B127). Related: BS-008 (routing Q4), BS-028.
@@ -397,7 +395,7 @@ one main action per page) and checked with the AT-UI tests.
   bid-start wizard writes `set_aside_type`. The Contracts Lead has nothing to press.
 - Expected: a page for the Contracts Lead to set it with its source and reason.
 - **Fixed 2026-12-26 (B129), PR #215:** the Contracts Lead sets the set-aside type, NAICS code and
-  subcontracting-plan requirement on the Bid facts page; G-17 links there. Not merged or released.
+  subcontracting-plan requirement on the Bid facts page; G-17 links there. Merged; released with v1.0.7.
 
 ### BS-003 – Administration explanation text mentions inputs that are already entered (Low)
 - Found: 2026-12-21, v1.0.2 test instance.
@@ -406,7 +404,7 @@ one main action per page) and checked with the AT-UI tests.
   released", even after the window is set (30 days) and no longer listed as missing.
 - Expected: show each explanation sentence only when its input is still missing.
 - **Fixed 2026-12-26 (B127), PR #214:** Administration lists only the settings still missing, each with its own
-  reason and button; the fixed paragraph is gone. Not merged or released.
+  reason and button; the fixed paragraph is gone. Merged; released with v1.0.7.
 
 ### BS-005 – Pages have no header, navigation or way back (Medium)
 - Found: 2026-12-21, v1.0.2 test instance, during the example-bid run.
@@ -415,7 +413,7 @@ one main action per page) and checked with the AT-UI tests.
 - Expected: a consistent header with home, the bid in context, Approvals inbox and sign-out
   (see BS-001 and the interface proposal below).
 - **Fixed 2026-12-26 (B126), PR #214:** every signed-in page has a top bar (home, Find, the person, Sign out) and
-  the quick menu with every page the person's role covers, the bid's pages grouped by step. Not merged or released.
+  the quick menu with every page the person's role covers, the bid's pages grouped by step. Merged; released with v1.0.7.
 
 ### BS-013 – "Go to it" links and missing links make people hunt for pages (Medium)
 - Found: 2026-12-21, v1.0.2.
@@ -424,7 +422,7 @@ one main action per page) and checked with the AT-UI tests.
   Documents and Upload pages name the bid by its UUID and have no link back to the bid.
 - **Fixed 2026-12-26 (B126, B128), PR #214:** "Go to" opens the page that clears the hold; the bid page links
   Takeoff; Documents and Upload name the bid and link to it. G-2, G-3 and G-17 have no page that clears them, so
-  they still point to the bid summary (BS-043). Not merged or released.
+  they still point to the bid summary (BS-043). Merged; released with v1.0.7.
 
 ### BS-040 – No page for the award setup, so Purchasing can never start after an award (High, blocker)
 - Found: 2026-12-23, v1.0.5, from the code; the bid is not awarded yet.
