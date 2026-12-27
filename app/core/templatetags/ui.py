@@ -14,6 +14,8 @@ dot for the rest.
 
 from __future__ import annotations
 
+from decimal import Decimal
+
 from django import template
 from django.utils.html import format_html
 from django.utils.safestring import SafeString
@@ -35,6 +37,19 @@ def marker(text: object) -> str:
     if NOT_VERIFIED in shown:
         return "marker-nv"
     return ""
+
+
+def dollars(value: Decimal) -> str:
+    """$250,000.00: thousands separators, two decimals or every stored digit when there are
+    more (BS-004). Shown only: records and exports keep the plain number."""
+    whole, _, places = f"{value.normalize():,f}".partition(".")
+    return f"${whole}.{places.ljust(2, '0')}"
+
+
+@register.filter
+def money(value: object) -> str:
+    """{{ amount|money }}: dollars(), or "Unknown" when there is no value."""
+    return dollars(value) if isinstance(value, Decimal) else UNKNOWN
 
 
 def tone(official: str) -> str:

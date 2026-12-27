@@ -165,9 +165,6 @@ def test_bs007_bid_page_shows_the_due_time_in_the_bid_time_zone(people: People) 
 
 
 @pytest.mark.django_db
-@pytest.mark.xfail(
-    strict=True, reason="BS-008: Q4 is free text; only an exact payment type selects a strategy"
-)
 def test_bs008_routing_offers_the_payment_types_as_choices(people: People) -> None:  # noqa: F811
     client = _client(people.estimator, people.estimator_secret)
     client.post(reverse("bid_new"), {"path": "construction"})

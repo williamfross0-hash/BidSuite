@@ -44,6 +44,7 @@
     <p><button type="submit">{% if screen == "team" %}Start bid{% else %}Next{% endif %}</button>
       {% if screen == "parties" %}<button type="submit" name="add_row" value="1">Add a row</button>{% endif %}</p>
   </form>
+  {% if screen == "basics" %}{% include "estimating/time_zones.html" %}{% endif %}
 </main>
 </body>
 </html>

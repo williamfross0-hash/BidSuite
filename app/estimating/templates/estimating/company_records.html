@@ -1,4 +1,4 @@
-<!doctype html>
+{% load ui %}<!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><title>Company records – BidSuite</title></head>
 <body>
@@ -14,7 +14,7 @@
     {% if records %}
     <table><thead><tr><th>Customer</th><th>Contract</th><th>Value</th><th>Period</th><th>Rating</th><th>Tags</th></tr></thead>
       <tbody>{% for r in records %}<tr><td>{{ r.customer }}</td><td>{{ r.contract_number }}</td>
-        <td>{% with v=r.value %}{% if v.value is None %}{{ v.marker }}{% else %}${{ v.value|floatformat:2 }}{% endif %}{% endwith %}</td>
+        <td>{% with v=r.value %}{% if v.value is None %}{{ v.marker }}{% else %}{{ v.value|money }}{% endif %}{% endwith %}</td>
         <td>{% with a=r.period_start b=r.period_end %}{% if a.value %}{{ a.value }}{% else %}Unknown{% endif %} to {% if b.value %}{{ b.value }}{% else %}Unknown{% endif %}{% endwith %}</td>
         <td>{{ r.rating|default:"None issued" }}{% if r.rating_evidence %}<br><small>Evidence: {{ r.rating_evidence }}</small>{% endif %}</td>
         <td>{{ r.relevance_tags|join:", " }}</td></tr>{% endfor %}</tbody></table>

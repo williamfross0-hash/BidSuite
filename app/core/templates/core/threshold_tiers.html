@@ -1,4 +1,4 @@
-<!doctype html>
+{% load ui %}<!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><title>Approval thresholds – Company settings – BidSuite</title></head>
 <body>
@@ -26,7 +26,7 @@
     <section>
       <h3><a href="{% url 'threshold_unit' s.unit_id %}">{{ s.unit_id }}</a></h3>
       <ol>{% for t in s.tiers.all %}
-        <li>${{ t.lower_amount.value }} to {% if t.upper_amount.marker == "Not applicable" %}no upper limit{% else %}${{ t.upper_amount.value }}{% endif %}: {{ t.approver_designation }}</li>
+        <li>{{ t.lower_amount.value|money }} to {% if t.upper_amount.marker == "Not applicable" %}no upper limit{% else %}{{ t.upper_amount.value|money }}{% endif %}: {{ t.approver_designation }}</li>
       {% endfor %}</ol>
       <p>Reason: {{ s.reason }}. Asked by person {{ s.requested_by }} on {{ s.requested_at|date:"Y-m-d H:i e" }}.</p>
       {% if s.requested_by == me %}

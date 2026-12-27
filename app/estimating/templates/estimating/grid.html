@@ -12,6 +12,7 @@
   {% if undo %}<form method="post" action="{% url 'undo' %}" id="undo">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button type="submit">Undo my last save</button> <small>{{ undo.label }}</small></form>{% endif %}
   <p><a href="{% url 'bid_grid_new' bid.bid_id grid.key %}" data-panel>Add a row</a>
     · <a href="{% url 'bid_grid_export' bid.bid_id grid.key %}?{{ query }}">Export these rows (CSV)</a></p>
+  {% if column_sets %}<p id="column-sets">Show: {% for name, q, chosen in column_sets %}{% if chosen %}<strong>{{ name }}</strong>{% else %}<a href="?{{ q }}{% if split.doc %}&amp;doc={{ split.doc }}{% endif %}">{{ name }}</a>{% endif %} · {% endfor %}{% if state.cols %}<a href="{% url 'bid_grid' bid.bid_id grid.key %}{% if split.doc %}?doc={{ split.doc }}{% endif %}">Every column</a>{% else %}<strong>Every column</strong>{% endif %}</p>{% endif %}
   <section id="views" aria-label="Saved views">
     <form method="get" id="open-view">{% if split.doc %}<input type="hidden" name="doc" value="{{ split.doc }}">{% endif %}<label for="view-pick">Saved views</label>
       <select name="view" id="view-pick"><option value="">All rows, every column</option>{% for v in views %}<option value="{{ v.view_id }}"{% if v == view %} selected{% endif %}>{{ v.name }}{% if v.shared_designation %} (shared with {{ v.shared_designation }}s){% endif %}</option>{% endfor %}</select>
@@ -43,11 +44,12 @@
       </thead>
       <tbody>
         {% for row_id, values, version, raws in cells %}
-        <tr data-row="{{ row_id }}" data-version="{{ version }}" data-raw="{{ raws }}">{% for v in values %}<td{% if v|marker %} class="{{ v|marker }}"{% endif %}>{{ v }}</td>{% endfor %}<td><a href="{% url 'bid_grid_row' bid.bid_id grid.key row_id %}" data-panel>Edit</a></td></tr>
+        <tr data-row="{{ row_id }}" data-version="{{ version }}" data-raw="{{ raws }}">{% for v in values %}<td{% if v.text|marker or v.number %} class="{{ v.text|marker }}{% if v.number %}{% if v.text|marker %} {% endif %}num{% endif %}"{% endif %}>{% if v.links %}{% for id, url in v.links %}<a href="{{ url }}">{{ id }}</a>{% if not forloop.last %}; {% endif %}{% endfor %}{% else %}{{ v.text }}{% endif %}</td>{% endfor %}<td><a href="{% url 'bid_grid_row' bid.bid_id grid.key row_id %}" data-panel>Edit</a></td></tr>
         {% empty %}
         <tr><td colspan="{{ headers|length|add:1 }}">No rows yet.</td></tr>
         {% endfor %}
       </tbody>
+      {% if totals %}<tfoot><tr id="grid-totals">{% for t in totals %}<td{% if t %} class="num"{% endif %}>{% if t %}<strong>{{ t.text }}</strong>{% if t.unknown %}<br><small class="marker-unknown">{{ t.unknown }} Unknown, not counted</small>{% endif %}{% elif forloop.first %}<strong>Total</strong> <small>{{ page.paginator.count }} row{{ page.paginator.count|pluralize }}</small>{% endif %}</td>{% endfor %}<td></td></tr></tfoot>{% endif %}
     </table>
   </form>
   <p id="cell-status" role="status"></p>

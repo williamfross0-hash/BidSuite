@@ -23,22 +23,6 @@ workaround · Low = wording, display or convenience.
   Cost-code system history shows "Person 3"; threshold and ROM requests show "asked by person 3".
 - Expected: the account's user name or full name, as the role-defaults history shows.
 
-### BS-004 – Money shown with four decimals and no thousands separators (Low)
-- Found: 2026-12-21, v1.0.2 test instance, during the example-bid run.
-- Where: Approval thresholds (`/administration/company/thresholds/`) shows "$0.0000 to $250000.0000";
-  Bonding (`/administration/company/bonding/`) shows "$10000000".
-- Expected: money as "$250,000.00" or "$250,000" (stored values keep 4 places, design 5.1, but
-  display should be readable).
-
-### BS-008 – Routing Q4 is free text but pricing needs an exact payment type (High)
-- Found: 2026-12-21, v1.0.2. Test: `test_bs008_*` (xfail). Known `TODO(design)` in `pricing.py`.
-- Seen: answering Q4 "Firm-fixed-price with monthly progress payments…" left G-4 failed with
-  "Payment type Unknown". Only the exact strings "Lump sum / FFP", "FP with EPA", "Unit price",
-  "GMP" or "T&M / labor-hour" work, and routing cannot be edited after the bid starts.
-  The first test bid (PMI-27-001) is stuck; a second bid had to be started.
-- Expected: Q4 is a choice list of the registered payment types (with free-text notes beside
-  it), and routing answers can be corrected after start with a logged reason.
-
 ### BS-009 – Bid-form rollup and markups stay Unknown with a fully priced estimate (High)
 - Found: 2026-12-22, v1.0.2, PMI-27-002.
 - Seen: with every T5 line priced (direct cost 894,015.60 known), T10 "Estimate Cost Rollup"
@@ -94,12 +78,6 @@ workaround · Low = wording, display or convenience.
 - Seen: before any package-index row or FormEdition check exists, the Release inputs page marks
   Form editions "Complete" (T12 check 10).
 
-### BS-019 – Fields without labels and raw codes on screens (Medium, accessibility)
-- Found: 2026-12-21, v1.0.2.
-- Seen: several Release inputs text boxes (surety, sources, address) have no programmatic
-  label; the wizard shows codes ("SealedBid", "DirectFederal", "QualificationsOnly") instead of
-  plain labels (11.2a); the time zone is a free-text box; routing has two fields labelled "Q3.".
-
 ### BS-020 – Company name in a generic field label (Low)
 - Found: 2026-12-22, v1.0.2.
 - Seen: the quote-leveling form field is `internal_pfc_quote` ("Internal PFC quote"); the code
@@ -126,13 +104,6 @@ workaround · Low = wording, display or convenience.
 - Seen: `steps.fail_step()` ("Return to steps 4–6", design 7.3b, AT-E7) is not called by any page,
   so a Second Reviewer or Pricing Approver who disagrees with the price has nothing to press.
 - Expected: beside the step 7 approval, a "Return to steps 4–6" action that asks for the reason.
-
-### BS-026 – A percentage markup typed as 12 is taken as 1,200 % without a warning (High)
-- Found: 2026-12-22, v1.0.3, PMI-27-002 T6 rows M-02 to M-05.
-- Seen: "Rate or Amount" for "% of Cost" is a fraction (0.12 = 12 %), but the form only says "a
-  number". The first run typed 12, 1.5, 1.2 and 10; the selling price read $25,160,700.92 instead of
-  $1,220,832.46, and the markup check (7.6-MM) still read Passed at 594.59 % markup on cost.
-- Expected: say "enter 12 % as 0.12" on the field, or take a percent; warn above a set limit.
 
 ### BS-028 – Checking the size standard on the bid does not clear G-17 (Medium)
 - Found: 2026-12-22, v1.0.3, PMI-27-002.
@@ -228,12 +199,12 @@ instance does not show any of this until the branch is merged, a release is buil
 | B126 | Top bar and quick menu on every page; palette, type, forms, sign-in page | Built, merged in #214 |
 | B127 | Guided My Bids and Administration ("Do this next", then an ordered list) | Built, merged in #214 |
 | B128 | Bid page: holds to clear now first, step list, reference parts folded; hold links | Built, merged in #214 |
-| B129 | Bid facts page: inputs that had no page (BS-042, BS-043) | Built, PR #215 open (stacked on #214) |
-| B130 | Past bids, won or lost, as templates: picker by result, search, lessons, "Use as a template" | Built, PR #216 open |
+| B129 | Bid facts page: inputs that had no page (BS-042, BS-043) | Built, merged in #215 |
+| B130 | Past bids, won or lost, as templates: picker by result, search, lessons, "Use as a template" | Built, merged in #216 |
 | B131 | UI-3, first half: Edit and Add a row in a panel beside the grid | Built, PR #217 open |
-| B132 | UI-3, second half: several files at once, on Documents too; register them in one step | Built, PR pending |
-| UI-4 | Item panel; document beside more grids | Not started |
-| UI-5 | Grid column sets, totals row, money format (BS-004), label pass (BS-019) | Not started |
+| B132 | UI-3, second half: several files at once, on Documents too; register them in one step | Built, PR #218 open |
+| B133 | UI-4 and UI-5: item page, item links, totals, number format, column sets | Built, PR #219 open |
+| B134 | UI-5: plain labels, payment type list, readable money, percent warning | Built, PR #219 open |
 
 **Where things are.** `app/estimating/navigation.py` is the map of every page (menu, hold links and dashboard
 all read it; add a new page there or `tests/test_b126_quick_menu.py` fails). `app/estimating/shell.py` puts the
@@ -264,6 +235,9 @@ menu on each page; `app/core/signout.py` makes the top bar; `app/estimating/guid
   its merges and its release ("now to the end of the design and final deployment"); each still waits for its checks.
 - 2026-12-26: built B132 on branch `b132-upload`, stacked on `b131-edit-panel`.
 
+- 2026-12-26: built B133 and B134 on branch `b133-item-page-and-lists`, stacked on `b132-upload`. BS-UI-1 is then
+  built except the takeoff grid's own pages.
+
 **Next, in order**
 1. Check CI on PR #214 (75 to 95 minutes in earlier runs); fix what fails.
 2. Owner reviews and approves the merge; then a release tag, the release build, and `sudo bidsuite update` on
@@ -271,7 +245,7 @@ menu on each page; `app/core/signout.py` makes the top bar; `app/estimating/guid
 3. Walk the live PMI-27-002 bid as test.estimator, test.reviewer, test.officer and bsadmin; log findings here.
 4. After #214 is merged: point #215 (B129) at `main`, check its CI and merge it (owner approved 2026-12-26).
    Then point #216 (B130) at `main`; its merge still needs the owner's OK.
-5. UI-3, UI-4, UI-5.
+5. Release v1.0.7 once all of it is on `main`, update the test instance, then step 3.
 
 **Research used, and what it decided**
 - Visible menus beat hidden ones on desktop in a 179-person test (Nielsen Norman Group, 2016): the menu is
@@ -353,20 +327,57 @@ columns; edit forms are one long column of fields.
 | UI-1 | Design tokens, base template with top bar and sign-out, bid header and left nav on all bid pages | 1–2 blocks |
 | UI-2 | Step-map overview with start/accept/approve buttons (with the BS-006 service change) | 1 block |
 | UI-3 | Side-panel edit and upload drawer for grids and Documents | 2 blocks |
-| UI-4 | Item panel and document split view across T1, T5, T7, takeoff | 2 blocks |
-| UI-5 | Grid column sets, totals, money formatting, accessibility pass (labels, plain labels) | 1 block |
+| B133 | UI-4 and UI-5: item page, item links, totals, number format, column sets | Built, PR #219 open |
+| B134 | UI-5: plain labels, payment type list, readable money, percent warning | Built, PR #219 open |
 
 Each phase is reviewed against design 11.2a (plain-language labels, status in words first,
 one main action per page) and checked with the AT-UI tests.
 
 ## Fixed
 
+### BS-026 – A percentage markup typed as 12 is taken as 1,200 % without a warning (High)
+- Found: 2026-12-22, v1.0.3, PMI-27-002 T6 rows M-02 to M-05.
+- Seen: "Rate or Amount" for "% of Cost" is a fraction (0.12 = 12 %), but the form only says "a
+  number". The first run typed 12, 1.5, 1.2 and 10; the selling price read $25,160,700.92 instead of
+  $1,220,832.46, and the markup check (7.6-MM) still read Passed at 594.59 % markup on cost.
+- Expected: say "enter 12 % as 0.12" on the field, or take a percent; warn above a set limit.
+- **Fixed 2026-12-26 (B134), PR #219:** the field says to enter 12 % as 0.12, and a rate above 100 % is listed as a
+  warning above the grid. The 7.6-MM check itself is unchanged.
+
+### BS-019 – Fields without labels and raw codes on screens (Medium, accessibility)
+- Found: 2026-12-21, v1.0.2.
+- Seen: several Release inputs text boxes (surety, sources, address) have no programmatic
+  label; the wizard shows codes ("SealedBid", "DirectFederal", "QualificationsOnly") instead of
+  plain labels (11.2a); the time zone is a free-text box; routing has two fields labelled "Q3.".
+- **Fixed 2026-12-26 (B134), PR #219:** plain words for the wizard choices, a list of common time zones, two different
+  Q3 labels, and a name for every source box on Release inputs.
+
+### BS-008 – Routing Q4 is free text but pricing needs an exact payment type (High)
+- Found: 2026-12-21, v1.0.2. Test: `test_bs008_*` (xfail). Known `TODO(design)` in `pricing.py`.
+- Seen: answering Q4 "Firm-fixed-price with monthly progress payments…" left G-4 failed with
+  "Payment type Unknown". Only the exact strings "Lump sum / FFP", "FP with EPA", "Unit price",
+  "GMP" or "T&M / labor-hour" work, and routing cannot be edited after the bid starts.
+  The first test bid (PMI-27-001) is stuck; a second bid had to be started.
+- Expected: Q4 is a choice list of the registered payment types (with free-text notes beside
+  it), and routing answers can be corrected after start with a logged reason.
+- **Fixed 2026-12-26 (B134), PR #219:** Q4 is a list of the payment types, and the Contracts Lead can correct it on
+  Bid facts. PMI-27-001 can be unstuck there. Notes beside Q4 are not built (no column in the design).
+
+### BS-004 – Money shown with four decimals and no thousands separators (Low)
+- Found: 2026-12-21, v1.0.2 test instance, during the example-bid run.
+- Where: Approval thresholds (`/administration/company/thresholds/`) shows "$0.0000 to $250000.0000";
+  Bonding (`/administration/company/bonding/`) shows "$10000000".
+- Expected: money as "$250,000.00" or "$250,000" (stored values keep 4 places, design 5.1, but
+  display should be readable).
+- **Fixed 2026-12-26 (B133, B134), PR #219:** money reads as $250,000.00 on those pages and with separators in the
+  grids. Exports and stored values are unchanged.
+
 ### BS-014 – Upload page accepts a file before saying uploads are closed (Medium)
 - Found: 2026-12-21, v1.0.2.
 - Seen: before step 0 data approval, the Upload page lets you choose a file and press Upload,
   then answers "Upload refused: data approval missing or stale". The bid page does not say
   uploads wait for the Compliance Officer.
-- **Fixed 2026-12-26 (B132), PR pending:** the form is off and says that the Compliance Officer opens uploads at
+- **Fixed 2026-12-26 (B132), PR #218:** the form is off and says that the Compliance Officer opens uploads at
   step 0, with a link, on the Upload page and on Documents.
 
 ### BS-042 – Some required inputs have no page to enter them (High)

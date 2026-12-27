@@ -182,7 +182,7 @@ def test_at_ui10_themes_and_print(
         theme.set_theme(team.estimator, chosen)
         grids[chosen] = page = _theme_page(client, grid)
         assert '<td class="marker-unknown">Unknown</td>' in page
-        assert '<td class="marker-nv">40 (Not verified)</td>' in page
+        assert '<td class="marker-nv num">40.00 (Not verified)</td>' in page
         assert '<td class="marker-unknown">' not in page.replace(
             '<td class="marker-unknown">Unknown', ""
         )  # the amber class is only on cells that read Unknown

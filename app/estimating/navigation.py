@@ -31,9 +31,9 @@ from app.core.access import DbRoleTable, is_administrator, is_user, person_id
 from app.core.companysettings import work_type_enabled
 from app.core.contracts import Designation
 from app.core.models import User, WorkType
-from app.estimating import deadlines, evaluation, home, missing, setaside, steps
+from app.estimating import deadlines, evaluation, home, missing, pricing, setaside, steps
 from app.estimating.contracts import BidType
-from app.estimating.models import Bid, RecentView, StepDefinition, StepState
+from app.estimating.models import Bid, BidRouting, RecentView, StepDefinition, StepState
 from app.estimating.reports import is_bid_manager
 from app.estimating.search import bids_for
 
@@ -333,6 +333,7 @@ PARENTS: dict[str, str] = {
     "bid_rate": "bid_page",
     "bid_copied": "bid_page",
     "bid_start_step": "bid_page",
+    "bid_item": "bid_page",
     "bid_regulatory_check": "bid_regulatory_checks",
     "bid_wage_decision": "bid_wage_decisions",
     "bid_rom_new": "bid_rom",
@@ -439,9 +440,17 @@ class HoldPlace:
     target: str
 
 
+def payment_unknown(bid: Bid) -> bool:
+    """Q4 names none of the payment types a price is worked out for (7.5)."""
+    q4 = BidRouting.objects.filter(bid=bid).values_list("q4_payment", flat=True).first() or ""
+    return pricing.strategy_for(q4.strip()) is None
+
+
 def hold_place(bid: Bid, hold: evaluation.HoldReason) -> HoldPlace:
     """The page that clears the hold (BS-013), or its place on the bid page."""
     home_page = reverse("bid_page", args=[bid.bid_id])
+    if hold.text.startswith("G-4 ") and payment_unknown(bid):  # BS-008 (B134)
+        return HoldPlace(bid_url(bid, FACTS_PAGE), label(FACTS_PAGE), 6, FACTS_PAGE)
     if hold.link.startswith("#step-"):
         number = int(hold.link.removeprefix("#step-"))
         return HoldPlace(home_page + hold.link, f"step {number}", number, hold.link)

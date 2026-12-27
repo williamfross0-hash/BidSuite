@@ -3,9 +3,10 @@ G-17, 11.2a).
 
 /bids/<uuid>/facts/ (bid_facts) enters the bid inputs that had no page:
 
-- Routing facts, set by the Contracts Lead through bids.set_routing_fact(): set-aside type,
-  NAICS code, subcontracting-plan requirement and evaluated-price rule. The page also shows
-  what gate G-17 still needs, since part of it is kept in the company settings (BS-028).
+- Routing facts, set by the Contracts Lead through bids.set_routing_fact(): payment type (Q4),
+  set-aside type, NAICS code, subcontracting-plan requirement and evaluated-price rule. The
+  page also shows what gate G-17 still needs, since part of it is kept in the company
+  settings (BS-028).
 - Where the work is, recorded by the bid team through capture.record(): in the United States,
   or the host country and who verifies its requirements.
 - Responsiveness criteria, one line each with its source, recorded the same way.
@@ -45,11 +46,13 @@ from app.estimating.contracts import SetAside, SubcontractingPlan
 from app.estimating.models import Bid, BidRouting
 from app.estimating.pages import _open_bid
 from app.estimating.steps import _on_team, eligibility_reopens
+from app.estimating.strategies import STRATEGIES
 from app.rules.status import BidStatus
 
 HOME_COUNTRY = capture.HOME_COUNTRY
 HOME_NAMES = frozenset({"us", "u.s.", "usa", "u.s.a.", "united states of america", "united states"})
 CRITERIA, COUNTRY, VERIFIER = "responsiveness_criteria", "host_country", "host_country_verifier"
+PAYMENT_TYPES = tuple(s.payment_type for s in STRATEGIES)
 SOURCE_MARK = " (source: "
 CHANGEABLE = (BidStatus.HOLD.value, BidStatus.READY.value)  # not once the bid is submitted
 TEAM_ONLY = "Only the bid team can do this"
@@ -78,10 +81,18 @@ class Fact:
 
     @property
     def missing(self) -> bool:
+        if self.name == "q4_payment" and self.value not in self.choices:
+            return True  # free text from before B134 selects no price rule (BS-008)
         return self.value in ("", UNKNOWN, SubcontractingPlan.NOT_VERIFIED.value)
 
 
 FACTS: tuple[tuple[str, str, str, tuple[str, ...]], ...] = (
+    (
+        "q4_payment",
+        "Payment type",
+        "Decides how the price is worked out (G-4). Unknown until it is one of the listed types.",
+        PAYMENT_TYPES,
+    ),
     (
         "set_aside_type",
         "Set-aside type",
@@ -198,6 +209,8 @@ def save_fact(bid: Bid, data: dict[str, str], *, by: User) -> None:
     value, source = _one_line(data.get("value", "")), _source(data)
     if not value:
         raise FactRefused(f"enter the {now.label}")
+    if now.name == "q4_payment" and value not in now.choices:
+        raise FactRefused("choose one of the listed payment types")
     if now.name == "evaluated_price_rule":
         value = f"{value}{SOURCE_MARK}{source})"
     if value == now.value:

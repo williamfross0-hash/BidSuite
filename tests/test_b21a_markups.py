@@ -235,7 +235,7 @@ def test_b21a_t6_grid_edit_and_export(
     row = Markup.objects.get(bid=bid, markup_id="MK-001")
     assert _amount(row).value == Decimal(14400) and row.ocip_enrolled is False
     page = client.get(grid_url).content.decode()
-    assert "IF(C=&quot;Per Duration&quot;" in page and "<td>14400</td>" in page
+    assert "IF(C=&quot;Per Duration&quot;" in page and '<td class="num">14,400.00</td>' in page
 
     edit_url = reverse("bid_grid_row", args=[bid.bid_id, "markups", "MK-001"])
     with django_capture_on_commit_callbacks(execute=True):

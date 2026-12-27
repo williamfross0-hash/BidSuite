@@ -17,6 +17,7 @@ from app.core.access import administrator_required
 from app.core.companysettings import SettingRefused, business_unit_choices
 from app.core.models import BondingVersion, MarkupBase, MarkupBasis
 from app.core.ratecardpages import shown
+from app.core.templatetags.ui import dollars
 from app.rules.tracked import Tracked
 
 
@@ -38,7 +39,7 @@ def rate_shown(basis: str | None, rate: Tracked) -> str:
 
 
 def money_shown(value: Tracked) -> str:
-    return "Unknown" if value.value is None else "$" + shown(value)
+    return "Unknown" if value.value is None else dollars(value.value)
 
 
 def _markup_version(v: MarkupBase) -> tuple[MarkupBase, str, str]:
