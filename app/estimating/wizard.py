@@ -54,8 +54,35 @@ if TYPE_CHECKING:
 SESSION_KEY = "b17b_bid_start"
 
 
+# What the choices say (11.2a "Plain labels", BS-019); the stored value stays the 4D.4 A code.
+WORDS: dict[str, str] = {
+    "JV": "Joint venture (JV)",
+    "QualificationsOnly": "Qualifications only, no price",
+    "RFQ": "Request for quotation (RFQ)",
+    "RFP": "Request for proposal (RFP)",
+    "SealedBid": "Sealed bid (IFB)",
+    "BAFO": "Best and final offer (BAFO)",
+    "Phase1": "Phase 1 of a two-phase purchase",
+    "Phase2": "Phase 2 of a two-phase purchase",
+    "NegotiatedRevision": "Revised proposal after negotiation",
+    "DirectFederal": "The federal government, with us directly",
+    "FederalSubcontract": "The federal government, through a prime contractor",
+    "FederallyAssisted": "A state, local, tribal or private owner, with federal help",
+    "StateLocal": "A state or local government",
+    "Private": "A private owner",
+}
+NO_ANSWER = "Not known yet"
+
+
 def _choices(enum: Any) -> list[tuple[str, str]]:
-    return [(e.value, e.value) for e in enum]
+    return [(e.value, WORDS.get(e.value, e.value)) for e in enum]
+
+
+def _payment_choices() -> list[tuple[str, str]]:
+    """Q4 names one of the payment types a price can be worked out for (7.5, BS-008)."""
+    from app.estimating.pricing import payment_types  # pricing reads the bid's records
+
+    return [("", NO_ANSWER), *((t, t) for t in payment_types())]
 
 
 class BasicsForm(forms.Form):
@@ -76,7 +103,7 @@ class BasicsForm(forms.Form):
     price_required = forms.ChoiceField(
         label="Is a price required in this phase?",
         choices=[
-            ("default", "Use the rule (no for QualificationsOnly and Phase1)"),
+            ("default", "Use the usual rule: no for qualifications only and for phase 1"),
             ("yes", "Yes"),
             ("no", "No"),
         ],
@@ -84,7 +111,9 @@ class BasicsForm(forms.Form):
     due_date = forms.DateField(label="Due date", widget=forms.DateInput(attrs={"type": "date"}))
     due_time = forms.TimeField(label="Due time", widget=forms.TimeInput(attrs={"type": "time"}))
     due_tz = forms.CharField(
-        label="Time zone of the due time", help_text="For example America/New_York"
+        label="Time zone of the due time",
+        help_text="Pick one, or type another such as Europe/London",
+        widget=forms.TextInput(attrs={"list": "time-zones"}),
     )
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
@@ -133,15 +162,11 @@ class RoutingForm(forms.Form):
         widget=forms.Textarea(attrs={"rows": 2}),
     )
     q3_ordering = forms.CharField(
-        label="Q3. How is the job ordered?",
+        label="Q3, second part. How is the job ordered?",
         required=False,
         widget=forms.Textarea(attrs={"rows": 2}),
     )
-    q4_payment = forms.CharField(
-        label="Q4. How is the company paid?",
-        required=False,
-        widget=forms.Textarea(attrs={"rows": 2}),
-    )
+    q4_payment = forms.ChoiceField(label="Q4. How is the company paid?", required=False)
     evaluated_price_rule = forms.CharField(
         label="How is the evaluated price calculated? (cite the solicitation page)", required=False
     )
@@ -157,6 +182,14 @@ class RoutingForm(forms.Form):
         choices=_choices(SubcontractingPlan),
         initial=SubcontractingPlan.NOT_VERIFIED.value,
     )
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        choices = _payment_choices()
+        cast(forms.ChoiceField, self.fields["q4_payment"]).choices = choices
+        copied = self.initial.get("q4_payment")
+        if copied and copied not in dict(choices):  # free text of an earlier bid (BS-008)
+            self.initial = {**self.initial, "q4_payment": ""}
 
 
 # Appendix D1 "What must be established", shown beside each question (11.2a).

@@ -37,7 +37,7 @@ ROUTING = {
     "funding_source": "DirectFederal",
     "defense_buyer": "on",
     "q1_buyer": "SAMPLE defense agency",
-    "q4_payment": "Firm fixed price",
+    "q4_payment": "",
     "naics_code": "238220",
     "set_aside_type": "None",
     "subcontracting_plan_required": "No",

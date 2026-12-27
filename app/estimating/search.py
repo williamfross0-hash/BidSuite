@@ -137,7 +137,7 @@ def search(user: AbstractBaseUser | AnonymousUser, query: str) -> list[Hit]:
     items = Item.objects.filter(bid__in=bids.values(), item_id__icontains=q)
     for bid_id, item_id, text in items.values_list("bid_id", "item_id", "description"):
         bid = bids[str(bid_id)]
-        url = reverse("bid_page", args=[bid.bid_id])
+        url = reverse("bid_item", args=[bid.bid_id, item_id])  # B133
         hits.append(Hit("Item ID", item_id, f"{bid.bid_no}: {text}", url))
     for bid_id, rfi_id in Rfi.objects.filter(
         bid__in=bids.values(), rfi_id__icontains=q

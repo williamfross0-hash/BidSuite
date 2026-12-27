@@ -254,3 +254,12 @@ main label.drop-box { display: block; }
 table.register th:first-child { width: 32%; }
 table.register td input, table.register td select { width: 100%; min-width: 4.5rem; box-sizing: border-box; }
 @media (max-width: 45rem) { table.register, table.register tbody, table.register tr, table.register td { display: block; } table.register thead { display: none; } }
+
+/* B133: numbers line up; totals stay in view; the item page's records. */
+td.num { text-align: right; font-variant-numeric: tabular-nums; }
+#grid-totals td { background: var(--surface); position: sticky; bottom: 0; }
+.record { border: 1px solid var(--border); border-radius: var(--radius); padding: var(--space-3) var(--space-4) 0; margin: 0 0 var(--space-3); }
+.record-name { font-weight: 600; margin-bottom: var(--space-2); }
+.facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: var(--space-2) var(--space-4); margin: 0 0 var(--space-3); }
+.facts dt { color: var(--muted); font-size: 0.85em; }
+.facts dd { margin: 0; overflow-wrap: anywhere; }

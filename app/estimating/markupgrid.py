@@ -10,7 +10,8 @@ implies; Approver is a person on the bid team (Product 3's example cell reads "U
 
 from app.estimating import markups
 from app.estimating.grids import Column, Grid, register
-from app.estimating.models import T6_BASES, T6_CATEGORIES, T6_TYPES, Markup
+from app.estimating.models import T6_BASES, T6_CATEGORIES, T6_TYPES, Bid, Markup
+from app.rules.tracked import Tracked
 
 YN = ("Y", "N")  # 7.4b Lists YN
 
@@ -19,12 +20,29 @@ def _yn(row: Markup) -> str:
     return {True: "Y", False: "N"}.get(row.ocip_enrolled, "")  # type: ignore[arg-type]
 
 
+def _large_rates(bid: Bid) -> list[str]:
+    """A % of Cost rate above 1 is more than 100 %: most likely a percent typed as 12
+    instead of 0.12 (BS-026). A warning only: no rule sets a limit."""
+    found = []
+    for row in Markup.objects.filter(bid=bid, basis="% of Cost").order_by("markup_id"):
+        rate: Tracked = getattr(row, "rate")  # noqa: B009 (TrackedField property)
+        if rate.value is not None and rate.value > 1:
+            percent = f"{(rate.value * 100).normalize():,f}"
+            found.append(
+                f"{row.markup_id} {row.category}: the rate {rate.value.normalize():f} means "
+                f"{percent} %. If you meant {rate.value.normalize():f} %, enter "
+                f"{(rate.value / 100).normalize():f}."
+            )
+    return found
+
+
 GRID = Grid(
     key="markups",
     template="T6",
     title="Indirects and Markups",
     model=Markup,
     prepare=markups.prepare,
+    notices=_large_rates,
     columns=(
         Column("markup_id", "Markup ID", required=True),
         Column("category", "Category", "choice", T6_CATEGORIES, required=True),

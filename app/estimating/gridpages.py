@@ -60,6 +60,7 @@ from app.estimating.grids import (
     save_row,
     source,
 )
+from app.estimating.gridshow import column_sets, shown, totals
 from app.estimating.models import Bid
 from app.estimating.pages import _open_bid, _signed_in_user
 
@@ -97,7 +98,8 @@ def view_params(request: HttpRequest, grid: Grid, user: User) -> tuple[dict[str,
     return gridviews.params_of(view) | kept, view
 
 
-SPLIT = ("quotes", "compliance")  # 11.2a split view: quote leveling and compliance (B83d2b2)
+# 11.2a split view: quote leveling and compliance (B83d2b2); the estimate since B133 (BS-UI-1)
+SPLIT = ("quotes", "compliance", "estimate")
 
 
 def filterable(col: Any) -> bool:
@@ -178,12 +180,14 @@ def render_grid(
             "cells": [
                 (
                     grid.ident(r),
-                    [cell(r, c) for c in cols],
+                    [shown(bid, r, c) for c in cols],
                     versions[str(r.pk)],
                     json.dumps({c.name: raw(r, c) for c in typed}),
                 )
                 for r in rows
             ],
+            "totals": totals(grid, bid, params, cols),
+            "column_sets": column_sets(grid, state),
             "typed": {c.name for c in typed},
             "undo": drafts.last(request.session),
             "query": query.urlencode(),
@@ -382,7 +386,7 @@ def grid_cell(request: HttpRequest, bid_id: uuid.UUID, key: str) -> HttpResponse
         else:
             error = " ".join(grid_fixes(grid.columns, exc.errors).values())
         return JsonResponse({"error": error, "column": col.name}, status=400)
-    return JsonResponse({"version": drafts.row_version(saved), "text": cell(saved, col)})
+    return JsonResponse({"version": drafts.row_version(saved), "text": shown(bid, saved, col).text})
 
 
 @require_POST

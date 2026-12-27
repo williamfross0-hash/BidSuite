@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>{{ item.item_id }} – {{ bid.name }} – BidSuite</title></head>
+<body>
+<main>
+  <h1>{{ item.description }} <small>{{ item.item_id }}</small></h1>
+  <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small></p>
+  <p id="item-facts">{{ item.get_status_display }}{% if item.work_package %} · Work package {{ item.work_package }}{% endif %}{% if item.cost_code %} · Cost code {{ item.cost_code }}{% endif %} · Revision {{ item.current_rev }}{% if item.parent_item_id %} · Part of <a href="{% url 'bid_item' bid.bid_id item.parent_item_id %}">{{ item.parent_item_id }}</a>{% endif %}</p>
+  <p class="hint">Everything this bid holds on this item. Open a record to change it.</p>
+  {% if parts %}<nav id="item-parts" aria-label="On this page">{% for p in parts %}<a href="#part-{{ p.key }}">{{ p.title }}</a> <small>{{ p.records|length }}</small>{% if not forloop.last %} · {% endif %}{% endfor %}</nav>{% endif %}
+  {% for p in parts %}
+  <section id="part-{{ p.key }}" aria-labelledby="part-{{ p.key }}-title">
+    <h2 id="part-{{ p.key }}-title">{{ p.title }}</h2>
+    {% for r in p.records %}<div class="record"><p class="record-name"><a href="{{ r.url }}">{{ r.name }}</a></p>
+      <dl class="facts">{% for label, text in r.values %}<div><dt>{{ label }}</dt><dd>{{ text }}</dd></div>{% endfor %}</dl>
+      {% if r.more %}<details><summary>{{ r.more|length }} more value{{ r.more|length|pluralize }}</summary><dl class="facts">{% for label, text in r.more %}<div><dt>{{ label }}</dt><dd>{{ text }}</dd></div>{% endfor %}</dl></details>{% endif %}
+    </div>{% endfor %}
+    <p><a href="{{ p.url }}">Open {{ p.title }}</a></p>
+  </section>
+  {% empty %}<p id="nothing-yet">Nothing in this bid uses this item yet.</p>{% endfor %}
+  {% if children %}<section id="item-children"><h2>Parts of this item</h2><ul>{% for c in children %}<li><a href="{% url 'bid_item' bid.bid_id c.item_id %}">{{ c.item_id }}</a> {{ c.description }}</li>{% endfor %}</ul></section>{% endif %}
+  <section id="item-changes"><h2>Latest changes</h2>
+    {% if changes %}<table><thead><tr><th>When</th><th>Who</th><th>Record</th><th>What</th><th>From</th><th>To</th></tr></thead>
+      <tbody>{% for c in changes %}<tr><td>{{ c.on|date:"Y-m-d H:i" }}</td><td>{{ c.person }}</td><td>{{ c.record }}</td><td>{{ c.field }}</td><td>{{ c.old|default:"blank" }}</td><td>{{ c.new|default:"blank" }}</td></tr>{% endfor %}</tbody></table>
+    {% else %}<p>Nothing has changed since these records were made.</p>{% endif %}
+  </section>
+</main>
+</body>
+</html>

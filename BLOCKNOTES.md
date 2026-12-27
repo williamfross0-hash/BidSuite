@@ -3064,3 +3064,18 @@ BS-014: documents.uploads_closed() turns the form off and names who opens it bef
 Public: documents.uploads_closed(bid_ref), uploadchecks.unregistered(bid), received_on(bid, file), uploadcheckpages.register_files.
 Tests: tests/test_b132_uploads.py (3). No migration.
 TODO(design): 4C "drag-and-drop on any bid page": on these two pages. Registering stays open to the whole bid team, as the T2 grid is.
+
+## B133 – The item page, and grids that are easier to read (2026-12-26, bsbugs BS-UI-1 phases UI-4 and UI-5; 6.2, 11.2a, 5.1)
+Built: /bids/<id>/items/<item ID>/ (bid_item, itempage.py, item.html), read-only: the item, its takeoff line, every grid row that names it, its latest 20 changes, each with a link to where it is changed. Item IDs in the grids and in Find lead there.
+gridshow.py: how a cell is shown. Thousands separators; money with at least two decimals; no stored digit dropped. Export, edit form and typed cell keep the plain number. Totals (5.1 total()) of the columns that add up, over every row the filter selects, with the count of Unknown values. Ready-made column sets for the estimate, quotes and compliance (?cols=). The estimate also has the document beside the grid.
+Public: gridshow.shown, number_text, tracked_shown, totals, column_sets, MONEY, ADDS, SETS; itempage.parts, changes.
+Tests: tests/test_b133_item_and_lists.py (5). No migration.
+Known gaps: the takeoff grid keeps its own cells; a very long estimate reads every filtered row for its total.
+TODO(design): 11.2 lists no item page and 11.2a no ready-made column sets: the owner's request (BS-UI-1).
+
+## B134 – Plain labels, payment type, readable money (2026-12-26, bsbugs BS-004, BS-008, BS-019, BS-026; 11.2a, 7.5)
+Built: the bid-start wizard says its choices in plain words (wizard.WORDS; stored codes unchanged) and offers the common time zones; Q4 is a list of pricing.payment_types(). A past bid's free text is not carried over: it is chosen again. Bid facts takes the payment type after bid start (Contracts Lead, with source); G-4 links there while Q4 names no listed type (navigation.payment_unknown).
+Release inputs: each source box has its own name for screen readers. Approval thresholds, bonding and company records show money as $250,000.00 (ui.money, ui.dollars).
+T6: the rate field says "enter 12 % as 0.12", and a % of Cost rate above 1 is listed as a warning above the grid. No limit is set and nothing is refused (BS-026).
+Tests: tests/test_b134_labels.py (5); test_bs008 is no longer xfail; the B17b wizard sample answers Q4 with "not known yet".
+TODO(design): BS-008 asks for notes beside Q4: bid_routing has no column for them. BS-026 asks for a limit: none is designed.

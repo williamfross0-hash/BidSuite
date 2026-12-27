@@ -1,4 +1,4 @@
-<!doctype html>
+{% load ui %}<!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><title>{{ unit.unit_id }} – Approval thresholds – BidSuite</title></head>
 <body>
@@ -8,7 +8,7 @@
   <h2>In effect</h2>
   {% if tiers %}
     <ol>{% for t in tiers %}
-      <li>${{ t.lower_amount.value }} to {% if t.upper_amount.marker == "Not applicable" %}no upper limit{% else %}${{ t.upper_amount.value }}{% endif %}: {{ t.approver_designation }}</li>
+      <li>{{ t.lower_amount.value|money }} to {% if t.upper_amount.marker == "Not applicable" %}no upper limit{% else %}{{ t.upper_amount.value|money }}{% endif %}: {{ t.approver_designation }}</li>
     {% endfor %}</ol>
   {% else %}
     <p>Unknown – no tiers in effect. Bids for this unit show "materiality Unknown".</p>
