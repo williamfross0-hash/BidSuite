@@ -27,6 +27,7 @@ NOT_PAGES = {
     "bid_grid_export", "bid_grid_cell", "bid_grid_draft", "bid_grid_views", "bid_start_step",
     "bid_workbook_download", "bid_raw_data_download", "default_request_action", "threshold_action",
     "rom_action", "takeoff_sheet_measurements", "takeoff_workbook_download", "takeoff_asset",
+    "bid_price_tools",
 }  # fmt: skip
 
 
