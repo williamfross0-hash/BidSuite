@@ -3047,3 +3047,12 @@ Lessons learned (7.4e) of the past bid are shown on the picker and on Copied val
 Public: copypages.past_bids(user, query, chosen), lessons_of(bid); navigation.is_service (was _is_service).
 Tests: tests/test_b130_past_bid_template.py (7). No migration.
 Known gaps: only a bid's creator and team can use it as a template (7.3c, 4A); no paging of a long list.
+
+## B131 – Edit a grid row beside the grid (2026-12-26, bsbugs BS-UI-1 phase UI-3, first half; 11.2a)
+Built: row_panel.html, included by grid.html. "Edit" and "Add a row" open the row page's own form in a panel over the grid and post it to the same address, so the checks, drafts, row version, conflict screen and Undo are the server's (B83b) and no rule or view changed. After a save the grid reloads with its sort, filter, view and page.
+The panel stands at the right; with a document beside the grid it stands at the left, so the document stays readable. Close or Escape keeps what was typed as the draft. It waits for a cell save under way before it reads or saves the row, and for a draft on its way before it saves.
+Without JavaScript, in a new tab, or when anything unexpected comes back, the links open the row page as before.
+Row form: Save in its own strip (.row-save), always in view in the panel.
+Tests: tests/test_b131_edit_panel.py (2) hold what the script relies on. The script itself was checked by hand in Chrome (save, refusal, draft, Escape, conflict, cell then Edit, lost connection, 420 px, split view); CI has no browser test. No migration.
+Known gaps: takeoff grids keep their own pages; after a save the grid does not mark the saved row.
+Next: the upload drawer (UI-3, second half).

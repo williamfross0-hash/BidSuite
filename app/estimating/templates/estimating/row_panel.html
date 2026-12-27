@@ -1,0 +1,43 @@
+{% comment %}B131 (BS-UI-1 phase UI-3): Edit and Add a row open here, beside the grid, instead of
+on a page of their own. The panel shows the row page's own form (grid_row.html) and posts to the
+same address, so every check, draft and conflict screen is the server's. Without JavaScript, or
+when anything unexpected comes back, the links open the row page as before.{% endcomment %}
+<dialog id="row-panel" aria-label="Edit or add a row">
+  <p id="row-panel-bar"><button type="button" id="row-panel-close">Close</button> <small>What you type is kept as your draft. It is not saved to the bid until you press Save.</small></p>
+  <p id="row-panel-status" role="status"></p>
+  <div id="row-panel-body"></div>
+</dialog>
+<script nonce="{{ csp_nonce }}">(function(){
+var panel=document.getElementById('row-panel'),body=document.getElementById('row-panel-body'),note=document.getElementById('row-panel-status');
+var table=document.querySelector('#grid-filter table'),grid='{% url "bid_grid" bid.bid_id grid.key %}',own=['row-form','discard-draft','keep-mine','keep-saved'];
+if(!panel.show||!window.fetch||!window.DOMParser){return;}
+var opener=null,address='',timer=0,drafting=Promise.resolve(),busy=false,turn=0;
+{% comment %}A cell being saved changes its row's version: wait for it before the form is read.{% endcomment %}
+function settled(){return new Promise(function(done){(function look(){if(Number(table.dataset.saving||0)>0){setTimeout(look,50);}else{done();}})();});}
+function rowForm(){return document.getElementById('row-form');}
+function draft(){timer=0;var f=rowForm();if(!f){return;}var d=new FormData(f);d.append('row',f.dataset.row);
+drafting=fetch(f.dataset.draft,{method:'POST',body:d}).then(function(r){return r.json();}).then(function(j){var s=document.getElementById('draft-status');if(s&&j.status){s.textContent=j.status;}}).catch(function(){note.textContent='Your draft was not kept: check the connection.';});}
+function flush(){if(timer){clearTimeout(timer);draft();}return drafting;}
+function show(response,html){
+var main=new DOMParser().parseFromString(html,'text/html').querySelector('main');
+if(!main||!own.some(function(id){return main.querySelector('#'+id);})){location.href=response.url;return;}
+address=response.url;[].forEach.call(main.querySelectorAll('script'),function(s){s.remove();});
+var back=main.querySelector('a[href="'+grid+'"]');if(back){back.parentNode.remove();}
+body.replaceChildren.apply(body,[].slice.call(main.childNodes).map(function(n){return document.importNode(n,true);}));
+note.textContent='';if(!panel.open){panel.show();}panel.scrollTop=0;
+var first=body.querySelector('[aria-invalid="true"]')||body.querySelector('#row-form input:not([type="hidden"],[readonly]),#row-form select');var why=body.querySelector('#conflict');if(why){why.tabIndex=-1;first=why;}if(first){first.focus();}}
+function open(link){var mine=++turn;opener=link;note.textContent='Opening…';
+flush().then(settled).then(function(){return fetch(link.href);}).then(function(r){return r.text().then(function(h){if(mine===turn){show(r,h);}});}).catch(function(){location.href=link.href;});}
+function shut(){turn++;flush();panel.close();body.replaceChildren();if(opener){opener.focus();}}
+document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[data-panel]');
+if(!a||e.defaultPrevented||e.button||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey){return;}e.preventDefault();if(!busy){open(a);}});
+document.getElementById('row-panel-close').addEventListener('click',shut);
+panel.addEventListener('keydown',function(e){if(e.key==='Escape'&&!busy){e.preventDefault();shut();}});
+body.addEventListener('input',function(e){if(e.target.form&&e.target.form.id==='row-form'&&!busy){clearTimeout(timer);timer=setTimeout(draft,800);}});
+body.addEventListener('submit',function(e){var f=e.target;if(own.indexOf(f.id)<0){return;}e.preventDefault();if(busy){return;}
+busy=true;clearTimeout(timer);timer=0;note.textContent='Saving…';var data=new FormData(f),to=f.getAttribute('action')||address;
+{% comment %}A draft still on its way must land first, or it would come back after the save.{% endcomment %}
+drafting.then(settled).then(function(){return fetch(to,{method:'POST',body:data});}).then(function(r){
+if(r.redirected&&new URL(r.url).pathname===grid){location.reload();return;}
+return r.text().then(function(h){busy=false;show(r,h);});}).catch(function(){busy=false;note.textContent='Not saved: check the connection, then press the button again. Your values are still here.';});});
+})();</script>
