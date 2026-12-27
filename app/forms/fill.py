@@ -51,12 +51,20 @@ P2 = "topmostSubform[0].Page2[0]."
 SF1442 = Spec(
     form_id="FL-010",
     named={
-        P2 + "NameofOfferor[0]": _not_held("14 Name and address of offeror"),
+        P2 + "NameofOfferor[0]": (  # B141 (BS-037); the address is not held
+            "14 Name and address of offeror",
+            FieldKind.FILL,
+            "Legal name: JV record or the unit's registration",
+        ),
         P2 + "TelephoneNo\\.[0]": _not_held("15 Telephone number"),
         P2 + "CodeField[0]": _not_held("14 Code"),
         P2 + "FacilityCode[0]": _not_held("14 Facility code"),
         P2 + "RemittanceAddress[0]": _not_held("16 Remittance address"),
-        P2 + "Amounts[0]": _not_held("17 Amounts"),
+        P2 + "Amounts[0]": (
+            "17 Amounts",
+            FieldKind.FILL,
+            "Bid form (T10): the approved price of each bid line",
+        ),
         P2 + "CalendarDays2[0]": (
             "17 Calendar days to accept",
             FieldKind.FILL,
@@ -83,6 +91,7 @@ SF1442 = Spec(
 )
 
 S0 = "form1[0].#subform[0]."
+PENAL = "Release inputs: penal sum, or the cap of a capped percentage"
 SF24 = Spec(
     form_id="FL-002",
     named={
@@ -96,6 +105,21 @@ SF24 = Spec(
             "Bid identification: for",
             FieldKind.FILL,
             "Bid record (construction bid)",
+        ),
+        # B141 (BS-037): the penal sum as the release inputs give it
+        S0 + "PERCENTBID[0]": (
+            "Penal sum: percent of bid price",
+            FieldKind.FILL,
+            "Release inputs: penal sum (% of the bid)",
+        ),
+        S0 + "MILLIONS[0]": ("Penal sum: millions", FieldKind.FILL, PENAL),
+        S0 + "THOUSANDS[0]": ("Penal sum: thousands", FieldKind.FILL, PENAL),
+        S0 + "HUNDERDS[0]": ("Penal sum: hundreds", FieldKind.FILL, PENAL),
+        S0 + "CENTS[0]": ("Penal sum: cents", FieldKind.FILL, PENAL),
+        S0 + "INVITATIONNO[0]": (
+            "Bid identification: invitation number",
+            FieldKind.FILL,
+            "The solicitation number on the imported SF 30 (item 9A)",
         ),
         S0 + "DATEBONDEX[0]": ("Date bond executed", FieldKind.BOND_EXECUTION, ""),
         "form1[0].#subform[2].exceedollas[0]": _not_held("Penal sum: not to exceed (dollars)"),

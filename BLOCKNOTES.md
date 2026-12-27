@@ -3121,3 +3121,11 @@ Built: BidTimeZoneMiddleware (localtime.py): a bid's pages run in its due_tz, so
 QuoteLevel.internal_quote (column internal_pfc_quote, as 7.4 names it).
 Migration 0068 changes no table. Tests: tests/test_b140_labels.py (4).
 TODO(design): 4D.3 has no company time zone, so company pages show UTC.
+
+## B141 – The owner's answers of 2026-12-27 (bsbugs BS-028, BS-029, BS-037, BS-038; 7.3b, 7.7, 7.9, 7.10)
+Built: step 5 starts after the bid decision and the scope map (StepDefinition seed row, migration 0069).
+offer.py: SF 1442 item 14 (legal name) and item 17 (T10 extended prices to the cent, up to AMOUNT_LINES lines); SF 24 percent, millions to cents, and the invitation number that every imported SF 30 gives. Only confirmed values are written; the rest stay blank and are listed.
+priceschedule.py: the "Priced bid schedule" output (PDF) from T10: base lines, options, alternates, a total of each; refused while a line's price is Unknown; DRAFT on every page while the price is not approved or an amount is Not verified. No cost, markup or internal bid number is on it.
+G-17 is unchanged: the company size status is the source.
+Tests: tests/test_b141_owner_decisions.py (3); the step 5 seed and SF 1442 blank list in the B18a and B31b tests follow.
+TODO(design): 7.9 gives no layout for the schedule; 7.10 names no field for addresses, telephone or a solicitation number.

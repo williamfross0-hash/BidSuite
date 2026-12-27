@@ -17,36 +17,7 @@ workaround · Low = wording, display or convenience.
 
 ## Open
 
-### BS-028 – Checking the size standard on the bid does not clear G-17 (Medium)
-- Found: 2026-12-22, v1.0.3, PMI-27-002.
-- Seen: 13 CFR 121.201 was verified on the bid ($19.0 million, applies Yes, checked 2026-12-22 on the
-  bid page), but G-17 still says the size standard is Not verified. The gate reads the company size
-  status, which an Administrator keeps; nothing on the bid says so.
-- Expected: G-17 uses the bid's own check, or its text links to the company size status page.
-- 2026-12-26 (B129, PR #215): the Bid facts page now lists what G-17 still needs and says that size status is a
-  company record, with a link for Administrators. Still open (design question): whether G-17 should accept the bid's own check.
-
-### BS-029 – Step 5 can be started before the bid decision (Low, design question)
-- Found: 2026-12-22, v1.0.3, PMI-27-002.
-- Seen: once a scope assignment names a performer, step 5 offers "Start this step" while step 1 is
-  Not started. The engine follows the 7.3b seed (`output:scope_map` only).
-- Expected: TODO(design): 7.3b says step 4 produces the scope map and step 4 waits for the bid
-  decision, so step 5 probably should too.
-
-### BS-037 – SF 24 and SF 1442 leave blank what the bid already holds (Medium)
-- Found: 2026-12-23, v1.0.5, PMI-27-002.
-- Seen: SF 24 leaves the bond percent, the penal sum limit and the invitation number blank, though the
-  release inputs hold 20 % with "not to exceed $3 million" and the solicitation is registered. SF 1442
-  leaves item 14 (offeror name and address) blank, though SF 24 fills the same legal name, and item 17
-  (amounts) blank, though the price is approved. Each blank is listed as "7.10 names no bid field for it".
-- Expected: TODO(design): 7.10 should name the bid field for each of these; until then they are typed by hand.
-
-### BS-038 – No output for the priced bid schedule (Section B) (Medium)
-- Found: 2026-12-23, v1.0.5, PMI-27-002.
-- Seen: neither the Outputs page nor the Forms page makes the priced bid schedule that a sealed bid must
-  include, though the bid form (T10) holds every line and price. It was made outside BidSuite. The Form
-  mapper may be able to fill a customer's own schedule (not tested).
-- Expected: TODO(design): 7.9 names no such output; add one made from T10, with each amount rounded to the cent.
+Nothing is open (2026-12-27). Add new findings here with the next free number, BS-044.
 
 ## Work log: interface rework (BS-UI-1) – read this first to pick the work up
 
@@ -75,6 +46,7 @@ the owner runs the update. B135 is built and waits for its checks.
 | B138 | Pages: contract changes, return of step 7, items that are not on the takeoff | Built |
 | B139 | Wage decisions reach the estimate; the cap check asks for its source | Built |
 | B140 | Names, local times and plainer words | Built |
+| B141 | Owner answers: step 5 start, form fills, priced bid schedule | Built |
 
 **Where things are.** `app/estimating/navigation.py` is the map of every page (menu, hold links and dashboard
 all read it; add a new page there or `tests/test_b126_quick_menu.py` fails). `app/estimating/shell.py` puts the
@@ -113,8 +85,7 @@ menu on each page; `app/core/signout.py` makes the top bar; `app/estimating/guid
 - 2026-12-27: v1.0.7 published. Built B135 on branch `b135-takeoff-grid`; panel tried in a real browser.
 
 **Next, in order**
-1. The items still open above are design questions for the owner (BS-028, BS-029, BS-037, BS-038).
-   Merge B135 to B140 once their checks pass; then a new release.
+1. Merge B135 to B141 once their checks pass; then release v1.0.8.
 2. `sudo bidsuite update` on the test instance (owner).
 3. Walk the live PMI-27-002 bid as test.estimator, test.reviewer, test.officer and bsadmin; log findings here.
 
@@ -205,6 +176,17 @@ Each phase is reviewed against design 11.2a (plain-language labels, status in wo
 one main action per page) and checked with the AT-UI tests.
 
 ## Fixed
+
+### BS-028, BS-029, BS-037 and BS-038 – Design questions, answered by the owner on 2026-12-27
+- **BS-028, no change:** G-17 keeps reading the company size status; the bid's own check does not clear it. Bid facts
+  says so and links to the company record (B129).
+- **BS-029, fixed (B141):** step 5 waits for the bid decision as well as the scope map.
+- **BS-037, fixed (B141):** the SF 1442 takes the offeror's name (item 14) and the approved price of each bid line (item
+  17, up to 8 lines). The SF 24 takes the bond percentage, the not-to-exceed amount and the invitation number of an
+  imported SF 30. A value that is Unknown or Not verified stays blank and is listed. Still typed by hand, because the bid
+  does not hold them: addresses, telephone, and the invitation number when no SF 30 was imported.
+- **BS-038, fixed (B141):** Outputs makes a priced bid schedule (PDF) from the bid form, to the cent, with no cost or
+  markup in it. It says DRAFT until the price is approved.
 
 ### BS-002, BS-017, BS-018, BS-020, BS-021, BS-022 – Names, times and words that mislead (Low, Medium)
 - **Fixed 2026-12-27 (B140):** settings history shows the person's name, not a number (BS-002). The takeoff intake says
