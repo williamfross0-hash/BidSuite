@@ -17,6 +17,28 @@ workaround · Low = wording, display or convenience.
 
 ## Open
 
+### BS-044 – Test connection and Replace key and test can never succeed on an installed instance (High, blocker)
+- Found: 2026-12-27, test instance (release Not verified), `/administration/ai-connectors/`, OpenAI connector.
+- Seen: "Replace key and test" hung, then showed a bare "Internal Server Error". After a reload the old key
+  was still there and Last test still read "Not tested".
+- Cause, from the code (not reproduced locally; server logs not checked): `registry.rotate_key()` and
+  `registry.test_connection()` run the test call inside `transaction.atomic()`. In production the call goes
+  through `relay.RelayClient`, which adds a `django_tasks_db` row and waits for the worker. That row is not
+  committed until the wait ends, so the worker never sees it. The web request then hits BS-045, and the
+  key change is rolled back. `tests/test_b88_worker.py` misses it: it uses the immediate task backend.
+- Expected: save the key and commit first, run the test call outside any transaction, then record the result.
+  A failed test shows a message on the page and keeps the new key.
+- Workaround: add the connector again with the right key (adding runs no test), then enable it.
+
+### BS-045 – The web server stops any request at 30 seconds, but AI calls may take 150 (High)
+- Found: 2026-12-27, from the code, while looking into BS-044.
+- Seen: the Dockerfile starts gunicorn with no `--timeout` or `--workers`, and compose.yaml sets neither, so
+  its defaults apply (30 seconds, one worker). `BIDSUITE_AI_TIMEOUT_SECONDS` is 120 and the relay waits 30
+  more. An AI task over about 30 seconds would end in "Internal Server Error", and other people's pages
+  would wait while it runs. Not verified on a real AI task.
+- Expected: the web limit is longer than the AI wait, or the page does not wait for the answer; one AI
+  call does not hold up other users.
+
 ### BS-028 – Checking the size standard on the bid does not clear G-17 (Medium)
 - Found: 2026-12-22, v1.0.3, PMI-27-002.
 - Seen: 13 CFR 121.201 was verified on the bid ($19.0 million, applies Yes, checked 2026-12-22 on the
