@@ -3039,3 +3039,11 @@ Tests: tests/test_b129_bid_facts.py (11).
 Known gaps: earlier host countries and criteria are in the change log but not listed on the page; NAICS codes are checked only for length and spaces (sizestatus.normalise_naics).
 TODO(design): 4D.4 A has no "in the US" field and no source column on bid_routing; "becomes T1 rows" is left to a person; 7.3 has no row for a changed routing fact.
 Owner decision 2026-12-26: correcting the set-aside type or NAICS code reopens step 3 (ChangeTrigger.ELIGIBILITY_CHANGE, steps.record_eligibility_change, also for accepted EST-04 rows); entering an Unknown value does not. Migration: the change_event trigger list.
+
+## B130 – A past bid of any result as a template (2026-12-26, owner request; 7.3c, 11.2a)
+The copy itself was built in B84a to B84c (7.3c: any status, NOT AWARDED and closed bids included) and is unchanged. Built: the picker (/bids/new/copy/, copypages.past_bids) lists bids under Won, Not won, Withdrawn, Submitted and Still being worked on, newest first, with search (?q=), the latest version first and older ones folded, and what each group carries over in plain words.
+"Use this bid as a template for a new one" on the bid page and, once a result is recorded, on Closeout opens the picker with that bid ticked (?from=<bid>).
+Lessons learned (7.4e) of the past bid are shown on the picker and on Copied values, to read; 7.3c does not list them as copied, so they are not.
+Public: copypages.past_bids(user, query, chosen), lessons_of(bid); navigation.is_service (was _is_service).
+Tests: tests/test_b130_past_bid_template.py (7). No migration.
+Known gaps: only a bid's creator and team can use it as a template (7.3c, 4A); no paging of a long list.

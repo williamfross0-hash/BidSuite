@@ -270,6 +270,9 @@ def _render_bid(
         "waiting_steps": home.waiting_steps(bid, user),
         "price_owner": steps.second_price_approver(bid) or "Pricing Approver",  # B120
         "step_error": step_error,
+        # B130 (7.3c): any bid can be the template of a new one, whatever its result
+        "template_link": work_type_enabled(WorkType.CONSTRUCTION)
+        and not navigation.is_service(bid),
     }
     now = missing.current_step(bid)
     holds = [(h, navigation.hold_place(bid, h)) for h in evaluation_for(bid).hold_reasons]
