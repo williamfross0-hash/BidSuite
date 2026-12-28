@@ -83,6 +83,23 @@ def setup():
     return ppl
 
 
+def refresh(ppl=None):
+    """Signs in again anyone whose session has ended (sessions end after the idle time), and keeps the result."""
+    import fcntl
+    ppl = ppl or load(); changed = False
+    with open(HOME / "signin.lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        for k, p in ppl.items():
+            if "/accounts/" in p.get("/").url:
+                for _ in range(4):
+                    p.h.cookies.clear()
+                    if "/accounts/" not in p.sign_in().url: changed = True; break
+                    time.sleep(30 - time.time() % 30 + 1)
+                else: raise Refused(f"{p.name} could not sign in again")
+        if changed: store(ppl)
+    return ppl
+
+
 def second_person(ppl):
     """Protected settings need a second person: the Compliance Officer approves the tiers and accuracy bands."""
     c = ppl["compliance"]

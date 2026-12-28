@@ -17,6 +17,153 @@ workaround · Low = wording, display or convenience.
 
 ## Open
 
+### BS-055 – Purchasing after award has almost no pages, so a package can never be released or closed and a contract with a subcontract can never be closed out (High)
+- Found: 2026-12-27, validation harness run (`validation/`), SAMPLE bids on an isolated instance of `main` b3c7a27. Where: PO and subcontract packages; Contract closeout.
+- Seen: After Start Purchasing the package TP-CTRL showed 12 release checks failing ('no award record', 'no Selected supplier', ...). No page downloads or uploads the buyout workbook (9.5), adds vendors or quotes, selects a quote, records the award record, receipts, waivers or payrolls, or closes or withdraws a package. Contract closeout then says 'package TP-CTRL is HOLD (9.9)' and Approve is off for good.
+- Expected: The 9.x purchasing work can be done by a person without AI, through to CLOSED, so prime closeout can be approved (7.12a).
+- Cause: Purchasing services exist (workbook, workbookimport, vendors, selection, awardrecord, closeout, changerules ...) but only the packages and package pages call them. The AI tasks were the only writers.
+- Not fixed. several blocks of pages. Proposed order: buyout workbook download and upload; award record and selection; receipts, waivers, close and withdraw.
+- Harness test: M1-S-contract_closeout
+
+### BS-056 – Starting two bids in two browser tabs mixes them up (Medium)
+- Found: 2026-12-27, validation harness run (`validation/`), SAMPLE bids on an isolated instance of `main` b3c7a27. Where: Start a new bid (wizard).
+- Seen: Tab A filled Bid basics, tab B filled Bid basics with another bid number, tab A finished: the bid was created with tab B's number and name. In an earlier parallel run a Federal bid was created as State and local the same way.
+- Expected: Each tab keeps its own answers, or the second start warns that it replaces the first.
+- Cause: The wizard keeps one draft per sign-in session.
+- Not fixed. Smallest option: a draft ID in the wizard address, or a warning when a draft already exists.
+- Harness test: X-two-tabs-wizard
+
+### BS-057 – A server error leaves no record anywhere (Medium)
+- Found: 2026-12-27, validation harness run (`validation/`), SAMPLE bids on an isolated instance of `main` b3c7a27. Where: Web logs.
+- Seen: Three HTTP 500 answers left no traceback in the web log, the worker log or the audit log. The harness had to add its own log handler to find the cause.
+- Expected: Each server error is written to the log with its cause (11.1 logging).
+- Cause: LOGGING has no handler for django.request; Django's default sends errors by email to ADMINS, which is empty.
+- Not fixed. Not fixed (config/ is a second-reviewer area). Proposed: one console handler for django.request at ERROR.
+
+### BS-058 – On a bid with no wage decision the price stays Not verified, yet it can be approved and submitted, and the priced bid schedule says 'DRAFT, do not submit' (High)
+- Found: 2026-12-27, validation harness run (`validation/`), SAMPLE bids on an isolated instance of `main` b3c7a27. Where: Estimate (T5), price approval, Outputs.
+- Seen: On the state GMP, defense unit-price, commercial T&M and federal cost-plus master bids every labor line read '(Not verified)' because no wage decision is cited. Step 7 approved the price, the bid reached SUBMITTED, and the priced bid schedule generated after approval was headed 'DRAFT, do not submit: not verified: line 1, 2'. Typing any text in 'Wage Decision ID/Mod' removes the mark, which is an undocumented workaround.
+- Expected: Either a person can record that no wage decision applies (and by whom), or the price cannot be approved while it is Not verified (5.1: Not verified is not usable for approval).
+- Cause: 7.6 'when one applies; otherwise Not verified' has no record of whether one applies (TODO in estimate.py).
+- Not fixed. needs the owner's decision between the two options above.
+- Harness test: M\d-O-SCHED-draft
+
+### BS-059 – List exports write negative numbers as text (Low)
+- Found: 2026-12-27, validation harness run (`validation/`), SAMPLE bids on an isolated instance of `main` b3c7a27. Where: Any list export (CSV).
+- Seen: Difference exported as '-0.6547 with a leading apostrophe.
+- Expected: A number.
+- Cause: The guard against spreadsheet formulas treats a leading minus as a formula.
+- Not fixed. Proposed: leave values that parse as numbers alone.
+- Harness test: M\d-N-CSV-negative
+
+### BS-060 – A bid number already in use ends in a bare error page after all four start screens (Medium)
+- Found: 2026-12-27, validation harness run (`validation/`), SAMPLE bids on an isolated instance of `main` b3c7a27. Where: Start a new bid, last screen.
+- Seen: HTTP 500 'Server Error' on Start bid; nothing on the first screen says the number is taken.
+- Expected: Refused on the first screen with 'this bid number is already used'.
+- Cause: The unique constraint is the only check.
+- Not fixed. 
+- Harness test: B-dup-bid-number
+
+### BS-061 – JOC bids cannot clear gate G-4 without typing an internal ID the pages never show (Medium)
+- Found: 2026-12-27, validation harness run (`validation/`), SAMPLE bids on an isolated instance of `main` b3c7a27. Where: Pricing inputs, JOC.
+- Seen: 'JOC book edition check' takes text; G-4 clears only when that text is the internal ID of a verified regulatory check, which appears only in the browser address bar.
+- Expected: A list of the bid's checks to choose from.
+- Cause: pricingterms._joc_verified() reads a UUID from a text field.
+- Not fixed. 
+- Harness test: T-JOC
+
+### BS-062 – A negative production rate or unit cost is accepted with no warning (Medium)
+- Found: 2026-12-27, validation harness run (`validation/`), SAMPLE bids on an isolated instance of `main` b3c7a27. Where: Estimate line.
+- Seen: Production rate -4 saved: labor hours -28.875 and labor cost -1,908.02. Unit cost -5 saved: material cost -577.50.
+- Expected: Refused, or a clear warning; a credit is its own line with a reason.
+- Cause: The tracked input accepts any number below 100 trillion.
+- Not fixed. design 7.6 does not say whether a negative is allowed.
+- Harness test: B-prod-negative, B-mat-negative
+
+### BS-063 – A due date in the past is accepted without a word (Low)
+- Found: 2026-12-27, validation harness run (`validation/`), SAMPLE bids on an isolated instance of `main` b3c7a27. Where: Start a new bid.
+- Seen: A bid due last week went straight on to the next screen.
+- Expected: A warning.
+- Not fixed. 
+- Harness test: B-due-in-past
+
+### BS-064 – An empty file and a program file (.exe) are stored as bid documents (Low)
+- Found: 2026-12-27, validation harness run (`validation/`), SAMPLE bids on an isolated instance of `main` b3c7a27. Where: Upload files.
+- Seen: Both 'Stored ... as revision 1'.
+- Expected: An empty file refused; a file type that is no document refused or warned. Design 4C names no list.
+- Not fixed. design 4C is silent.
+- Harness test: B-file-empty, B-file-exe
+
+### BS-065 – A damaged PDF added to the Sheet Register ends in a bare error page (Medium)
+- Found: 2026-12-27, validation harness run (`validation/`), SAMPLE bids on an isolated instance of `main` b3c7a27. Where: Sheet Register.
+- Seen: HTTP 500 on 'Add to the Sheet Register' for a PDF with a valid header and unreadable content.
+- Expected: 'This file cannot be read as a PDF' beside the button.
+- Cause: The analyzer's error is not caught by the page.
+- Not fixed. 
+- Harness test: B-drawing-corrupt
+
+### BS-066 – 'Indirects (T6): Unknown – nothing priced yet' on a bid that has no indirect rows and a complete price (Low)
+- Found: 2026-12-27, validation harness run (`validation/`), SAMPLE bids on an isolated instance of `main` b3c7a27. Where: Bid page, Totals.
+- Seen: Shown on four master bids whose T6 holds only Overhead and Fee, beside a known selling price.
+- Expected: 0, or 'none' (5.1: a total of no components is Known zero).
+- Not fixed. 
+- Harness test: M\d-N-TOT-Indirects
+
+### BS-067 – While the database is down the page says only 'Server Error (500)' (Low)
+- Found: 2026-12-27, validation harness run (`validation/`), SAMPLE bids on an isolated instance of `main` b3c7a27. Where: Every page.
+- Seen: No word on what to do. Pages worked again without a restart once the database was back.
+- Expected: A plain message: try again shortly or tell the Administrator (11.2a).
+- Cause: No 500 page template.
+- Not fixed. 
+- Harness test: R-db-outage-message
+
+### BS-068 – The takeoff read READY FOR QUOTING with the intake complete and no sheet or line (Low)
+- Found: 2026-12-27, validation harness run (`validation/`), SAMPLE bids on an isolated instance of `main` b3c7a27. Where: Takeoff page.
+- Seen: Seen once during the run, after 'Complete intake' and before any drawing was added: label READY FOR QUOTING, 'No takeoff lines yet'. Not seen before the intake (label DRAFT).
+- Expected: DRAFT until at least one line exists.
+- Cause: Not verified.
+- Not fixed. 
+
+### BS-069 – The takeoff grid loses everything typed when more than 41 rows are saved at once (Medium)
+- Found: 2026-12-27, validation harness run (`validation/`), SAMPLE bids on an isolated instance of `main` b3c7a27. Where: Takeoff > Enter lines in a grid.
+- Seen: 60 rows pasted and saved: a bare 'Bad Request' page, nothing saved, the typed rows gone. 40 rows save in under 2 seconds. The page allows up to 500 rows.
+- Expected: Up to 500 rows save, or the page says how many it takes.
+- Cause: Django refuses a form with more than 1,000 fields (DATA_UPLOAD_MAX_NUMBER_FIELDS); a row has 24.
+- Not fixed. Not fixed (the setting is in config/, a second-reviewer area).
+- Harness test: P-grid-60-rows
+
+### BS-070 – With 5,000 takeoff lines the Takeoff page takes 4.6 seconds and the QA page 2.5 seconds (Medium)
+- Found: 2026-12-27, validation harness run. Where: Takeoff; Takeoff QA checks.
+- Seen: p95 4.60 s and 2.48 s over 7 loads each, on a 2-core test machine; the bid summary took 1.0 s and the lists 0.4 s. With 8 people loading 4 pages each at once the slowest page took 44 s.
+- Expected: p95 under 2 s for grids of up to 5,000 lines (11.6, a target the design marks Unknown until load-tested).
+- Cause: Not verified. The Takeoff page lists every line without paging.
+- Not fixed. Measure again on the production-size server before deciding.
+- Harness test: P-page-takeoff-page, P-page-takeoff-qa
+
+## Work log: validation harness (2026-12-27) – read this first to pick the work up
+
+**Request (owner, 2026-12-27).** Build and run a reusable, unattended harness that checks whether estimators can prepare
+submission-ready bids and manage awards through closeout, AI excluded; log findings here; fix as authorized; never weaken a check.
+
+**Where things are.** Everything is in `validation/` (rerun guide: `validation/README.md`). `stack.sh` starts an isolated
+BidSuite (PostgreSQL, Gunicorn with TLS, worker, ClamAV) on one machine; `harness/` drives the real pages as nine SAMPLE
+people; `oracle/oracle.py` is the independent answer key; `reports/` holds the results workbook, the test log
+(`results.jsonl`), the defect list and the summary; `evidence/` holds each master bid's tables and generated files.
+
+**State.** Six master bids run (federal FFP construction, state GMP, defense unit-price manufacturing subcontract, commercial
+T&M maintenance, federal cost-plus services, federal IDIQ supply). All independent number checks pass. BS-050 to BS-054 were
+found and fixed on branch `validation-harness` (B146, PR pending, not merged). BS-055 to BS-070 are open. Rating and scores:
+`validation/reports/REPORT.md`.
+
+**Next, in order**
+1. Owner decision on BS-058 (no wage decision: record "none applies", or refuse approval of a Not verified price).
+2. BS-055: purchasing pages (buyout workbook download and upload first), then rerun master M1 through contract closeout.
+3. BS-060, BS-065, BS-069, BS-056, BS-057, BS-061, BS-062 (each small), then the Low items.
+4. Rerun: `validation/README.md`, "Rerun only what changed".
+5. Not tested yet: install, update, backup and restore (need Docker), Caddy and HSTS, SSO, service quotes end to end,
+   Firefox and Safari, every AI task.
+
+
 ## Work log: interface rework (BS-UI-1) – read this first to pick the work up
 
 **Request (owner, 2026-12-26).** Rework the interface from human-interface research: professional, organized,
@@ -174,6 +321,42 @@ Each phase is reviewed against design 11.2a (plain-language labels, status in wo
 one main action per page) and checked with the AT-UI tests.
 
 ## Fixed
+
+### BS-050 – No page to approve a bid-line difference, so any unit price that rounds blocks step 6 (High)
+- Found: 2026-12-27, validation harness run (`validation/`), SAMPLE bids on an isolated instance of `main` b3c7a27. Where: Bid-form reconciliation (T10), step 6.
+- Seen: A unit-price line of 3 EA left a difference of 0.002 after rounding the unit price to the cent. Step 6 failed with 'Line 0002: difference 0.0020 has no allowed category'. reconcile.approve_difference() was called by no page.
+- Expected: The Pricing Approver approves the difference in an allowed category with an explanation (7.7 step 5).
+- Cause: Service built in B24, page never built.
+- **Fixed 2026-12-27 (B146), branch `validation-harness`, PR pending:** Bid form page lists the lines that wait and the Pricing Approver approves each with category, explanation and evidence file. Branch validation-harness. Retested by the harness (M\d-S-differences, M\d-S-steps_0_to_6). Not merged, not released.
+
+### BS-051 – Release check 21 (FASCSA) can never pass on a Federal or Defense bid (High)
+- Found: 2026-12-27, validation harness run (`validation/`), SAMPLE bids on an isolated instance of `main` b3c7a27. Where: Release checklist, check 21.
+- Seen: Pass refused: 'FASCSA provision applicability not recorded: seed and verify the 52.204-29 and 52.204-30 regulatory checks'. fascsa.seed_checks() and fascsa.record_search() were called by no page.
+- Expected: A person adds the FASCSA checks and records the SAM.gov search (9.4).
+- Cause: Services built in B73c, page never built.
+- **Fixed 2026-12-27 (B146), branch `validation-harness`, PR pending:** Regulatory checks page has 'Add the FASCSA checks' and 'Record the search' on Federal and Defense bids. Branch validation-harness. Retested by the harness (M\d-S-release, M\d-S-steps_0_to_6). Not merged, not released.
+
+### BS-052 – With a wage decision on the bid, a subcontract-only estimate line blocks step 3 (High)
+- Found: 2026-12-27, validation harness run (`validation/`), SAMPLE bids on an isolated instance of `main` b3c7a27. Where: Gate G-5.
+- Seen: 'T5 CTRL-0001: classification (blank) not in SAMPLE-WD-1 / Mod 0: labor cost Unknown (G-5)' on a line whose labor is Not applicable.
+- Expected: G-5 looks only at lines that use prevailing-wage labor (7.4d rule 1).
+- Cause: wagedecisions.problems() checked every estimate line.
+- **Fixed 2026-12-27 (B146), branch `validation-harness`, PR pending:** Lines whose labor cost is Not applicable are skipped. Branch validation-harness. Retested by the harness (M1-S-steps_0_to_6). Not merged, not released.
+
+### BS-053 – After 'Record awarded' on the status page, the Closeout page can never record the result and its deadlines (Medium)
+- Found: 2026-12-27, validation harness run (`validation/`), SAMPLE bids on an isolated instance of `main` b3c7a27. Where: Submit or record the result; Closeout (step 10).
+- Seen: Closeout page answered 'AWARDED → AWARDED is not a Bid transition' and kept saying 'No result recorded yet'.
+- Expected: Either page can be used first (4D.4 F).
+- Cause: closeout.record_result() always made the status change again.
+- **Fixed 2026-12-27 (B146), branch `validation-harness`, PR pending:** When the status already equals the result, the closeout record and deadlines are saved without a second status change. Branch validation-harness. Retested by the harness (X-award-then-closeout). Not merged, not released.
+
+### BS-054 – Step 10 could not be started or accepted once the result was recorded (High)
+- Found: 2026-12-27, validation harness run (`validation/`), SAMPLE bids on an isolated instance of `main` b3c7a27. Where: Bid page step 10; Approvals inbox.
+- Seen: 'Start this step' was off with 'Starts once the bid is submitted' on an awarded bid; when started earlier, the acceptance never reached the Bid Manager's inbox because the inbox lists open bids only.
+- Expected: Step 10 is accepted with the result document, so after the result (11.6 permission matrix).
+- Cause: start condition status:SUBMITTED meant exactly SUBMITTED; home.OPEN left out decided bids.
+- **Fixed 2026-12-27 (B146), branch `validation-harness`, PR pending:** A bid with a recorded result counts as submitted; the inbox shows a decided bid while its step 10 waits. Branch validation-harness. Retested by the harness (M\d-S-step10, X-award-then-closeout). Not merged, not released.
+
 
 ### BS-046 – One slow AI answer holds up every other user (Medium)
 - Found: 2026-12-27, from the code, while fixing BS-045.

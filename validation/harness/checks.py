@@ -9,7 +9,7 @@ import masters, results
 from run_master import own_session, num
 STACK = str(REPO / "validation/stack.sh")
 PG = ["psql", "-h", "127.0.0.1", "-p", os.environ.get("BSV_DBPORT", "5544"), "-U", "postgres", "-d", "bidsuite", "-At", "-c"]
-P = load(); P["estimator"] = own_session(P["estimator"])
+P = refresh(); P["estimator"] = own_session(P["estimator"])
 
 
 def sql(q):
@@ -206,7 +206,7 @@ def g_access():
     sec("A-outsider-bid", "a user who is not on the bid team opens the bid", "refused (403 or 404)", lambda: ((r := P["outsider"].get(url)).status in (403, 404), f"HTTP {r.status}"))
     sec("A-outsider-file", "a user who is not on the bid team downloads a bid file", "refused", lambda: ((r := P["outsider"].get(b.u(f"files/{b.files['Quote_Q-1.pdf']}/"))).status in (403, 404), f"HTTP {r.status}, {len(r.r.content)} bytes"))
     sec("A-outsider-grid-export", "a user who is not on the bid team exports the estimate", "refused", lambda: ((r := P["outsider"].get(b.u("grids/estimate/export/"))).status in (403, 404), f"HTTP {r.status}"))
-    sec("A-outsider-search", "a user who is not on the bid team searches for the bid number", "the bid is not listed", lambda: (b.m["no"] not in (r := P["outsider"].get(f"/search/?q={b.m['no']}")).text, f"HTTP {r.status}; listed={b.m['no'] in r.text}"))
+    sec("A-outsider-search", "a user who is not on the bid team searches for the bid number", "the bid is not listed", lambda: (b.id not in (r := P["outsider"].get(f"/search/?q={b.m['no']}")).r.text, f"HTTP {r.status}; a link to the bid is shown={b.id in r.r.text}"))
     sec("A-admin-bid", "an Administrator opens a bid page", "refused: Administrators cannot open bids (4A)", lambda: ((r := P["admin"].get(url)).status in (403, 404), f"HTTP {r.status}"))
     sec("A-user-admin-page", "a User opens Administration > Accounts", "refused", lambda: ((r := P["estimator"].get("/administration/accounts/")).status in (403, 404), f"HTTP {r.status}"))
     sec("A-user-audit-export", "a User downloads the audit export", "refused", lambda: ((r := P["estimator"].get("/administration/audit/export/")).status in (403, 404), f"HTTP {r.status}"))
@@ -268,10 +268,10 @@ def g_access():
         r2 = x.get(url); return "/2fa/" in r.url and "/bids/" not in r2.url, f"after the password only: {r.url[-28:]}; asking for a bid page gives {r2.url[-30:]}"
     sec("A-mfa-required", "password accepted, authenticator code not yet given, bid page asked for", "no page until the code is entered", f, req="11.1 authenticator-app MFA")
     def f():
-        x = own_session(P["quality"]); r1 = x.get("/"); x.get("/accounts/logout/"); pg = x.get("/"); 
-        try: pg = x.get("/").submit({}, button="Sign out")
-        except NoControl: pass
-        r = x.get(url); return "/accounts/login" in r.url, f"after Sign out a bid page gives {r.url[-40:]}"
+        x = own_session(P["quality"]); pg = x.get(url); fm = next((q for q in pg.soup.find_all("form") if "logout" in (q.get("action") or "")), None)
+        if fm is None: return False, "no Sign out control on the bid page"
+        x.post(fm["action"], {"csrfmiddlewaretoken": fm.find("input", attrs={"name": "csrfmiddlewaretoken"})["value"]}, referer=pg.url)
+        r = x.get(url); return "/accounts/login" in r.url, f"after Sign out a bid page gives {r.url[-60:]}"
     sec("A-signout", "Sign out, then go back to a bid page", "sent to the sign-in page", f, req="BS-001, 11.1 sessions", sev="Medium", mand=False)
     def f():
         out, err = sql("select count(*) from core_user where password not like 'pbkdf2_%' and password not like 'argon2%' and password not like 'scrypt%' and password not like 'bcrypt%' and password <> '' and password not like '!%'")
@@ -312,7 +312,7 @@ def g_integrity():
         return st == "HOLD" and int(n) >= 9, f"status {st}; {n} approval records in force by {who} different people"
     chk("I-db-approvals", "approval records in the database after steps 0 to 7", "one record per acceptance with person, designation, date and evidence", f, "5.4, 11.6 permission matrix")
     def f():
-        r = P["admin"].get("/administration/audit/export/"); t = r.r.content.decode("utf-8", "replace"); return r.status == 200 and b.id in t and "bsv-pricing" in t or P["pricing"].pk in t, f"HTTP {r.status}, {len(t)} bytes; names this bid: {b.id in t}"
+        r = P["admin"].get(f"/administration/audit/export/?log=change&from={TODAY - dt.timedelta(1)}&to={TODAY + dt.timedelta(1)}"); t = r.r.content.decode("utf-8", "replace"); return r.status == 200 and b.id in t, f"HTTP {r.status}, {len(t)} bytes; names this bid: {b.id in t}"
     chk("I-audit-export", "the Administrator's audit export", "downloads and holds this bid's changes", f, "6.1, 11.1 audit export", sev="Medium", mand=False)
     def f():
         n0, _ = sql("select count(*) from core_downloadlog"); P[e].get(b.u(f"files/{b.files['01_Solicitation.pdf']}/")); n1, _ = sql("select count(*) from core_downloadlog"); return int(n1) == int(n0) + 1, f"download log rows {n0} -> {n1}"
@@ -320,7 +320,7 @@ def g_integrity():
     def f():
         pg1 = b.get(e, "grids/markups/rows/M-01/"); pg2 = b.get("manager", "grids/markups/rows/M-01/")
         r1 = pg1.submit({"rate": "9000.00"}, button="^Save"); r2 = pg2.submit({"rate": "7000.00"}, button="^Save")
-        row = next(x for x in b.table("markups") if x["Markup ID"] == "M-01"); conflict = r2.status in (200, 409) and ("conflict" in r2.alltext.lower() or "changed by" in r2.alltext.lower() or "someone else" in r2.alltext.lower())
+        row = next(x for x in b.table("markups") if x["Markup ID"] == "M-01"); conflict = r2.status in (200, 409) and "Nothing has been saved over" in r2.alltext
         return num(row["Rate or Amount"]) == D("9000") and conflict, f"stored rate {row['Rate or Amount']}; second save: HTTP {r2.status}, conflict screen={conflict}"
     chk("I-stale-edit", "two people open the same markup row; both save", "the second save is refused with a side-by-side conflict; nothing overwritten", f, "11.6 concurrent editing (row version)")
     def f():
@@ -409,18 +409,24 @@ def g_recover():
 def g_speed():
     b = new_bid("big", upto="takeoff"); e = "estimator"; t0 = time.time(); rows = 0
     b.do(e, "takeoff/register/", {"sheet_number": "M-101", "title": "Drawings", "discipline": "Mechanical", "revision": "0", "sheet_date": str(TODAY)}, button="^Save$")
-    target = int(os.environ.get("BSV_BIG", "5000")); saves = []
+    target = int(os.environ.get("BSV_BIG", "5000")); saves = []; BATCH = 40
+    def grid_post(n):
+        pg = b.get(e, "takeoff/grid/"); tok = pg.soup.find("input", attrs={"name": "csrfmiddlewaretoken"})["value"]; v = {"rows": str(n)}
+        for r in range(1, n + 1): v |= {f"r{r}-c{c}": "" for c in range(24)} | {f"r{r}-c{c}": x for c, x in {1: "0", 2: "DUCT", 4: f"SAMPLE pasted run {r}", 5: "SA", 7: "SAMPLE", 9: "M-101", 11: "A", 12: "Schedule", 13: "12", 14: "LF", 15: "12", 19: "High"}.items()}
+        return P[e].post(b.u("takeoff/grid/"), {"csrfmiddlewaretoken": tok, "action": "save", "doc": "", **v}, referer=BASE + b.u("takeoff/grid/"))
+    r60 = grid_post(60); n60, _ = sql(f"select count(*) from item where bid_id='{b.id}'")
+    log("P-grid-60-rows", r60.status in (200, 201) and int(n60) == 60, area="functions", req="8.7a grid: key or paste rows (the page allows up to 500 rows)", component="60 rows pasted into the takeoff grid and saved at once", expected="60 lines saved", actual=f"HTTP {r60.status}; {n60} lines saved; page says: {(r60.messages() or [r60.text[:80]])[0][:120]}", bid=b.m["no"], scenario="Scale", severity="Medium")
     while rows < target and time.time() - t0 < 1500:
-        v = {"rows": "500"}
-        for r in range(1, 501):
+        v = {"rows": str(BATCH)}
+        for r in range(1, BATCH + 1):
             n = rows + r
             v |= {f"r{r}-c{c}": x for c, x in {1: "0", 2: "DUCT", 4: f"SAMPLE duct run {n}", 5: "SA", 7: "SAMPLE", 9: "M-101", 11: f"Area {n % 40}", 12: "Schedule", 13: str(10 + n % 97), 14: "LF", 15: str(10 + n % 97), 19: "High"}.items()}
         pg = b.get(e, "takeoff/grid/"); tok = pg.soup.find("input", attrs={"name": "csrfmiddlewaretoken"})["value"]; t = time.time()
         r = P[e].post(b.u("takeoff/grid/"), {"csrfmiddlewaretoken": tok, "action": "save", "doc": "", **v}, referer=BASE + b.u("takeoff/grid/")); saves.append(time.time() - t)
         if r.status not in (200, 201, 302): break
-        rows += 500
+        rows += BATCH
     n, _ = sql(f"select count(*) from item where bid_id='{b.id}'")
-    log("P-bulk-entry", int(n) >= target, area="reliability", req="11.6 scale: grids of up to 5,000 lines; 8.7a grid entry", component=f"{target} takeoff lines keyed in batches of 500", expected=f"{target} lines saved", actual=f"{n} items in the database; batch save times {min(saves):.0f} to {max(saves):.0f} s", bid=b.m["no"], scenario="Scale", severity="Medium")
+    log("P-bulk-entry", int(n) >= target, area="reliability", req="11.6 scale: grids of up to 5,000 lines; 8.7a grid entry", component=f"{target} takeoff lines keyed in batches", expected=f"{target} lines saved", actual=f"{n} items in the database, entered {BATCH} rows at a time (the most the page accepts, BS-069); save times {min(saves):.1f} to {max(saves):.1f} s per batch", bid=b.m["no"], scenario="Scale", severity="Medium")
     def timed(path, k=7):
         ts = []
         for _ in range(k): t = time.time(); r = P[e].get(b.u(path)); ts.append(time.time() - t)
@@ -443,16 +449,16 @@ def g_speed():
 # ---------------------------------------------------------------- lists: filter, sort, pages, exports, reports
 def g_grid():
     import glob
-    d = sorted(glob.glob(str(results.REPORTS.parent / "evidence/SAMPLE-M1*/bid.pkl")))
+    d = [x for x in (pickle.load(open(f, "rb")) for f in sorted(glob.glob(str(results.REPORTS.parent / "evidence/SAMPLE-M1*/bid.pkl")), key=os.path.getmtime)) if x["id"] and x["ids"]]
     if not d: return log("G-grid", None, area="functions", req="11.6 grids", component="grid checks", expected="a finished master bid", actual="no master bid evidence yet")
-    d = pickle.load(open(d[-1], "rb")); b = Bid(P, d["m"], lambda *a: None); b.id, b.files, b.ids = d["id"], d["files"], d["ids"]; e = "estimator"
+    d = d[-1]; b = Bid(P, d["m"], lambda *a: None); b.id, b.files, b.ids = d["id"], d["files"], d["ids"]; e = "estimator"
     def chk(tid, comp, want, fn, req="11.6 grids page, sort and filter in the database", sev="Medium", area="functions"): case(tid, area=area, req=req, component=comp, expected=want, bid=b.m["no"], severity=sev)(fn)()
     def col(path, n=0):
-        pg = b.get(e, path); return [clean(tr.find_all("td")[n].text) for tr in pg.soup.select("table tbody tr") if tr.find_all("td")]
+        pg = b.get(e, path); return [clean(tr.find_all("td")[n].text) for tr in pg.soup.select("tr[data-row]")]
     chk("G-sort-asc", "estimate list sorted by Item ID", "ascending", lambda: ((c := col("grids/estimate/?sort=item_id")) == sorted(c) and len(c) >= 3, str(c)[:120]))
     chk("G-sort-desc", "estimate list sorted by Item ID, descending", "descending", lambda: ((c := col("grids/estimate/?sort=-item_id")) == sorted(c, reverse=True) and len(c) >= 3, str(c)[:120]))
-    chk("G-filter", "estimate list filtered by description 'duct'", "only rows with 'duct'", lambda: ((t := [clean(tr.text) for tr in b.get(e, "grids/estimate/?f_description=duct").soup.select("table tbody tr")]) and all("duct" in x.lower() for x in t), f"{len(t)} rows"))
-    chk("G-filter-none", "a filter that matches nothing", "an empty list with a plain message, no error", lambda: ((r := b.get(e, "grids/estimate/?f_description=zzzznothing")).status == 200 and not [tr for tr in r.soup.select("table tbody tr") if tr.find_all("td")], f"HTTP {r.status}"))
+    chk("G-filter", "estimate list filtered by description 'duct'", "only rows with 'duct'", lambda: (bool(t := [clean(tr.text) for tr in b.get(e, "grids/estimate/?f_description=duct").soup.select("tr[data-row]")]) and all("duct" in x.lower() for x in t), f"{len(t)} rows"))
+    chk("G-filter-none", "a filter that matches nothing", "an empty list with a plain message, no error", lambda: ((r := b.get(e, "grids/estimate/?f_description=zzzznothing")).status == 200 and not r.soup.select("tr[data-row]") and "No rows" in r.text, f"HTTP {r.status}"))
     chk("G-filter-odd", "odd characters in a filter and a sort name that does not exist", "no error page", lambda: ((r := b.get(e, "grids/estimate/?f_description=%27%22%3Cscript%3E&sort=nope&page=999")).status == 200 and "<script>" not in r.r.text.split("f_description")[-1][:300], f"HTTP {r.status}"))
     def f():
         bad = {}
@@ -478,26 +484,24 @@ def g_grid():
             if r.status != 200: bad[path] = r.status
         return not bad, "all user and Administration pages open" if not bad else f"failed: {bad}"
     chk("G-all-other-pages", "every page outside a bid: home, inbox, reports, help, library, and every Administration page", "each opens (HTTP 200)", f, req="B126 navigation map")
+    def run_reports(who, path, extra=""):
+        r = P[who].get(path); sel = r.soup.find("select", attrs={"name": "report"}); fsel = r.soup.find("select", attrs={"name": "format"})
+        keys = [o.get("value") or clean(o.text) for o in (sel.find_all("option") if sel else []) if (o.get("value") or clean(o.text))] or [i.get("value") for i in r.soup.find_all("input", attrs={"name": "report"})]
+        fmts = [o.get("value") or clean(o.text) for o in (fsel.find_all("option") if fsel else [])] or [i.get("value") for i in r.soup.find_all("input", attrs={"name": "format"})] or [""]
+        made = []
+        for k in keys:
+            for fm in fmts[:2]:
+                x = P[who].get(f"{path}?report={requests.utils.quote(k)}&format={requests.utils.quote(fm or '')}{extra}"); body = x.r.content[:4]
+                made.append((k, fm, x.status, "file" if body in (b"%PDF", b"PK\x03\x04") else (x.messages() or [x.text[-0:0]])[0][:90] if x.messages() else "page"))
+        return made
     def f():
-        r = P["manager"].get("/reports/"); forms = r.forms(); made = []
-        for fm in forms[:12]:
-            b_ = fm.buttons()
-            if not b_: continue
-            try: x = r.submit({}, where=lambda q, fm=fm: q.node is fm.node); made.append((fm.label(b_[0])[:30], x.status, len(x.r.content)))
-            except Exception as z: made.append((fm.label(b_[0])[:30], type(z).__name__, 0))
-        bad = [m for m in made if m[1] not in (200, 201)]
-        return bool(made) and not bad, f"{len(made)} report actions tried; failed: {bad[:4]}" if bad or not made else f"{len(made)} report actions answered: {made[:5]}"
-    chk("G-reports", "the company Reports page: each report run once", "each report is produced", f, req="7.9b reports A1 to A7")
+        made = run_reports("manager", "/reports/", f"&as_of={TODAY}&from={TODAY - dt.timedelta(365)}&to={TODAY}"); bad = [m for m in made if m[3] != "file" and not (m[2] == 400 and len(m[3]) > 8)]
+        return bool(made) and not bad, f"{len(made)} company report downloads; {len(made) - len(bad)} answered; of these {sum(1 for m in made if m[2] == 400)} asked for a missing input in plain words; failed: {bad[:6]}"
+    chk("G-reports", "the company Reports page: every report in every format", "each report downloads as a file, or says plainly what it still needs", f, req="7.9b reports A1 to A7 (AT-RP)")
     def f():
-        r = b.get(e, "reports/"); made = []
-        for fm in r.forms()[:14]:
-            if not fm.buttons(): continue
-            try: x = r.submit({}, where=lambda q, fm=fm: q.node is fm.node); made.append((fm.label(fm.buttons()[0])[:28], x.status))
-            except Exception as z: made.append((fm.label(fm.buttons()[0])[:28], type(z).__name__))
-        links = [a["href"] for a in r.soup.find_all("a", href=True) if "report" in a["href"] and a["href"] != b.u("reports/")][:14]
-        for h in links: made.append((h[-30:], P[e].get(h).status))
-        bad = [m for m in made if m[1] not in (200, 201)]; return bool(made) and not bad, f"{len(made)} bid reports tried; failed: {bad[:4]}" if bad or not made else f"{len(made)} bid reports answered"
-    chk("G-bid-reports", "Reports on this bid: each report run once", "each report is produced", f, req="7.9b reports B1 to B8")
+        made = run_reports(e, b.u("reports/")); bad = [m for m in made if m[3] != "file" and not (m[2] == 400 and len(m[3]) > 8)]
+        return bool(made) and not bad, f"{len(made)} bid report downloads; {len(made) - len(bad)} answered; of these {sum(1 for m in made if m[2] == 400)} asked for a missing input in plain words; failed: {bad[:6]}"
+    chk("G-bid-reports", "Reports on this bid: every report in every format, on an awarded bid", "each report downloads as a file, or says plainly what it still needs", f, req="7.9b reports B1 to B8 (AT-RP)")
     def f():
         out = subprocess.run([STACK, "manage", "send_deadline_notifications"], capture_output=True, text=True); n = P["estimator"].get("/notifications/")
         mail, _ = sql("select count(*) from core_installsetting where key='SMTP server' and value<>''")

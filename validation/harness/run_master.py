@@ -50,7 +50,7 @@ class Run:
         self.key, self.m = key, masters.get(key, suffix)
         self.o = oracle.solve(self.m, labor_for(self.m), self.m["waste"])
         for q in self.m.get("quotes", []): q["leveled"] = str(self.o["quotes"][q["ref"]])
-        ppl = load()
+        ppl = refresh()
         ppl["estimator"] = own_session(ppl["estimator"])   # the wizard keeps its answers in the sign-in session (BS-056)
         self.b = Bid(ppl, self.m, lambda *a: None); self.b.oracle = self.o
         self.ev = results.REPORTS.parent / "evidence" / self.m["no"]; self.ev.mkdir(parents=True, exist_ok=True)

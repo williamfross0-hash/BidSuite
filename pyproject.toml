@@ -39,7 +39,8 @@ package = false
 [tool.ruff]
 target-version = "py314"
 line-length = 100
-extend-exclude = ["docs"]
+# validation/ is the stand-alone validation harness (not application code, not shipped).
+extend-exclude = ["docs", "validation"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "S", "DJ"]

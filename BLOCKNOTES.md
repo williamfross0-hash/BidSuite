@@ -3159,3 +3159,14 @@ relay.RelayFailed is a TaskFailed, and the AI pages also catch BudgetExceeded: a
 Checked by hand with gunicorn, run_worker, PostgreSQL 16 and a fake AI server (20-second answer; four at once).
 Tests: tests/test_b145_ai_waits.py. No migration. Known gap: the person who asked still waits on the page for the answer.
 TODO(design): 4.4 names no number of AI calls side by side.
+
+## B146 – Fixes found by the validation harness (2026-12-27, bsbugs BS-050 to BS-054; 7.7, 9.4, 7.4d, 4D.4 F, 7.3)
+Built: pricetoolpages action "difference" + price_tools.html: the Pricing Approver approves a T10 line's difference (category, explanation, evidence) on the bid form page; rules stay in reconcile.approve_difference (BS-050).
+regpages.checks_page actions "fascsa-checks" and "fascsa-search" + reg_checks.html, Federal and Defense bids only: fascsa.seed_checks and fascsa.record_search had no page, so release check 21 could not pass (BS-051).
+wagedecisions.problems: a T5 line whose labor cost is Not applicable is not a prevailing-wage line (7.4d rule 1) and no longer holds G-5 (BS-052).
+closeout.record_result: when the status already equals the result (recorded on the status page) the record and deadlines are saved without a second transition (BS-053).
+steps._met: status:SUBMITTED is met by SUBMITTED, AWARDED and NOT AWARDED; home: a decided bid stays in the inbox while its step 10 waits (BS-054).
+Also new: validation/ (harness, answer key, results; not application code; see validation/README.md).
+Tests: tests/test_b146_validation_fixes.py (3). No migration.
+Known gaps: BS-055 to BS-070 are open in bsbugs.md. The block touches more than 6 files because it is five small fixes found in one run; split on review if wanted.
+TODO(design): D3 step 10 "after submission" names no later status (taken as: any status after SUBMITTED but WITHDRAWN). 7.7 step 5 names no page for the approval (put on the bid form page). 9.4 names no page for the FASCSA search (put on Regulatory checks).

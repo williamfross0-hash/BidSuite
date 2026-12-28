@@ -1,0 +1,298 @@
+[
+ {
+  "id": "BS-050",
+  "severity": "High",
+  "state": "Fixed",
+  "title": "No page to approve a bid-line difference, so any unit price that rounds blocks step 6",
+  "where": "Bid-form reconciliation (T10), step 6",
+  "seen": "A unit-price line of 3 EA left a difference of 0.002 after rounding the unit price to the cent. Step 6 failed with 'Line 0002: difference 0.0020 has no allowed category'. reconcile.approve_difference() was called by no page.",
+  "expected": "The Pricing Approver approves the difference in an allowed category with an explanation (7.7 step 5).",
+  "cause": "Service built in B24, page never built.",
+  "fix": "Bid form page lists the lines that wait and the Pricing Approver approves each with category, explanation and evidence file. Branch validation-harness.",
+  "tests": [
+   "M\\d-S-differences",
+   "M\\d-S-steps_0_to_6"
+  ]
+ },
+ {
+  "id": "BS-051",
+  "severity": "High",
+  "state": "Fixed",
+  "title": "Release check 21 (FASCSA) can never pass on a Federal or Defense bid",
+  "where": "Release checklist, check 21",
+  "seen": "Pass refused: 'FASCSA provision applicability not recorded: seed and verify the 52.204-29 and 52.204-30 regulatory checks'. fascsa.seed_checks() and fascsa.record_search() were called by no page.",
+  "expected": "A person adds the FASCSA checks and records the SAM.gov search (9.4).",
+  "cause": "Services built in B73c, page never built.",
+  "fix": "Regulatory checks page has 'Add the FASCSA checks' and 'Record the search' on Federal and Defense bids. Branch validation-harness.",
+  "tests": [
+   "M\\d-S-release",
+   "M\\d-S-steps_0_to_6"
+  ]
+ },
+ {
+  "id": "BS-052",
+  "severity": "High",
+  "state": "Fixed",
+  "title": "With a wage decision on the bid, a subcontract-only estimate line blocks step 3",
+  "where": "Gate G-5",
+  "seen": "'T5 CTRL-0001: classification (blank) not in SAMPLE-WD-1 / Mod 0: labor cost Unknown (G-5)' on a line whose labor is Not applicable.",
+  "expected": "G-5 looks only at lines that use prevailing-wage labor (7.4d rule 1).",
+  "cause": "wagedecisions.problems() checked every estimate line.",
+  "fix": "Lines whose labor cost is Not applicable are skipped. Branch validation-harness.",
+  "tests": [
+   "M1-S-steps_0_to_6"
+  ]
+ },
+ {
+  "id": "BS-053",
+  "severity": "Medium",
+  "state": "Fixed",
+  "title": "After 'Record awarded' on the status page, the Closeout page can never record the result and its deadlines",
+  "where": "Submit or record the result; Closeout (step 10)",
+  "seen": "Closeout page answered 'AWARDED \u2192 AWARDED is not a Bid transition' and kept saying 'No result recorded yet'.",
+  "expected": "Either page can be used first (4D.4 F).",
+  "cause": "closeout.record_result() always made the status change again.",
+  "fix": "When the status already equals the result, the closeout record and deadlines are saved without a second status change. Branch validation-harness.",
+  "tests": [
+   "X-award-then-closeout"
+  ]
+ },
+ {
+  "id": "BS-054",
+  "severity": "High",
+  "state": "Fixed",
+  "title": "Step 10 could not be started or accepted once the result was recorded",
+  "where": "Bid page step 10; Approvals inbox",
+  "seen": "'Start this step' was off with 'Starts once the bid is submitted' on an awarded bid; when started earlier, the acceptance never reached the Bid Manager's inbox because the inbox lists open bids only.",
+  "expected": "Step 10 is accepted with the result document, so after the result (11.6 permission matrix).",
+  "cause": "start condition status:SUBMITTED meant exactly SUBMITTED; home.OPEN left out decided bids.",
+  "fix": "A bid with a recorded result counts as submitted; the inbox shows a decided bid while its step 10 waits. Branch validation-harness.",
+  "tests": [
+   "M\\d-S-step10",
+   "X-award-then-closeout"
+  ]
+ },
+ {
+  "id": "BS-055",
+  "severity": "High",
+  "state": "Open",
+  "title": "Purchasing after award has almost no pages, so a package can never be released or closed and a contract with a subcontract can never be closed out",
+  "where": "PO and subcontract packages; Contract closeout",
+  "seen": "After Start Purchasing the package TP-CTRL showed 12 release checks failing ('no award record', 'no Selected supplier', ...). No page downloads or uploads the buyout workbook (9.5), adds vendors or quotes, selects a quote, records the award record, receipts, waivers or payrolls, or closes or withdraws a package. Contract closeout then says 'package TP-CTRL is HOLD (9.9)' and Approve is off for good.",
+  "expected": "The 9.x purchasing work can be done by a person without AI, through to CLOSED, so prime closeout can be approved (7.12a).",
+  "cause": "Purchasing services exist (workbook, workbookimport, vendors, selection, awardrecord, closeout, changerules ...) but only the packages and package pages call them. The AI tasks were the only writers.",
+  "fix": "Not fixed: several blocks of pages. Proposed order: buyout workbook download and upload; award record and selection; receipts, waivers, close and withdraw.",
+  "tests": [
+   "M1-S-contract_closeout"
+  ]
+ },
+ {
+  "id": "BS-056",
+  "severity": "Medium",
+  "state": "Open",
+  "title": "Starting two bids in two browser tabs mixes them up",
+  "where": "Start a new bid (wizard)",
+  "seen": "Tab A filled Bid basics, tab B filled Bid basics with another bid number, tab A finished: the bid was created with tab B's number and name. In an earlier parallel run a Federal bid was created as State and local the same way.",
+  "expected": "Each tab keeps its own answers, or the second start warns that it replaces the first.",
+  "cause": "The wizard keeps one draft per sign-in session.",
+  "fix": "Not fixed. Smallest option: a draft ID in the wizard address, or a warning when a draft already exists.",
+  "tests": [
+   "X-two-tabs-wizard"
+  ]
+ },
+ {
+  "id": "BS-057",
+  "severity": "Medium",
+  "state": "Open",
+  "title": "A server error leaves no record anywhere",
+  "where": "Web logs",
+  "seen": "Three HTTP 500 answers left no traceback in the web log, the worker log or the audit log. The harness had to add its own log handler to find the cause.",
+  "expected": "Each server error is written to the log with its cause (11.1 logging).",
+  "cause": "LOGGING has no handler for django.request; Django's default sends errors by email to ADMINS, which is empty.",
+  "fix": "Not fixed (config/ is a second-reviewer area). Proposed: one console handler for django.request at ERROR.",
+  "tests": []
+ },
+ {
+  "id": "BS-058",
+  "severity": "High",
+  "state": "Open",
+  "title": "On a bid with no wage decision the price stays Not verified, yet it can be approved and submitted, and the priced bid schedule says 'DRAFT, do not submit'",
+  "where": "Estimate (T5), price approval, Outputs",
+  "seen": "On the state GMP, defense unit-price, commercial T&M and federal cost-plus master bids every labor line read '(Not verified)' because no wage decision is cited. Step 7 approved the price, the bid reached SUBMITTED, and the priced bid schedule generated after approval was headed 'DRAFT, do not submit: not verified: line 1, 2'. Typing any text in 'Wage Decision ID/Mod' removes the mark, which is an undocumented workaround.",
+  "expected": "Either a person can record that no wage decision applies (and by whom), or the price cannot be approved while it is Not verified (5.1: Not verified is not usable for approval).",
+  "cause": "7.6 'when one applies; otherwise Not verified' has no record of whether one applies (TODO in estimate.py).",
+  "fix": "Not fixed: needs the owner's decision between the two options above.",
+  "tests": [
+   "M\\d-O-SCHED-draft"
+  ]
+ },
+ {
+  "id": "BS-059",
+  "severity": "Low",
+  "state": "Open",
+  "title": "List exports write negative numbers as text",
+  "where": "Any list export (CSV)",
+  "seen": "Difference exported as '-0.6547 with a leading apostrophe.",
+  "expected": "A number.",
+  "cause": "The guard against spreadsheet formulas treats a leading minus as a formula.",
+  "fix": "Not fixed. Proposed: leave values that parse as numbers alone.",
+  "tests": [
+   "M\\d-N-CSV-negative"
+  ]
+ },
+ {
+  "id": "BS-060",
+  "severity": "Medium",
+  "state": "Open",
+  "title": "A bid number already in use ends in a bare error page after all four start screens",
+  "where": "Start a new bid, last screen",
+  "seen": "HTTP 500 'Server Error' on Start bid; nothing on the first screen says the number is taken.",
+  "expected": "Refused on the first screen with 'this bid number is already used'.",
+  "cause": "The unique constraint is the only check.",
+  "fix": "Not fixed.",
+  "tests": [
+   "B-dup-bid-number"
+  ]
+ },
+ {
+  "id": "BS-061",
+  "severity": "Medium",
+  "state": "Open",
+  "title": "JOC bids cannot clear gate G-4 without typing an internal ID the pages never show",
+  "where": "Pricing inputs, JOC",
+  "seen": "'JOC book edition check' takes text; G-4 clears only when that text is the internal ID of a verified regulatory check, which appears only in the browser address bar.",
+  "expected": "A list of the bid's checks to choose from.",
+  "cause": "pricingterms._joc_verified() reads a UUID from a text field.",
+  "fix": "Not fixed.",
+  "tests": [
+   "T-JOC"
+  ]
+ },
+ {
+  "id": "BS-062",
+  "severity": "Medium",
+  "state": "Open",
+  "title": "A negative production rate or unit cost is accepted with no warning",
+  "where": "Estimate line",
+  "seen": "Production rate -4 saved: labor hours -28.875 and labor cost -1,908.02. Unit cost -5 saved: material cost -577.50.",
+  "expected": "Refused, or a clear warning; a credit is its own line with a reason.",
+  "cause": "The tracked input accepts any number below 100 trillion.",
+  "fix": "Not fixed: design 7.6 does not say whether a negative is allowed.",
+  "tests": [
+   "B-prod-negative",
+   "B-mat-negative"
+  ]
+ },
+ {
+  "id": "BS-063",
+  "severity": "Low",
+  "state": "Open",
+  "title": "A due date in the past is accepted without a word",
+  "where": "Start a new bid",
+  "seen": "A bid due last week went straight on to the next screen.",
+  "expected": "A warning.",
+  "cause": "",
+  "fix": "Not fixed.",
+  "tests": [
+   "B-due-in-past"
+  ]
+ },
+ {
+  "id": "BS-064",
+  "severity": "Low",
+  "state": "Open",
+  "title": "An empty file and a program file (.exe) are stored as bid documents",
+  "where": "Upload files",
+  "seen": "Both 'Stored ... as revision 1'.",
+  "expected": "An empty file refused; a file type that is no document refused or warned. Design 4C names no list.",
+  "cause": "",
+  "fix": "Not fixed: design 4C is silent.",
+  "tests": [
+   "B-file-empty",
+   "B-file-exe"
+  ]
+ },
+ {
+  "id": "BS-065",
+  "severity": "Medium",
+  "state": "Open",
+  "title": "A damaged PDF added to the Sheet Register ends in a bare error page",
+  "where": "Sheet Register",
+  "seen": "HTTP 500 on 'Add to the Sheet Register' for a PDF with a valid header and unreadable content.",
+  "expected": "'This file cannot be read as a PDF' beside the button.",
+  "cause": "The analyzer's error is not caught by the page.",
+  "fix": "Not fixed.",
+  "tests": [
+   "B-drawing-corrupt"
+  ]
+ },
+ {
+  "id": "BS-066",
+  "severity": "Low",
+  "state": "Open",
+  "title": "'Indirects (T6): Unknown \u2013 nothing priced yet' on a bid that has no indirect rows and a complete price",
+  "where": "Bid page, Totals",
+  "seen": "Shown on four master bids whose T6 holds only Overhead and Fee, beside a known selling price.",
+  "expected": "0, or 'none' (5.1: a total of no components is Known zero).",
+  "cause": "",
+  "fix": "Not fixed.",
+  "tests": [
+   "M\\d-N-TOT-Indirects"
+  ]
+ },
+ {
+  "id": "BS-067",
+  "severity": "Low",
+  "state": "Open",
+  "title": "While the database is down the page says only 'Server Error (500)'",
+  "where": "Every page",
+  "seen": "No word on what to do. Pages worked again without a restart once the database was back.",
+  "expected": "A plain message: try again shortly or tell the Administrator (11.2a).",
+  "cause": "No 500 page template.",
+  "fix": "Not fixed.",
+  "tests": [
+   "R-db-outage-message"
+  ]
+ },
+ {
+  "id": "BS-068",
+  "severity": "Low",
+  "state": "Open",
+  "title": "The takeoff read READY FOR QUOTING with the intake complete and no sheet or line",
+  "where": "Takeoff page",
+  "seen": "Seen once during the run, after 'Complete intake' and before any drawing was added: label READY FOR QUOTING, 'No takeoff lines yet'. Not seen before the intake (label DRAFT).",
+  "expected": "DRAFT until at least one line exists.",
+  "cause": "Not verified.",
+  "fix": "Not fixed.",
+  "tests": []
+ },
+ {
+  "id": "BS-069",
+  "severity": "Medium",
+  "state": "Open",
+  "title": "The takeoff grid loses everything typed when more than 41 rows are saved at once",
+  "where": "Takeoff > Enter lines in a grid",
+  "seen": "60 rows pasted and saved: a bare 'Bad Request' page, nothing saved, the typed rows gone. 40 rows save in under 2 seconds. The page allows up to 500 rows.",
+  "expected": "Up to 500 rows save, or the page says how many it takes.",
+  "cause": "Django refuses a form with more than 1,000 fields (DATA_UPLOAD_MAX_NUMBER_FIELDS); a row has 24.",
+  "fix": "Not fixed (the setting is in config/, a second-reviewer area).",
+  "tests": [
+   "P-grid-60-rows"
+  ]
+ },
+ {
+  "id": "BS-070",
+  "severity": "Medium",
+  "state": "Open",
+  "title": "With 5,000 takeoff lines the Takeoff page takes 4.6 seconds and the QA page 2.5 seconds",
+  "where": "Takeoff; Takeoff QA checks",
+  "seen": "p95 4.60 s and 2.48 s over 7 loads each, on a 2-core test machine; the bid summary took 1.0 s and the lists 0.4 s. With 8 people loading 4 pages each at once the slowest page took 44 s.",
+  "expected": "p95 under 2 s for grids of up to 5,000 lines (11.6, a target the design marks Unknown until load-tested).",
+  "cause": "Not verified. The Takeoff page lists every line without paging.",
+  "fix": "Not fixed. Measure again on the production-size server before deciding.",
+  "tests": [
+   "P-page-takeoff-page",
+   "P-page-takeoff-qa"
+  ]
+ }
+]
