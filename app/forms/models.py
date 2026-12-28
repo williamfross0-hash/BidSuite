@@ -252,6 +252,12 @@ class MappedForm(models.Model):
         "core.User", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
     )
     published_at = models.DateTimeField(null=True, blank=True)
+    # B154: taken out of use (for example a SAMPLE test form once the real one is mapped).
+    # The row and every fill made from it are kept; nothing is deleted.
+    removed_by = models.ForeignKey(
+        "core.User", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    removed_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         db_table = "form_mapped"
@@ -272,8 +278,11 @@ class MappedForm(models.Model):
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         if not self._state.adding:
-            stored = MappedForm.objects.filter(pk=self.pk, published_at__isnull=False)
-            if stored.exists():
+            stored = MappedForm.objects.filter(pk=self.pk, published_at__isnull=False).first()
+            removing = stored is not None and stored.removed_at is None and bool(self.removed_at)
+            if removing:  # only the two removal fields may change
+                kwargs["update_fields"] = ["removed_by", "removed_at"]
+            elif stored is not None:
                 raise FormChangeRefused("a published mapped form is never edited")
         super().save(*args, **kwargs)
 

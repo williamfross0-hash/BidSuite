@@ -3211,3 +3211,17 @@ TODO(design): 7.4b T5 / 7.6 "when one applies" names no record that none applies
 - servicequote/pages.py: team also takes Compliance Officer and Bid Manager; non-team roles join without a designation.
 - evaluation.py: release checks show on every bid; a quote with no construction step started is not held by them.
 - Gap: record_sam_check() still accepts any text; BS-080 and BS-081 open. Rules change: needs a second reviewer.
+
+## B153 – Proposal letter; price on mapped forms (BS-082, BS-083), 2026-12-28
+- app/estimating/proposalletter.py: output "proposal-letter" (Outputs page) from LT06's blanks: price, validity, addenda, disclosed qualifications and exclusions. Migration 0071.
+- priceschedule.priced_groups(bid) is shared by the schedule and the letter.
+- forms/mapper.py SOURCES: project, customer, approved base price, bid guarantee percent and amount.
+- Several primes: addressee left blank; a qualification for one prime refuses the letter (5.6).
+- TODO(design): 7.9 names no such letter; address, telephone and lead time are not held (BS-085).
+- validation/harness/two_people.py: a two-person company runs M1, M2 and M4 to closeout. Tests: tests/test_b153_proposal_letter.py.
+
+## B154 – Remove a mapped form from use; SAMPLE test forms, 2026-12-28
+- forms/mapper.remove(form, user): Administrator only; published() and fill_mapped() leave a removed form out; nothing is deleted. Migration forms 0006. Mapper page: "Remove from use".
+- validation/sample_forms/make_forms.py: 12 original SAMPLE fillable PDFs (bonds, pay application, qualification, change order, closeout, bid form, subcontract data). Not copies of any publisher's form.
+- validation/harness/sample_forms.py: upload, map, publish, fill, read back. T05 open as BS-088.
+- TODO(design): 4C names no way to retire a mapped form.

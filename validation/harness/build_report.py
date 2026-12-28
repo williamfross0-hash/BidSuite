@@ -57,6 +57,9 @@ def suite(path):
 
 def main():
     rows = results.load(); rows.sort(key=lambda r: r["id"])
+    # The two-person company repeats checks the masters already count (two_people.py): shown on their own, never in the score.
+    pair = [r for r in rows if r["id"].startswith("2P-")]; rows = [r for r in rows if not r["id"].startswith("2P-")]
+    pair_text = f"{sum(r['status'] == 'Pass' for r in pair)} of {sum(r['status'] in COUNTED for r in pair)} checks pass on {len({r['bid'] for r in pair})} bids (not in the score)" if pair else "Not run"
     overall, areas = score(rows)
     st = collections.Counter(r["status"] for r in rows)
     mand = [r for r in rows if r["mandatory"] and r["status"] in COUNTED]; mand_pass = sum(r["status"] == "Pass" for r in mand)
@@ -81,7 +84,7 @@ def main():
          ["Readiness rating", rating], ["Overall score (only Pass counts)", f"{overall:.1f} %"], ["Required for Ready", "98 % overall, 100 % of mandatory checks, no new regression, every master lifecycle through closeout, no open High or Critical defect"],
          ["Tests", len(rows)], *[[k, st.get(k, 0)] for k in results.STATUSES], ["Mandatory checks passed", f"{mand_pass} of {len(mand)} ({100 * mand_pass / max(len(mand), 1):.1f} %)"],
          ["Independent number checks passed", f"{sum(r['status'] == 'Pass' for r in fin)} of {len(fin)}"], ["Five master bids (M2-M6) with a complete lifecycle", f"{sum(v[0] for v in five.values())} of {len(five)}"], ["Extra bid M1 with a complete lifecycle", "Yes" if all(v[0] for k, v in life.items() if k not in five) else "No"],
-         ["Open High or Critical defects", len(open_high)], ["Existing test suite before the fixes", dict(collections.Counter(before.values()))], ["Existing test suite after the fixes", dict(collections.Counter(after.values())) or "Not run"], ["New failures in the existing suite (regressions)", len(reg_new) if after else "Not verified"], ["", ""],
+         ["Two-person company (one estimator, one approver holding every role)", pair_text], ["Open High or Critical defects", len(open_high)], ["Existing test suite before the fixes", dict(collections.Counter(before.values()))], ["Existing test suite after the fixes", dict(collections.Counter(after.values())) or "Not run"], ["New failures in the existing suite (regressions)", len(reg_new) if after else "Not verified"], ["", ""],
          ["Area", "Weight | Passed / Counted | Pass rate"]] + [[NAMES[a], f"{W[a]} | {areas[a][0]} / {areas[a][1]} | {areas[a][2]:.1f} %"] for a in W if a in areas]
     for r in S: ws.append([str(x) if isinstance(x, dict) else x for x in r])
     ws.column_dimensions["A"].width = 46; ws.column_dimensions["B"].width = 110; ws["A1"].font = Font(bold=True, size=14)
@@ -89,6 +92,8 @@ def main():
     def line(name, rs, lifecycle=("", "")):
         o, by = score(rs); c = collections.Counter(r["status"] for r in rs)
         return [name, round(o, 1) if o is not None else ""] + [round(by[a][2], 1) if a in by else "" for a in W] + [c["Pass"], c["Fail"], c["Blocked"], c["Not Tested"], *lifecycle]
+    keys = ("id", "bid", "component", "expected", "actual", "status", "severity", "evidence")
+    sheet(wb, "Two-person company", [k.capitalize() for k in keys], [[str(r.get(k, "")) for k in keys] for r in pair], {1: 28, 3: 45, 4: 45, 5: 60})
     sheet(wb, "Scores by bid", hdr, [line(f"{b} | {next(r['type'] for r in rows if r['bid'] == b)}", [r for r in rows if r["bid"] == b], ("Yes" if life[b][0] else "No", life[b][1])) for b in masters], {1: 70})
     types = collections.defaultdict(list)
     for r in rows:
@@ -129,7 +134,7 @@ def main():
     cov = collections.Counter(x[5] for x in m); fcov = collections.Counter(x[3] for x in fm)
     wb.save(OUT / "BidSuite_Validation_Results.xlsx")
     summ = dict(rating=rating, overall=round(overall, 2), areas={NAMES[a]: dict(weight=W[a], passed=areas[a][0], counted=areas[a][1], rate=round(areas[a][2], 1)) for a in W if a in areas}, statuses=dict(st), tests=len(rows), mandatory=[mand_pass, len(mand)], numbers=[sum(r['status'] == 'Pass' for r in fin), len(fin)],
-                lifecycles={b: life[b] for b in masters}, open_high=[b["id"] for b in open_high], suite_before=dict(collections.Counter(before.values())), suite_after=dict(collections.Counter(after.values())), regressions=reg_new, requirement_coverage=dict(cov), feature_coverage=dict(fcov), design_tests=len(at),
+                lifecycles={b: life[b] for b in masters}, two_people=pair_text, open_high=[b["id"] for b in open_high], suite_before=dict(collections.Counter(before.values())), suite_after=dict(collections.Counter(after.values())), regressions=reg_new, requirement_coverage=dict(cov), feature_coverage=dict(fcov), design_tests=len(at),
                 by_bid={b: round(score([r for r in rows if r["bid"] == b])[0], 1) for b in masters}, by_type={t: round(score(rs)[0], 1) for t, rs in types.items() if score(rs)[0] is not None})
     json.dump(summ, open(OUT / "summary.json", "w"), indent=1); print(json.dumps(summ, indent=1))
 

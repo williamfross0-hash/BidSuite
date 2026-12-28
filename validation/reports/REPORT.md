@@ -1,6 +1,6 @@
 # BidSuite validation report
 
-Date: 2026-12-28. Run `run-1228c`. Application code: the head on branch `validation-harness` (draft PR #228, not merged).
+Date: 2026-12-28. Runs `run-1228c`, `run-1228-2p` and `run-1228-forms`. Application code: the head on branch `validation-harness` (draft PR #228, not merged).
 All data is invented and labelled SAMPLE. The live test instance was not touched.
 
 ## Rating
@@ -11,11 +11,12 @@ All data is invented and labelled SAMPLE. The live test instance was not touched
 | Rule for "Ready" | Result |
 |---|---|
 | Overall 98 % or more (only Pass counts) | **95.60 %**: not met (was 93.63 %) |
+| Two-person company (one estimator, one approver with every role) | Federal, state and commercial bids all reached contract closeout: 288 of 289 checks (the miss is the BS-066 label). Not in the score |
 | Every mandatory check passes | **994 of 1002**: not met |
 | All five master bids (M2 to M6) through closeout | **4 of 5**: M6 stopped once at Submit (BS-080) |
 | Extra bid M1 (purchasing bid) through closeout | Met; still counted in every score |
 | No open High or Critical defect | Met: none open |
-| No regressions in existing tests | Met: 1,567 passed, 2 skipped, 0 failed. Docker tests (82, 1 skipped) reused from 2026-12-27: no installer code changed since |
+| No regressions in existing tests | Met: 1,571 passed, 2 skipped, 0 failed (run before the last small form change, whose own tests pass). Docker tests (82, 1 skipped) reused from 2026-12-27: no installer code changed since |
 
 No check was loosened to make it pass. The owner decided on 2026-12-28 that the five master bids are M2 to M6.
 
@@ -36,14 +37,14 @@ No check was loosened to make it pass. The owner decided on 2026-12-28 that the 
 |---|---|---|---|
 | Finance | 25 | 704 of 710 | 99.2 % |
 | Compliance | 20 | 77 of 82 | 93.9 % |
-| Functions and workflows | 15 | 146 of 152 | 96.1 % |
-| Proposal completeness and readiness | 15 | 87 of 89 | 97.8 % |
+| Functions and workflows | 15 | 147 of 153 | 96.1 % |
+| Proposal completeness and readiness | 15 | 127 of 130 | 97.7 % |
 | Integrity and traceability | 10 | 41 of 42 | 97.6 % |
 | Post-award and closeout | 5 | 46 of 50 | 92.0 % |
 | Security, access and audit | 5 | 30 of 32 | 93.8 % |
 | Reliability, recovery and performance | 5 | 18 of 23 | 78.3 % |
 
-Tests: 1188. Pass 1149, Fail 12, Blocked 5, Not Tested 14, justified Not Applicable 8.
+Tests: 1231. Pass 1190, Fail 13, Blocked 5, Not Tested 14, justified Not Applicable 9.
 
 One failing row (`SQW-status-after-letter`) is left over from the run before the service-quote fix. The harness no longer
 produces it. It is still counted as a failure.
@@ -63,7 +64,7 @@ now records a checked threshold row and an award date. No master benchmark was c
 
 ## Fixed (not merged)
 
-BS-050 to 058, 060 to 062, 065, 069, 072 to 079. BS-076 to 079 were faults in this round's own new pages, found and fixed
+BS-050 to 058, 060 to 062, 065, 069, 072 to 079, 082, 083. BS-076 to 079 were faults in this round's own new pages, found and fixed
 before merge. BS-057 (config) and the BS-075 status rule need a second reviewer.
 
 ## Open
@@ -72,9 +73,25 @@ before merge. BS-057 (config) and the BS-075 status rule need a second reviewer.
 |---|---|---|
 | BS-080 | Medium | Once, the bid page did not show "Submitted" straight after Submit; cause Not verified |
 | BS-070 | Medium | Takeoff page slow with 5,000 lines (p95 3.0 s, target 2 s) |
-| BS-059, 063, 064, 066, 067, 068, 071, 081 | Low | See `bsbugs.md` |
+| BS-084 | Medium | AIA forms come as Word and Excel; the form mapper takes only fillable PDFs |
+| BS-085 | Medium | Company address, telephone and e-mail are not held, so letters and forms leave them blank |
+| BS-086 | Medium | A small bid took about 100 separate saves before Submit in the test run |
+| BS-088 | Medium | Schedule-of-values lines cannot be filled on a payment application form |
+| BS-059, 063, 064, 066, 067, 068, 071, 081, 087 | Low | See `bsbugs.md` |
 
 Reproduction steps, expected and actual results and cause are in `bsbugs.md` and `reports/defects.json`.
+
+## Small-company review (2026-12-28)
+
+Looked at as a two-person mechanical shop bidding federal, state and commercial work:
+
+- **Added:** a proposal letter for any bid (price, how long it holds, addenda, clarifications, exclusions, signature block).
+  Before, a commercial or state customer got only a price table.
+- **Added:** customer and state forms can now take the project, customer, approved price and bid guarantee.
+- **Added:** 12 original SAMPLE test forms (`validation/sample_forms/`), and "Remove from use" so a test form goes once the
+  real one is mapped. 10 of 12 uploaded, mapped, filled and read back correctly; signature fields stayed blank.
+- **Still missing:** see BS-084 to BS-088. Also not built: pay applications after award, payroll export (WH-347), filled RFI and
+  change-order letters, and a library of the company's own production rates (cost history keeps unit costs only).
 
 ## Judgment calls to confirm (the design is silent)
 

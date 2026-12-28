@@ -427,5 +427,91 @@
   "tests": [
    "SQW-S-bid_inputs"
   ]
+ },
+ {
+  "id": "BS-082",
+  "severity": "High",
+  "state": "Fixed",
+  "title": "No proposal letter on commercial and state bids",
+  "where": "Outputs",
+  "seen": "No proposal letter on commercial and state bids",
+  "expected": "See bsbugs.md.",
+  "cause": "See bsbugs.md.",
+  "fix": "B153: proposal letter",
+  "tests": []
+ },
+ {
+  "id": "BS-083",
+  "severity": "High",
+  "state": "Fixed",
+  "title": "A mapped customer form could not take the price or bond amount",
+  "where": "Form mapper",
+  "seen": "A mapped customer form could not take the price or bond amount",
+  "expected": "See bsbugs.md.",
+  "cause": "See bsbugs.md.",
+  "fix": "B153: price, project, customer and guarantee sources",
+  "tests": []
+ },
+ {
+  "id": "BS-084",
+  "severity": "Medium",
+  "state": "Open",
+  "title": "AIA forms are Word and Excel; the mapper takes only fillable PDFs",
+  "where": "Form mapper",
+  "seen": "AIA forms are Word and Excel; the mapper takes only fillable PDFs",
+  "expected": "See bsbugs.md.",
+  "cause": "See bsbugs.md.",
+  "fix": "Not fixed.",
+  "tests": []
+ },
+ {
+  "id": "BS-085",
+  "severity": "Medium",
+  "state": "Open",
+  "title": "Company address and telephone are not held",
+  "where": "Company settings",
+  "seen": "Company address and telephone are not held",
+  "expected": "See bsbugs.md.",
+  "cause": "See bsbugs.md.",
+  "fix": "Not fixed.",
+  "tests": []
+ },
+ {
+  "id": "BS-086",
+  "severity": "Medium",
+  "state": "Open",
+  "title": "A small bid takes about 100 separate saves before Submit (harness count)",
+  "where": "Whole bid",
+  "seen": "A small bid takes about 100 separate saves before Submit (harness count)",
+  "expected": "See bsbugs.md.",
+  "cause": "See bsbugs.md.",
+  "fix": "Not fixed.",
+  "tests": []
+ },
+ {
+  "id": "BS-087",
+  "severity": "Low",
+  "state": "Open",
+  "title": "Word templates LT01 to LT20 are never filled from the bid",
+  "where": "Library",
+  "seen": "Word templates LT01 to LT20 are never filled from the bid",
+  "expected": "See bsbugs.md.",
+  "cause": "See bsbugs.md.",
+  "fix": "Not fixed.",
+  "tests": []
+ },
+ {
+  "id": "BS-088",
+  "severity": "Medium",
+  "state": "Open",
+  "title": "Schedule-of-values lines cannot be filled on a mapped payment application",
+  "where": "Form mapper",
+  "seen": "SAMPLE T05 could not be published",
+  "expected": "See bsbugs.md.",
+  "cause": "No repeating-line source.",
+  "fix": "Not fixed.",
+  "tests": [
+   "F-SAMPLE-T05-run"
+  ]
  }
 ]

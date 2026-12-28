@@ -35,6 +35,7 @@ class EstimatingConfig(AppConfig):
             postgates,
             priceschedule,
             pricingterms,
+            proposalletter,
             qualifications,
             quotegrid,
             quotes,
@@ -79,6 +80,7 @@ class EstimatingConfig(AppConfig):
         reconcile.load()  # AT-S6 bid-form reconciliation (B24a)
         bidformgrid.load()  # T10 grid (B24b)
         priceschedule.load()  # 7.9 priced bid schedule (B141)
+        proposalletter.load()  # 7.10 LT06 proposal letter (B153)
         repricing.load()  # T6 bases, T10 kept up to date, unpriced quotes (B136)
         release.load()  # the 21 T12 release checks (B25a)
         addendumdocs.load()  # release check 1, automatic part, and its hold (B137)

@@ -51,7 +51,7 @@ class Bid:
              "evaluated_price_rule": m["eval_rule"] + " (Section M)", "naics_code": m["naics"], "set_aside_type": m.get("set_aside", "None"), "subcontracting_plan_required": m.get("subplan", "No")}
         if m.get("defense"): r |= {"defense_buyer": "on", "dfars_clauses": "on"}
         p = need(p.submit(r)); p = need(p.submit({"categories": m.get("categories", ["Proprietary quotes"])}))
-        ids = [self.P[k].pk for k in ("manager", "contracts", "compliance", "reviewer", "quality")]
+        ids = list(dict.fromkeys(self.P[k].pk for k in ("manager", "contracts", "compliance", "reviewer", "quality")))   # a person is ticked once
         if "/team" not in p.url: raise Refused(f"wizard is at {p.url}: {p.messages()}")
         p = need(p.submit({"second_reviewer": self.P["reviewer"].pk, "pricing_approver": self.P["pricing"].pk, "authorized_official": self.P["official"].pk, "members": ids}))
         if not re.search(r"/bids/[0-9a-f-]{36}/$", p.url): raise Refused(f"bid not started: {p.url} {p.messages()}")

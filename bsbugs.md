@@ -91,6 +91,32 @@ workaround · Low = wording, display or convenience.
 - Not fixed. An estimator who starts the quote is not affected.
 - Harness test: SQW-S-bid_inputs
 
+### BS-084 – AIA forms come as Word and Excel files, and the form mapper takes only fillable PDFs (Medium)
+- Found: 2026-12-28. Where: Administration, Form mapper. AIA's format list shows A310, A312 and A305 edited offline in Word and G702/G703 in Excel.
+- Seen: read_fields() reads PDF fields only, so a Word or Excel form cannot be mapped.
+- Expected: the company's licensed copy can be filled from the bid. TODO(design): 7.10 makes AIA forms "data export only".
+- Not fixed. Needs the owner's licensed files, and a check that the licence allows filling them by program.
+
+### BS-085 – The company's address, telephone and e-mail are not held, so letters and forms leave them blank (Medium)
+- Found: 2026-12-28. Where: Administration, company registration; proposal letter, SF 24 principal, SF 1442 and SF 1449.
+- Expected: entered once in company settings and used everywhere. TODO(design): 4D.3 and 7.10 hold no such field.
+- Not fixed.
+
+### BS-086 – A small bid takes about 100 separate saves before Submit (Medium)
+- Found: 2026-12-28, two-person run. Counted from the server log up to Submit: commercial 99, state 107, federal 143. The harness saves each row by itself, so a person using multi-row saves needs fewer; the number for a person is Not verified.
+- Expected: a small shop finishes a simple bid with far less typing (owner's goal: faster and still accurate). The design sets no number.
+- Largest groups: takeoff, 20 release checks, uploads, step starts. Not fixed; needs a design decision on what a simple bid may skip or accept together.
+
+### BS-087 – The Word templates LT01 to LT20 are only blank files; none is filled from the bid (Low)
+- Found: 2026-12-28. RFI, subcontractor RFQ, change order request, submittal and transmittal are typed by hand. LT06 now has a generated version (BS-082).
+- Not fixed.
+
+### BS-088 – A payment application's schedule-of-values lines cannot be filled on a mapped form (Medium)
+- Found: 2026-12-28, SAMPLE test form T05 (continuation sheet). Where: Form mapper.
+- Seen: the mapper fills one value per field; it has no source for repeating lines (item, scheduled value, work completed, stored material, retainage), so the form could not even be published. The Schedule of values report holds the scheduled values only.
+- Expected: after award, the pay application and its continuation sheet fill from the schedule of values. TODO(design): 7.12 names no pay-application columns.
+- Not fixed. Harness test: F-SAMPLE-T05-run
+
 ## Work log: validation harness (2026-12-27) – read this first to pick the work up
 
 **Request (owner, 2026-12-27).** Build and run a reusable, unattended harness that checks whether estimators can prepare
@@ -275,6 +301,14 @@ Each phase is reviewed against design 11.2a (plain-language labels, status in wo
 one main action per page) and checked with the AT-UI tests.
 
 ## Fixed
+
+### BS-083 – A mapped customer form could not take the price, project, customer or bid guarantee (High)
+- Found: 2026-12-28. Where: Administration, Form mapper. State bid forms and bond forms would have come out mostly blank.
+- Fixed 2026-12-28, B153, PR #228 (not merged). A price is filled only once it is approved and confirmed.
+
+### BS-082 – A commercial or state bid had no proposal letter, so exclusions and clarifications never reached the customer (High)
+- Found: 2026-12-28, reviewing the outputs as a small-shop estimator. Only a price table was made for the customer.
+- Fixed 2026-12-28, B153, PR #228 (not merged): Outputs, "Generate the proposal letter".
 
 ### BS-079 – The BS-075 change made a defense subcontract service quote lose its T12 release checks (AT-E30 failed) (High)
 Fixed 2026-12-28, PR #228. Introduced the same day, caught by the full test suite before merge. T12 release lines show for

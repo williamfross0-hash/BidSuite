@@ -77,8 +77,10 @@ def drafts(bid: Bid, lines: list[BidformLine]) -> list[str]:
     return why
 
 
-def schedule_html(ctx: outputs.Context) -> str:
-    lines = reconcile.lines(ctx.bid)
+def priced_groups(bid: Bid) -> tuple[list[BidformLine], list[dict[str, Any]]]:
+    """The bid's lines, and the same lines by kind with their totals. Refused while a line has
+    no price. Also used by the proposal letter (B153)."""
+    lines = reconcile.lines(bid)
     if not lines:
         raise outputs.OutputRefused("The bid form (T10) has no lines yet.")
     missing = [r.bid_line for r in lines if reconcile.tracked(r, "extended").value is None]
@@ -95,6 +97,11 @@ def schedule_html(ctx: outputs.Context) -> str:
             groups.append({"kind": kind, "rows": [_row(r) for r in rows],
                            "words": TOTAL_WORDS[kind],
                            "total": _money(total(amounts).as_tracked())})  # fmt: skip
+    return lines, groups
+
+
+def schedule_html(ctx: outputs.Context) -> str:
+    lines, groups = priced_groups(ctx.bid)
     name = offeror(ctx.bid)
     context = {"ctx": ctx, "groups": groups, "offeror": name, "why": drafts(ctx.bid, lines)}
     return render_to_string("estimating/price_schedule_pdf.html", context)

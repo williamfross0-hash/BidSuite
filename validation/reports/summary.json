@@ -16,15 +16,15 @@
   },
   "Functions and workflows": {
    "weight": 15,
-   "passed": 146,
-   "counted": 152,
+   "passed": 147,
+   "counted": 153,
    "rate": 96.1
   },
   "Proposal completeness and readiness": {
    "weight": 15,
-   "passed": 87,
-   "counted": 89,
-   "rate": 97.8
+   "passed": 127,
+   "counted": 130,
+   "rate": 97.7
   },
   "Integrity and traceability": {
    "weight": 10,
@@ -52,13 +52,13 @@
   }
  },
  "statuses": {
-  "Pass": 1149,
-  "Fail": 12,
+  "Pass": 1190,
+  "Fail": 13,
+  "Not Applicable": 9,
   "Not Tested": 14,
-  "Blocked": 5,
-  "Not Applicable": 8
+  "Blocked": 5
  },
- "tests": 1188,
+ "tests": 1231,
  "mandatory": [
   994,
   1002
@@ -93,6 +93,7 @@
    "submit_bid"
   ]
  },
+ "two_people": "288 of 289 checks pass on 3 bids (not in the score)",
  "open_high": [],
  "suite_before": {
   "passed": 1533,
@@ -101,7 +102,7 @@
   "skipped": 2
  },
  "suite_after": {
-  "passed": 1567,
+  "passed": 1571,
   "skipped": 2
  },
  "regressions": [],
@@ -112,8 +113,8 @@
  },
  "feature_coverage": {
   "NOT EXERCISED": 8,
-  "Exercised by the harness": 118,
-  "Opened only by the all-pages check": 35
+  "Exercised by the harness": 120,
+  "Opened only by the all-pages check": 33
  },
  "design_tests": 223,
  "by_bid": {
@@ -125,6 +126,7 @@
   "SAMPLE-M6-run-1228c": 91.8
  },
  "by_type": {
+  "State and local (SAMPLE-M2-2q)": 98.8,
   "Lump sum / FFP": 100.0,
   "GMP": 100.0,
   "Unit price": 99.4,
