@@ -50,6 +50,16 @@ from app.servicequote.models import RecordKind
 STRATEGIES = [("", "Not chosen yet")] + [(s.value, s.value) for s in QuoteStrategy]
 
 
+# BS-074: the people a quote needs (bid type and flowdowns: Contracts Lead; submission:
+# Authorized Official). TODO(design): 7.11 names no team for a quote.
+TEAM_FIELDS = (
+    ("second_reviewer", Designation.SECOND_REVIEWER),
+    ("pricing_approver", Designation.PRICING_APPROVER),
+    ("contracts_lead", Designation.CONTRACTS_LEAD),
+    ("authorized_official", Designation.AUTHORIZED_OFFICIAL),
+)
+
+
 class StartForm(forms.Form):
     bid_no = forms.CharField(label="Quote number")
     name = forms.CharField(label="Quote name")
@@ -65,15 +75,14 @@ class StartForm(forms.Form):
     due_tz = forms.CharField(label="Time zone", initial="America/New_York")
     second_reviewer = forms.ChoiceField(label="Second Reviewer", required=False)
     pricing_approver = forms.ChoiceField(label="Pricing Approver", required=False)
+    contracts_lead = forms.ChoiceField(label="Contracts Lead", required=False)
+    authorized_official = forms.ChoiceField(label="Authorized Official", required=False)
     strategy = forms.ChoiceField(label="Pricing strategy", choices=STRATEGIES, required=False)
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         self.fields["business_unit"].choices = business_unit_choices()  # type: ignore[attr-defined]
-        for name, designation in (
-            ("second_reviewer", Designation.SECOND_REVIEWER),
-            ("pricing_approver", Designation.PRICING_APPROVER),
-        ):
+        for name, designation in (*TEAM_FIELDS,):
             self.fields[name].choices = _holders(designation)  # type: ignore[attr-defined]
 
     def clean_due_tz(self) -> str:
@@ -88,12 +97,7 @@ class StartForm(forms.Form):
 def _start(data: dict[str, Any]) -> BidStart:
     due = data["due"].replace(tzinfo=ZoneInfo(data["due_tz"])).astimezone(UTC)
     team = tuple(
-        TeamAssignment(data[key], designation)
-        for key, designation in (
-            ("second_reviewer", Designation.SECOND_REVIEWER),
-            ("pricing_approver", Designation.PRICING_APPROVER),
-        )
-        if data[key]
+        TeamAssignment(data[key], designation) for key, designation in TEAM_FIELDS if data[key]
     )
     routing = RoutingAnswers(
         FundingSource(data["funding_source"]),

@@ -3194,3 +3194,8 @@ TODO(design): 7.4b T5 / 7.6 "when one applies" names no record that none applies
 - G-16 now also holds while the T10 total differs from the cost-proposal price by more than 1.00.
 - TODO(design): the page, the workbook columns and the tie rule (7.5b, 4D.3 silent). Buyer-format template still not built.
 - Over the block size guide (8 files).
+
+## B151 – service-quote team and READY (BS-074, BS-075), 2026-12-28
+- StartForm takes Contracts Lead and Authorized Official (TEAM_FIELDS).
+- evaluation.evaluate(): a service quote holds on step 0, blocking gates except G-4, and servicequote.release.blockers(); no steps 1-9, no T12.
+- TODO(design): 7.11 "status follows 5.3" names neither the team nor the quote's READY conditions. Evaluation is a rules change: needs a second reviewer.

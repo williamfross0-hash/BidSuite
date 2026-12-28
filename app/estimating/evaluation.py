@@ -28,6 +28,7 @@ from app.estimating.contracts import ProcurementPhase
 from app.estimating.models import Bid, BidStep, BidVersion, StepDefinition, StepState
 from app.rules.status import BidStatus
 from app.rules.tracked import Total
+from app.servicequote.models import ServiceQuote
 
 # 4D.5 gate names, verbatim.
 GATES: tuple[tuple[str, str], ...] = (
@@ -212,8 +213,9 @@ def _run(kind: Kind, bid: Bid) -> list[tuple[CheckLine, Registered]]:
 
 
 def _steps(bid: Bid) -> tuple[StepLine, ...]:
-    found = dict(BidStep.objects.filter(bid=bid).values_list("step_id", "state"))
-    notes = dict(BidStep.objects.filter(bid=bid).exclude(note="").values_list("step_id", "note"))
+    rows = list(BidStep.objects.filter(bid=bid).values_list("step_id", "state", "note"))
+    found = {step: state for step, state, _ in rows}  # one query (the quote check uses one)
+    notes = {step: note for step, _, note in rows if note}
     lines = []
     for number, name, owner in StepDefinition.objects.order_by("number").values_list(
         "number", "name", "accountable_designation"
@@ -262,10 +264,28 @@ def _total_text(t: Total) -> str:
     return text
 
 
+# TODO(design): 7.11 "status follows 5.3" does not say what a service quote's READY needs
+# (BS-075). It needs the data-handling step (0), the gates that block READY (G-4 is the
+# construction Q4 branch, so not it), every applicable T12-S check and both 7.11 step 6
+# approvals. The construction steps 1-9 and the T12 checklist are not part of a quote.
+QUOTE_SKIP_GATES = frozenset({"G-4"})
+
+
+def _quote_holds(bid: Bid) -> list[HoldReason]:
+    from app.servicequote import release  # noqa: PLC0415 (servicequote imports estimating)
+
+    return [
+        HoldReason(text, "Service quote team", "#release-checks", "See Release and quote letter.")
+        for text in release.blockers(bid)
+    ]
+
+
 def evaluate(bid: Bid, rev: int | None = None) -> BidEvaluation:
     """Work out every result for the bid now (fixed number of queries, never per row)."""
     step_lines = _steps(bid)
-    holds = _step_holds(bid, step_lines)
+    quote = ServiceQuote.objects.filter(bid=bid).exists()
+    skipped = QUOTE_SKIP_GATES if quote else frozenset()
+    holds = _step_holds(bid, tuple(s for s in step_lines if s.number == 0) if quote else step_lines)
     if bid.is_practice:
         never = f"Nothing clears it: {PRACTICE_NEVER}."
         holds.append(HoldReason("Practice bid", "Nobody", "#practice-banner", never))
@@ -274,7 +294,12 @@ def evaluate(bid: Bid, rev: int | None = None) -> BidEvaluation:
     for gate_id, name in GATES:
         line, reg = gate_rows.get(gate_id, (CheckLine(gate_id, name, NOT_BUILT, ()), None))
         gates.append(CheckLine(gate_id, name, line.outcome, line.reasons))
-        if reg is not None and reg.holds and line.outcome != Outcome.PASSED.value:
+        if (
+            reg is not None
+            and reg.holds
+            and line.outcome != Outcome.PASSED.value
+            and gate_id not in skipped
+        ):
             holds.append(
                 HoldReason(
                     f"{gate_id} {name}",
@@ -283,8 +308,10 @@ def evaluate(bid: Bid, rev: int | None = None) -> BidEvaluation:
                     "; ".join(line.reasons) or f"Clears when {gate_id} passes.",  # B83a (11.2a)
                 )
             )
-    release = _run(Kind.RELEASE, bid)
-    if not release:  # T12 not built: the checklist cannot pass (5.3)
+    release = [] if quote else _run(Kind.RELEASE, bid)
+    if quote:
+        holds.extend(_quote_holds(bid))
+    elif not release:  # T12 not built: the checklist cannot pass (5.3)
         holds.append(
             HoldReason(
                 "Release checklist (T12) – Not verified: not built yet",
