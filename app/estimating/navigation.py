@@ -317,6 +317,7 @@ SETTINGS: tuple[Group, ...] = (
             Page("Publish to the Master Library", "library_publish"),
             Page("Form mapper", "form_mapper"),
             Page("Shared grid views", "grid_views_shared"),
+            Page("Threshold table", "thresholds_page"),
             Page("Help topics", "help_topics_admin"),
         ),
     ),

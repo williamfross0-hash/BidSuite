@@ -33,6 +33,7 @@ from __future__ import annotations
 import dataclasses
 import uuid
 from datetime import date
+from decimal import Decimal
 
 from django.db import transaction
 from django.utils import timezone
@@ -40,7 +41,7 @@ from django.utils import timezone
 from app.core.audit import audit_context
 from app.core.contracts import Designation
 from app.core.models import User
-from app.estimating import acceptance, costcompliance, evaluation, thresholds
+from app.estimating import acceptance, costcompliance, evaluation, reconcile, thresholds
 from app.estimating.acceptance import TestResult
 from app.estimating.grids import GridInputError
 from app.estimating.models import (
@@ -62,11 +63,12 @@ from app.estimating.pricing import (
     FindingKind,
     IndirectRate,
     PricingContext,
+    PricingResult,
 )
 from app.estimating.release import latest_version
 from app.estimating.strategies import CostProposalStrategy
 from app.estimating.transitions import file_of, is_authorized_official
-from app.rules.tracked import Tracked
+from app.rules.tracked import Tracked, total
 
 PAYMENT_TYPE = CostProposalStrategy.payment_type
 GATE_ID = "G-16"
@@ -277,6 +279,29 @@ def _context(bid: Bid) -> PricingContext:
     return fill(bid, PricingContext(payment_type=PAYMENT_TYPE))
 
 
+# TODO(design): 7.5b does not say how the cost volume ties to the price schedule. The T10
+# lines must add up to the cost-proposal price within TIE (line rounding), BS-073.
+TIE = Decimal("1.00")
+
+
+def proposed_price(bid: Bid) -> PricingResult:
+    """7.5b: the cost elements plus each indirect rate times its base, Unallowable out."""
+    return CostProposalStrategy().price(_context(bid))
+
+
+def tie_problems(bid: Bid) -> list[str]:
+    rows = reconcile.lines(bid) if applies(bid) and proposal(bid) else []
+    if not rows:
+        return []
+    price = proposed_price(bid).price.value
+    lines = total(reconcile.tracked(r, "extended") for r in rows).as_tracked().value
+    if price is None or lines is None:
+        return ["Cost-proposal price or price-schedule total is Unknown"]
+    if abs(price - lines) <= TIE:
+        return []
+    return [f"Price schedule total {lines:,.2f} differs from the cost-proposal price {price:,.2f}"]
+
+
 def input_problems(bid: Bid) -> list[str]:
     """G-16's missing inputs (element, rate, rate source, data decision, data-currency
     date; on cost-type work also CAS applicability and accounting-system adequacy, B72b):
@@ -288,7 +313,8 @@ def input_problems(bid: Bid) -> list[str]:
         return ["Cost proposal not started for this bid version"]
     found = CostProposalStrategy().validate(_context(bid))
     held = [f.message for f in found if f.kind is FindingKind.HOLD]
-    return held + (costcompliance.problems(header) if header.cost_type_work else [])
+    held += costcompliance.problems(header) if header.cost_type_work else []
+    return held + tie_problems(bid)
 
 
 def certificate_problems(bid: Bid) -> list[str]:

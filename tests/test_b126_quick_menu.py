@@ -25,7 +25,8 @@ NOT_PAGES = {
     "healthz", "stylesheet", "audit_export", "search", "tip_dismiss", "undo", "account_review_csv",
     "bid_file_download", "bid_documents_zip", "bid_library_copy", "bid_grid_new", "bid_grid_row",
     "bid_grid_export", "bid_grid_cell", "bid_grid_draft", "bid_grid_views", "bid_start_step",
-    "bid_workbook_download", "bid_raw_data_download", "default_request_action", "threshold_action",
+    "bid_workbook_download", "bid_raw_data_download", "bid_cost_workbook",
+    "default_request_action", "threshold_action",
     "rom_action", "takeoff_sheet_measurements", "takeoff_workbook_download", "takeoff_asset",
     "bid_price_tools",
 }  # fmt: skip

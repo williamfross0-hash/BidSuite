@@ -23,6 +23,18 @@
     </form>
   </section>
 
+  <section id="award" aria-label="Expected award date">
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="award">
+      <fieldset{% if blocked %} disabled{% endif %}>
+        <legend>Record the expected award date <small>picks the threshold row (4D.4 D)</small></legend>
+        <p>Now: {{ award.value|date:"Y-m-d"|default:"Unknown" }}</p>
+        <label>Expected award date <input name="award_date" type="date" value="{{ entered.award_date }}"></label>
+        <label>Where it comes from <input name="award_source" value="{{ entered.award_source }}"></label>
+        <button type="submit">Record the expected award date</button>
+      </fieldset>
+    </form>
+  </section>
+
   <section id="currency" aria-label="Data-currency date">
     <form method="post">{% csrf_token %}<input type="hidden" name="action" value="date">
       <fieldset{% if date_blocked %} disabled{% endif %}>

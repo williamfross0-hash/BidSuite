@@ -3187,3 +3187,10 @@ TODO(design): 7.4b T5 / 7.6 "when one applies" names no record that none applies
 - estimate.save_line refuses a negative prod_rate, mat_unit_cost, equip_hours, equip_rate, sub_cost or odc; servicequote lines.save_line refuses any negative input.
 - TODO(design): 7.6 is silent; decided under the owner's "use your best judgement". A deduct is a change or a markup.
 - Gap: quantities, bid rate rows and takeoff are unchanged. Tests: tests/test_b149_no_negatives.py.
+
+## B150 – cost-proposal gaps (BS-072, BS-073), 2026-12-28
+- /administration/thresholds/ (add_row, record_check); award date on /bids/<id>/cost-proposal/data/.
+- costproposal.proposed_price() shown; /bids/<id>/cost-proposal/workbook/ (app/exports/costworkbook.py).
+- G-16 now also holds while the T10 total differs from the cost-proposal price by more than 1.00.
+- TODO(design): the page, the workbook columns and the tie rule (7.5b, 4D.3 silent). Buyer-format template still not built.
+- Over the block size guide (8 files).
