@@ -1,42 +1,42 @@
 {
  "rating": "Not Ready for Operational Use",
- "overall": 96.9,
+ "overall": 95.16,
  "areas": {
   "Finance": {
    "weight": 25,
-   "passed": 359,
-   "counted": 366,
-   "rate": 98.1
+   "passed": 700,
+   "counted": 708,
+   "rate": 98.9
   },
   "Compliance": {
    "weight": 20,
-   "passed": 44,
-   "counted": 45,
-   "rate": 97.8
+   "passed": 74,
+   "counted": 77,
+   "rate": 96.1
   },
   "Functions and workflows": {
    "weight": 15,
-   "passed": 107,
-   "counted": 112,
-   "rate": 95.5
+   "passed": 145,
+   "counted": 152,
+   "rate": 95.4
   },
   "Proposal completeness and readiness": {
    "weight": 15,
-   "passed": 51,
-   "counted": 51,
-   "rate": 100.0
+   "passed": 84,
+   "counted": 87,
+   "rate": 96.6
   },
   "Integrity and traceability": {
    "weight": 10,
-   "passed": 28,
-   "counted": 28,
+   "passed": 39,
+   "counted": 39,
    "rate": 100.0
   },
   "Post-award and closeout": {
    "weight": 5,
-   "passed": 23,
-   "counted": 24,
-   "rate": 95.8
+   "passed": 35,
+   "counted": 47,
+   "rate": 74.5
   },
   "Security, access and audit": {
    "weight": 5,
@@ -52,19 +52,20 @@
   }
  },
  "statuses": {
-  "Pass": 659,
-  "Fail": 13,
-  "Not Tested": 7,
-  "Not Applicable": 7
+  "Pass": 1124,
+  "Fail": 21,
+  "Not Tested": 6,
+  "Not Applicable": 8,
+  "Blocked": 12
  },
- "tests": 686,
+ "tests": 1171,
  "mandatory": [
-  540,
-  541
+  974,
+  994
  ],
  "numbers": [
-  277,
-  281
+  565,
+  569
  ],
  "lifecycles": {
   "SAMPLE-M1-run-1228b": [
@@ -93,7 +94,11 @@
   ]
  },
  "open_high": [
-  "BS-055"
+  "BS-055",
+  "BS-072",
+  "BS-073",
+  "BS-074",
+  "BS-075"
  ],
  "suite_before": {
   "passed": 1533,
@@ -132,9 +137,9 @@
   "T&M / labor-hour": 99.4,
   "Cost-plus-fee": 99.5,
   "IDIQ / task order": 99.4,
-  "Cost proposal": 37.5,
-  "FP with EPA": 100.0,
-  "Incentive": 100.0,
-  "JOC": 100.0
+  "Cost proposal": 90.4,
+  "FP with EPA": 98.9,
+  "Incentive": 98.9,
+  "JOC": 98.9
  }
 }

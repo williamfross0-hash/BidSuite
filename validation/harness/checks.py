@@ -567,7 +567,6 @@ def g_branch():
         b = new_bid("svc", upto="start"); p = P["estimator"].get("/service-quotes/new/"); fm = p.forms()[0] if p.forms() else None
         return p.status == 200 and fm is not None, f"HTTP {p.status}; form fields: {[k for k in (fm.fields() if fm else {})][:10]}"
     chk("X-service-quote-page", "the service quote start page (cleaning, testing, fabrication quotes)", "opens with its form", f, "7.11 service quotes", sev="Medium")
-    log("X-service-quote-lifecycle", None, area="functions", req="7.11 service quotes (AT-SQ, AT-SC)", component="a service quote from start to quote letter", expected="quote letter with the priced lines", actual="NOT TESTED in this run: the master bids are construction-path bids. The 7.11 path is covered only by the existing unit tests.", scenario="Work type coverage", severity="")
     log("X-sso", None, area="security", req="11.1 SSO through OpenID Connect; AT-G5", component="sign-in through an identity provider", expected="SSO sign-in with MFA claim", actual="NOT TESTED: no identity provider in the workspace. Local accounts with authenticator codes were used.", scenario="Sign-in mode", severity="")
     log("X-ai", "na", area="functions", req="User instruction: exclude AI from tests and scores pending separate validation", component="all AI tasks (EST-xx, TKO-xx, PUR-xx, CHAT-xx)", expected="excluded", actual="EXCLUDED. No AI connector was set and no AI call was made.", scenario="Scope", severity="")
 

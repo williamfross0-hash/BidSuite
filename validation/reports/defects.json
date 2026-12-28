@@ -320,5 +320,32 @@
   "tests": [
    "V-CP-CP-price-shown"
   ]
+ },
+ {
+  "id": "BS-074",
+  "severity": "High",
+  "state": "Open",
+  "title": "A service quote's team has no Contracts Lead or Authorized Official",
+  "where": "Service quote start",
+  "seen": "Bid type, flowdown review and Submit are refused (403).",
+  "expected": "The required people can be on the team (4D.4 A, 7.11, 5.3).",
+  "cause": "Start page has two team fields; no page adds members.",
+  "tests": [
+   "SQ-S-data_approval_type_upload",
+   "SQW-S-submit_and_result"
+  ]
+ },
+ {
+  "id": "BS-075",
+  "severity": "High",
+  "state": "Open",
+  "title": "A service quote stays On hold on the construction steps and cannot be submitted or awarded",
+  "where": "Service quote status",
+  "seen": "On hold, 35 items after the quote letter.",
+  "expected": "Status follows 5.3 on the shorter path (7.11).",
+  "cause": "Status comes from the construction step engine.",
+  "tests": [
+   "SQW-status-after-letter"
+  ]
  }
 ]

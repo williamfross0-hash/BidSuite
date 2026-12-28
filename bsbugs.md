@@ -105,6 +105,21 @@ workaround · Low = wording, display or convenience.
 - Cause: CostProposalStrategy.price() is used by no page or output (BLOCKNOTES B50b: "Not built: the cost-element workbook output").
 - Not fixed. Larger than a fix; needs a block.
 
+### BS-074 – A service quote's team has no Contracts Lead or Authorized Official, so it cannot be released or submitted as a normal user (High)
+- Found: 2026-12-28, validation harness (`validation/harness/run_service_quote.py`), SAMPLE quotes on an isolated instance.
+- Seen: The start page offers only a Second Reviewer and a Pricing Approver, and no page adds a team member. The estimator's quote then stops at bid type (Contracts Lead: 403). The customer-flowdown review and Submit also need people who are not on the team.
+- Workaround tried: the Contracts Lead starts the quote. That reaches the quote letter; the Authorized Official still gets 403 on the status page.
+- Expected: The people 4D.4 A, 7.11 (T12-S) and 5.3 require can be put on the quote's team.
+- Cause: StartForm in app/servicequote/pages.py has two team fields only.
+- Not fixed. 7.11 does not name the team fields: needs the owner's decision.
+
+### BS-075 – A service quote stays On hold on the construction steps, so it can never be Submitted or Awarded (High)
+- Found: 2026-12-28, same run.
+- Seen: With every T12-S check passed and the quote letter generated, the bid page shows "On hold, 35 items" (steps 0 to 9, G-2 roles). Submit needs READY.
+- Expected: A service quote follows the shorter path and its status follows 5.3 (7.11 step 6).
+- Cause: Status is worked out from the construction step engine; release.py leaves bid status unchanged.
+- Not fixed. Larger than a fix; needs a design decision on what makes a service quote READY.
+
 
 ## Work log: validation harness (2026-12-27) – read this first to pick the work up
 
