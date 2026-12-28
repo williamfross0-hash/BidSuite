@@ -294,6 +294,16 @@ def register_after_save(fn: AfterSave | None) -> None:
         _after_save.append(fn)
 
 
+# TODO(design): 7.6 does not say whether a negative input is allowed. Refused (BS-062): a
+# deduct is priced as a change or a markup, never as negative hours, rates or costs.
+NOT_NEGATIVE = ("prod_rate", "mat_unit_cost", "equip_hours", "equip_rate", "sub_cost", "odc")
+NEGATIVE = "cannot be negative"
+
+
+def _below_zero(value: object) -> bool:
+    return isinstance(value, Tracked) and value.value is not None and value.value < 0
+
+
 @transaction.atomic
 def save_line(bid: Bid, item_id: str, inputs: LineInputs, *, by: User) -> EstimateLine:
     """Create or change the T5 line for an item: recompute every formula column and save the
@@ -307,6 +317,8 @@ def save_line(bid: Bid, item_id: str, inputs: LineInputs, *, by: User) -> Estima
     _check_texts(inputs.texts)
     if inputs.business_unit and not BusinessUnit.objects.filter(code=inputs.business_unit):
         raise GridInputError({"business_unit": "not a business unit"})
+    if below := {n: NEGATIVE for n in NOT_NEGATIVE if _below_zero(getattr(inputs, n))}:
+        raise GridInputError(below)
     return _store(bid, item, inputs, by)
 
 

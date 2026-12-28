@@ -33,14 +33,6 @@ workaround · Low = wording, display or convenience.
 - Not fixed. Proposed: leave values that parse as numbers alone.
 - Harness test: M\d-N-CSV-negative
 
-### BS-062 – A negative production rate or unit cost is accepted with no warning (Medium)
-- Found: 2026-12-27, validation harness run (`validation/`), SAMPLE bids on an isolated instance of `main` b3c7a27. Where: Estimate line.
-- Seen: Production rate -4 saved: labor hours -28.875 and labor cost -1,908.02. Unit cost -5 saved: material cost -577.50.
-- Expected: Refused, or a clear warning; a credit is its own line with a reason.
-- Cause: The tracked input accepts any number below 100 trillion.
-- Not fixed. design 7.6 does not say whether a negative is allowed.
-- Harness test: B-prod-negative, B-mat-negative
-
 ### BS-063 – A due date in the past is accepted without a word (Low)
 - Found: 2026-12-27, validation harness run (`validation/`), SAMPLE bids on an isolated instance of `main` b3c7a27. Where: Start a new bid.
 - Seen: A bid due last week went straight on to the next screen.
@@ -305,6 +297,14 @@ Each phase is reviewed against design 11.2a (plain-language labels, status in wo
 one main action per page) and checked with the AT-UI tests.
 
 ## Fixed
+
+### BS-062 – A negative production rate or unit cost is accepted with no warning (Medium)
+- Found: 2026-12-27, validation harness run (`validation/`), SAMPLE bids on an isolated instance of `main` b3c7a27. Where: Estimate line.
+- Seen: Production rate -4 saved: labor hours -28.875 and labor cost -1,908.02. Unit cost -5 saved: material cost -577.50.
+- Expected: Refused, or a clear warning; a credit is its own line with a reason.
+- Cause: The tracked input accepts any number below 100 trillion.
+- **Fixed 2026-12-28 (B149), PR #228, not merged:** negative rates, hours and costs are refused on estimate and service-quote lines (owner: use estimator judgement). TODO(design). Tests: tests/test_b149_no_negatives.py.
+- Harness test: B-prod-negative, B-mat-negative
 
 ### BS-056 – Starting two bids in two browser tabs mixes them up (Medium)
 - Found: 2026-12-27, validation harness run (`validation/`), SAMPLE bids on an isolated instance of `main` b3c7a27. Where: Start a new bid (wizard).

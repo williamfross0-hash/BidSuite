@@ -3182,3 +3182,8 @@ Built (owner approved 2026-12-27): steps.approve_price refuses while a T10 line 
 Migration 0070_wage_not_applicable. estimating rules changed: second reviewer advised.
 Tests: tests/test_b148_wage_record.py. Older tests that relied on typed text now record it (b20a, b20b, b21a, b24, b53c); expected numbers unchanged.
 TODO(design): 7.4b T5 / 7.6 "when one applies" names no record that none applies. The record is per bid, so it carries to a new bid version. A line whose amount is Unknown is not part of this refusal. When a decision ends the record, line text naming no decision is cleared.
+
+## B149 – negative inputs refused (BS-062), 2026-12-28
+- estimate.save_line refuses a negative prod_rate, mat_unit_cost, equip_hours, equip_rate, sub_cost or odc; servicequote lines.save_line refuses any negative input.
+- TODO(design): 7.6 is silent; decided under the owner's "use your best judgement". A deduct is a change or a markup.
+- Gap: quantities, bid rate rows and takeoff are unchanged. Tests: tests/test_b149_no_negatives.py.
