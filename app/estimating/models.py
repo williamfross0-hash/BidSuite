@@ -3399,6 +3399,50 @@ class WageDetermination(Stamped):
     def __str__(self) -> str:
         return f"determination {self.determination_id} for {self.decision_id}"
 
+
+class WageNotApplicable(Stamped):
+    """B148 (BS-058; owner decision 2026-12-27): the Contracts Lead's record that no wage
+    decision applies to the bid (who, when, why). While one stands and the bid holds no wage
+    decision, T5 base rate and fringe from the bid rate table are not marked Not verified.
+    Withdrawn, never edited or deleted.
+
+    TODO(design): 7.4b T5 and 7.6 say "cite the wage decision when one applies" and 4D.4 C
+    "Required when ... trigger Davis-Bacon", but name no record that none applies. The owner
+    chose this one.
+    """
+
+    record_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    person = models.ForeignKey("core.User", on_delete=models.PROTECT, related_name="+")
+    official_name = models.TextField()
+    designation = models.TextField()
+    on = models.DateField()
+    reason = models.TextField()
+    withdrawn_by = models.ForeignKey(
+        "core.User", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    withdrawn_on = models.DateField(null=True, blank=True)
+    withdrawn_reason = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "wage_not_applicable"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(designation=Designation.CONTRACTS_LEAD.value)
+                & ~Q(reason="")
+                & ~Q(official_name=""),
+                name="wage_not_applicable_filled",
+            ),
+            models.UniqueConstraint(
+                fields=["bid"],
+                condition=Q(withdrawn_on__isnull=True),
+                name="wage_not_applicable_one_standing",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"no wage decision applies to {self.bid_id}"
+
     @property
     def audit_bid_ref(self) -> str:
         return str(self.bid_id)
@@ -4210,6 +4254,10 @@ OUTPUT_KINDS = (
     "compliance-xref",
     "release-record",
     "price-schedule",  # B141 (BS-038): the priced bid schedule from T10
+    "proposal-letter",  # B153 (BS-082): the LT06 proposal letter
+    "rfi-letter",  # B157 (BS-087): LT02 for one RFI
+    "change-request",  # B157 (BS-087): LT13 for one contract change
+    "pay-application",  # B158 (BS-088)
     # B63b2: per prime, then the JV and GMP records
     "scope-letter",
     "flowdown-review",
@@ -5603,3 +5651,110 @@ class CuiDesignation(Stamped):
     @property
     def audit_bid_ref(self) -> str:
         return str(self.bid_id)
+
+
+# --- B157, B158 (BS-087, BS-088): change-order amounts, pay applications -------
+CHANGE_COSTS = ("labor", "material", "equipment", "subcontract", "markup")
+
+
+class ChangeAmount(Stamped):
+    """What a contract change costs (B157). Requested: what the company asks for, by cost part.
+    Approved: the amount the owner agreed to, with its signed file; pay applications bill it. A
+    correction is a new row and the newest of each stage counts. Never edited or deleted.
+    TODO(design): 7.13 prices a change through a bid version of kind Change and stores no
+    amount on the change; an owner-approved figure is needed to bill it (owner request)."""
+
+    class Stage(models.TextChoices):
+        REQUESTED = "Requested"
+        APPROVED = "Approved"
+
+    amount_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    change = models.ForeignKey(ContractChange, on_delete=models.PROTECT, related_name="amounts")
+    stage = models.TextField()
+    labor = TrackedField()
+    material = TrackedField()
+    equipment = TrackedField()
+    subcontract = TrackedField()
+    markup = TrackedField()
+    amount = TrackedField()  # Requested: the total of the parts
+    days = TrackedField()
+    basis = models.TextField(blank=True, default="")
+    evidence = models.ForeignKey(
+        "core.BidFile", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+
+    class Meta:
+        db_table = "contract_change_amount"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(stage="Requested") | Q(stage="Approved", evidence__isnull=False),
+                name="contract_change_amount_stage",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.change_id} {self.stage}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.change.bid_id)
+
+
+class PayApplication(Stamped):
+    """One bill to the owner or prime after award (B158, BS-088). Its lines are the schedule of
+    values (7.12) and the approved contract changes. Retainage is a fraction (0.10 = 10 %).
+    Once issued it is never edited; the next one continues from it."""
+
+    application_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="pay_applications")
+    number = models.PositiveIntegerField()
+    period_to = models.DateField()
+    retainage_work = TrackedField()
+    retainage_stored = TrackedField()
+    issued_by = models.ForeignKey(
+        "core.User", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    issued_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "pay_application"
+        constraints = [
+            models.UniqueConstraint(fields=["bid", "number"], name="pay_application_no"),
+            _both_or_neither("issued_by", "issued_at", "pay_application_issued_pair"),
+        ]
+
+    def __str__(self) -> str:
+        return f"bid {self.bid_id} pay application {self.number}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.bid_id)
+
+
+class PayApplicationLine(Stamped):
+    """One line of a pay application: the value scheduled, the work billed on earlier
+    applications and on this one, and the materials stored now (B158)."""
+
+    line_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    application = models.ForeignKey(PayApplication, on_delete=models.PROTECT, related_name="lines")
+    position = models.PositiveIntegerField()
+    key = models.TextField()  # the bid line, or the CC-<NNNN> of an approved change
+    is_change = models.BooleanField(default=False)
+    description = models.TextField(blank=True, default="")
+    scheduled = TrackedField()
+    previous = TrackedField()
+    this_period = TrackedField()
+    stored = TrackedField()
+
+    class Meta:
+        db_table = "pay_application_line"
+        constraints = [
+            models.UniqueConstraint(fields=["application", "key"], name="pay_application_line_key"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.application_id} {self.key}"
+
+    @property
+    def audit_bid_ref(self) -> str:
+        return str(self.application.bid_id)

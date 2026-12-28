@@ -10,13 +10,24 @@
 
   <section id="changes" aria-label="Recorded changes">
     <h2>Recorded changes ({{ changes|length }})</h2>
-    {% if changes %}<table><thead><tr><th scope="col">No.</th><th scope="col">What changed</th><th scope="col">Where it came from</th><th scope="col">Notice deadline</th><th scope="col">Owner</th><th scope="col">Status</th></tr></thead><tbody>
-      {% for c, due, ended in changes %}<tr id="change-{{ c.change_no }}"><td>{{ c.change_no }}</td><td>{{ c.description }}{% if c.clause_req_id %}<br><small>clause: {{ c.clause_req_id }}</small>{% endif %}</td><td>{{ c.source }}</td><td>{{ due }}</td><td>{{ c.owner.username }}</td>
+    {% if changes %}<table><thead><tr><th scope="col">No.</th><th scope="col">What changed</th><th scope="col">Where it came from</th><th scope="col">Notice deadline</th><th scope="col">Owner</th><th scope="col">Status</th><th scope="col">Price</th></tr></thead><tbody>
+      {% for c, due, ended, money in changes %}<tr id="change-{{ c.change_no }}"><td>{{ c.change_no }}</td><td>{{ c.description }}{% if c.clause_req_id %}<br><small>clause: {{ c.clause_req_id }}</small>{% endif %}</td><td>{{ c.source }}</td><td>{{ due }}</td><td>{{ c.owner.username }}</td>
         <td><strong>{{ c.status }}</strong>{% if c.status_reason %} <small>{{ c.status_reason }}</small>{% endif %}
           {% if not ended and not why_not %}<details{% if entered.change == c.change_no %} open{% endif %}><summary>Change the status</summary><form method="post">{% csrf_token %}<input type="hidden" name="action" value="status"><input type="hidden" name="change" value="{{ c.change_no }}">
             <label>New status <select name="status">{% for s in statuses %}<option{% if s == c.status %} selected{% endif %}>{{ s }}</option>{% endfor %}</select></label>
             <label>Reason <input name="reason"> <small>needed for "{{ disputed }}", which only the Contracts Lead may choose: it puts the contract on legal hold</small></label>
-            <button type="submit">Save the status</button></form></details>{% endif %}</td></tr>{% endfor %}
+            <button type="submit">Save the status</button></form></details>{% endif %}</td>
+        <td>Requested: {{ money.asked|default:"not entered" }}<br>Approved: {{ money.agreed|default:"not recorded" }}
+          {% if not ended and not why_not %}<details><summary>Price this change</summary><form method="post">{% csrf_token %}<input type="hidden" name="action" value="request"><input type="hidden" name="change" value="{{ c.change_no }}">
+            {% for n in costs %}<label>{{ n|title }} <input name="{{ n }}" inputmode="decimal"></label>{% endfor %}
+            <label>Calendar days <input name="days"></label><label>Based on <input name="basis" required></label>
+            <small>Type 0 when a part is not used. A blank stays Unknown and the letter says DRAFT.</small>
+            <button type="submit">Save the requested price</button></form></details>
+          {% if money.asked %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="letter"><input type="hidden" name="change" value="{{ c.change_no }}"><button type="submit">Make the change order request</button></form>{% endif %}
+          {% if is_lead %}<details><summary>Record the approved amount</summary><form method="post">{% csrf_token %}<input type="hidden" name="action" value="approve"><input type="hidden" name="change" value="{{ c.change_no }}">
+            <label>Approved amount <input name="amount" inputmode="decimal" required></label><label>Calendar days <input name="days"></label>
+            <label>Signed change order <select name="evidence" required><option value="">Choose a file</option>{% for f in files %}<option value="{{ f.file_id }}">{{ f.name }}</option>{% endfor %}</select></label>
+            <button type="submit">Record the approved amount</button></form></details>{% endif %}{% endif %}</td></tr>{% endfor %}
     </tbody></table>{% else %}<p>None recorded.</p>{% endif %}
   </section>
 
@@ -37,7 +48,7 @@
   </section>
   <section id="help" aria-label="Help for this page">
     <h2>Help for this page</h2>
-    <p>Record every change to the awarded contract here: a modification, a change order, a differing site condition, one the company found, or a prime's change to its subcontract. The owner is reminded 24 hours and 1 hour before the notice deadline.</p>
+    <p>Record every change to the awarded contract here: a modification, a change order, a differing site condition, one the company found, or a prime's change to its subcontract. The owner is reminded 24 hours and 1 hour before the notice deadline. Price a change and make its request letter here; the letter is kept on Documents. Once the Contracts Lead records the approved amount with the signed change, the next pay application bills it.</p>
   </section>
 </main>
 </body>

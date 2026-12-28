@@ -22,7 +22,7 @@ from app.core.licences import save_registration
 from app.estimating import steps
 from app.estimating.models import Bid, ChangeTrigger
 from app.forms.contracts import FieldKind, FilledForm, FilledValue, FormRefused
-from app.forms.fill import NOT_HELD, P1, P2, S0, field_map, fill_form
+from app.forms.fill import CONTACT, P1, P2, S0, field_map, fill_form
 from app.forms.models import AmendmentAck, OfferData
 from app.forms.offer import fill_sf24, fill_sf30, fill_sf1442, set_offer_data
 from app.forms.register import seed_forms
@@ -87,7 +87,7 @@ def test_at_f1_sf1442_offer_fill(team: Team) -> None:
     _no_signature(form)
     blanks = {b.pdf_field: b for b in form.blanks}
     assert blanks[P2 + "AmendmentDate2[0]"].bid_field == "Amendment acknowledgment 2: date"
-    assert blanks[P2 + "TelephoneNo\\.[0]"].bid_field == NOT_HELD
+    assert blanks[P2 + "TelephoneNo\\.[0]"].bid_field == CONTACT
     assert "Legal name" in blanks[P2 + "NameofOfferor[0]"].bid_field  # none recorded here
     assert P2 + "AmendmentNo3[0]" in blanks
     assert P2 + "ItemsAccepted[0]" not in blanks  # 21: "To be completed by the Government"

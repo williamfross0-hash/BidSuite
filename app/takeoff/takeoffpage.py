@@ -26,9 +26,12 @@ before B39b have no LineEntry and show "Not recorded".
 """
 
 import uuid
+from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import cast
+from typing import Any, cast
 
+from django.core.paginator import Paginator
+from django.db.models import QuerySet
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import render
 from django.urls import reverse
@@ -43,6 +46,7 @@ from app.takeoff.models import DetailLine, LineEntry, Sheet
 from app.takeoff.register import lock_reason
 
 NOT_RECORDED = "Not recorded"
+PAGE_LINES = 200  # BS-070: lines on one page of the list
 
 
 @dataclass(frozen=True)
@@ -90,12 +94,20 @@ def matching(rows: list[ListedLine], query: str, package: str) -> list[ListedLin
     ]
 
 
-def listed(bid_id: uuid.UUID) -> list[ListedLine]:
-    entries = {e.line_id: e for e in LineEntry.objects.filter(line__bid_id=bid_id)}
+def current(bid_id: uuid.UUID) -> QuerySet[DetailLine]:
+    return DetailLine.objects.filter(bid_id=bid_id, superseded__isnull=True).order_by("item_id")
+
+
+def listed(bid_id: uuid.UUID, lines: Iterable[DetailLine] | None = None) -> list[ListedLine]:
+    """The rows for the lines given (BS-070: one page of them), else for every line."""
+    lines = list(current(bid_id) if lines is None else lines)
+    entries = (
+        {e.line_id: e for e in LineEntry.objects.filter(line__in=[ln.pk for ln in lines])}
+        if len(lines) <= PAGE_LINES
+        else {e.line_id: e for e in LineEntry.objects.filter(line__bid_id=bid_id)}
+    )
     rows = []
-    for line in DetailLine.objects.filter(bid_id=bid_id, superseded__isnull=True).order_by(
-        "item_id"
-    ):
+    for line in lines:
         entry = entries.get(line.pk)
         way = entry.way if entry else NOT_RECORDED
         rows.append(ListedLine(line, _quantity(line), way, source_reference(line, entry),
@@ -120,10 +132,18 @@ def takeoff_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
             "replaced_by", flat=True
         )
     )
-    lines = listed(bid.bid_id)
     query, package = request.GET.get("q", "").strip(), request.GET.get("package", "")
+    held = current(bid.bid_id)
+    packages = sorted(set(held.order_by().values_list("package", flat=True).distinct()))
+    count = held.count()
+    if query:  # the words are looked for in the source reference too, so every line is read
+        found: Any = matching(listed(bid.bid_id), query, package)
+    else:
+        found = held.filter(package=package) if package else held
+    lines = Paginator(found, PAGE_LINES).get_page(request.GET.get("page"))
+    shown = lines.object_list if query else listed(bid.bid_id, lines.object_list)
     context = {"bid": bid, "report": qa.run(bid), "sheets": sheets, "main": main,
-               "lines": matching(lines, query, package), "all_lines": len(lines),
+               "lines": shown, "all_lines": count, "page": lines,
                "query": query, "package": package,
-               "packages": sorted({r.line.package for r in lines}), "revised": revised}  # fmt: skip
+               "packages": packages, "revised": revised}  # fmt: skip
     return render(request, "takeoff/takeoff.html", context)

@@ -88,6 +88,7 @@ class Column:
     target_id: str = ""  # ref: the ID column of target
     formula: str = ""  # formula: the formula as shown in the grid (7.6, B20b)
     read: Callable[[Any], str] | None = None  # a cell reader for a derived column (B20b)
+    offered: Callable[[], tuple[str, ...]] | None = None  # choice: read when shown (B160)
     listed: bool = True  # False: an input on the row form only, not a grid column (B20b)
 
 
@@ -317,7 +318,7 @@ def options(grid: Grid, bid: Bid, col: Column) -> list[tuple[str, str]]:
     """Choices for a select input ("" first unless the column is required)."""
     blank = [] if col.required else [("", "")]
     if col.kind == "choice":
-        return blank + [(c, c) for c in col.choices]
+        return blank + [(c, c) for c in (col.offered() if col.offered else col.choices)]
     if col.kind == "person":
         return blank + [(str(u.pk), u.username) for u in team_people(bid)]
     if col.kind == "file":
@@ -395,7 +396,7 @@ def _parse(grid: Grid, bid: Bid, col: Column, text: str, row_id: str) -> Any:
             return []
         return "" if col.kind in ("text", "choice", "tz") else None
     if col.kind == "choice":
-        if text not in col.choices:
+        if text not in (col.offered() if col.offered else col.choices):
             raise ValueError("not one of the listed values")
         return text
     if col.kind == "date":

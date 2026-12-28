@@ -15,7 +15,7 @@ from django.views.decorators.http import require_http_methods
 from app.core.access import is_administrator
 from app.core.models import User
 from app.forms.contracts import FieldKind, FormRefused
-from app.forms.mapper import KINDS, SOURCES, publish, set_mapping, upload_form
+from app.forms.mapper import KINDS, SOURCES, publish, remove, set_mapping, upload_form
 from app.forms.models import MappedForm
 
 
@@ -73,7 +73,10 @@ def mapper_form(request: HttpRequest, form_id: str) -> HttpResponse:
     done, errors, status = "", [], 200
     if request.method == "POST":
         try:
-            if request.POST.get("action") == "publish":
+            if request.POST.get("action") == "remove":
+                remove(form, user)
+                done = "Removed from use. Fills already made from it are kept."
+            elif request.POST.get("action") == "publish":
                 publish(form, user)
                 done = "Published: bid teams can fill it on each bid's Forms page."
             else:

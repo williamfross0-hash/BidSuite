@@ -14,7 +14,9 @@ release." 7.10: "fillable PDFs are mapped field by field once".
   NEVER_FILLED kinds never written; blanks listed). B31c store_fill stores it.
 
 TODO(design): 4C/7.10 do not list the bid fields a mapped field may take: only the sources the
-native fills already read (SOURCES); no prices, so no price-approval check.
+native fills already read, and (B153, BS-083) the project, customer, bid price and bid
+guarantee, which state, owner and bond forms ask for. A price is given only once step 7 is
+approved and every line is confirmed; until then the field is left blank and listed.
 TODO(design): 4C does not say how an uploaded form is checked or stored: readable PDF with a
 fillable field, then the Master Library publish into "Form templates"; only text fields may be
 Fill. The edition is kept as typed and stays Not verified (7.10).
@@ -38,7 +40,10 @@ from app.core.access import is_administrator
 from app.core.files import files_root
 from app.core.library import LibraryRefused, publish_version
 from app.core.models import LibraryEntry, LibraryFolder, User
+from app.core.templatetags.ui import dollars
+from app.estimating import priceschedule, reconcile, releaseterms
 from app.estimating.models import Bid
+from app.forms import payfields
 from app.forms.contracts import (
     FieldKind,
     FieldMapEntry,
@@ -49,10 +54,18 @@ from app.forms.contracts import (
 )
 from app.forms.fill import fill_form
 from app.forms.models import MappedForm, OfferData
-from app.forms.offer import _mmddyyyy, _principal, _signer, _team
+from app.forms.offer import (
+    _address,
+    _contact,
+    _mmddyyyy,
+    _name_and_address,
+    _principal,
+    _signer,
+    _team,
+)
 from app.forms.quotefill import _offer_date, _official, _title
 from app.rules.contracts import Marker
-from app.rules.tracked import Tracked
+from app.rules.tracked import Tracked, total
 
 PREFIX = "MF-"
 FOLDER = LibraryFolder.FORM_TEMPLATES.value
@@ -84,6 +97,45 @@ def _due(bid: Bid) -> FilledValue:
     return FilledValue("", _mmddyyyy(due), "bid due date")
 
 
+def _text(value: str, source: str) -> FilledValue | None:
+    return FilledValue("", value, f"bid record: {source}") if value.strip() else None
+
+
+def _price(bid: Bid) -> FilledValue | None:
+    """The total of the base lines to the cent, once the price is approved (B153)."""
+    lines = reconcile.lines(bid)
+    base = [reconcile.tracked(r, "extended") for r in lines if r.line_type == "Base"]
+    if not base or priceschedule.drafts(bid, lines):
+        return None
+    price = total(p.to_cents() for p in base).as_tracked()
+    if price.value is None or not price.usable:
+        return None
+    return FilledValue("", dollars(price.value), "bid form (T10): approved total, base lines")
+
+
+def _guarantee(name: str) -> Callable[[Bid], FilledValue | None]:
+    """The bid guarantee as the release inputs give it: penal_pct or penal_sum (B153)."""
+
+    def read(bid: Bid) -> FilledValue | None:
+        terms = releaseterms.terms(bid)
+        if terms is None or terms.security_required != "Yes":
+            return None
+        held = reconcile.tracked(terms, name)
+        if held.value is None or not held.usable:
+            return None
+        if name == "penal_pct":
+            shown = f"{(held.value * 100).normalize():f}%"
+        else:
+            shown = dollars(held.to_cents().value or held.value)
+        return FilledValue("", shown, "release inputs: bid guarantee")
+
+    return read
+
+
+def _pay(name: str) -> Callable[[Bid], FilledValue | None]:
+    return lambda bid: payfields.values(bid).get(name)
+
+
 # Bid field -> its value on a bid (None = Unknown: left blank and listed).
 SOURCES: dict[str, Callable[[Bid], FilledValue | None]] = {
     "Bid number": lambda bid: FilledValue("", bid.bid_no, "bid record: bid number"),
@@ -94,6 +146,22 @@ SOURCES: dict[str, Callable[[Bid], FilledValue | None]] = {
     "Offer data: offer date": lambda bid: _offer_date(_offer(bid)),
     "Offer data: acceptance period": _days,
     "Bid due date": _due,
+    "Company address": _address,
+    "Company name and address": _name_and_address,
+    "Company street address": lambda bid: _contact(bid, "street"),
+    "Company city": lambda bid: _contact(bid, "city"),
+    "Company state": lambda bid: _contact(bid, "state"),
+    "Company ZIP code": lambda bid: _contact(bid, "zip_code"),
+    "Company telephone": lambda bid: _contact(bid, "phone"),
+    "Company e-mail": lambda bid: _contact(bid, "email"),
+    "Project name": lambda bid: _text(bid.name, "name"),
+    "Project location": lambda bid: _text(bid.location, "location"),
+    "Solicitation or project number": lambda bid: _text(bid.project_id, "project ID"),
+    "Customer (owner or agency)": lambda bid: _text(bid.owner_agency, "owner or agency"),
+    "Bid price: total of the base lines": _price,
+    "Bid guarantee: percent of the bid": _guarantee("penal_pct"),
+    "Bid guarantee: amount": _guarantee("penal_sum"),
+    **{name: _pay(name) for name in payfields.NAMES},  # B158
 }
 
 
@@ -153,6 +221,8 @@ def upload_form(
 
 def _draft(form: MappedForm, user: User) -> None:
     _require_admin(user)
+    if form.removed_at is not None:
+        raise FormRefused("this form was removed from use")
     if form.published_at is not None:
         raise FormRefused("a published form is never changed: upload it again to remap it")
 
@@ -197,13 +267,31 @@ def mapped_form_map(form: MappedForm) -> FormMap:
     return FormMap(form.form_id, form.form_no, form.edition, entries)
 
 
+def remove(form: MappedForm, user: User) -> None:
+    """Take a mapped form out of use (B154): bid teams are no longer offered it. The form, its
+    file and every fill already made from it are kept (records are never deleted).
+    TODO(design): 4C names no way to retire a mapped form; owner request 2026-12-28, so a SAMPLE
+    test form can go once the company's real form is mapped."""
+    _require_admin(user)
+    if form.removed_at is not None:
+        raise FormRefused("this form is already removed from use")
+    form.removed_by, form.removed_at = user, timezone.now()
+    form.save()
+
+
 def published() -> list[MappedForm]:
-    return list(MappedForm.objects.filter(published_at__isnull=False).order_by("form_id"))
+    """The forms bid teams may fill: published and not removed from use."""
+    rows = MappedForm.objects.filter(published_at__isnull=False, removed_at__isnull=True)
+    return list(rows.order_by("form_id"))
 
 
 def fill_mapped(bid: Bid, form_id: str, *, by: User) -> FilledForm:
     """Fill a published mapped form from the bid record (bid team)."""
     form = MappedForm.objects.filter(form_id=form_id, published_at__isnull=False).first()
+    if form is not None and form.removed_at is not None:
+        raise FormRefused(
+            "this form was removed from use: ask an Administrator for the current one"
+        )
     if form is None:
         raise FormRefused("unknown or unpublished customer form")
     _team(bid, by)
@@ -211,9 +299,13 @@ def fill_mapped(bid: Bid, form_id: str, *, by: User) -> FilledForm:
     if hashlib.sha256(data).hexdigest() != form.sha256:
         raise FormRefused(f"{form.form_id}: the library file does not match its hash")
     values: dict[str, FilledValue] = {}
+    used = [r["bid_field"] for r in form.fields if r["kind"] == FieldKind.FILL.value]
+    payfields.check_room(bid, used)
+    pay = payfields.values(bid) if set(used) & set(payfields.NAMES) else {}  # worked out once
     for row in form.fields:
         if row["kind"] == FieldKind.FILL.value:
-            found = SOURCES[row["bid_field"]](bid)
+            name = row["bid_field"]
+            found = pay.get(name) if name in payfields.NAMES else SOURCES[name](bid)
             if found is not None:
                 values[row["pdf_field"]] = FilledValue(row["pdf_field"], found.value, found.source)
     return fill_form(mapped_form_map(form), data, values)

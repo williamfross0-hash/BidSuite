@@ -148,6 +148,12 @@ def save_line(bid: Bid, item_id: str | None, inputs: LineInputs, *, by: User) ->
     except QuoteRefused as exc:
         raise LineRefused({"": str(exc)}) from None
     _check(bid, inputs)
+    if below := {
+        n: "cannot be negative"  # TODO(design): as estimate.NOT_NEGATIVE (BS-062)
+        for n in TRACKED_INPUTS
+        if (v := _value(inputs.values, n)).value is not None and v.value < 0
+    }:
+        raise LineRefused(below)
     costs = compute(inputs.values)
     with audit_context(person=str(by.pk), source="user"):
         if item_id is None:

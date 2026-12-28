@@ -27,7 +27,12 @@ from app.core.models import User
 from app.estimating import cuidesignation
 from app.estimating.bids import DbBidTeam
 from app.estimating.models import Bid
-from app.rules.categories import RESTRICTED, ComplianceStatement, required_statements
+from app.rules.categories import (
+    RESTRICTED,
+    ComplianceStatement,
+    InformationCategory,
+    required_statements,
+)
 from app.rules.datagate import COMPLIANCE_OFFICER, check_ai_call
 
 
@@ -60,6 +65,8 @@ def bid_data_handling(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
                 if pk not in ("", "default") and row is None:
                     raise dataapproval.DataApprovalRefused("Unknown connector.")
                 dataapproval.choose_connector(user, bid, row)
+            elif action == "categories":  # BS-095
+                dataapproval.add_categories(user, bid, request.POST.getlist("category"))
             elif action == "ticks":
                 dataapproval.save_ticks(user, bid, set(request.POST.getlist("tick")))
             elif action == "approve":
@@ -103,6 +110,7 @@ def bid_data_handling(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
         "officer": officer,
         "error": error,
         "categories": sorted(c.value for c in cats),
+        "more_categories": sorted(c.value for c in InformationCategory if c not in cats),
         "restricted": bool(cats & RESTRICTED),
         "connectors": AiConnector.objects.filter(enabled=True, removed_at__isnull=True).order_by(
             "name"

@@ -21,6 +21,7 @@ from openpyxl import load_workbook
 from test_b18a_steps import Team, _bid
 from test_b20a_estimate import (
     _calc,
+    _no_wage_decision,
     team,  # noqa: F401
 )
 from test_b20a_estimate import _item as _est_item
@@ -112,6 +113,7 @@ def test_at_rp9_variance_and_cost_history(
     # A7: archive a SAMPLE awarded bid (one known line, one Unknown), add other records.
     with django_capture_on_commit_callbacks(execute=True):
         past = _bid(team, "SAMPLE-B53C-H")
+    _no_wage_decision(past, team)
     for item_id in ("MP-EST-0001", "MP-EST-0002"):
         _est_item(past, team, item_id)
     known = save_line(past, "MP-EST-0001", _calc(texts={"cost_code": CC}), by=team.estimator)

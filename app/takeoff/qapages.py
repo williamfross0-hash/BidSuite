@@ -24,10 +24,12 @@ this block): the link opens the AI page, where TKO-04's package is chosen.
 import uuid
 from typing import Any
 
+from django.db import transaction
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods
 
+from app.core.models import User
 from app.estimating.pages import _open_bid
 from app.takeoff import checklist, qa, reasonableness
 from app.takeoff.models import (
@@ -62,6 +64,8 @@ def _post(request: HttpRequest, bid: Any, user: Any) -> None:
             item_ids=split_ids(form.get("item_ids", "")), reason=form.get("reason", ""),
             assumption=form.get("assumption", ""), rfi_id=form.get("rfi_id", ""),
         )  # fmt: skip
+    elif form.get("action") == "answer-all":
+        _answer_all(bid, form, user)
     elif form.get("action") == "reasonable":
         reasonableness.record(
             bid, form.get("kind", ""), split_ids(form.get("item_ids", "")),
@@ -75,6 +79,44 @@ def _post(request: HttpRequest, bid: Any, user: Any) -> None:
         reasonableness.explain(check.get(), form.get("explanation", ""), by=user)
     else:
         raise checklist.ChecklistRefused("choose an action")
+
+
+# B161 (BS-086): the one detail box of the all-at-once form, by answer.
+DETAIL = {
+    "TakenOff": "item_ids",
+    "NotShown": "sheets_reviewed",
+    "OutOfScope": "reason",
+    "NotApplicable": "reason",
+    "RFIRaised": "rfi_id",
+}
+
+
+def _answer_all(bid: Any, form: Any, user: User) -> None:
+    """Every answer picked in the all-at-once form, each by checklist.answer()'s own rules. All
+    are saved, or none when one is refused; a category left without an answer is not touched."""
+    refused, picked = [], 0
+    with transaction.atomic():
+        for package in checklist.in_scope_packages(bid):
+            for category in checklist.categories():
+                key = f"{package}|{category.code}"
+                value = form.get(f"answer|{key}", "")
+                if not value:
+                    continue
+                picked += 1
+                detail = form.get(f"detail|{key}", "").strip()
+                given = {DETAIL.get(value, "reason"): detail}
+                items = split_ids(given.pop("item_ids", ""))
+                try:
+                    checklist.answer(bid, package, category.code, value, by=user, item_ids=items,
+                                     **given)  # fmt: skip
+                except checklist.ChecklistRefused as why:
+                    refused.append(f"{package} {category.code}: {why}")
+        if refused:
+            transaction.set_rollback(True)
+    if refused:
+        raise checklist.ChecklistRefused("nothing was saved. " + "; ".join(refused))
+    if not picked:
+        raise checklist.ChecklistRefused("pick at least one answer")
 
 
 def _packages(bid: Any) -> list[dict[str, Any]]:

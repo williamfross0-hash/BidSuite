@@ -12,6 +12,9 @@
   <section id="main-action" aria-label="Main action">
     <h2>{{ form.title }} <small>{{ form.form_no }} · {{ form.form_id }}</small></h2>
     <p>Edition: {{ form.edition|default:"Unknown" }} <small>{{ form.edition_m }}</small> · File: {{ form.library_version.entry.name }} version {{ form.library_version.version }} <small>SHA-256 {{ form.sha256 }}</small></p>
+    {% if form.removed_at %}<p id="removed"><strong>Removed from use</strong> {{ form.removed_at }} by {{ form.removed_by.username }}. Bid teams are no longer offered it. Fills already made from it are kept.</p>
+    {% else %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="remove">
+      <button type="submit" id="remove">Remove from use</button> <small>For a test form or an old edition once the current form is mapped. Nothing already filled is lost.</small></form>{% endif %}
     {% if form.published_at %}
     <p id="published">Published {{ form.published_at }} by {{ form.published_by.username }}. Bid teams fill it on each bid's Forms page. A published form is not changed: upload the file again to map it differently.</p>
     <table><thead><tr><th>Field</th><th>What it is</th><th>Bid field</th><th><small>PDF field</small></th></tr></thead>
@@ -22,8 +25,10 @@
         <tbody>{% for row in form.fields %}<tr>
           <td>{{ row.label }}</td>
           <td><select name="kind_{{ forloop.counter0 }}" aria-label="What {{ row.label }} is">{% for value, label in kinds.items %}<option value="{{ value }}"{% if value == row.kind %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></td>
-          <td><select name="source_{{ forloop.counter0 }}" aria-label="Bid field for {{ row.label }}"><option value="">(none)</option>{% for s in sources %}<option value="{{ s }}"{% if s == row.bid_field %} selected{% endif %}>{{ s }}</option>{% endfor %}</select></td>
+          <td><input name="source_{{ forloop.counter0 }}" list="bid-fields" value="{% if row.kind == fill %}{{ row.bid_field }}{% endif %}" autocomplete="off" size="38" aria-label="Bid field for {{ row.label }}"></td>
           <td><small>{{ row.pdf_field }} {{ row.type }}</small></td></tr>{% endfor %}</tbody></table>
+      <datalist id="bid-fields">{% for s in sources %}<option value="{{ s }}"></option>{% endfor %}</datalist>
+      <p class="hint">Type part of a name to find a bid field, for example "Company" or "Pay line 3".</p>
       <button type="submit" id="save-mapping">Save the mapping</button></form>
     <form method="post">{% csrf_token %}<input type="hidden" name="action" value="publish">
       <button type="submit" id="publish">Publish to the form library</button>
@@ -46,7 +51,7 @@
 
   <section id="mapped" aria-label="Mapped forms">
     <h2>Mapped forms</h2>
-    {% if forms %}<ul>{% for f in forms %}<li><a href="{% url 'form_mapper_form' f.form_id %}">{{ f.title }}</a> <small>{{ f.form_no }} · {{ f.form_id }}</small> – {% if f.published_at %}Published{% else %}Draft{% endif %}</li>{% endfor %}</ul>
+    {% if forms %}<ul>{% for f in forms %}<li><a href="{% url 'form_mapper_form' f.form_id %}">{{ f.title }}</a> <small>{{ f.form_no }} · {{ f.form_id }}</small> – {% if f.removed_at %}Removed from use{% elif f.published_at %}Published{% else %}Draft{% endif %}</li>{% endfor %}</ul>
     {% else %}<p>No form mapped yet.</p>{% endif %}
   </section>
 

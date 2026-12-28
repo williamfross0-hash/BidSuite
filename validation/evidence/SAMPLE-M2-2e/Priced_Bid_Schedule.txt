@@ -1,0 +1,17 @@
+Priced bid schedule
+Project SAMPLE county courthouse chiller plant (state GMP)
+Location SAMPLE County, CO
+Submitted to SAMPLE County Facilities
+Offeror SAMPLE Validation Company, Inc.
+Base
+Line Item/CLIN Description Quantity Unit Unit price Amount
+A A Base GMP LS Lump sum $652,472.22
+Total of the base lines $652,472.22
+Alternate
+Line Item/CLIN Description Quantity Unit Unit price Amount
+ALT-1 ALT-1 Alternate:
+variable
+speed drives
+LS Lump sum $41,977.69
+Total of the alternates $41,977.69
+Page 1 of 1

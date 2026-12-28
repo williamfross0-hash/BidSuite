@@ -36,6 +36,22 @@
       <td>{{ c.req_id }} {{ c.package_item_id }}</td>
       <td><a href="{% url 'bid_regulatory_check' bid.bid_id c.pk %}">Verify</a></td></tr>{% endfor %}</tbody>
   </table>{% else %}<p>No checks yet. Add each clause, threshold, day count or form edition the solicitation names, so it can be verified against the official source before release.</p>{% endif %}
+  {% if fascsa %}<section id="fascsa" aria-labelledby="fascsa-title">
+    <h2 id="fascsa-title">Supply chain orders (FASCSA) <small>release check 21 · 9.4</small></h2>
+    {% if fascsa.reasons %}<ul>{% for r in fascsa.reasons %}<li>{{ r }}</li>{% endfor %}</ul>{% else %}<p><strong>Nothing holding release check 21</strong></p>{% endif %}
+    {% if fascsa.missing %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="fascsa-checks">
+      <button type="submit">Add the FASCSA checks</button> <small>Adds 52.204-29, 52.204-30 and the review interval to the list above. Verify each one: "No" when the solicitation does not include it.</small></form>{% endif %}
+    {% if fascsa.search %}<p>Last search: {{ fascsa.search.searched_on|date:"Y-m-d" }}, {{ fascsa.search.result }}{% if fascsa.search.order_ref %} ({{ fascsa.search.order_ref }}){% endif %} <small>{{ fascsa.search.search_id }}</small></p>{% endif %}
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="fascsa-search">
+      <fieldset><legend>Record the SAM.gov search for "FASCSA order"</legend>
+        <label>Date searched <input type="date" name="searched_on" required></label>
+        <label>What was found <select name="result">{% for r in fascsa.results %}<option>{{ r }}</option>{% endfor %}</select></label>
+        <label>Order found <input name="order_ref"> <small>only when an order was found</small></label>
+        <label>Evidence file <select name="evidence"><option value=""></option>{% for f in fascsa.files %}<option value="{{ f.file_id }}">{{ f.name }} (version {{ f.revision }})</option>{% endfor %}</select></label>
+        <label>Note <input name="note"></label>
+        <button type="submit">Record the search</button> <small>You search SAM.gov yourself; BidSuite records your name, the date and the result.</small>
+      </fieldset></form>
+  </section>{% endif %}
 </main>
 </body>
 </html>

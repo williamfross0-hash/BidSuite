@@ -22,7 +22,7 @@ from test_b17b_wizard import _client
 from test_b17c2b_typed_snapshots import _card
 from test_b18a_steps import Team, _bid
 from test_b19a_grids import _csv
-from test_b20a_estimate import _calc, _item, _na
+from test_b20a_estimate import _calc, _item, _na, _no_wage_decision
 
 from app.core.contracts import Role
 from app.core.models import ChangeLog, DownloadLog
@@ -92,6 +92,7 @@ def _priced_bid(team: Team, bid_no: str) -> Bid:
     """A SAMPLE bid: one T5 line of 5500 (3900 labor + 1500 material + N/A equipment + 0 sub
     + 100 ODC), a GC Fixed indirect of 500 and a 25 % Fee on the 6000 cost."""
     bid = _bid(team, bid_no)
+    _no_wage_decision(bid, team)
     _item(bid, team, "MP-EST-0001")
     save_line(bid, "MP-EST-0001", _calc(equip_hours=_na("SAMPLE no equipment")), by=team.estimator)
     _save(bid, team, _row("MK-001", "GC Fixed", "Fixed", "500", applies_to="SAMPLE trailer"))

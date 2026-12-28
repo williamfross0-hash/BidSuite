@@ -1,0 +1,26 @@
+{% load ui %}<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Application for payment {{ app.number }}</title>
+<style>
+@page { size: letter landscape; margin: 20mm 18mm; @top-center { content: "{{ marking }}{% if draft %} DRAFT{% endif %}"; font-size: 9pt; font-weight: bold; } @bottom-center { content: "{{ marking }}"; font-size: 8pt; } @bottom-right { content: "Page " counter(page) " of " counter(pages); font-size: 8pt; } }
+body { font-family: "DejaVu Sans", sans-serif; font-size: 8.5pt; line-height: 1.35; }
+h1 { font-size: 15pt; margin: 0 0 1mm; } h2 { font-size: 11pt; margin: 6mm 0 2mm; break-after: avoid; }
+table { border-collapse: collapse; width: 100%; } th, td { border: 0.5pt solid #999; padding: 1.5mm; text-align: left; vertical-align: top; }
+th { background: #eee; } #header th { width: 42mm; } .num { text-align: right; white-space: nowrap; } p.text { white-space: pre-wrap; }
+.reply { height: 45mm; } .draft { border: 1pt solid #000; padding: 2mm; }
+{% print_rules %}
+</style></head>
+<body>
+<h1>Application for payment {{ app.number }}</h1>
+<p>{{ offeror|default:"Company name not recorded in company settings" }}{% for line in letterhead %}<br>{{ line }}{% endfor %}</p>
+<table id="header"><tbody>
+<tr><th>To</th><td>{{ to|default:"______________________________" }}</td><th>Contract number</th><td>{{ contract|default:"Unknown" }}</td></tr>
+<tr><th>Project</th><td>{{ bid.name }}</td><th>Period to</th><td>{{ app.period_to }}</td></tr>
+<tr><th>Retainage on work</th><td>{{ work_percent }}</td><th>Retainage on stored materials</th><td>{{ stored_percent }}</td></tr>
+</tbody></table>
+<h2>Summary</h2><table><tbody>{% for key, words, value in sums %}<tr><td>{{ words }}</td><td class="num">{% if key == "due" %}<strong>{{ value }}</strong>{% else %}{{ value }}{% endif %}</td></tr>{% endfor %}</tbody></table>
+<h2>Certification</h2><p>Left blank by BidSuite: the contractor's statement, signature and any notary go on the owner's form.</p>
+<table><tbody><tr><td>Contractor (signature):</td><td>Date:</td></tr><tr><td>Amount certified:</td><td>By (signature) and date:</td></tr></tbody></table>
+<h2 style="break-before: page">Lines</h2>
+<table class="data"><thead><tr>{% for h in headings %}<th>{{ h }}</th>{% endfor %}</tr></thead><tbody>{% for line, cells in rows %}<tr>{% for c in cells %}<td{% if forloop.counter > 2 %} class="num"{% endif %}>{{ c }}</td>{% endfor %}</tr>{% endfor %}</tbody></table>
+</body></html>

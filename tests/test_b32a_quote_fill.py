@@ -18,7 +18,7 @@ from test_b31c_forms_page import _url
 from app.core.licences import save_registration
 from app.estimating.models import Bid
 from app.forms.contracts import FieldKind, FilledValue, FormRefused
-from app.forms.fill import NOT_HELD, Q1, R1, SCHEDULE, field_map, fill_form
+from app.forms.fill import CONTACT, Q1, R1, SCHEDULE, field_map, fill_form
 from app.forms.fills import store_fill
 from app.forms.models import FormFill
 from app.forms.offer import _blank_form
@@ -59,7 +59,7 @@ def test_b32a_sf18_quoter_items_filled_schedule_listed(team: Team) -> None:
     blanks = {b.pdf_field: b for b in form.blanks}
     assert blanks[Q1 + "UnitPrice1[0]"].bid_field == SCHEDULE  # item 11, the service quote
     assert blanks[Q1 + "SuppliesServices[17]"].bid_field == SCHEDULE
-    assert blanks[Q1 + "StreetAddress3[0]"].bid_field == NOT_HELD  # 13b
+    assert blanks[Q1 + "StreetAddress3[0]"].bid_field == CONTACT  # 13b
     assert Q1 + "RequestNo[0]" not in blanks  # item 1: issued by the buyer
     assert Q1 + "IssuedBy[0]" not in blanks
 

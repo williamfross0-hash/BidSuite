@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Pay applications – {{ bid.name }} – BidSuite</title></head>
+<body>
+<main>
+  <h1>Pay applications <small>7.12</small></h1>
+  <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small> · <a href="{% url 'bid_contract_changes' bid.bid_id %}">Contract changes</a></p>
+  {% if error %}<ul id="errors" role="alert"><li>{{ error }}</li></ul>{% endif %}
+  <section id="main-action" aria-label="Main action">
+    <h2>{% if draft %}Finish the open application{% else %}Start the next application{% endif %}</h2>
+    {% if not awarded %}<p id="why-not"><strong>Opens when the award is recorded.</strong></p>
+    {% elif not on_team %}<p id="why-not"><strong>Only the bid team prepares pay applications.</strong></p>
+    {% elif draft %}<p><a href="{% url 'bid_pay_application' bid.bid_id draft.application_id %}">Application {{ draft.number }}</a> is a draft.</p>
+    {% else %}<form method="post">{% csrf_token %}<label>Period ends <input type="date" name="period_to" value="{{ today|date:'Y-m-d' }}" required></label>
+      <button type="submit" class="primary">Start the application</button></form>{% endif %}
+  </section>
+  <section id="applications" aria-label="Applications">
+    <h2>Applications ({{ rows|length }})</h2>
+    {% if rows %}<table><thead><tr><th scope="col">No.</th><th scope="col">Period to</th><th scope="col">Completed and stored</th><th scope="col">Payment due</th><th scope="col">State</th></tr></thead><tbody>
+      {% for a, done, due in rows %}<tr><td><a href="{% url 'bid_pay_application' bid.bid_id a.application_id %}">{{ a.number }}</a></td><td>{{ a.period_to }}</td><td>{{ done }}</td><td>{{ due }}</td><td>{% if a.issued_at %}Issued {{ a.issued_at }} by {{ a.issued_by.username }}{% else %}Draft{% endif %}</td></tr>{% endfor %}
+    </tbody></table>{% else %}<p>None yet.</p>{% endif %}
+  </section>
+  <section id="help" aria-label="Help for this page"><h2>Help for this page</h2>
+    <p>One application for each billing period. Its lines come from the awarded bid form and from contract changes with an approved amount, so nothing is typed twice.</p></section>
+</main>
+</body>
+</html>

@@ -49,6 +49,8 @@
     {% else %}<p>No cost element recorded.</p>{% endif %}
   </section>
 
+  {% if header %}<p id="price">Proposed price from these elements: <strong>{{ price }}</strong> · <a href="{% url 'bid_cost_workbook' bid.bid_id %}">Download the cost-element workbook</a><br><small>The price schedule must add up to this price before step 6 is accepted.</small></p>{% endif %}
+
   <section id="indirect" aria-label="Indirect rates">
     <h2>Indirect rates <small>cost_indirect_rate</small></h2>
     {% if rates %}<table><thead><tr><th>Name</th><th>Rate</th><th>Base</th><th>Rate source</th></tr></thead>

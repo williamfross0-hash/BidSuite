@@ -43,6 +43,7 @@ WORKER_ENV = "BIDSUITE_PROCESS"  # "worker" in the worker container (deploy/comp
 QUEUE = "default"
 RELAY_SLACK_S = 30
 POLL_S = 0.5
+REFUSED = "refused"  # the task result's key when the service refused the call (BS-089)
 
 
 class RelayFailed(TaskFailed):
@@ -80,22 +81,26 @@ def provider_call(connector_id: str, method: str, call: dict[str, Any]) -> dict[
     """Runs in the worker: one provider call through the real client."""
     from app.ai.clients import provider_clients
     from app.ai.models import AiConnector
+    from app.ai.transport import ProviderError
 
     connector = AiConnector.objects.get(pk=int(connector_id)).as_connector()
     client = provider_clients()[connector.service]
-    if method == "chat":
-        answer = client.chat(connector, call["system"], call["messages"], call["timeout_s"])
-    else:
-        images = [base64.b64decode(i) for i in call["images"]]
-        answer = client.complete(
-            connector,
-            call["system"],
-            call["user_text"],
-            images,
-            call["schema_name"],
-            call["schema"],
-            call["timeout_s"],
-        )
+    try:
+        if method == "chat":
+            answer = client.chat(connector, call["system"], call["messages"], call["timeout_s"])
+        else:
+            images = [base64.b64decode(i) for i in call["images"]]
+            answer = client.complete(
+                connector,
+                call["system"],
+                call["user_text"],
+                images,
+                call["schema_name"],
+                call["schema"],
+                call["timeout_s"],
+            )
+    except ProviderError as error:  # its message names no secret (transport.py); BS-089
+        return {REFUSED: str(error)}
     return _result(answer)
 
 
@@ -127,6 +132,8 @@ def _wait(result: TaskResult[Any, Any], timeout_s: int) -> ProviderResult:
         if result.status == TaskResultStatus.FAILED:
             names = [e.exception_class_path.rsplit(".", 1)[-1] for e in result.errors]
             raise RelayFailed(f"The AI call failed in the worker ({', '.join(names) or 'error'})")
+        if REFUSED in result.return_value:
+            raise RelayFailed(f"The AI call failed in the worker. {result.return_value[REFUSED]}")
         return _back(result.return_value)
     finally:
         _forget(result)

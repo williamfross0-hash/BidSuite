@@ -4,7 +4,7 @@
 <body>
 <main>
   <h1>PO and subcontract packages <small>9.2b po_package, 9.8 release checklist</small></h1>
-  <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small></p>
+  <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small> · <a href="{% url 'bid_purchasing_work' bid.bid_id 'suppliers' %}">Suppliers and quotes</a> · <a href="{% url 'bid_purchasing_work' bid.bid_id 'award' %}">Award record</a> · <a href="{% url 'bid_purchasing_work' bid.bid_id 'reviews' %}">Package reviews</a> · <a href="{% url 'bid_purchasing_work' bid.bid_id 'closeout' %}">Receipts and closeout</a></p>
   <p>A package moves to Ready to release only when every release check passes or is Not applicable (gate G-15). Open a package to see its checks.</p>
   <section id="start" aria-label="Start Purchasing">{% if started %}<p>Purchasing has started on this bid.</p>{% else %}
     <form method="post">{% csrf_token %}<input type="hidden" name="action" value="start"><button type="submit"{% if waits %} disabled{% endif %}>Start Purchasing</button> <small>Initial Build, 9.1 · G-14</small></form>

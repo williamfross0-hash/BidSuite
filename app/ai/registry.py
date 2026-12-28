@@ -16,8 +16,9 @@ from django.utils import timezone
 
 from app.ai import keys
 from app.ai.clients import BaseUrlRefused, check_base_url
-from app.ai.contracts import DataLocation, OutputMode, ProviderClient, Service
+from app.ai.contracts import DataLocation, OutputMode, ProviderClient, Service, TaskFailed
 from app.ai.models import AiConnector
+from app.ai.transport import ProviderError
 from app.config.signin import SecurityProfile
 from app.core.access import DbRoleTable, is_administrator, person_id
 from app.core.audit import audit_context, record_event
@@ -129,15 +130,19 @@ def add(
 def _test(
     person: str, row: AiConnector, clients: Mapping[Service, ProviderClient], timeout_s: int
 ) -> bool:
-    """One test call, then its result. The call runs outside any transaction here: the worker
-    makes it and reads the connector's committed row (B142, BS-044)."""
+    """One test call, then its result; row.test_failure says why it failed. The call runs
+    outside any transaction here: the worker makes it and reads the committed row (B142)."""
     try:
         clients[Service(row.service)].chat(
             row.as_connector(), TEST_SYSTEM, TEST_MESSAGES, timeout_s
         )
         ok, error = True, ""
-    except Exception as failure:  # noqa: BLE001 (any failure is a failed test; class only)
+    except Exception as failure:  # noqa: BLE001 (any failure is a failed test)
         ok, error = False, type(failure).__name__
+        # BS-089: these two name no secret (transport.py, relay.py); any other: class only.
+        row.test_failure = (
+            str(failure) if isinstance(failure, (ProviderError, TaskFailed)) else error
+        )
     row.last_test_at, row.last_test_ok = timezone.now(), ok
     with transaction.atomic(), audit_context(person=person, reason="Test connection"):
         row.save(update_fields=["last_test_at", "last_test_ok"])

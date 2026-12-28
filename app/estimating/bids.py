@@ -143,6 +143,9 @@ def start_service_quote(start: BidStart, *, by: str) -> uuid.UUID:
     return _create(start, by)
 
 
+BID_NO_USED = "this bid number is already used"
+
+
 def _create(start: BidStart, by: str, *, practice: bool = False) -> uuid.UUID:
     creator = _active_user(by, "the person starting a bid")
     try:
@@ -152,6 +155,8 @@ def _create(start: BidStart, by: str, *, practice: bool = False) -> uuid.UUID:
     for text, label in ((start.bid_no, "bid_no"), (start.name, "name")):
         if not text.strip():
             raise BidStartRefused(f"{label} is required")
+    if Bid.objects.filter(bid_no=start.bid_no.strip()).exists():  # BS-060
+        raise BidStartRefused(BID_NO_USED)
     _check_due(start.due_utc, start.due_tz)
     _check_team(start, by)
     derived = derive_bid_type(start.routing)

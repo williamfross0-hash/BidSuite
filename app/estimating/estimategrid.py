@@ -17,7 +17,10 @@ TODO(design): a Not verified value reads "40 (Not verified)" on the grid and in 
 from dataclasses import replace
 from typing import Any
 
-from app.core.models import RATE_UNITS, User
+from django.db import transaction
+
+from app.core import productionrates
+from app.core.models import RATE_UNITS, ProductionRate, User
 from app.estimating import estimate, repricing, wagedecisions
 from app.estimating.grids import Column, Grid, GridInputError, register, tracked_input
 from app.estimating.models import CONFIDENCE, LINE_MARKERS, QTY_SOURCES, Bid, EstimateLine
@@ -77,6 +80,25 @@ def _mark_unused(values: dict[str, Any]) -> None:
         values["wage_decision"] = ""  # no labor: the decision a new line starts with is not used
 
 
+def _company_rate(values: dict[str, Any]) -> ProductionRate | None:
+    """The picked rate goes to the line's empty rate and basis (B160); a rate the person typed
+    is never overwritten."""
+    rate = productionrates.pick(values["company_rate"]) if values["company_rate"] else None
+    if rate is None:
+        return None
+    typed: Tracked = values["prod_rate"]
+    if typed.marker is not Marker.UNKNOWN and typed.value != rate.per_hour:
+        raise GridInputError({"company_rate": "the line has its own production rate: clear one"})
+    if rate.wage_class and values["wage_class"] not in ("", rate.wage_class):
+        raise GridInputError(
+            {"company_rate": f"this rate is for {rate.wage_class}, not {values['wage_class']}"}
+        )
+    values["prod_rate"] = productionrates.value(rate)
+    values["prod_basis"] = values["prod_basis"] or productionrates.basis(rate)
+    values["wage_class"] = values["wage_class"] or rate.wage_class
+    return rate
+
+
 def _formula(name: str, header: str) -> Column:
     return Column(name, header, "formula", formula=FORMULAS[name])
 
@@ -116,6 +138,7 @@ def save(bid: Bid, user: User, item_id: str, values: dict[str, Any], row: Any) -
                 {"calc_basis": "a Calculated quantity needs its formula and source"}
             )
         qty = replace(qty, source_ref=basis)
+    rate = _company_rate(values)
     _mark_unused(values)
     unit_cell = values["business_unit"]
     inputs = estimate.LineInputs(
@@ -135,7 +158,13 @@ def save(bid: Bid, user: User, item_id: str, values: dict[str, Any], row: Any) -
         equip_owned={"Owned": True, "Rental": False}.get(values["equip_owned"]),
     )
     try:
-        return estimate.save_line(bid, item_id, inputs, by=user)
+        with transaction.atomic():
+            line = estimate.save_line(bid, item_id, inputs, by=user)
+            if rate is not None and line.unit and line.unit != rate.unit:
+                raise GridInputError(
+                    {"company_rate": f"the rate is per {rate.unit}, the line is in {line.unit}"}
+                )
+        return line
     except GridInputError as exc:
         raise GridInputError({ERROR_COLUMN.get(k, k): v for k, v in exc.errors.items()}) from exc
 
@@ -195,6 +224,16 @@ GRID = Grid(
             "Kind of line (fills the unused cost parts with Not applicable)",
             "choice",
             tuple(LINE_KINDS),
+            export=False,
+            listed=False,
+            read=lambda r: "",
+        ),
+        # B160: a row-form input only: copies a company production rate to the line.
+        Column(
+            "company_rate",
+            "Use a company production rate",
+            "choice",
+            offered=lambda: tuple(productionrates.label(r) for r in productionrates.current()),
             export=False,
             listed=False,
             read=lambda r: "",

@@ -29,6 +29,7 @@ from app.estimating.models import BidRevision
 
 _STATE = "_bidsuite_revision_bumps"
 type _Entry = tuple[object, tuple[str | None, ...]]
+_LIVE = "_bidsuite_revision_live"
 
 
 def bid_of(instance: models.Model) -> uuid.UUID | None:
@@ -64,12 +65,22 @@ def _covered(entry: _Entry | None, scope: _Entry) -> bool:
     return scope[1][: len(entry[1])] == entry[1]
 
 
+def _still_open(conn: BaseDatabaseWrapper, entry: _Entry | None) -> bool:
+    """The bump's commit callback is still waiting (BS-080). A rollback drops it, and a function
+    decorated with transaction.atomic uses the same block object in its next transaction, so the
+    block alone does not tell the two transactions apart."""
+    return entry is not None and any(
+        getattr(row[1], _LIVE, None) is entry for row in conn.run_on_commit
+    )
+
+
 def bump(bid_id: uuid.UUID, using: str = "default") -> None:
     """Increment the bid's revision in the current transaction (once per transaction)."""
     conn = transaction.get_connection(using)
     scope = _scope(conn)
     bumps = _bumps(conn)
-    if scope is not None and _covered(bumps.get(bid_id), scope):
+    entry = bumps.get(bid_id)
+    if scope is not None and _covered(entry, scope) and _still_open(conn, entry):
         return
     with transaction.atomic(using=using):
         row = BidRevision.objects.using(using).select_for_update().filter(bid_id=bid_id).first()
@@ -80,7 +91,12 @@ def bump(bid_id: uuid.UUID, using: str = "default") -> None:
             row.save(using=using, update_fields=["revision"])
     if scope is not None:
         bumps[bid_id] = scope
-        transaction.on_commit(lambda: _committed(conn, bid_id, scope), using=using)
+
+        def done() -> None:
+            _committed(conn, bid_id, scope)
+
+        setattr(done, _LIVE, scope)
+        transaction.on_commit(done, using=using)
 
 
 def _committed(conn: BaseDatabaseWrapper, bid_id: uuid.UUID, scope: _Entry) -> None:

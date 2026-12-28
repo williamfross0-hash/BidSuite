@@ -18,6 +18,7 @@ lines are not designed (resending would need the background-jobs block).
 import logging
 import socket
 import sys
+import traceback
 from collections.abc import Mapping
 from dataclasses import dataclass
 from logging.handlers import SysLogHandler
@@ -96,12 +97,31 @@ class JsonSyslogHandler(SysLogHandler):
             self.socket = None  # reconnect for the next line
 
 
+class ServerErrorFormatter(logging.Formatter):
+    """BS-057: a server error as path, exception type and code locations. The exception's
+    message and local values are left out: they can hold bid data (CLAUDE.md 5)."""
+
+    def format(self, record: logging.LogRecord) -> str:
+        lines = [record.getMessage()]
+        if record.exc_info and record.exc_info[1] is not None:
+            error: BaseException | None = record.exc_info[1]
+            while error is not None:
+                lines.append(type(error).__name__)
+                lines += [
+                    f'  File "{f.filename}", line {f.lineno}, in {f.name}'
+                    for f in traceback.extract_tb(error.__traceback__)
+                ]
+                error = error.__cause__ or error.__context__
+        return "\n".join(lines)
+
+
 def audit_logging(target: ForwardTarget | None) -> dict[str, Any]:
     """The Django LOGGING setting: bidsuite.security human lines on the console (stderr);
     bidsuite.audit JSON lines on stdout and, when target is set, to the syslog collector."""
     handlers: dict[str, Any] = {
         "console": {"class": "logging.StreamHandler"},
         "audit_stdout": {"()": StdoutLineHandler, "formatter": "line"},
+        "server_errors": {"class": "logging.StreamHandler", "formatter": "server_error"},
     }
     audit = ["audit_stdout"]
     if target is not None:
@@ -116,9 +136,17 @@ def audit_logging(target: ForwardTarget | None) -> dict[str, Any]:
     return {
         "version": 1,
         "disable_existing_loggers": False,
-        "formatters": {"line": {"format": "%(message)s"}},
+        "formatters": {
+            "line": {"format": "%(message)s"},
+            "server_error": {"()": ServerErrorFormatter},
+        },
         "handlers": handlers,
         "loggers": {
+            "django.request": {
+                "handlers": ["server_errors"],
+                "level": "ERROR",
+                "propagate": False,
+            },
             "bidsuite.security": {"handlers": ["console"], "level": "INFO"},
             "bidsuite.audit": {"handlers": audit, "level": "INFO", "propagate": False},
         },

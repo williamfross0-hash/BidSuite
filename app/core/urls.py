@@ -13,6 +13,7 @@ from app.core import (
     librarypages,
     licencepages,
     markupbondingpages,
+    productionrates,
     ratecardpages,
     roledefaultpages,
     rompages,
@@ -165,6 +166,11 @@ urlpatterns: list[URLPattern] = [
     path("administration/company/cmmc/", cmmcpages.cmmc_page, name="cmmc"),
     # B15c6a: SAM.gov re-check window and late-change window (4D.3 group (4), 7.3)
     path("administration/company/timing/", timingpages.timing_page, name="timing"),
+    path(  # B160
+        "administration/company/production-rates/",
+        productionrates.production_rates_page,
+        name="production_rates",
+    ),
     # B15c6b: ROM settings (4D.3, 7.4g, Appendix B PD-11)
     path("administration/company/rom/", rompages.rom_settings_page, name="rom_settings"),
     re_path(

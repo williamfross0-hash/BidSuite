@@ -18,7 +18,7 @@ from typing import Any
 import pytest
 from django.db import IntegrityError, transaction
 from test_b18a_steps import Team, _bid, no_g4_guard
-from test_b20a_estimate import _calc, _item, _na
+from test_b20a_estimate import _calc, _item, _na, _no_wage_decision
 from test_b21a_markups import _row, _save
 from test_b21a_markups import team as team  # noqa: PLC0414
 from test_b21b_risks import _risk
@@ -63,6 +63,7 @@ def _t(v: str) -> Tracked:
 
 def _bid_with_estimate(team: Team, bid_no: str) -> Bid:
     bid = _bid(team, bid_no)
+    _no_wage_decision(bid, team)
     _item(bid, team, "MP-EST-0001")
     inputs = _calc(equip_hours=_na("SAMPLE no equipment"))
     inputs = replace(inputs, texts={**inputs.texts, "bid_item": "0001"})

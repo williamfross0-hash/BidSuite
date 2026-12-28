@@ -5,7 +5,7 @@
 <main>
   <h1>Start a construction bid</h1>
   <nav aria-label="Wizard steps"><ol>
-    {% for key, name in screens %}<li>{% if key == screen %}<strong aria-current="step">{{ name }}</strong>{% else %}<a href="{% url 'bid_start_screen' key %}">{{ name }}</a>{% endif %}</li>{% endfor %}
+    {% for key, name in screens %}<li>{% if key == screen %}<strong aria-current="step">{{ name }}</strong>{% else %}<a href="{% url 'bid_start_screen' key %}?draft={{ draft }}">{{ name }}</a>{% endif %}</li>{% endfor %}
   </ol></nav>
   {% if copying %}<p id="copying">Copied from {{ copying.source.bid.bid_no }} version {{ copying.source.seq }}: these answers are starting values. Check each one and confirm it with {% if screen == "team" %}Start bid{% else %}Next{% endif %}. <small>7.3c</small></p>
   {% if screen == "team" %}{% for e in copying.left_empty %}<p>Left empty: {{ e }}</p>{% endfor %}{% endif %}
@@ -20,6 +20,7 @@
   {% endif %}
   <form method="post" novalidate>
     {% csrf_token %}
+    <input type="hidden" name="draft" value="{{ draft }}">
     {% if screen == "parties" %}
     {% for e in form.non_field_errors %}<p role="alert">{{ e }}</p>{% endfor %}
     {% if form.main %}{% for field in form.main %}
@@ -34,11 +35,11 @@
     </fieldset>{% endfor %}
     {% else %}
     {{ form.non_field_errors }}
-    {% for field in form %}
+    {% for field in form %}{% if field.is_hidden %}{{ field }}{% else %}
       <p>{{ field.label_tag }} {{ field }}
         {% if field.help_text %}<br><small>{{ field.help_text }}</small>{% endif %}
         {% for key, text in help.items %}{% if key == field.name %}<br><small>What to record: {{ text }}</small>{% endif %}{% endfor %}
-        {% for e in field.errors %}<br><span role="alert">{{ e }}</span>{% endfor %}</p>
+        {% for e in field.errors %}<br><span role="alert">{{ e }}</span>{% endfor %}</p>{% endif %}
     {% endfor %}
     {% endif %}
     <p><button type="submit">{% if screen == "team" %}Start bid{% else %}Next{% endif %}</button>

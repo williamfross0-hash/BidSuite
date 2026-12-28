@@ -1,0 +1,42 @@
+{% load ui %}<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Proposal – {{ ctx.bid.name }}</title>
+<style>
+@page { size: letter; margin: 20mm 18mm; @top-center { content: "{{ ctx.marking }}{% if why %}{% if ctx.marking %} · {% endif %}DRAFT{% endif %}"; font-size: 9pt; font-weight: bold; } @bottom-center { content: "{{ ctx.marking }}"; font-size: 8pt; } @bottom-right { content: "Page " counter(page) " of " counter(pages); font-size: 8pt; } }
+body { font-family: "DejaVu Sans", sans-serif; font-size: 9.5pt; line-height: 1.35; }
+h1 { font-size: 15pt; margin: 0 0 1mm; } h2 { font-size: 11pt; margin: 6mm 0 2mm; break-after: avoid; }
+table { border-collapse: collapse; width: 100%; }
+th, td { border: 0.5pt solid #999; padding: 1.5mm; text-align: left; vertical-align: top; }
+th { background: #eee; } thead { display: table-header-group; } tr, li { break-inside: avoid; }
+#header th { width: 34mm; } .data th:nth-child(2) { width: 45%; } #sign th { width: 25mm; } .num { text-align: right; white-space: nowrap; }
+#draft { border: 1pt solid #000; padding: 2mm; } #sign { margin-top: 10mm; break-inside: avoid; }
+#sign td, #sign th { border: 0; background: none; padding: 3mm 1mm 0 0; } #sign .line { border-bottom: 0.5pt solid #000; width: 90mm; }
+{% print_rules %}
+</style></head>
+<body>
+<h1>Proposal</h1>
+<p>{{ offeror|default:"Company name not recorded in company settings" }}{% for line in letterhead %}<br>{{ line }}{% endfor %}</p>
+{% if why %}<p id="draft"><strong>DRAFT, do not submit:</strong> {{ why|join:"; " }}.</p>{% endif %}
+<table id="header"><tbody>
+<tr><th>To</th><td>{% if to_blank %}______________________________{% else %}{{ to }}{% endif %}</td></tr>
+<tr><th>Project</th><td>{{ ctx.bid.name }}</td></tr>
+{% if ctx.bid.location %}<tr><th>Location</th><td>{{ ctx.bid.location }}</td></tr>{% endif %}
+{% if ctx.bid.project_id %}<tr><th>Solicitation / RFQ</th><td>{{ ctx.bid.project_id }}</td></tr>{% endif %}
+<tr><th>Proposal number</th><td>{{ ctx.bid.bid_no }}</td></tr>
+<tr><th>Addenda received</th><td>{% for a in acks %}{{ a.amendment_no }}{% if not forloop.last %}, {% endif %}{% empty %}None{% endfor %}</td></tr>
+<tr><th>Price holds for</th><td>{% if days %}{{ days }} calendar days{% else %}Not confirmed{% endif %}</td></tr>
+</tbody></table>
+<h2>Price</h2>
+{% for g in groups %}<table class="data"><thead><tr><th>Line</th><th>Description</th><th class="num">Quantity</th><th>Unit</th><th class="num">Unit price</th><th class="num">Amount</th></tr></thead>
+<tbody>{% for r in g.rows %}<tr><td>{{ r.line }}</td><td>{{ r.description }}</td><td class="num">{{ r.qty }}</td><td>{{ r.unit }}</td><td class="num">{{ r.unit_price }}</td><td class="num">{{ r.amount }}</td></tr>
+{% endfor %}<tr><th colspan="5">{{ g.words }}</th><td class="num"><strong>{{ g.total }}</strong></td></tr></tbody></table><br>{% endfor %}
+{% for heading, texts in terms %}<h2>{{ heading }}</h2>
+<ol>{% for t in texts %}<li>{{ t }}</li>{% endfor %}</ol>{% endfor %}
+<table id="sign"><tbody>
+<tr><th>Signature</th><td class="line"></td></tr>
+<tr><th>Name</th><td class="line">{{ signer }}</td></tr>
+<tr><th>Title</th><td class="line">{{ signer_title }}</td></tr>
+<tr><th>Date</th><td class="line"></td></tr>
+</tbody></table>
+</body>
+</html>

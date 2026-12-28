@@ -3159,3 +3159,106 @@ relay.RelayFailed is a TaskFailed, and the AI pages also catch BudgetExceeded: a
 Checked by hand with gunicorn, run_worker, PostgreSQL 16 and a fake AI server (20-second answer; four at once).
 Tests: tests/test_b145_ai_waits.py. No migration. Known gap: the person who asked still waits on the page for the answer.
 TODO(design): 4.4 names no number of AI calls side by side.
+
+## B146 – Fixes found by the validation harness (2026-12-27, bsbugs BS-050 to BS-054; 7.7, 9.4, 7.4d, 4D.4 F, 7.3)
+Built: pricetoolpages action "difference" + price_tools.html: the Pricing Approver approves a T10 line's difference (category, explanation, evidence) on the bid form page; rules stay in reconcile.approve_difference (BS-050).
+regpages.checks_page actions "fascsa-checks" and "fascsa-search" + reg_checks.html, Federal and Defense bids only: fascsa.seed_checks and fascsa.record_search had no page, so release check 21 could not pass (BS-051).
+wagedecisions.problems: a T5 line whose labor cost is Not applicable is not a prevailing-wage line (7.4d rule 1) and no longer holds G-5 (BS-052).
+closeout.record_result: when the status already equals the result (recorded on the status page) the record and deadlines are saved without a second transition (BS-053).
+steps._met: status:SUBMITTED is met by SUBMITTED, AWARDED and NOT AWARDED; home: a decided bid stays in the inbox while its step 10 waits (BS-054).
+Also new: validation/ (harness, answer key, results; not application code; see validation/README.md).
+Tests: tests/test_b146_validation_fixes.py (3). No migration.
+Known gaps: BS-055 to BS-070 are open in bsbugs.md. The block touches more than 6 files because it is five small fixes found in one run; split on review if wanted.
+TODO(design): D3 step 10 "after submission" names no later status (taken as: any status after SUBMITTED but WITHDRAWN). 7.7 step 5 names no page for the approval (put on the bid form page). 9.4 names no page for the FASCSA search (put on Regulatory checks).
+
+## B147 – Medium fixes from the validation harness (2026-12-27, bsbugs BS-056, 057, 060, 061, 065, 069)
+Built: wizard.new_draft/open_draft/drop_draft, one draft per tab (?draft=); bids.BID_NO_USED refusal; register_file refuses an unreadable PDF; pricing_inputs lists the regulatory checks for joc.book_edition_check; logforward.ServerErrorFormatter for django.request (no message or values); DATA_UPLOAD_MAX_NUMBER_FIELDS = 15000.
+config/ changed (BS-057, BS-069): needs a second reviewer. validation/bsv_settings.py no longer adds its own log handler.
+Tests: tests/test_b147_medium_fixes.py; two URL lines in test_b84c_pages and one refusal in test_b17a_bids updated to the new behaviour. No migration.
+Known gaps: BS-062 waits for the owner (7.6 silent on negative values); BS-070 not profiled.
+
+## B148 – A price that is Not verified cannot be approved (2026-12-27, bsbugs BS-058; 5.1, 7.4d, 7.6)
+Built (owner approved 2026-12-27): steps.approve_price refuses while a T10 line is Not verified; wagedecisions.record_not_applicable / withdraw_not_applicable (Contracts Lead, reason; reprices T5, reopens as a wage change); form on the wage decisions page; estimate.none_applies; typed text no longer clears the mark; adding a wage decision ends the record.
+Migration 0070_wage_not_applicable. estimating rules changed: second reviewer advised.
+Tests: tests/test_b148_wage_record.py. Older tests that relied on typed text now record it (b20a, b20b, b21a, b24, b53c); expected numbers unchanged.
+TODO(design): 7.4b T5 / 7.6 "when one applies" names no record that none applies. The record is per bid, so it carries to a new bid version. A line whose amount is Unknown is not part of this refusal. When a decision ends the record, line text naming no decision is cleared.
+
+## B149 – negative inputs refused (BS-062), 2026-12-28
+- estimate.save_line refuses a negative prod_rate, mat_unit_cost, equip_hours, equip_rate, sub_cost or odc; servicequote lines.save_line refuses any negative input.
+- TODO(design): 7.6 is silent; decided under the owner's "use your best judgement". A deduct is a change or a markup.
+- Gap: quantities, bid rate rows and takeoff are unchanged. Tests: tests/test_b149_no_negatives.py.
+
+## B150 – cost-proposal gaps (BS-072, BS-073), 2026-12-28
+- /administration/thresholds/ (add_row, record_check); award date on /bids/<id>/cost-proposal/data/.
+- costproposal.proposed_price() shown; /bids/<id>/cost-proposal/workbook/ (app/exports/costworkbook.py).
+- G-16 now also holds while the T10 total differs from the cost-proposal price by more than 1.00.
+- TODO(design): the page, the workbook columns and the tie rule (7.5b, 4D.3 silent). Buyer-format template still not built.
+- Over the block size guide (8 files).
+
+## B151 – service-quote team and READY (BS-074, BS-075), 2026-12-28
+- StartForm takes Contracts Lead and Authorized Official (TEAM_FIELDS).
+- evaluation.evaluate(): a service quote holds on step 0, blocking gates except G-4, and servicequote.release.blockers(); no steps 1-9, no T12.
+- TODO(design): 7.11 "status follows 5.3" names neither the team nor the quote's READY conditions. Evaluation is a rules change: needs a second reviewer.
+
+## B152 – Purchasing work pages (BS-055), 2026-12-28
+- app/purchasing/forms.py, sections.py, workpages.py, work.html: /bids/<id>/purchasing/{suppliers,award,reviews,closeout}/ and /buyout-workbook/ (+upload).
+- Each action calls one existing service as the signed-in person; no rule changed. Withdraw needs the bid's Authorized Official and an evidence file.
+- TODO(design): Section 9 names no screens. Gaps: submittals, subcontracting-plan goals, ethics concerns and change orders still have no page here.
+- Over the block size guide.
+
+## B152 follow-up – fixes found by the rerun (BS-076 to BS-079), 2026-12-28
+- purchasing/sections.py: quote dates are tracked dates; SAM exclusion and FASCSA result are choices.
+- servicequote/pages.py: team also takes Compliance Officer and Bid Manager; non-team roles join without a designation.
+- evaluation.py: release checks show on every bid; a quote with no construction step started is not held by them.
+- Gap: record_sam_check() still accepts any text; BS-080 and BS-081 open. Rules change: needs a second reviewer.
+
+## B153 – Proposal letter; price on mapped forms (BS-082, BS-083), 2026-12-28
+- app/estimating/proposalletter.py: output "proposal-letter" (Outputs page) from LT06's blanks: price, validity, addenda, disclosed qualifications and exclusions. Migration 0071.
+- priceschedule.priced_groups(bid) is shared by the schedule and the letter.
+- forms/mapper.py SOURCES: project, customer, approved base price, bid guarantee percent and amount.
+- Several primes: addressee left blank; a qualification for one prime refuses the letter (5.6).
+- TODO(design): 7.9 names no such letter; address, telephone and lead time are not held (BS-085).
+- validation/harness/two_people.py: a two-person company runs M1, M2 and M4 to closeout. Tests: tests/test_b153_proposal_letter.py.
+
+## B154 – Remove a mapped form from use; SAMPLE test forms, 2026-12-28
+- forms/mapper.remove(form, user): Administrator only; published() and fill_mapped() leave a removed form out; nothing is deleted. Migration forms 0006. Mapper page: "Remove from use".
+- validation/sample_forms/make_forms.py: 12 original SAMPLE fillable PDFs (bonds, pay application, qualification, change order, closeout, bid form, subcontract data). Not copies of any publisher's form.
+- validation/harness/sample_forms.py: upload, map, publish, fill, read back. T05 open as BS-088.
+- TODO(design): 4C names no way to retire a mapped form.
+
+## B155 – Stale status after Submit (BS-080), 2026-12-28
+- evaluation.evaluation_for(): reads the bid again after its revision before caching. revision.bump(): a rolled-back bump no longer hides the next one.
+- Rules engine: needs a second reviewer. Tests: tests/test_b155_stale_status.py.
+
+## B156 – Company address, telephone, e-mail (BS-085), 2026-12-28
+- core RegistrationVersion: street, city, state, zip_code, phone, email (migration core 0039). licences.CONTACT_FIELDS, Registration.contact(), .address_lines. The page starts a new version from the current values.
+- Used by offer.py, quotefill.py, mapper SOURCES, priceschedule.letterhead(), the proposal and quote letters. The quote letter now names the company and is US Letter size.
+- TODO(design): 4D.3 and 4D.6 hold no such fields; a joint venture's address is not held.
+
+## B157, B158 – RFI and change-order letters; pay applications (BS-087, BS-088), 2026-12-28
+- estimating/recordletters.py, billing.py, billingpages.py, typed.py; forms/payfields.py; exports/payworkbook.py. Models ChangeAmount, PayApplication, PayApplicationLine (migration estimating 0072).
+- /bids/<id>/pay-applications/: one form, one Save; 40% means complete to date; lines come from T10 Base lines and approved changes.
+- Mapper: the bid field is typed from a list ("Pay line 3: This period").
+- TODO(design): 7.12 and 7.13 name no pay application, retainage rule or approved change amount. Over the block size guide.
+- The weekly payroll (WH-347) was built and taken out the same day at the owner's request; nothing of it was committed.
+
+## B160, B161 – Production rates; fewer saves (BS-086), 2026-12-28
+- core/productionrates.py: /administration/company/production-rates/ (migration core 0040). T5 row form: "Use a company production rate" copies rate, source and date; the unit must match.
+- estimating/bulk.py, bulkpages.py: grids/<key>/paste/, release-checks/, steps/start-ready/. takeoff QA: action answer-all. Each row, check and answer keeps its single-save rules.
+- TODO(design): 11.6 and 7.9 describe one row at a time; pasted text is treated as typing, not as a file import.
+
+## B162 – AI failures say why; the evaluation kit can be approved (BS-089, BS-090), 2026-12-28
+- ai/transport.meaning(status, reason); relay returns the refusal text (no secret); registry sets row.test_failure for the page.
+- evalkit.approval_needed(bid, conn, by): Compliance Officers join the kit's bid; the kit stops before the first call without an approval.
+- BIDSUITE_AI_TIMEOUT_SECONDS from the environment (default 120). config/ changed: second reviewer. Tests: tests/test_b162_ai_reason.py.
+
+## B163 – Small items before merge (BS-063, 064, 066 to 068, 070, 071, 081), 2026-12-28
+- wizard past_due_ok; files._is_program; evaluation._shown_total; 500.html, 404.html; qa reads the lines once a run and NO_LINES keeps DRAFT; takeoff list pages of 200 (takeoffpage.PAGE_LINES); service quote Estimator field.
+- TODO(design): 4C names no refused file types; 7.11 names no team. qa and evaluation changed: second reviewer.
+- Tests: tests/test_b163_before_merge.py. No migration. Over the block size guide (many one-line fixes).
+
+## B164 – What the live AI test found (BS-091 to BS-096), 2026-12-28
+- tkocount.write_tko03 refuses a second count of a tag on a sheet; tkotasks._sheet_of_row names a replaced sheet; legends.symbol_options uses the replaced sheet's legend.
+- dataapproval.add_categories and the form on Data handling; gateway names the uncovered category; packagetasks._offered_upload feeds EST-13 from an upload offer.
+- TODO(design): 5.5 names no page to change the category. Data gate behaviour unchanged. Security: second reviewer.
+- Open: BS-097, BS-098. Tests: tests/test_b164_live_ai_findings.py, tests/test_b41b_tko03.py.

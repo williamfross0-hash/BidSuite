@@ -49,6 +49,7 @@ from app.estimating.models import (
     StepState,
 )
 from app.rules.approvals import ApprovalRecord
+from app.rules.contracts import Marker
 from app.rules.status import BidStatus
 
 ESTIMATOR = "Estimator"
@@ -144,6 +145,9 @@ def _met(bid: Bid, entry: str) -> bool:
     if kind == "decision" and name == "price_approved":
         return _active(bid, PRICE_STEP, ApprovalAction.PRICE_APPROVAL).exists()
     if kind == "status":
+        if name == "SUBMITTED":  # BS-054: a bid with a recorded result was submitted
+            # TODO(design): D3 step 10 "after submission" names no later status.
+            return bid.status in (BidStatus.SUBMITTED, BidStatus.AWARDED, BidStatus.NOT_AWARDED)
         return bool(bid.status == getattr(BidStatus, name, None))
     if kind == "output":
         return OUTPUT_PROBES.get(name, _not_built)(bid)
@@ -338,6 +342,18 @@ def record_review(bid_id: uuid.UUID, approval: ApprovalRecord) -> StepApproval:
         return saved
 
 
+def _not_verified_lines(bid: Bid) -> list[str]:
+    """B148 (BS-058): the bid lines whose amount is Not verified; 5.1: not usable for
+    approval."""
+    from app.estimating import reconcile  # noqa: PLC0415 (reconcile imports steps' users)
+
+    return [
+        row.bid_line
+        for row in reconcile.lines(bid)
+        if reconcile.tracked(row, "extended").marker is Marker.NOT_VERIFIED
+    ]
+
+
 def second_price_approver(bid: Bid) -> str:
     """B120: the tier designation whose approval step 7 waits for, or "" while it waits for
     the Pricing Approver. A first approval counts only for the price it was given for."""
@@ -370,6 +386,11 @@ def approve_price(bid_id: uuid.UUID, approval: ApprovalRecord) -> TestResult:
             raise StepRefused(f"price approval waits for: {', '.join(missing)}")
         if not _active(bid, PRICE_STEP, ApprovalAction.SECOND_REVIEW).exists():
             raise StepRefused("price approval waits for the Second Reviewer's review record")
+        unsure = _not_verified_lines(bid)
+        if unsure:
+            raise StepRefused(
+                f"price approval waits: bid line {', '.join(unsure)} is Not verified (5.1)"
+            )
         second = second_price_approver(bid)
         as_second = bool(second) and approval.designation == second
         _check_approval(bid, approval, second if as_second else pricing)

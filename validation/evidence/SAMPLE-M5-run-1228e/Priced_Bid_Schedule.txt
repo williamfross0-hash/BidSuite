@@ -1,0 +1,18 @@
+Priced bid schedule
+Project SAMPLE commissioning engineering support (federal cost-plus-fee services)
+Location SAMPLE Base, SD
+Submitted to SAMPLE Federal Engineering Office
+Offeror SAMPLE Validation Company, Inc.
+Base
+Line Item/CLIN Description Quantity Unit Unit price Amount
+0001 0001 Base year
+services
+LS Lump sum $288,827.05
+Total of the base lines $288,827.05
+Option
+Line Item/CLIN Description Quantity Unit Unit price Amount
+1001 1001 Option year
+services
+LS Lump sum $180,577.02
+Total of the options $180,577.02
+Page 1 of 1

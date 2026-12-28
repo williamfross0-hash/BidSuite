@@ -29,7 +29,7 @@ BASICS = {
     "role": "Prime",
     "procurement_phase": "RFP",
     "price_required": "default",
-    "due_date": "2027-04-01",
+    "due_date": "2099-04-01",
     "due_time": "14:00",
     "due_tz": "America/New_York",
 }

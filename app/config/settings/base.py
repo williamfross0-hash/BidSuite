@@ -166,6 +166,9 @@ SESSION_SAVE_EVERY_REQUEST = True
 BIDSUITE_LOG_FORWARD_TARGET: ForwardTarget | None = None  # shown on the System page (B15d1)
 LOGGING = audit_logging(None)
 
+# BS-069: the takeoff grid saves up to 500 rows of 24 fields; Django's default is 1,000 fields.
+DATA_UPLOAD_MAX_NUMBER_FIELDS = 15_000
+
 # Files (B13a, design 4C, 4.4). Files live outside the containers; the scan container's
 # clamd checks every upload. BIDSUITE_BID_FILES names the BidFilesHook class (bid access,
 # data state, data approval): the Bid block's hook (B62a; bid creator or team may open).
@@ -182,6 +185,7 @@ TASKS = {"default": {"BACKEND": "django_tasks_db.DatabaseBackend"}}
 # B88: how often the worker runs the scheduled jobs (app.core.jobs). TODO(design): 7.9c and
 # 11.6 name no interval; every job is safe to rerun.
 BIDSUITE_SCHEDULE_MINUTES = 5
-BIDSUITE_AI_TIMEOUT_SECONDS = 120
+# BS-089: an in-house model on a small computer can need longer than 120 seconds a sheet.
+BIDSUITE_AI_TIMEOUT_SECONDS = int(os.environ.get("BIDSUITE_AI_TIMEOUT_SECONDS", "120"))
 # B145 (BS-046): AI calls the worker makes side by side. TODO(design): 4.4 names no number.
 BIDSUITE_AI_PARALLEL_CALLS = 8

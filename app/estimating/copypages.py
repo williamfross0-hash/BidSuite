@@ -29,6 +29,7 @@ from zoneinfo import ZoneInfo
 from django.core.exceptions import PermissionDenied
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_http_methods
 
 from app.core.companysettings import work_type_enabled
@@ -46,7 +47,7 @@ from app.estimating.copyfrom import (
 from app.estimating.copygroups import ConfirmRefused, confirm, unconfirmed
 from app.estimating.models import COPY_GROUPS, Bid, BidCopy, BidVersion, Lesson
 from app.estimating.pages import _open_bid, _signed_in_user
-from app.estimating.wizard import COPY, SESSION_KEY
+from app.estimating.wizard import COPY, SESSION_KEY, new_draft
 from app.rules.status import BidStatus
 
 # The picker's headings, in order: the bid's result in plain words (5.3 status).
@@ -155,8 +156,11 @@ def copy_start(request: HttpRequest) -> HttpResponse:
                 copy_answers(user, version, chosen)  # access check; reads only
             except CopyRefused as exc:
                 raise PermissionDenied(str(exc)) from None
-            request.session[SESSION_KEY] = {COPY: {"version": str(version.pk), "groups": chosen}}
-            return redirect("bid_start_screen", screen="basics")
+            copied = {"version": str(version.pk), "groups": chosen}
+            draft = new_draft(request.session, {COPY: copied})
+            url = reverse("bid_start_screen", args=["basics"])
+            several = len(request.session[SESSION_KEY]) > 1
+            return redirect(f"{url}?draft={draft}" if several else url)
     context = {
         "results": past_bids(user, query, template),
         "query": query,

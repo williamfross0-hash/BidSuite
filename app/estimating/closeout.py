@@ -192,13 +192,16 @@ def record_result(
             )
             doc = "" if approval is None else str(approval.evidence_id)
         elif result in ("AWARDED", "NOT AWARDED"):
-            try:
-                version = transitions.record_outcome(
-                    bid, awarded=result == "AWARDED", notice_file_id=notice_file_id, by=by
-                )
-            except TransitionRefused as exc:
-                raise CloseoutRefused(str(exc)) from exc
-            doc = version.outcome_attachment_id
+            if bid.status == result:  # BS-053: the outcome was recorded on the status page
+                version = bid.versions.order_by("-seq").first()
+            else:
+                try:
+                    version = transitions.record_outcome(
+                        bid, awarded=result == "AWARDED", notice_file_id=notice_file_id, by=by
+                    )
+                except TransitionRefused as exc:
+                    raise CloseoutRefused(str(exc)) from exc
+            doc = "" if version is None else version.outcome_attachment_id
         else:
             raise CloseoutRefused("result must be AWARDED, NOT AWARDED or WITHDRAWN")
         record = CloseoutRecord.objects.create(

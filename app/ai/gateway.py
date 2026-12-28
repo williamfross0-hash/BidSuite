@@ -182,7 +182,14 @@ class Gateway:
                     authority=self.authority,
                 )
             except AiCallBlocked as error:
-                raise DataGateError(str(error)) from None
+                record = self.gate.record(bid)
+                extra = categories - (record.categories if record else categories)
+                fix = (  # BS-094: say which kind of information, and what to do
+                    f" This task sends: {', '.join(sorted(extra))}. Tick it for the bid, then "
+                    "have the Compliance Officer approve Data handling again."
+                    if extra else ""
+                )  # fmt: skip
+                raise DataGateError(f"{error}.{fix}" if fix else str(error)) from None
             categories |= state.categories
         try:
             if task.allows_web_search:

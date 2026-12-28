@@ -17,19 +17,24 @@ from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods
 
-from app.core.models import LegalHold, User
-from app.estimating import contractchange
+from app.core.models import BidFile, LegalHold, User
+from app.estimating import contractchange, recordletters, wagedecisions
 from app.estimating.contractchange import DISPUTED, ENDED, ChangeRefused
 from app.estimating.grids import team_people
 from app.estimating.models import (
+    CHANGE_COSTS,
     CHANGE_SOURCES,
     CHANGE_STATUSES,
     Bid,
+    ChangeAmount,
     ComplianceReq,
     ContractChange,
     RegulatoryCheck,
 )
+from app.estimating.outputs import OutputRefused
 from app.estimating.pages import _open_bid
+from app.estimating.reconcile import tracked
+from app.estimating.typed import EntryRefused
 from app.rules.status import BidStatus
 
 NOT_AWARDED = "Opens when the award is recorded"
@@ -73,6 +78,35 @@ def _status(bid: Bid, user: User, data: dict[str, str]) -> ContractChange:
     )
 
 
+def _change(bid: Bid, data: dict[str, str]) -> ContractChange:
+    row = ContractChange.objects.filter(bid=bid, change_no=data.get("change", "")).first()
+    if row is None:
+        raise ChangeRefused("choose a change of this bid")
+    return row
+
+
+def _amounts(bid: Bid, user: User, data: dict[str, str]) -> object:
+    """B157: what the change costs, the amount agreed, and the letter that asks for it."""
+    row = _change(bid, data)
+    if data["action"] == "request":
+        return recordletters.request_amounts(row, data, by=user)
+    if data["action"] == "letter":
+        return recordletters.make_change(row, by=user)
+    files = BidFile.objects.filter(bid_ref=str(bid.bid_id), superseded=False)
+    evidence = next((f for f in files if str(f.file_id) == data.get("evidence")), None)
+    return recordletters.approve_amount(row, data, evidence, by=user)
+
+
+def _figures(change: ContractChange) -> dict[str, str]:
+    """The newest requested and approved figures of a change, in words."""
+    asked = recordletters.latest(change, ChangeAmount.Stage.REQUESTED)
+    agreed = recordletters.latest(change, ChangeAmount.Stage.APPROVED)
+    return {
+        "asked": "" if asked is None else recordletters.money(tracked(asked, "amount")),
+        "agreed": "" if agreed is None else recordletters.money(tracked(agreed, "amount")),
+    }
+
+
 @require_http_methods(["GET", "POST"])
 def contract_changes_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
     opened = _open_bid(request, bid_id)
@@ -83,8 +117,11 @@ def contract_changes_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpRespon
     error = ""
     if request.method == "POST":
         try:
-            (_status if data.get("action") == "status" else _record)(bid, user, data)
-        except ChangeRefused as refused:
+            if data.get("action") in ("request", "approve", "letter"):
+                _amounts(bid, user, data)
+            else:
+                (_status if data.get("action") == "status" else _record)(bid, user, data)
+        except (ChangeRefused, EntryRefused, OutputRefused) as refused:
             error = str(refused)
         else:
             return redirect("bid_contract_changes", bid_id=bid_id)
@@ -93,7 +130,7 @@ def contract_changes_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpRespon
     context = {
         "bid": bid,
         "changes": [
-            (c, contractchange.deadline(c)[2], c.status in ENDED)
+            (c, contractchange.deadline(c)[2], c.status in ENDED, _figures(c))
             for c in rows.order_by("-change_no")
         ],
         "why_not": (
@@ -101,6 +138,9 @@ def contract_changes_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpRespon
             if bid.status != BidStatus.AWARDED.value
             else ("" if user in people else TEAM_ONLY)
         ),
+        "costs": CHANGE_COSTS,
+        "is_lead": wagedecisions.is_contracts_lead(bid, user),
+        "files": BidFile.objects.filter(bid_ref=str(bid.bid_id), superseded=False).order_by("name"),
         "held": LegalHold.objects.filter(bid_ref=str(bid.bid_id), released_at=None).exists(),
         "sources": CHANGE_SOURCES,
         "statuses": CHANGE_STATUSES,

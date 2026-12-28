@@ -22,6 +22,10 @@ takeoff lines; the kit accepts nothing, so it fills those slots from the sample'
 symbol list) and one SAMPLE package, with no lines or answers.
 TODO(design): a gate or budget refusal stops the run (later calls are reported as not run);
 any other failed call is reported and its items graded wrong.
+B162 (BS-090): the evaluation bid passes the same data gate as any bid (5.5), so a Compliance
+Officer approves its data handling once. The kit's bid has no other team, so every active
+Compliance Officer joins it as a plain member and can open the page; until the approval stands
+for the connector being graded the kit stops before the first call and says what to do.
 """
 
 from __future__ import annotations
@@ -33,10 +37,11 @@ from datetime import UTC, timedelta
 from typing import Any
 
 from django.db import transaction
+from django.urls import reverse
 from django.utils import timezone
 from pydantic import BaseModel
 
-from app.ai import evalgrade, tasks, tkotasks
+from app.ai import dataapproval, evalgrade, tasks, tkotasks
 from app.ai.chat import CHAT_01
 from app.ai.contracts import (
     AiGateway,
@@ -56,10 +61,10 @@ from app.ai.transport import ProviderError
 from app.core.access import person_id
 from app.core.audit import audit_context
 from app.core.companysettings import business_units
-from app.core.contracts import Role
-from app.core.models import BidFile, User
+from app.core.contracts import Designation, Role
+from app.core.models import BidFile, DesignationGrant, User
 from app.estimating.contracts import BidRole, BidType, ProcurementPhase
-from app.estimating.models import Bid
+from app.estimating.models import Bid, BidTeamMember
 from app.estimating.outputs import _store
 from app.estimating.rawdata import banner
 from app.exports.evalreport import EvalReport, Failure, Graded, as_json, markdown
@@ -151,6 +156,27 @@ def _sheet(bid: Bid, s: Sample, user: User) -> Sheet:
         return found
     with transaction.atomic():
         return register_file(bid, _store(bid, name, drawing(s), user), user)[0]
+
+
+def approval_needed(bid: Bid, conn: Connector, by: User) -> str:
+    """What a person must do before the kit can call conn (5.5), else ""."""
+    officers = User.objects.filter(
+        pk__in=DesignationGrant.objects.filter(
+            designation=Designation.COMPLIANCE_OFFICER.value, revoked_at__isnull=True
+        ).values("user"), is_active=True,
+    )  # fmt: skip
+    for officer in officers.exclude(bid_teams__bid=bid):
+        BidTeamMember.objects.create(bid=bid, user=officer, created_by=by)
+    chosen = dataapproval.connector(bid)
+    if chosen is not None and chosen.connector_id == conn.connector_id:
+        if dataapproval.decision(bid).allowed:
+            return ""
+    page = reverse("bid_data_handling", args=[bid.bid_id])
+    return (
+        f"Nothing was graded. A Compliance Officer first opens {page} on this BidSuite, chooses "
+        f"the connector {conn.name}, saves the ticks and approves the data handling of the "
+        f"SAMPLE bid {BID_NO}. Then run this again."
+    )
 
 
 @dataclass
@@ -253,6 +279,10 @@ def run(
         raise KitRefused(NOT_AVAILABLE) from None
     with audit_context(person=person_id(user), source="user"):
         bid = _opened(evaluation_bid(user))
+        if isinstance(getattr(gateway, "gate", None), dataapproval.DbDataGate):
+            todo = approval_needed(bid, conn, user)
+            if todo:
+                raise KitRefused(todo)
         started = timezone.now().astimezone(UTC)
         state = _Run(bid, user, gateway, conn)
         graded: list[Graded] = []

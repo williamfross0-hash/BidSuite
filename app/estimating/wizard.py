@@ -19,6 +19,7 @@ in the session (COPY); each screen not yet answered starts from copy_initial(), 
 answer counts only once the person presses Next on its screen (each must be confirmed).
 """
 
+import secrets
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -27,13 +28,14 @@ from typing import TYPE_CHECKING, Any, cast
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from django import forms
+from django.utils import timezone
 from django.utils.datastructures import MultiValueDict
 
 from app.core.companysettings import business_unit_choices
 from app.core.contracts import Designation, Role
 from app.core.models import CompanyRole, DesignationGrant, User
 from app.core.roledefaults import role_default
-from app.estimating.bids import derive_bid_type
+from app.estimating.bids import BID_NO_USED, derive_bid_type
 from app.estimating.contracts import (
     BidRole,
     BidStart,
@@ -45,13 +47,14 @@ from app.estimating.contracts import (
     SubcontractingPlan,
     TeamAssignment,
 )
+from app.estimating.models import Bid
 from app.estimating.parties import JvEntry, PartnerEntry, PrimeEntry
 from app.rules.categories import InformationCategory
 
 if TYPE_CHECKING:
     from app.estimating.copyfrom import CopyAnswers
 
-SESSION_KEY = "b17b_bid_start"
+SESSION_KEY = "b17b_bid_drafts"  # {draft id: answers}, one per tab (BS-056)
 
 
 # What the choices say (11.2a "Plain labels", BS-019); the stored value stays the 4D.4 A code.
@@ -116,9 +119,37 @@ class BasicsForm(forms.Form):
         widget=forms.TextInput(attrs={"list": "time-zones"}),
     )
 
+    past_due_ok = forms.BooleanField(  # BS-063: shown only when the due date has passed
+        label="The due date has passed. Start this bid anyway",
+        required=False,
+        widget=forms.HiddenInput(),
+    )
+
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         cast(forms.ChoiceField, self.fields["business_unit"]).choices = business_unit_choices()
+
+    def clean_bid_no(self) -> str:
+        number: str = self.cleaned_data["bid_no"].strip()
+        if Bid.objects.filter(bid_no=number).exists():  # BS-060
+            raise forms.ValidationError(BID_NO_USED)
+        return number
+
+    def clean(self) -> dict[str, Any]:
+        data: dict[str, Any] = super().clean() or self.cleaned_data
+        if all(data.get(n) is not None for n in ("due_date", "due_time", "due_tz")):
+            due = datetime.combine(
+                data["due_date"], data["due_time"], tzinfo=ZoneInfo(data["due_tz"])
+            )
+            if due < timezone.now():
+                self.fields["past_due_ok"].widget = forms.CheckboxInput()
+                if not data.get("past_due_ok"):
+                    self.add_error(
+                        "due_date",
+                        "This due date has already passed. Correct it, or tick the box at the "
+                        "end of this screen to start the bid anyway.",
+                    )
+        return data
 
     def clean_due_tz(self) -> str:
         zone: str = self.cleaned_data["due_tz"].strip()
@@ -456,8 +487,29 @@ def saved(state: dict[str, Any], screen: str) -> MultiValueDict[str, str] | None
     return None if answers is None else MultiValueDict(answers)
 
 
+def new_draft(session: Any, state: dict[str, Any] | None = None) -> str:
+    """Add an empty (or given) draft to the session and give its id."""
+    draft = secrets.token_hex(8)
+    session[SESSION_KEY] = session.get(SESSION_KEY, {}) | {draft: state or {}}
+    return draft
+
+
+def open_draft(session: Any, draft: str) -> tuple[str, dict[str, Any]]:
+    """(id, answers) of the draft a tab names; the newest one when it names none."""
+    drafts: dict[str, Any] = session.setdefault(SESSION_KEY, {})
+    draft = draft or next(reversed(drafts), "") or secrets.token_hex(8)
+    session.modified = True
+    return draft, drafts.setdefault(draft, {})
+
+
+def drop_draft(session: Any, draft: str) -> None:
+    session.get(SESSION_KEY, {}).pop(draft, None)
+    session.modified = True
+
+
 def keep(state: dict[str, Any], screen: str, post: Any) -> None:
-    state[screen] = {k: post.getlist(k) for k in post if k != "csrfmiddlewaretoken"}
+    skip = ("csrfmiddlewaretoken", "draft")
+    state[screen] = {k: post.getlist(k) for k in post if k not in skip}
 
 
 def bound(state: dict[str, Any], screen: str, preparer: str) -> Any:

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Threshold table – Administration – BidSuite</title></head>
+<body>
+<main>
+  <h1>Threshold table <small>4D.4 D regulatory_threshold</small></h1>
+  <p>Dollar thresholds a bid picks by its regulation baseline and expected award date. A new row is Not verified until someone records the official source it was checked against.</p>
+  {% if errors %}<ul id="errors" role="alert">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+  <table id="rows"><thead><tr><th>Threshold</th><th>Amount</th><th>Baseline</th><th>Date rule</th><th>Citation</th><th>Status</th></tr></thead>
+    <tbody>{% for r, amount, why in rows %}<tr><td>{{ r.key }}</td><td>{{ amount }}</td><td>{{ r.baseline_basis }} {{ r.deviation }}</td><td>{{ r.date_rule|default:"Unknown" }} {{ r.effective_from|date:"Y-m-d" }}</td><td>{{ r.citation }}</td><td>{% if why %}Not verified: {{ why }}{% else %}Checked by {{ r.checked_by }} on {{ r.checked_date|date:"Y-m-d" }}{% endif %}</td></tr>{% empty %}<tr><td colspan="6">No rows yet.</td></tr>{% endfor %}</tbody></table>
+  <form method="post" id="add-row">{% csrf_token %}<input type="hidden" name="action" value="add">
+    <fieldset><legend>Add a threshold row</legend>
+      <label>Threshold <input name="key" value="{{ entered.key|default:key }}"></label>
+      <label>Amount <input name="amount" value="{{ entered.amount }}"></label>
+      <label>Baseline <select name="baseline_basis">{% for b in bases %}<option>{{ b }}</option>{% endfor %}</select></label>
+      <label>Deviation name (agency class deviation only) <input name="deviation"></label>
+      <label>Date rule <select name="date_rule"><option value="">Unknown</option>{% for d in rules %}<option>{{ d }}</option>{% endfor %}</select></label>
+      <label>Effective date <input name="effective_from" type="date"></label>
+      <label>Citation <input name="citation" value="{{ entered.citation }}"></label>
+      <button type="submit">Add the row</button>
+    </fieldset>
+  </form>
+  <form method="post" id="check-row">{% csrf_token %}<input type="hidden" name="action" value="check">
+    <fieldset><legend>Record a check of a row</legend>
+      <label>Row <select name="threshold_id">{% for r, amount, why in rows %}<option value="{{ r.threshold_id }}">{{ r.key }} {{ amount }}</option>{% endfor %}</select></label>
+      <label>Official source <input name="official_source"></label>
+      <label>Web address <input name="url"></label>
+      <label>Checked date <input name="checked_date" type="date"></label>
+      <label>Citation (blank keeps the row's) <input name="citation"></label>
+      <label>Date rule (blank keeps the row's) <select name="date_rule"><option value=""></option>{% for d in rules %}<option>{{ d }}</option>{% endfor %}</select></label>
+      <label>Effective date (blank keeps the row's) <input name="effective_from" type="date"></label>
+      <label>Reason, if the address is not an official site <input name="alternate_reason"></label>
+      <button type="submit">Record the check</button>
+    </fieldset>
+  </form>
+</main>
+</body>
+</html>

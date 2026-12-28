@@ -64,6 +64,7 @@ from app.estimating.models import (
     ScopeAssignment,
     StepApproval,
     StepDefinition,
+    UploadCheck,
 )
 from app.estimating.qualifications import (
     QualificationRefused,
@@ -176,6 +177,29 @@ def _offered_change(bid: Bid) -> ChangeEvent | None:
     return ChangeEvent.objects.filter(bid=bid, pk=source.removeprefix("change_event:")).first()
 
 
+def _offered_upload(bid: Bid) -> dict[str, object] | None:
+    """BS-096: a proposed addendum or revision, offered on upload before it is registered
+    (7.8a): the uploaded file's own text, cited by its file name."""
+    start_pk = CURRENT_START.get()
+    if start_pk is None:
+        return None
+    start = AiTaskStart.objects.filter(pk=start_pk).select_related("offer").first()
+    source = start.offer.source if start and start.offer else ""
+    if not source.startswith("upload_check:"):
+        return None
+    check = UploadCheck.objects.filter(bid=bid, pk=source.removeprefix("upload_check:")).first()
+    if check is None:
+        return None
+    text = doctext.file_text(check.file)
+    return {
+        "detail": f"Proposed {check.kind.lower()}, not confirmed yet: {check.found}",
+        "steps_reopened": [],
+        "documents": [{"doc_id": check.file.name, "title": check.file.name,
+                       "revision": None, "issue_date": None}],
+        "text": [{"doc_id": check.file.name, "text": text}] if text else None,
+    }  # fmt: skip
+
+
 def input_13(bid: Bid) -> AiInput:
     change, version = _offered_change(bid), _version(bid)
     docs = [
@@ -183,7 +207,7 @@ def input_13(bid: Bid) -> AiInput:
         for d in Document.objects.filter(bid=bid).order_by("doc_id")
         if d.document_type.strip().casefold() in ADDENDUM_TYPES
     ]
-    addendum = None  # Unknown: the gate slot stops the call
+    addendum = _offered_upload(bid)  # None = Unknown: the gate slot stops the call
     if change is not None:
         addendum = {
             "detail": change.detail,

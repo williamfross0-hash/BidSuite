@@ -254,6 +254,14 @@ def _sheet_of_row(bid: Bid, row: Mapping[str, Any]) -> Sheet:
             )
             if (sheet := found.first()) is not None:
                 return sheet
+            if Sheet.objects.filter(  # BS-092
+                bid=bid, bid_file_id=int(cite["document_id"]), page=cite["page"],
+                replaced_by__isnull=False,
+            ).exists():  # fmt: skip
+                raise tasks.DecisionRefused(
+                    "This row was read from a sheet that a revision has replaced. Reject it and "
+                    "run the task on the current sheet."
+                )
     raise tasks.DecisionRefused("TKO-02: the row must cite a page of a sheet in the register")
 
 

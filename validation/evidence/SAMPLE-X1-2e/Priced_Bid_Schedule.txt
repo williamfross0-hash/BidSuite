@@ -1,0 +1,40 @@
+Priced bid schedule
+Project SAMPLE hospital central plant, four trades (large bid)
+Location SAMPLE City, FL
+Submitted to SAMPLE Federal Test Agency
+Offeror SAMPLE Validation Company, Inc.
+Base
+Line Item/CLIN Description Quantity Unit Unit price Amount
+0001 0001 SAMPLE area
+1
+LS Lump sum $5,540,089.68
+0002 0002 SAMPLE area
+2
+LS Lump sum $2,018,504.99
+0003 0003 SAMPLE area
+3
+LS Lump sum $1,325,496.17
+0004 0004 SAMPLE area
+4
+LS Lump sum $6,786,878.85
+0005 0005 SAMPLE area
+5
+LS Lump sum $454,179.47
+0006 0006 Unit price:
+extra
+hangers
+333 EA $4,947.05 $1,647,367.65
+0007 0007 Unit price:
+extra pipe
+1,234.5 LF $3,642.33 $4,496,456.39
+Total of the base lines $22,268,973.20
+Option
+Line Item/CLIN Description Quantity Unit Unit price Amount
+0009 0009 Option 1 LS Lump sum $1,153,720.70
+0010 0010 Option 2 LS Lump sum $713,590.51
+Total of the options $1,867,311.21
+Alternate
+Line Item/CLIN Description Quantity Unit Unit price Amount
+0008 0008 Alternate 1 LS Lump sum $6,464,304.12
+Total of the alternates $6,464,304.12
+Page 1 of 1

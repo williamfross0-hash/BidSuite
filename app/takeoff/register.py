@@ -18,6 +18,7 @@ import hashlib
 from pathlib import Path
 
 from django.db import transaction
+from pypdfium2 import PdfiumError  # type: ignore[import-untyped]
 
 from app.core.files import files_root
 from app.core.models import BidFile, User
@@ -66,7 +67,10 @@ def register_file(
         raise RegisterRefused(f"{bid_file.name} is not a PDF")
     if Sheet.objects.filter(bid_file=bid_file).exists():
         raise RegisterRefused(f"{bid_file.name} revision {bid_file.revision} is registered")
-    pages = (analyzer or Analyzer()).analyze(_stored_path(bid_file), bid_file.name)
+    try:
+        pages = (analyzer or Analyzer()).analyze(_stored_path(bid_file), bid_file.name)
+    except PdfiumError as exc:  # BS-065: a damaged or locked PDF
+        raise RegisterRefused(f"{bid_file.name} cannot be read as a PDF") from exc
     sheets = []
     for page in pages:
         sheet = Sheet(

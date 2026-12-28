@@ -44,6 +44,8 @@ from app.rules.status import BidStatus
 
 OPEN = (BidStatus.HOLD.value, BidStatus.READY.value, BidStatus.SUBMITTED.value)
 WAITING = (StepState.IN_PROGRESS.value, StepState.AWAITING_APPROVAL.value)
+DECIDED = (BidStatus.AWARDED.value, BidStatus.NOT_AWARDED.value)
+CLOSEOUT_STEP = 10
 SECOND_REVIEW, PRICE_APPROVAL, LATE = "review", "price", "late"
 
 
@@ -106,7 +108,10 @@ def reaches(bid: Bid, person: User) -> bool:
 def _bids_for(user: User) -> list[Bid]:
     """Bids the person may open (4A: created or on the team), open ones only."""
     mine = Q(created_by=user) | Q(team__user=user)
-    rows = Bid.objects.filter(mine, status__in=OPEN).distinct().order_by("due_utc", "bid_no")
+    # BS-054: step 10 is accepted with the result document, so after the result is recorded.
+    closing = BidStep.objects.filter(step_id=CLOSEOUT_STEP, state__in=WAITING).values("bid_id")
+    shown = Q(status__in=OPEN) | Q(status__in=DECIDED, bid_id__in=closing)
+    rows = Bid.objects.filter(mine, shown).distinct().order_by("due_utc", "bid_no")
     return list(rows)
 
 
@@ -194,7 +199,7 @@ def _waiting(bid: Bid, user: User) -> list[InboxItem]:
 
 def waiting_items(bid: Bid, user: User) -> list[InboxItem]:
     """B127: the bid's items in this person's Approvals inbox (as inbox(), for one bid)."""
-    return _waiting(bid, user) if bid.status in OPEN and reaches(bid, user) else []
+    return _waiting(bid, user) if bid.status in (*OPEN, *DECIDED) and reaches(bid, user) else []
 
 
 def waiting_steps(bid: Bid, user: User) -> set[int]:

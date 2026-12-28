@@ -32,8 +32,10 @@ from app.ai.models import AiReviewRow, Decision
 from app.ai.prompting import Harness
 from app.ai.schemas.takeoff import CountBox, CountOut, SymbolCount
 from app.core.access import DbRoleTable
+from app.rules.contracts import Marker
 from app.rules.tracked import Tracked
-from app.takeoff import legends
+from app.takeoff import legends, schedule
+from app.takeoff.lineedit import mark_superseded
 from app.takeoff.models import DetailLine, Measurement, Sheet
 from app.takeoff.register import _stored_path
 
@@ -209,3 +211,46 @@ def test_b41b_legend_on_another_sheet(team: Team, ai: FakeNet) -> None:  # noqa:
     tkocount.start_count(plan, "V2", team.estimator)
     assert "from_sheet" in json.dumps(ai.sent[-1].body, ensure_ascii=False)
     assert _rows("TKO-03")[-1].proposed["count"] == 1
+
+
+@pytest.mark.django_db
+def test_b164_a_count_is_accepted_once(team: Team, ai: FakeNet) -> None:  # noqa: F811
+    """BS-091: found with a live service: the same symbol accepted twice doubled the takeoff."""
+    plan = _plan(team, "MECH")
+    first, again = _count(plan, ai, team), _count(plan, ai, team)
+    tkocount.accept_count(first, team.estimator, Decision.ACCEPTED, "MECH")
+    held = Measurement.objects.get(bid=plan.bid)
+    with pytest.raises(tasks.DecisionRefused, match=f"already counted .* as {held.item_id}"):
+        tkocount.accept_count(again, team.estimator, Decision.ACCEPTED, "MECH")
+    assert Measurement.objects.filter(bid=plan.bid).count() == 1
+    line = DetailLine.objects.get(item_id=held.item_id)
+    mark_superseded(line, reason="SAMPLE recount", by=team.estimator)
+    tkocount.accept_count(again, team.estimator, Decision.ACCEPTED, "MECH")
+    assert Measurement.objects.filter(bid=plan.bid).count() == 2
+
+
+@pytest.mark.django_db
+def test_b164_a_revised_sheet_keeps_the_old_legend_names(team: Team, ai: FakeNet) -> None:  # noqa: F811
+    """BS-092, BS-093: the replaced sheet's legend names the symbol (not a schedule title),
+    and a row read from the replaced sheet says why it is refused."""
+    old = _plan(team, "MECH")
+    row = _count(old, ai, team)
+    new = _register(team, PLAN_SHEET, "SAMPLE_Plan_Rev1.pdf")
+    add_schedule(old, team)
+    old.replaced_by = new
+    old.save()
+    (option,) = [o for o in legends.symbol_options(new) if o.tag == "V1"]
+    assert option.description == "SAMPLE BALL VALVE"
+    with pytest.raises(tasks.DecisionRefused, match="a revision has replaced"):
+        tkocount.accept_count(row, team.estimator, Decision.ACCEPTED, "MECH")
+
+
+def add_schedule(sheet: Sheet, people: Team) -> None:
+    other = _register(people, LEGEND_SHEET, "SAMPLE_Schedule.pdf")
+    schedule.add_row(
+        other,
+        title="SAMPLE SCHEDULE",
+        tag="V1",
+        quantity=Tracked(Decimal(3), Marker.NONE),
+        by=people.estimator,
+    )

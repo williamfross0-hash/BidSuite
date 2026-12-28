@@ -1,0 +1,140 @@
+{
+ "rating": "Ready for Operational Use",
+ "overall": 98.3,
+ "areas": {
+  "Finance": {
+   "weight": 25,
+   "passed": 709,
+   "counted": 710,
+   "rate": 99.9
+  },
+  "Compliance": {
+   "weight": 20,
+   "passed": 79,
+   "counted": 82,
+   "rate": 96.3
+  },
+  "Functions and workflows": {
+   "weight": 15,
+   "passed": 150,
+   "counted": 153,
+   "rate": 98.0
+  },
+  "Proposal completeness and readiness": {
+   "weight": 15,
+   "passed": 143,
+   "counted": 144,
+   "rate": 99.3
+  },
+  "Integrity and traceability": {
+   "weight": 10,
+   "passed": 42,
+   "counted": 42,
+   "rate": 100.0
+  },
+  "Post-award and closeout": {
+   "weight": 5,
+   "passed": 58,
+   "counted": 58,
+   "rate": 100.0
+  },
+  "Security, access and audit": {
+   "weight": 5,
+   "passed": 30,
+   "counted": 32,
+   "rate": 93.8
+  },
+  "Reliability, recovery and performance": {
+   "weight": 5,
+   "passed": 22,
+   "counted": 23,
+   "rate": 95.7
+  }
+ },
+ "statuses": {
+  "Pass": 1233,
+  "Not Applicable": 10,
+  "Not Tested": 11
+ },
+ "tests": 1254,
+ "mandatory": [
+  1011,
+  1011
+ ],
+ "numbers": [
+  569,
+  569
+ ],
+ "lifecycles": {
+  "SAMPLE-M1-run-1228e": [
+   true,
+   ""
+  ],
+  "SAMPLE-M2-run-1228e": [
+   true,
+   ""
+  ],
+  "SAMPLE-M3-run-1228e": [
+   true,
+   ""
+  ],
+  "SAMPLE-M4-run-1228e": [
+   true,
+   ""
+  ],
+  "SAMPLE-M5-run-1228e": [
+   true,
+   ""
+  ],
+  "SAMPLE-M6-run-1228e": [
+   true,
+   ""
+  ]
+ },
+ "two_people": "1394 of 1395 checks pass on 4 bids (not in the score)",
+ "open_high": [],
+ "suite_before": {
+  "passed": 1533,
+  "failed": 3,
+  "error": 2,
+  "skipped": 2
+ },
+ "suite_after": {
+  "passed": 1605,
+  "skipped": 2
+ },
+ "regressions": [],
+ "requirement_coverage": {
+  "Unit test only": 211,
+  "Unit test and harness": 10,
+  "UNSUPPORTED / NOT COVERED": 2
+ },
+ "feature_coverage": {
+  "NOT EXERCISED": 8,
+  "Exercised by the harness": 120,
+  "Opened only by the all-pages check": 33
+ },
+ "design_tests": 223,
+ "by_bid": {
+  "SAMPLE-M1-run-1228e": 100.0,
+  "SAMPLE-M2-run-1228e": 100.0,
+  "SAMPLE-M3-run-1228e": 100.0,
+  "SAMPLE-M4-run-1228e": 100.0,
+  "SAMPLE-M5-run-1228e": 100.0,
+  "SAMPLE-M6-run-1228e": 100.0
+ },
+ "by_type": {
+  "State and local (SAMPLE-M2-2e)": 100.0,
+  "State and local (SAMPLE-M2-2q)": 100.0,
+  "Lump sum / FFP": 100.0,
+  "GMP": 100.0,
+  "Unit price": 100.0,
+  "T&M / labor-hour": 100.0,
+  "Cost-plus-fee": 100.0,
+  "IDIQ / task order": 100.0,
+  "Cost proposal": 100.0,
+  "FP with EPA": 100.0,
+  "Incentive": 100.0,
+  "JOC": 100.0
+ }
+}

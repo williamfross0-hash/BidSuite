@@ -29,6 +29,7 @@ TODO(design): 4D.3 states no rule for a passed "SAM.gov expiry"; it is shown, an
 sam_expired() reports it, but nothing blocks on it here (plan Q6).
 """
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date, datetime
 from uuid import UUID
@@ -235,6 +236,18 @@ def save_licence(
 # Registration ---------------------------------------------------------------------------
 
 
+# B156 (BS-085): TODO(design): 4D.3 and 4D.6 company_registration hold no address, telephone or
+# e-mail, though 7.10 forms ask for them. Kept with the registration; blank = Unknown.
+CONTACT_FIELDS = {
+    "street": "Street address",
+    "city": "City",
+    "state": "State",
+    "zip_code": "ZIP code",
+    "phone": "Telephone",
+    "email": "E-mail",
+}
+
+
 @dataclass(frozen=True)
 class Registration:
     """A unit's registration in effect on a day; each blank part (None) is Unknown."""
@@ -246,6 +259,17 @@ class Registration:
     cage: str | None
     sam_expires: TrackedDate
     last_checked: TrackedDate
+
+    def contact(self, name: str) -> str:
+        """One CONTACT_FIELDS value; "" = Unknown (B156)."""
+        return "" if self.version is None else str(getattr(self.version, name))
+
+    @property
+    def address_lines(self) -> tuple[str, ...]:
+        """The business address as printed, street then city, state and ZIP (B156)."""
+        place = " ".join(p for p in (self.contact("state"), self.contact("zip_code")) if p)
+        second = ", ".join(p for p in (self.contact("city"), place) if p)
+        return tuple(x for x in (self.contact("street"), second) if x)
 
     def sam_expired(self, on: date | None = None) -> bool | None:
         """SAM.gov expiry before the day; None = Unknown. Shown only (TODO(design), plan Q6)."""
@@ -295,8 +319,17 @@ def save_registration(
     sam_expires_text: str,
     last_checked_text: str,
     reason: str,
+    contact: Mapping[str, str] | None = None,
 ) -> RegistrationVersion:
-    """Save a new version of a unit's registration (plan Q5). Administrators only."""
+    """Save a new version of a unit's registration (plan Q5). Administrators only. contact:
+    CONTACT_FIELDS values; one left out is Unknown (B156)."""
+    parts = {k: (contact or {}).get(k, "").strip() for k in CONTACT_FIELDS}
+    for key, text in parts.items():
+        size = int(getattr(RegistrationVersion._meta.get_field(key), "max_length", 0) or 0)
+        if len(text) > size:
+            raise SettingRefused(f"{CONTACT_FIELDS[key]}: use at most {size} characters")
+    if parts["email"] and "@" not in parts["email"]:
+        raise SettingRefused("E-mail: give a full address, for example bids@example.com")
     me, reason = _admin(user, reason)
     row = require_business_unit(unit)
     sam = date_entry(sam_expires_text, "SAM.gov expiry")
@@ -310,6 +343,7 @@ def save_registration(
             effective_from=effective_from,
             reason=reason,
             changed_by=me,
+            **parts,
         )
         setattr(version, "sam_expires", sam)  # noqa: B010 (TrackedDateField property)
         setattr(version, "last_checked", checked)  # noqa: B010

@@ -34,12 +34,13 @@ from __future__ import annotations
 import uuid
 from dataclasses import dataclass
 
-from django.http import HttpRequest, HttpResponse
+from django.http import HttpRequest, HttpResponse, HttpResponseBase
 from django.shortcuts import redirect, render
-from django.views.decorators.http import require_http_methods
+from django.views.decorators.http import require_GET, require_http_methods
 
 from app.core.models import User
 from app.estimating import costproposal as cp
+from app.estimating import costworkbook, thresholds
 from app.estimating.capture import latest_version
 from app.estimating.changepages import _files
 from app.estimating.grids import GridInputError, team_people
@@ -59,6 +60,7 @@ from app.estimating.pages import _open_bid
 from app.estimating.regpages import _date, _listed, _tracked
 from app.estimating.transitions import is_authorized_official
 from app.estimating.typedsnapshots import say
+from app.estimating.workbookpages import _download
 from app.rules.tracked import Tracked
 
 OFF_PATH = (
@@ -199,6 +201,7 @@ def cost_proposal_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
         "action": action,
         "errors": errors,
         "entered": s.data if errors else {},
+        "price": say(cp.proposed_price(s.bid).price) if s.header else "",
     }
     return render(request, "estimating/cost_proposal.html", context, status=400 if errors else 200)
 
@@ -230,7 +233,11 @@ def cost_data_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
         try:
             if blocked:
                 raise GridInputError({"": blocked})
-            if action == "date":
+            if action == "award":
+                day = _date(s.data.get("award_date", ""), "Expected award date")
+                source = s.data.get("award_source", "")
+                thresholds.record_award_date(s.bid, day, by=s.user, source_ref=source)
+            elif action == "date":
                 _currency_date(s)
             elif action == "certificate":
                 cp.record_certificate(s.bid, s.data.get("file_id", ""), by=s.user)
@@ -273,5 +280,14 @@ def cost_data_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
         "action": action,
         "errors": errors,
         "entered": s.data if errors else {},
+        "award": thresholds.award_date(s.bid),
     }
     return render(request, "estimating/cost_data.html", context, status=400 if errors else 200)
+
+
+@require_GET
+def cost_workbook_download(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponseBase:
+    """7.5b Output: the standard cost-element workbook (B150)."""
+    return _download(
+        request, bid_id, f"costelements:{bid_id}", costworkbook.file_name, costworkbook.export
+    )

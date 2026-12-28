@@ -1,0 +1,637 @@
+[
+ {
+  "id": "BS-050",
+  "severity": "High",
+  "state": "Fixed",
+  "title": "No page to approve a bid-line difference, so any unit price that rounds blocks step 6",
+  "where": "Bid-form reconciliation (T10), step 6",
+  "seen": "A unit-price line of 3 EA left a difference of 0.002 after rounding the unit price to the cent. Step 6 failed with 'Line 0002: difference 0.0020 has no allowed category'. reconcile.approve_difference() was called by no page.",
+  "expected": "The Pricing Approver approves the difference in an allowed category with an explanation (7.7 step 5).",
+  "cause": "Service built in B24, page never built.",
+  "fix": "Bid form page lists the lines that wait and the Pricing Approver approves each with category, explanation and evidence file. Branch validation-harness.",
+  "tests": [
+   "M\\d-S-differences",
+   "M\\d-S-steps_0_to_6"
+  ]
+ },
+ {
+  "id": "BS-051",
+  "severity": "High",
+  "state": "Fixed",
+  "title": "Release check 21 (FASCSA) can never pass on a Federal or Defense bid",
+  "where": "Release checklist, check 21",
+  "seen": "Pass refused: 'FASCSA provision applicability not recorded: seed and verify the 52.204-29 and 52.204-30 regulatory checks'. fascsa.seed_checks() and fascsa.record_search() were called by no page.",
+  "expected": "A person adds the FASCSA checks and records the SAM.gov search (9.4).",
+  "cause": "Services built in B73c, page never built.",
+  "fix": "Regulatory checks page has 'Add the FASCSA checks' and 'Record the search' on Federal and Defense bids. Branch validation-harness.",
+  "tests": [
+   "M\\d-S-release",
+   "M\\d-S-steps_0_to_6"
+  ]
+ },
+ {
+  "id": "BS-052",
+  "severity": "High",
+  "state": "Fixed",
+  "title": "With a wage decision on the bid, a subcontract-only estimate line blocks step 3",
+  "where": "Gate G-5",
+  "seen": "'T5 CTRL-0001: classification (blank) not in SAMPLE-WD-1 / Mod 0: labor cost Unknown (G-5)' on a line whose labor is Not applicable.",
+  "expected": "G-5 looks only at lines that use prevailing-wage labor (7.4d rule 1).",
+  "cause": "wagedecisions.problems() checked every estimate line.",
+  "fix": "Lines whose labor cost is Not applicable are skipped. Branch validation-harness.",
+  "tests": [
+   "M1-S-steps_0_to_6"
+  ]
+ },
+ {
+  "id": "BS-053",
+  "severity": "Medium",
+  "state": "Fixed",
+  "title": "After 'Record awarded' on the status page, the Closeout page can never record the result and its deadlines",
+  "where": "Submit or record the result; Closeout (step 10)",
+  "seen": "Closeout page answered 'AWARDED \u2192 AWARDED is not a Bid transition' and kept saying 'No result recorded yet'.",
+  "expected": "Either page can be used first (4D.4 F).",
+  "cause": "closeout.record_result() always made the status change again.",
+  "fix": "When the status already equals the result, the closeout record and deadlines are saved without a second status change. Branch validation-harness.",
+  "tests": [
+   "X-award-then-closeout"
+  ]
+ },
+ {
+  "id": "BS-054",
+  "severity": "High",
+  "state": "Fixed",
+  "title": "Step 10 could not be started or accepted once the result was recorded",
+  "where": "Bid page step 10; Approvals inbox",
+  "seen": "'Start this step' was off with 'Starts once the bid is submitted' on an awarded bid; when started earlier, the acceptance never reached the Bid Manager's inbox because the inbox lists open bids only.",
+  "expected": "Step 10 is accepted with the result document, so after the result (11.6 permission matrix).",
+  "cause": "start condition status:SUBMITTED meant exactly SUBMITTED; home.OPEN left out decided bids.",
+  "fix": "A bid with a recorded result counts as submitted; the inbox shows a decided bid while its step 10 waits. Branch validation-harness.",
+  "tests": [
+   "M\\d-S-step10",
+   "X-award-then-closeout"
+  ]
+ },
+ {
+  "id": "BS-055",
+  "severity": "High",
+  "state": "Fixed",
+  "title": "Purchasing after award has almost no pages, so a package can never be released or closed and a contract with a subcontract can never be closed out",
+  "where": "PO and subcontract packages; Contract closeout",
+  "seen": "After Start Purchasing the package TP-CTRL showed 12 release checks failing ('no award record', 'no Selected supplier', ...). No page downloads or uploads the buyout workbook (9.5), adds vendors or quotes, selects a quote, records the award record, receipts, waivers or payrolls, or closes or withdraws a package. Contract closeout then says 'package TP-CTRL is HOLD (9.9)' and Approve is off for good.",
+  "expected": "The 9.x purchasing work can be done by a person without AI, through to CLOSED, so prime closeout can be approved (7.12a).",
+  "cause": "Purchasing services exist (workbook, workbookimport, vendors, selection, awardrecord, closeout, changerules ...) but only the packages and package pages call them. The AI tasks were the only writers.",
+  "fix": "Purchasing work pages added (B152); a package now closes from the pages.",
+  "tests": [
+   "M1-S-contract_closeout"
+  ]
+ },
+ {
+  "id": "BS-056",
+  "severity": "Medium",
+  "state": "Fixed",
+  "title": "Starting two bids in two browser tabs mixes them up",
+  "where": "Start a new bid (wizard)",
+  "seen": "Tab A filled Bid basics, tab B filled Bid basics with another bid number, tab A finished: the bid was created with tab B's number and name. In an earlier parallel run a Federal bid was created as State and local the same way.",
+  "expected": "Each tab keeps its own answers, or the second start warns that it replaces the first.",
+  "cause": "The wizard keeps one draft per sign-in session.",
+  "fix": "Each start of the wizard has its own draft, named in the address when there is more than one. Branch validation-harness.",
+  "tests": [
+   "X-two-tabs-wizard"
+  ]
+ },
+ {
+  "id": "BS-057",
+  "severity": "Medium",
+  "state": "Fixed",
+  "title": "A server error leaves no record anywhere",
+  "where": "Web logs",
+  "seen": "Three HTTP 500 answers left no traceback in the web log, the worker log or the audit log. The harness had to add its own log handler to find the cause.",
+  "expected": "Each server error is written to the log with its cause (11.1 logging).",
+  "cause": "LOGGING has no handler for django.request; Django's default sends errors by email to ADMINS, which is empty.",
+  "fix": "A django.request log handler writes the path, error type and code locations. Branch validation-harness.",
+  "tests": []
+ },
+ {
+  "id": "BS-058",
+  "severity": "High",
+  "state": "Fixed",
+  "title": "On a bid with no wage decision the price stays Not verified, yet it can be approved and submitted, and the priced bid schedule says 'DRAFT, do not submit'",
+  "where": "Estimate (T5), price approval, Outputs",
+  "seen": "On the state GMP, defense unit-price, commercial T&M and federal cost-plus master bids every labor line read '(Not verified)' because no wage decision is cited. Step 7 approved the price, the bid reached SUBMITTED, and the priced bid schedule generated after approval was headed 'DRAFT, do not submit: not verified: line 1, 2'. Typing any text in 'Wage Decision ID/Mod' removes the mark, which is an undocumented workaround.",
+  "expected": "Either a person can record that no wage decision applies (and by whom), or the price cannot be approved while it is Not verified (5.1: Not verified is not usable for approval).",
+  "cause": "7.6 'when one applies; otherwise Not verified' has no record of whether one applies (TODO in estimate.py).",
+  "fix": "Price approval is refused while a bid line is Not verified, and names the lines. The Contracts Lead records 'No wage decision applies' with a reason (never deleted, can be withdrawn). Typed text no longer clears the mark. Branch validation-harness.",
+  "tests": [
+   "M\\d-O-SCHED-draft"
+  ]
+ },
+ {
+  "id": "BS-059",
+  "severity": "Low",
+  "state": "Fixed",
+  "title": "List exports write negative numbers as text",
+  "where": "Any list export (CSV)",
+  "seen": "Difference exported as '-0.6547 with a leading apostrophe.",
+  "expected": "A number.",
+  "cause": "The guard against spreadsheet formulas treats a leading minus as a formula.",
+  "fix": "Confirmed fixed: the harness check passes.",
+  "tests": [
+   "M\\d-N-CSV-negative"
+  ]
+ },
+ {
+  "id": "BS-060",
+  "severity": "Medium",
+  "state": "Fixed",
+  "title": "A bid number already in use ends in a bare error page after all four start screens",
+  "where": "Start a new bid, last screen",
+  "seen": "HTTP 500 'Server Error' on Start bid; nothing on the first screen says the number is taken.",
+  "expected": "Refused on the first screen with 'this bid number is already used'.",
+  "cause": "The unique constraint is the only check.",
+  "fix": "A used bid number is refused on the first screen with words. Branch validation-harness.",
+  "tests": [
+   "B-dup-bid-number"
+  ]
+ },
+ {
+  "id": "BS-061",
+  "severity": "Medium",
+  "state": "Fixed",
+  "title": "JOC bids cannot clear gate G-4 without typing an internal ID the pages never show",
+  "where": "Pricing inputs, JOC",
+  "seen": "'JOC book edition check' takes text; G-4 clears only when that text is the internal ID of a verified regulatory check, which appears only in the browser address bar.",
+  "expected": "A list of the bid's checks to choose from.",
+  "cause": "pricingterms._joc_verified() reads a UUID from a text field.",
+  "fix": "The JOC book edition check is chosen from a list of the bid's regulatory checks. Branch validation-harness.",
+  "tests": [
+   "T-JOC"
+  ]
+ },
+ {
+  "id": "BS-062",
+  "severity": "Medium",
+  "state": "Fixed",
+  "title": "A negative production rate or unit cost is accepted with no warning",
+  "where": "Estimate line",
+  "seen": "Production rate -4 saved: labor hours -28.875 and labor cost -1,908.02. Unit cost -5 saved: material cost -577.50.",
+  "expected": "Refused, or a clear warning; a credit is its own line with a reason.",
+  "cause": "The tracked input accepts any number below 100 trillion.",
+  "fix": "Negative rates, hours and costs are refused (B149).",
+  "tests": [
+   "B-prod-negative",
+   "B-mat-negative"
+  ]
+ },
+ {
+  "id": "BS-063",
+  "severity": "Low",
+  "state": "Fixed",
+  "title": "A due date in the past is accepted without a word",
+  "where": "Start a new bid",
+  "seen": "A bid due last week went straight on to the next screen.",
+  "expected": "A warning.",
+  "cause": "",
+  "fix": "B163: warned on the first screen; a tick is needed to go on.",
+  "tests": [
+   "B-due-in-past"
+  ]
+ },
+ {
+  "id": "BS-064",
+  "severity": "Low",
+  "state": "Fixed",
+  "title": "An empty file and a program file (.exe) are stored as bid documents",
+  "where": "Upload files",
+  "seen": "Both 'Stored ... as revision 1'.",
+  "expected": "An empty file refused; a file type that is no document refused or warned. Design 4C names no list.",
+  "cause": "",
+  "fix": "B163: refused.",
+  "tests": [
+   "B-file-empty",
+   "B-file-exe"
+  ]
+ },
+ {
+  "id": "BS-065",
+  "severity": "Medium",
+  "state": "Fixed",
+  "title": "A damaged PDF added to the Sheet Register ends in a bare error page",
+  "where": "Sheet Register",
+  "seen": "HTTP 500 on 'Add to the Sheet Register' for a PDF with a valid header and unreadable content.",
+  "expected": "'This file cannot be read as a PDF' beside the button.",
+  "cause": "The analyzer's error is not caught by the page.",
+  "fix": "A PDF that cannot be read is refused with words on the Sheet Register. Branch validation-harness.",
+  "tests": [
+   "B-drawing-corrupt"
+  ]
+ },
+ {
+  "id": "BS-066",
+  "severity": "Low",
+  "state": "Fixed",
+  "title": "'Indirects (T6): Unknown \u2013 nothing priced yet' on a bid that has no indirect rows and a complete price",
+  "where": "Bid page, Totals",
+  "seen": "Shown on four master bids whose T6 holds only Overhead and Fee, beside a known selling price.",
+  "expected": "0, or 'none' (5.1: a total of no components is Known zero).",
+  "cause": "",
+  "fix": "B163: reads 0.00 – none entered.",
+  "tests": [
+   "M\\d-N-TOT-Indirects"
+  ]
+ },
+ {
+  "id": "BS-067",
+  "severity": "Low",
+  "state": "Fixed",
+  "title": "While the database is down the page says only 'Server Error (500)'",
+  "where": "Every page",
+  "seen": "No word on what to do. Pages worked again without a restart once the database was back.",
+  "expected": "A plain message: try again shortly or tell the Administrator (11.2a).",
+  "cause": "No 500 page template.",
+  "fix": "B163: plain error page.",
+  "tests": [
+   "R-db-outage-message"
+  ]
+ },
+ {
+  "id": "BS-068",
+  "severity": "Low",
+  "state": "Fixed",
+  "title": "The takeoff read READY FOR QUOTING with the intake complete and no sheet or line",
+  "where": "Takeoff page",
+  "seen": "Seen once during the run, after 'Complete intake' and before any drawing was added: label READY FOR QUOTING, 'No takeoff lines yet'. Not seen before the intake (label DRAFT).",
+  "expected": "DRAFT until at least one line exists.",
+  "cause": "Not verified.",
+  "fix": "B163: stays DRAFT with no line.",
+  "tests": []
+ },
+ {
+  "id": "BS-069",
+  "severity": "Medium",
+  "state": "Fixed",
+  "title": "The takeoff grid loses everything typed when more than 41 rows are saved at once",
+  "where": "Takeoff > Enter lines in a grid",
+  "seen": "60 rows pasted and saved: a bare 'Bad Request' page, nothing saved, the typed rows gone. 40 rows save in under 2 seconds. The page allows up to 500 rows.",
+  "expected": "Up to 500 rows save, or the page says how many it takes.",
+  "cause": "Django refuses a form with more than 1,000 fields (DATA_UPLOAD_MAX_NUMBER_FIELDS); a row has 24.",
+  "fix": "DATA_UPLOAD_MAX_NUMBER_FIELDS raised to 15,000. Branch validation-harness.",
+  "tests": [
+   "P-grid-60-rows"
+  ]
+ },
+ {
+  "id": "BS-070",
+  "severity": "Medium",
+  "state": "Fixed",
+  "title": "With 5,000 takeoff lines the Takeoff page takes 4.6 seconds and the QA page 2.5 seconds",
+  "where": "Takeoff; Takeoff QA checks",
+  "seen": "p95 4.60 s and 2.48 s over 7 loads each, on a 2-core test machine; the bid summary took 1.0 s and the lists 0.4 s. With 8 people loading 4 pages each at once the slowest page took 44 s.",
+  "expected": "p95 under 2 s for grids of up to 5,000 lines (11.6, a target the design marks Unknown until load-tested).",
+  "cause": "Not verified. The Takeoff page lists every line without paging.",
+  "fix": "B163: lines read once a run; 200 lines a page.",
+  "tests": [
+   "P-page-takeoff-page",
+   "P-page-takeoff-qa"
+  ]
+ },
+ {
+  "id": "BS-072",
+  "severity": "High",
+  "state": "Fixed",
+  "title": "A Cost proposal bid can never be submitted: no page records the threshold row or expected award date",
+  "where": "Cost proposal, gate G-16",
+  "seen": "Submit refused: Certified-data threshold row Not verified.",
+  "expected": "A person records and checks the row and the award date (7.5b, 4D.4 D).",
+  "cause": "Services built, no pages.",
+  "tests": [
+   "V-CP-S-submit_bid"
+  ],
+  "fix": "Threshold table page and expected award date (B150)."
+ },
+ {
+  "id": "BS-073",
+  "severity": "High",
+  "state": "Fixed",
+  "title": "The Cost proposal price is never shown or produced and can differ from the submitted price",
+  "where": "Cost proposal, outputs",
+  "seen": "Elements give 90,000.00; the approved price schedule totals 82,952.42; no workbook, no warning.",
+  "expected": "Cost-element workbook (7.5b Output).",
+  "cause": "Strategy price used by no page or output.",
+  "tests": [
+   "V-CP-CP-price-shown"
+  ],
+  "fix": "Cost-proposal price shown, workbook, and tie to the price schedule (B150)."
+ },
+ {
+  "id": "BS-074",
+  "severity": "High",
+  "state": "Fixed",
+  "title": "A service quote's team has no Contracts Lead or Authorized Official",
+  "where": "Service quote start",
+  "seen": "Bid type, flowdown review and Submit are refused (403).",
+  "expected": "The required people can be on the team (4D.4 A, 7.11, 5.3).",
+  "cause": "Start page has two team fields; no page adds members.",
+  "tests": [
+   "SQ-S-data_approval_type_upload",
+   "SQW-S-submit_and_result"
+  ],
+  "fix": "Quote team includes Contracts Lead and Authorized Official (B151, corrected same day)."
+ },
+ {
+  "id": "BS-075",
+  "severity": "High",
+  "state": "Fixed",
+  "title": "A service quote stays On hold on the construction steps and cannot be submitted or awarded",
+  "where": "Service quote status",
+  "seen": "On hold, 35 items after the quote letter.",
+  "expected": "Status follows 5.3 on the shorter path (7.11).",
+  "cause": "Status comes from the construction step engine.",
+  "tests": [
+   "SQW-status-after-letter"
+  ],
+  "fix": "Service-quote READY follows the 7.11 checks (B151, corrected same day)."
+ },
+ {
+  "id": "BS-076",
+  "severity": "High",
+  "state": "Fixed",
+  "title": "Saving a quote price with a date gave a server error",
+  "where": "Purchasing and service-quote pages",
+  "seen": "Saving a quote price with a date gave a server error",
+  "expected": "Works as the design says.",
+  "cause": "New code of this round, found by the harness or the test suite before merge.",
+  "fix": "The date was passed to the wrong field type.",
+  "tests": []
+ },
+ {
+  "id": "BS-077",
+  "severity": "High",
+  "state": "Fixed",
+  "title": "A typed SAM.gov exclusion could pass release check 3",
+  "where": "Purchasing and service-quote pages",
+  "seen": "A typed SAM.gov exclusion could pass release check 3",
+  "expected": "Works as the design says.",
+  "cause": "New code of this round, found by the harness or the test suite before merge.",
+  "fix": "The page now offers a fixed choice.",
+  "tests": []
+ },
+ {
+  "id": "BS-078",
+  "severity": "High",
+  "state": "Fixed",
+  "title": "Starting a service quote with a Contracts Lead was refused",
+  "where": "Purchasing and service-quote pages",
+  "seen": "Starting a service quote with a Contracts Lead was refused",
+  "expected": "Works as the design says.",
+  "cause": "New code of this round, found by the harness or the test suite before merge.",
+  "fix": "The person joins the team as a member.",
+  "tests": []
+ },
+ {
+  "id": "BS-079",
+  "severity": "High",
+  "state": "Fixed",
+  "title": "A defense subcontract service quote lost its T12 release checks",
+  "where": "Purchasing and service-quote pages",
+  "seen": "A defense subcontract service quote lost its T12 release checks",
+  "expected": "Works as the design says.",
+  "cause": "New code of this round, found by the harness or the test suite before merge.",
+  "fix": "Release lines show again; construction-step quotes keep the 5.3 rule.",
+  "tests": []
+ },
+ {
+  "id": "BS-080",
+  "severity": "Medium",
+  "state": "Fixed",
+  "title": "Once, the bid page did not show Submitted straight after Submit",
+  "where": "Bid page",
+  "seen": "1 of about 14 submits; a later read showed Submitted",
+  "expected": "The page after Submit shows the new status.",
+  "cause": "The page read the bid before its revision number.",
+  "fix": "B155: the bid is read again after its revision.",
+  "tests": [
+   "M6-S-submit_bid"
+  ]
+ },
+ {
+  "id": "BS-081",
+  "severity": "Low",
+  "state": "Fixed",
+  "title": "A service quote started by someone else cannot have an estimator on its team",
+  "where": "Start a service quote",
+  "seen": "403 on release inputs for the estimator",
+  "expected": "The team can include the estimator (design silent).",
+  "cause": "No estimator field in TEAM_FIELDS.",
+  "fix": "B163: Estimator field.",
+  "tests": [
+   "SQW-S-bid_inputs"
+  ]
+ },
+ {
+  "id": "BS-082",
+  "severity": "High",
+  "state": "Fixed",
+  "title": "No proposal letter on commercial and state bids",
+  "where": "Outputs",
+  "seen": "No proposal letter on commercial and state bids",
+  "expected": "See bsbugs.md.",
+  "cause": "See bsbugs.md.",
+  "fix": "B153: proposal letter",
+  "tests": []
+ },
+ {
+  "id": "BS-083",
+  "severity": "High",
+  "state": "Fixed",
+  "title": "A mapped customer form could not take the price or bond amount",
+  "where": "Form mapper",
+  "seen": "A mapped customer form could not take the price or bond amount",
+  "expected": "See bsbugs.md.",
+  "cause": "See bsbugs.md.",
+  "fix": "B153: price, project, customer and guarantee sources",
+  "tests": []
+ },
+ {
+  "id": "BS-084",
+  "severity": "Medium",
+  "state": "Open",
+  "title": "AIA forms are Word and Excel; the mapper takes only fillable PDFs",
+  "where": "Form mapper",
+  "seen": "AIA forms are Word and Excel; the mapper takes only fillable PDFs",
+  "expected": "See bsbugs.md.",
+  "cause": "See bsbugs.md.",
+  "fix": "Not fixed.",
+  "tests": []
+ },
+ {
+  "id": "BS-085",
+  "severity": "Medium",
+  "state": "Fixed",
+  "title": "Company address and telephone are not held",
+  "where": "Company settings",
+  "seen": "Company address and telephone are not held",
+  "expected": "See bsbugs.md.",
+  "cause": "See bsbugs.md.",
+  "fix": "B156: address and contact on the registration.",
+  "tests": []
+ },
+ {
+  "id": "BS-086",
+  "severity": "Medium",
+  "state": "Fixed",
+  "title": "A small bid takes about 100 separate saves before Submit (harness count)",
+  "where": "Whole bid",
+  "seen": "A small bid takes about 100 separate saves before Submit (harness count)",
+  "expected": "See bsbugs.md.",
+  "cause": "See bsbugs.md.",
+  "fix": "B160, B161: fewer saves.",
+  "tests": []
+ },
+ {
+  "id": "BS-087",
+  "severity": "Low",
+  "state": "Fixed",
+  "title": "Word templates LT01 to LT20 are never filled from the bid",
+  "where": "Library",
+  "seen": "Word templates LT01 to LT20 are never filled from the bid",
+  "expected": "See bsbugs.md.",
+  "cause": "See bsbugs.md.",
+  "fix": "B157: RFI and change-order letters; other templates still blank.",
+  "tests": []
+ },
+ {
+  "id": "BS-088",
+  "severity": "Medium",
+  "state": "Fixed",
+  "title": "Schedule-of-values lines cannot be filled on a mapped payment application",
+  "where": "Form mapper",
+  "seen": "SAMPLE T05 could not be published",
+  "expected": "See bsbugs.md.",
+  "cause": "No repeating-line source.",
+  "fix": "B158: pay applications and line fields.",
+  "tests": [
+   "F-SAMPLE-T05-run"
+  ]
+ },
+ {
+  "id": "BS-089",
+  "severity": "Low",
+  "state": "Fixed",
+  "title": "A failed AI connector test says only failed",
+  "where": "See bsbugs.md",
+  "seen": "See bsbugs.md",
+  "expected": "See bsbugs.md",
+  "cause": "See bsbugs.md",
+  "fix": "B162: see bsbugs.md",
+  "tests": []
+ },
+ {
+  "id": "BS-090",
+  "severity": "Medium",
+  "state": "Fixed",
+  "title": "The AI evaluation kit could never run on a real install",
+  "where": "See bsbugs.md",
+  "seen": "See bsbugs.md",
+  "expected": "See bsbugs.md",
+  "cause": "See bsbugs.md",
+  "fix": "B162: see bsbugs.md",
+  "tests": []
+ },
+ {
+  "id": "BS-091",
+  "severity": "High",
+  "state": "Fixed",
+  "title": "The same AI count could be accepted twice, doubling the takeoff",
+  "where": "See bsbugs.md",
+  "seen": "See bsbugs.md",
+  "expected": "See bsbugs.md",
+  "cause": "See bsbugs.md",
+  "fix": "B164: see bsbugs.md",
+  "tests": []
+ },
+ {
+  "id": "BS-092",
+  "severity": "Low",
+  "state": "Fixed",
+  "title": "Puzzling refusal for a row read from a replaced sheet",
+  "where": "See bsbugs.md",
+  "seen": "See bsbugs.md",
+  "expected": "See bsbugs.md",
+  "cause": "See bsbugs.md",
+  "fix": "B164: see bsbugs.md",
+  "tests": []
+ },
+ {
+  "id": "BS-093",
+  "severity": "Medium",
+  "state": "Fixed",
+  "title": "On a revised sheet counted items took the schedule title as their name",
+  "where": "See bsbugs.md",
+  "seen": "See bsbugs.md",
+  "expected": "See bsbugs.md",
+  "cause": "See bsbugs.md",
+  "fix": "B164: see bsbugs.md",
+  "tests": []
+ },
+ {
+  "id": "BS-094",
+  "severity": "Low",
+  "state": "Fixed",
+  "title": "The data-handling refusal did not name the missing kind of information",
+  "where": "See bsbugs.md",
+  "seen": "See bsbugs.md",
+  "expected": "See bsbugs.md",
+  "cause": "See bsbugs.md",
+  "fix": "B164: see bsbugs.md",
+  "tests": []
+ },
+ {
+  "id": "BS-095",
+  "severity": "Medium",
+  "state": "Fixed",
+  "title": "Information categories could not be changed after bid start",
+  "where": "See bsbugs.md",
+  "seen": "See bsbugs.md",
+  "expected": "See bsbugs.md",
+  "cause": "See bsbugs.md",
+  "fix": "B164: see bsbugs.md",
+  "tests": []
+ },
+ {
+  "id": "BS-096",
+  "severity": "Medium",
+  "state": "Fixed",
+  "title": "The AI offer after uploading an addendum could not run",
+  "where": "See bsbugs.md",
+  "seen": "See bsbugs.md",
+  "expected": "See bsbugs.md",
+  "cause": "See bsbugs.md",
+  "fix": "B164: see bsbugs.md",
+  "tests": []
+ },
+ {
+  "id": "BS-097",
+  "severity": "Low",
+  "state": "Open",
+  "title": "A quote that acknowledges an addendum is proposed as an addendum",
+  "where": "See bsbugs.md",
+  "seen": "See bsbugs.md",
+  "expected": "See bsbugs.md",
+  "cause": "See bsbugs.md",
+  "fix": "Not fixed: owner decision",
+  "tests": []
+ },
+ {
+  "id": "BS-098",
+  "severity": "Low",
+  "state": "Open",
+  "title": "The Excel estimate can differ by a cent on a line (0.03 on 25,115,263.06)",
+  "where": "See bsbugs.md",
+  "seen": "See bsbugs.md",
+  "expected": "See bsbugs.md",
+  "cause": "See bsbugs.md",
+  "fix": "Not fixed: owner decision",
+  "tests": []
+ }
+]

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>{{ title }} – {{ bid.name }} – BidSuite</title></head>
+<body>
+<main>
+  <h1>{{ title }} <small>Purchasing, design 9</small></h1>
+  <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small> · <a href="{% url 'bid_packages' bid.bid_id %}">Packages</a>{% for key, label in pages %} · <a href="{% url 'bid_purchasing_work' bid.bid_id key %}">{{ label }}</a>{% endfor %}</p>
+  {% if errors %}<ul id="errors" role="alert">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+  {% if not started %}<p id="blocked"><strong>Not available:</strong> start Purchasing on the Packages page first.</p>{% endif %}
+  {% for name, headings, rows in tables %}<section><h2>{{ name }}</h2>
+    <table><thead><tr>{% for h in headings %}<th>{{ h }}</th>{% endfor %}</tr></thead>
+    <tbody>{% for row in rows %}<tr>{% for cell in row %}<td>{{ cell }}</td>{% endfor %}</tr>{% empty %}<tr><td colspan="{{ headings|length }}">None yet.</td></tr>{% endfor %}</tbody></table></section>{% endfor %}
+  {% for a in actions %}<form method="post" id="act-{{ a.key }}">{% csrf_token %}<input type="hidden" name="action" value="{{ a.key }}">
+    <fieldset{% if not started %} disabled{% endif %}><legend>{{ a.title }}</legend>
+    {% for f in a.fields %}<p><label>{{ f.label }}
+      {% if f.kind == "choice" %}<select name="{{ f.name }}"><option value=""></option>{% for v, l in f.choices %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select>
+      {% elif f.kind == "file" %}<select name="{{ f.name }}"><option value=""></option>{% for x in files %}<option value="{{ x.file_id }}">{{ x.name }}</option>{% endfor %}</select>
+      {% elif f.kind == "bool" %}<input type="checkbox" name="{{ f.name }}" value="1">
+      {% elif f.kind == "long" %}<textarea name="{{ f.name }}" rows="3" cols="60"></textarea>
+      {% elif f.kind == "date" or f.kind == "tdate" %}<input type="date" name="{{ f.name }}">
+      {% else %}<input name="{{ f.name }}">{% endif %}</label></p>{% endfor %}
+    <button type="submit">{{ a.title }}</button></fieldset>
+  </form>{% endfor %}
+  {% if section == "suppliers" and started %}<section id="workbook"><h2>Buyout workbook <small>9.5</small></h2>
+    <p><a href="{% url 'bid_buyout_download' bid.bid_id %}">Download the workbook</a></p>
+    <form method="post" enctype="multipart/form-data" action="{% url 'bid_buyout_upload' bid.bid_id %}">{% csrf_token %}
+      <label>Edited workbook <input type="file" name="workbook" accept=".xlsx"></label> <button type="submit">Upload the workbook</button></form></section>{% endif %}
+</main>
+</body>
+</html>

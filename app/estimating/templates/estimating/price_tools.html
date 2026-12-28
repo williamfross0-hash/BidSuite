@@ -5,6 +5,15 @@
   <select id="spread-method" name="method"><option value="">Typed on each line</option>{% for m in tools.methods %}<option value="{{ m }}"{% if m == tools.method %} selected{% endif %}>{{ m }}</option>{% endfor %}</select>
   <button type="submit">Apply</button>
   <small>{% if tools.method %}BidSuite works out Allocated Indirects and Allocated Markup, to the cent. What is typed there is replaced.{% else %}You type Allocated Indirects and Allocated Markup on each line.{% endif %} Estimate Cost Rollup always follows the estimate.</small></form>{% endif %}
+{% if tools.kind == "bidform" and tools.differences %}<section id="differences" aria-labelledby="differences-title">
+  <h2 id="differences-title">Differences that wait for the Pricing Approver</h2>
+  <p>The price typed on the bid form differs from the selling price on these lines, for example because a unit price is rounded to the cent. Step 6 cannot be accepted until each is approved with its reason. <small>7.7 step 5</small></p>
+  {% for ln in tools.differences %}<form method="post" action="{% url 'bid_price_tools' bid.bid_id %}">{% csrf_token %}<input type="hidden" name="action" value="difference"><input type="hidden" name="bid_line" value="{{ ln.bid_line }}">
+  <p><strong>Line {{ ln.bid_line }}</strong> {{ ln.description }}: extended price minus selling price is {{ ln.difference.value }}</p>
+  <label>Why it differs <select name="category" required>{% for code, words in tools.categories %}<option value="{{ code }}">{{ words }}</option>{% endfor %}</select></label>
+  <label>Explanation <input name="explanation" required></label>
+  <label>Evidence file <select name="evidence" required>{% for f in tools.files %}<option value="{{ f.file_id }}">{{ f.name }} (version {{ f.revision }})</option>{% endfor %}</select></label>
+  <button type="submit">Approve this difference</button> <small>Pricing Approver only. A later change of the line clears it.</small></form>{% endfor %}</section>{% endif %}
 {% if tools.kind == "estimate" %}<details id="est-item"><summary>Add an item that is not on the takeoff</summary><form method="post" action="{% url 'bid_price_tools' bid.bid_id %}">{% csrf_token %}<input type="hidden" name="action" value="item">
   <label>Package prefix <input name="prefix" required list="prefixes" size="8"> <small>the letters before the number, such as MECH</small></label><datalist id="prefixes">{% for p in tools.prefixes %}<option value="{{ p }}">{% endfor %}</datalist>
   <label>What it is <input name="description" required></label>
