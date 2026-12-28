@@ -108,6 +108,20 @@ def _refuse(
     return UploadRefused(reason, status)
 
 
+# BS-064: files that run when opened are no bid documents. TODO(design): 4C names no list.
+PROGRAM_ENDINGS = frozenset(
+    ".exe .msi .bat .cmd .com .scr .pif .ps1 .vbs .js .jse .wsf .hta .jar .dll .lnk .sh".split()
+)
+PROGRAM_STARTS = (b"MZ", b"\x7fELF")
+
+
+def _is_program(name: str, path: Path) -> bool:
+    if Path(name).suffix.lower() in PROGRAM_ENDINGS:
+        return True
+    with path.open("rb") as stored:
+        return stored.read(4).startswith(PROGRAM_STARTS)
+
+
 def _categories(values: Iterable[str]) -> list[str]:
     return sorted({InformationCategory(v).value for v in values})
 
@@ -177,6 +191,8 @@ def store_upload(
             except ScanUnavailable as error:
                 raise _refuse(user, bid_ref, name, f"scanner unavailable: {error}", 503) from None
         sha256 = digest.hexdigest()
+        if not size:  # BS-064: nothing was received
+            raise _refuse(user, bid_ref, name, "the file is empty", 400)
         if not result.clean:
             raise _refuse(
                 user,
@@ -187,6 +203,10 @@ def store_upload(
                 signature=result.signature,
                 sha256=sha256,
                 size=size,
+            )
+        if _is_program(name, temp):  # BS-064
+            raise _refuse(
+                user, bid_ref, name, "this is a program, not a document", 400, sha256=sha256
             )
         final = folder / sha256
         try:

@@ -123,18 +123,25 @@ def _add(request: HttpRequest) -> str:
     return f"Added {row.name}. It stays disabled until you enable it; run Test connection first."
 
 
+def _why(row: AiConnector, ok: bool) -> str:
+    return "" if ok or not row.test_failure else f" {row.test_failure}."
+
+
 def _row_action(request: HttpRequest, action: str) -> str:
     user = _user(request)
     row = get_object_or_404(AiConnector, pk=request.POST.get("connector"))
     timeout = production.timeout_seconds()
     if action == "test":
         ok = registry.test_connection(user, row, production.clients(), timeout)
-        return f"Test connection {'succeeded' if ok else 'failed'}: {row.name}."
+        return f"Test connection {'succeeded' if ok else 'failed'}: {row.name}.{_why(row, ok)}"
     if action == "rotate":
         ok = registry.rotate_key(
             user, row, request.POST.get("key", ""), production.clients(), timeout
         )
-        return f"Key replaced for {row.name}; test call {'succeeded' if ok else 'failed'}."
+        return (
+            f"Key replaced for {row.name}; test call {'succeeded' if ok else 'failed'}."
+            f"{_why(row, ok)}"
+        )
     simple = {
         "enable": registry.enable,
         "disable": registry.disable,

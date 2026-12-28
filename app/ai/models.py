@@ -57,6 +57,7 @@ class AiConnector(models.Model):
     # deleted; it is disabled and not the default.
     last_test_at = models.DateTimeField(null=True, blank=True)
     last_test_ok = models.BooleanField(null=True, blank=True)
+    test_failure: str = ""  # BS-089: why the last test call failed, for the page; not stored
     removed_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:

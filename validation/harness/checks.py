@@ -412,7 +412,7 @@ def g_recover():
     chk("R-db-outage-message", "what a person reads while the database is down", "a clear message that says what to do", f, req="11.2a errors that say the fix", sev="Low")
     def f():
         w = HOME / "worker.pid"; pid = w.read_text().strip(); subprocess.run(["pkill", "-KILL", "-f", "manage.py run_worker"]); time.sleep(1)
-        r = P[e].get(b.u("grids/estimate/")); subprocess.Popen(["bash", "-c", f"cd {REPO} && BIDSUITE_PROCESS=worker nohup setsid {REPO}/.venv/bin/python manage.py run_worker > {HOME}/log/worker.log 2>&1 &"], env={**os.environ, **dict(l.split("=", 1) for l in subprocess.run(["bash", "-c", f"set -a; source <(grep -E '^export' {STACK} | sed 's/^export //;s/ \\\\$//' ) 2>/dev/null; env"], capture_output=True, text=True).stdout.splitlines() if "=" in l)})
+        r = P[e].get(b.u("grids/estimate/")); stack("start-worker")
         return r.status == 200, f"worker killed: estimate page HTTP {r.status} (manual entry, calculations and exports do not need the worker)"
     chk("R-worker-down", "the background worker is killed", "manual entry and calculations still work", f, req="CLAUDE.md 5: with no AI, manual entry, calculations, QA and exports still work", sev="Medium")
     docker_evidence("R-backup-restore", ("test_b06_backup",), area="reliability", req="11.6 backup targets, AT-I4; 4.4", component="'bidsuite backup' and restore on a second host", expected="restore brings back database and files")

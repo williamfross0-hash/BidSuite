@@ -28,6 +28,7 @@ from typing import TYPE_CHECKING, Any, cast
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from django import forms
+from django.utils import timezone
 from django.utils.datastructures import MultiValueDict
 
 from app.core.companysettings import business_unit_choices
@@ -118,6 +119,12 @@ class BasicsForm(forms.Form):
         widget=forms.TextInput(attrs={"list": "time-zones"}),
     )
 
+    past_due_ok = forms.BooleanField(  # BS-063: shown only when the due date has passed
+        label="The due date has passed. Start this bid anyway",
+        required=False,
+        widget=forms.HiddenInput(),
+    )
+
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         cast(forms.ChoiceField, self.fields["business_unit"]).choices = business_unit_choices()
@@ -127,6 +134,22 @@ class BasicsForm(forms.Form):
         if Bid.objects.filter(bid_no=number).exists():  # BS-060
             raise forms.ValidationError(BID_NO_USED)
         return number
+
+    def clean(self) -> dict[str, Any]:
+        data: dict[str, Any] = super().clean() or self.cleaned_data
+        if all(data.get(n) is not None for n in ("due_date", "due_time", "due_tz")):
+            due = datetime.combine(
+                data["due_date"], data["due_time"], tzinfo=ZoneInfo(data["due_tz"])
+            )
+            if due < timezone.now():
+                self.fields["past_due_ok"].widget = forms.CheckboxInput()
+                if not data.get("past_due_ok"):
+                    self.add_error(
+                        "due_date",
+                        "This due date has already passed. Correct it, or tick the box at the "
+                        "end of this screen to start the bid anyway.",
+                    )
+        return data
 
     def clean_due_tz(self) -> str:
         zone: str = self.cleaned_data["due_tz"].strip()

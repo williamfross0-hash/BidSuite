@@ -42,6 +42,7 @@ BASICS = {
     "procurement_phase": "SealedBid",
     "price_required": "default",
     "due_date": "2027-01-14",
+    "past_due_ok": "on",
     "due_time": "14:00",
     "due_tz": "America/New_York",
 }

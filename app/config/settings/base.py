@@ -185,6 +185,7 @@ TASKS = {"default": {"BACKEND": "django_tasks_db.DatabaseBackend"}}
 # B88: how often the worker runs the scheduled jobs (app.core.jobs). TODO(design): 7.9c and
 # 11.6 name no interval; every job is safe to rerun.
 BIDSUITE_SCHEDULE_MINUTES = 5
-BIDSUITE_AI_TIMEOUT_SECONDS = 120
+# BS-089: an in-house model on a small computer can need longer than 120 seconds a sheet.
+BIDSUITE_AI_TIMEOUT_SECONDS = int(os.environ.get("BIDSUITE_AI_TIMEOUT_SECONDS", "120"))
 # B145 (BS-046): AI calls the worker makes side by side. TODO(design): 4.4 names no number.
 BIDSUITE_AI_PARALLEL_CALLS = 8

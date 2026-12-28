@@ -264,6 +264,13 @@ def _total_text(t: Total) -> str:
     return text
 
 
+def _shown_total(label: str, t: Total) -> str:
+    """BS-066: a bid may have no indirect rows (T6); that is "none", not a missing price."""
+    if t.component_count == 0 and label.startswith("Indirects"):
+        return "None entered"
+    return _total_text(t)
+
+
 # TODO(design): 7.11 "status follows 5.3" does not say what a service quote's READY needs
 # (BS-075). It needs the data-handling step (0), the gates that block READY (G-4 is the
 # construction Q4 branch, so not it), every applicable T12-S check and both 7.11 step 6
@@ -339,7 +346,9 @@ def evaluate(bid: Bid, rev: int | None = None) -> BidEvaluation:
         if reg.holds and line.outcome != Outcome.PASSED.value:
             clears = "; ".join(line.reasons) or "Clears when the QA check passes."  # B83a
             holds.append(HoldReason(f"QA {line.check_id} {line.name}", reg.owner, "#qa", clears))
-    totals = tuple(TotalLine(label, _total_text(fn(bid))) for label, fn in sorted(_TOTALS.items()))
+    totals = tuple(
+        TotalLine(label, _shown_total(label, fn(bid))) for label, fn in sorted(_TOTALS.items())
+    )
     stored = BidStatus(bid.status)
     status = _status(stored, bool(holds))
     return BidEvaluation(

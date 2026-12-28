@@ -14,6 +14,31 @@ from typing import Protocol
 import requests
 from requests.adapters import HTTPAdapter
 
+# BS-089: what each refusal usually means, so a person knows what to fix.
+MEANING = {
+    400: "the service did not accept the request; check the model name and the output setting",
+    401: "the key was not accepted; replace the key",
+    402: "the account has no credit left; check billing with the service",
+    403: "this key may not use this model; check the key's permissions",
+    404: "the model or the address was not found; check the model name and the base URL",
+    408: "the service took too long",
+    413: "the drawing or document was too large for this service",
+    429: "the account's limit or credit is used up; wait, or check billing with the service",
+}
+
+
+def meaning(status: int | None, reason: str) -> str:
+    """Plain words for a ProviderError; empty when the status says nothing useful."""
+    if status is None:
+        slow = "Timeout" in reason and "Connect" not in reason
+        return (
+            "the service took too long to answer" if slow
+            else "the service could not be reached; check the base URL and the network"
+        )  # fmt: skip
+    return MEANING.get(
+        status, "the service has a problem; try again later" if status >= 500 else ""
+    )
+
 
 class ProviderError(Exception):
     """The service refused or could not be reached; the message names no secret."""
@@ -22,7 +47,9 @@ class ProviderError(Exception):
         self.service = service
         self.status = status
         where = f"HTTP {status}" if status is not None else "no response"
-        super().__init__(f"{service}: {where} ({reason})")
+        self.meaning = meaning(status, reason)
+        plain = f": {self.meaning}" if self.meaning else ""
+        super().__init__(f"{service}: {where} ({reason}){plain}")
 
 
 @dataclass(frozen=True)

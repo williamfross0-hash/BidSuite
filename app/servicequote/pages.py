@@ -25,8 +25,8 @@ from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods
 
 from app.core.companysettings import business_unit_choices, work_type_enabled
-from app.core.contracts import Designation
-from app.core.models import BidFile, WorkType
+from app.core.contracts import Designation, Role
+from app.core.models import BidFile, User, WorkType
 from app.estimating.bids import start_service_quote
 from app.estimating.contracts import (
     BID_TEAM_DESIGNATIONS,
@@ -41,7 +41,7 @@ from app.estimating.contracts import (
 from app.estimating.models import Bid
 from app.estimating.pages import _open_bid, _signed_in_user
 from app.estimating.snapshots import take_snapshots
-from app.estimating.wizard import _holders
+from app.estimating.wizard import _holders, _name
 from app.rules.contracts import Marker
 from app.rules.tracked import Tracked
 from app.servicequote import lines, release
@@ -76,6 +76,10 @@ class StartForm(forms.Form):
     dfars_clauses = forms.BooleanField(label="The RFQ carries DFARS clauses", required=False)
     due = forms.DateTimeField(label="Quote due (date and time)")
     due_tz = forms.CharField(label="Time zone", initial="America/New_York")
+    # BS-081: any User may price the quote. TODO(design): 7.11 names no team for a quote.
+    estimator = forms.ChoiceField(
+        label="Estimator", required=False, help_text="Only when someone else will price it"
+    )
     second_reviewer = forms.ChoiceField(label="Second Reviewer", required=False)
     pricing_approver = forms.ChoiceField(label="Pricing Approver", required=False)
     contracts_lead = forms.ChoiceField(label="Contracts Lead", required=False)
@@ -87,6 +91,11 @@ class StartForm(forms.Form):
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         self.fields["business_unit"].choices = business_unit_choices()  # type: ignore[attr-defined]
+        people = User.objects.filter(is_active=True, role=Role.USER.value).order_by("pk")
+        self.fields["estimator"].choices = [  # type: ignore[attr-defined]
+            ("", "The person starting the quote"),
+            *((str(u.pk), _name(u)) for u in people),
+        ]
         for name, designation in (*TEAM_FIELDS,):
             self.fields[name].choices = _holders(designation)  # type: ignore[attr-defined]
 
@@ -107,7 +116,8 @@ def _start(data: dict[str, Any]) -> BidStart:
         for key, d in TEAM_FIELDS
         if data[key]
     )
-    team = tuple(dict.fromkeys(picked))  # one person, one plain membership
+    estimator = (TeamAssignment(data["estimator"]),) if data["estimator"] else ()
+    team = tuple(dict.fromkeys((*picked, *estimator)))  # one person, one plain membership
     routing = RoutingAnswers(
         FundingSource(data["funding_source"]),
         data["defense_buyer"],

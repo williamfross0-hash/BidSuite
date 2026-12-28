@@ -60,6 +60,7 @@ case ${1:-} in
   kill-web) kpid "$BSV_HOME/web.pid" -KILL; pkill -KILL -f "[g]unicorn --bind 127.0.0.1:$BSV_PORT" || true; sleep 1; rm -f "$BSV_HOME/web.pid" ;;
   restart-web) "$0" kill-web; startweb; waitweb ;;
   start-web) startweb; waitweb ;;
+  start-worker) kpid "$BSV_HOME/worker.pid"; startworker ;;
   stop-db) asdb "$PGBIN/pg_ctl -D $BSV_HOME/pg -m immediate stop" >/dev/null ;;
   start-db) startdb ;;
   stop-scan) kpid "$BSV_HOME/clamd.pid" ;;

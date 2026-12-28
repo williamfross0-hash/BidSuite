@@ -11,7 +11,6 @@ import app.rules.contracts
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ("core", "0040_production_rate"),
         ("estimating", "0071_proposal_letter"),
@@ -940,18 +939,14 @@ class Migration(migrations.Migration):
         ),
         migrations.AddConstraint(
             model_name="payapplication",
-            constraint=models.UniqueConstraint(
-                fields=("bid", "number"), name="pay_application_no"
-            ),
+            constraint=models.UniqueConstraint(fields=("bid", "number"), name="pay_application_no"),
         ),
         migrations.AddConstraint(
             model_name="payapplication",
             constraint=models.CheckConstraint(
                 condition=models.Q(
                     models.Q(("issued_at__isnull", True), ("issued_by__isnull", True)),
-                    models.Q(
-                        ("issued_at__isnull", False), ("issued_by__isnull", False)
-                    ),
+                    models.Q(("issued_at__isnull", False), ("issued_by__isnull", False)),
                     _connector="OR",
                 ),
                 name="pay_application_issued_pair",

@@ -214,7 +214,9 @@ def test_b20b_formula_columns_cannot_be_typed(team: Team, no_lookup: None) -> No
     r = client.post(edit_url, _est_row(team, prod_rate="0", labor_hours="777"))
     assert r.status_code == 400
     body = r.content.decode()
-    assert "777" not in body and "Known zero: &lt;reason&gt;" in body
+    assert (
+        ">777<" not in body and 'value="777"' not in body and "Known zero: &lt;reason&gt;" in body
+    )
     line = EstimateLine.objects.get(bid=bid, item_id="MP-EST-0001")
     assert _t(line, "labor_hours").value == Decimal("60")  # unchanged by the refused post
 

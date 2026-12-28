@@ -23,6 +23,7 @@ rules engine").
 """
 
 from collections.abc import Callable, Iterable
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from enum import StrEnum
 
@@ -75,6 +76,8 @@ class Outcome:
     details: tuple[str, ...] = ()
 
 
+NO_LINES = "No takeoff line has been entered yet"
+
 type Evaluator = Callable[[Bid], Outcome]
 
 SHEETS = "Every sheet used or unused-with-reason"
@@ -93,9 +96,21 @@ LOW = "Low-confidence list"
 PROGRESS = "Sheet progress"
 
 
+# BS-070: the lines read by one run() are read once and shared by its checks.
+_RUN_LINES: ContextVar[dict[object, list[DetailLine]] | None] = ContextVar(
+    "takeoff_qa_lines", default=None
+)
+
+
 def _lines(bid: Bid) -> list[DetailLine]:
     """The current lines: a superseded line (8.7, B40) is left out of every check (B109a)."""
-    return list(current_lines(bid).select_related("sheet").order_by("item_id"))
+    held = _RUN_LINES.get()
+    if held is not None and bid.pk in held:
+        return held[bid.pk]
+    found = list(current_lines(bid).select_related("sheet").order_by("item_id"))
+    if held is not None:
+        held[bid.pk] = found
+    return found
 
 
 def _raw(line: DetailLine) -> Tracked:
@@ -343,7 +358,12 @@ def _blockers(rows: Iterable[CheckRow]) -> tuple[str, ...]:
 
 def run(bid: Bid) -> QaReport:
     """Run the fourteen 8.4 checks and work out the label through the rules engine (5.3)."""
-    rows = _rows(bid)
+    token = _RUN_LINES.set({})
+    try:
+        rows = _rows(bid)
+        empty = not _lines(bid)
+    finally:
+        _RUN_LINES.reset(token)
     by_name = {r.name: r for r in rows}
     evidence = TransitionEvidence(
         in_scope_items_have_quantity_or_rfi=not by_name[QUANTITY].blocks,
@@ -353,6 +373,8 @@ def run(bid: Bid) -> QaReport:
     decision = check_transition(
         Machine.TAKEOFF, TakeoffStatus.DRAFT, TakeoffStatus.READY, evidence, _NoAuthority()
     )
+    if empty:  # BS-068: nothing has been taken off, so there is nothing to quote
+        return QaReport(rows, TakeoffStatus.DRAFT, (*_blockers(rows), NO_LINES))
     if decision.allowed:
         return QaReport(rows, TakeoffStatus.READY)
     return QaReport(rows, TakeoffStatus.DRAFT, _blockers(rows) + decision.reasons)
