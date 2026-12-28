@@ -7,6 +7,8 @@ from django.urls import URLPattern, path
 from app.estimating import (
     awardpages,
     bidfacts,
+    billingpages,
+    bulkpages,
     changepages,
     closeoutpages,
     contractchangepages,
@@ -63,6 +65,15 @@ urlpatterns: list[URLPattern] = [
     path("bids/new/copy/", copypages.copy_start, name="bid_copy"),  # B84c (7.3c)
     path("bids/new/<slug:screen>/", pages.bid_start_screen, name="bid_start_screen"),
     path("bids/<uuid:bid_id>/", pages.bid_page, name="bid_page"),
+    path(  # B161 (BS-086)
+        "bids/<uuid:bid_id>/steps/start-ready/", bulkpages.start_ready_page, name="bid_start_ready"
+    ),
+    path(
+        "bids/<uuid:bid_id>/release-checks/",
+        bulkpages.release_checks_page,
+        name="bid_release_checks",
+    ),
+    path("bids/<uuid:bid_id>/grids/<slug:key>/paste/", bulkpages.paste_page, name="bid_grid_paste"),
     path(  # B117 (7.3b, BS-006)
         "bids/<uuid:bid_id>/steps/<int:number>/start/",
         pages.start_step_page,
@@ -103,6 +114,16 @@ urlpatterns: list[URLPattern] = [
         "bids/<uuid:bid_id>/contract-changes/",
         contractchangepages.contract_changes_page,
         name="bid_contract_changes",
+    ),
+    path(  # B158 (BS-088)
+        "bids/<uuid:bid_id>/pay-applications/",
+        billingpages.pay_applications_page,
+        name="bid_pay_applications",
+    ),
+    path(
+        "bids/<uuid:bid_id>/pay-applications/<uuid:app_id>/",
+        billingpages.pay_application_page,
+        name="bid_pay_application",
     ),
     path("bids/<uuid:bid_id>/award-setup/", awardpages.award_setup_page, name="bid_award_setup"),
     path("bids/<uuid:bid_id>/items/<str:item_id>/", itempage.item_page, name="bid_item"),

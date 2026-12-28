@@ -68,6 +68,18 @@ def _registration_version(v: RegistrationVersion) -> tuple[RegistrationVersion, 
     return v, lc.date_text(sam), lc.date_text(checked)
 
 
+def _entered(r: lc.Registration) -> dict[str, str]:
+    sam, checked = r.sam_expires.value, r.last_checked.value
+    return {
+        "unit": r.unit,
+        "legal_name": r.legal_name or "",
+        "uei": r.uei or "",
+        "cage": r.cage or "",
+        "sam_expires": sam.isoformat() if sam else "",
+        "last_checked": checked.isoformat() if checked else "",
+    }
+
+
 @require_http_methods(["GET", "POST"])
 @administrator_required
 def registration_page(request: HttpRequest) -> HttpResponse:
@@ -82,8 +94,17 @@ def registration_page(request: HttpRequest) -> HttpResponse:
         "rows": rows,
         "versions": [_registration_version(v) for v in versions],
         "units": business_unit_choices(),
+        "contact": [(name, words, "") for name, words in lc.CONTACT_FIELDS.items()],
     }
     if request.method == "GET":
+        # B156: a new version replaces every value, so it starts from the current ones: the only
+        # unit's, or the unit picked with "Change".
+        current = [r for r, *_ in rows if len(rows) == 1 or r.unit == request.GET.get("unit")]
+        if current:
+            context["entered"] = _entered(current[0])
+            context["contact"] = [
+                (name, words, current[0].contact(name)) for name, words in lc.CONTACT_FIELDS.items()
+            ]
         return render(request, "core/registration.html", context)
     post = request.POST
     try:
@@ -97,8 +118,10 @@ def registration_page(request: HttpRequest) -> HttpResponse:
             post.get("sam_expires", ""),
             post.get("last_checked", ""),
             post.get("reason", ""),
+            {name: post.get(name, "") for name in lc.CONTACT_FIELDS},
         )
     except SettingRefused as refused:
         context["error"], context["entered"] = refused.reason, post
+        context["contact"] = [(n, w, post.get(n, "")) for n, w in lc.CONTACT_FIELDS.items()]
         return render(request, "core/registration.html", context, status=refused.status)
     return redirect("registration")

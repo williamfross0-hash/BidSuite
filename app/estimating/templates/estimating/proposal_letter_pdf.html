@@ -15,7 +15,7 @@ th { background: #eee; } thead { display: table-header-group; } tr, li { break-i
 </style></head>
 <body>
 <h1>Proposal</h1>
-<p>{{ offeror|default:"Company name not recorded in company settings" }}</p>
+<p>{{ offeror|default:"Company name not recorded in company settings" }}{% for line in letterhead %}<br>{{ line }}{% endfor %}</p>
 {% if why %}<p id="draft"><strong>DRAFT, do not submit:</strong> {{ why|join:"; " }}.</p>{% endif %}
 <table id="header"><tbody>
 <tr><th>To</th><td>{% if to_blank %}______________________________{% else %}{{ to }}{% endif %}</td></tr>

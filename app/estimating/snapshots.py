@@ -191,6 +191,7 @@ def _registration(bid: Bid, day: date) -> Snap:
         "legal_name": r.legal_name,
         "uei": r.uei,
         "cage": r.cage,
+        **{name: r.contact(name) for name in licences.CONTACT_FIELDS},  # B156
         "sam_expires": _date(r.sam_expires),
         "last_checked": _date(r.last_checked),
     }

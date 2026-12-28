@@ -403,13 +403,13 @@
  {
   "id": "BS-080",
   "severity": "Medium",
-  "state": "Open",
+  "state": "Fixed",
   "title": "Once, the bid page did not show Submitted straight after Submit",
   "where": "Bid page",
   "seen": "1 of about 14 submits; a later read showed Submitted",
   "expected": "The page after Submit shows the new status.",
-  "cause": "Not verified.",
-  "fix": "Not fixed.",
+  "cause": "The page read the bid before its revision number.",
+  "fix": "B155: the bid is read again after its revision.",
   "tests": [
    "M6-S-submit_bid"
   ]
@@ -467,49 +467,49 @@
  {
   "id": "BS-085",
   "severity": "Medium",
-  "state": "Open",
+  "state": "Fixed",
   "title": "Company address and telephone are not held",
   "where": "Company settings",
   "seen": "Company address and telephone are not held",
   "expected": "See bsbugs.md.",
   "cause": "See bsbugs.md.",
-  "fix": "Not fixed.",
+  "fix": "B156: address and contact on the registration.",
   "tests": []
  },
  {
   "id": "BS-086",
   "severity": "Medium",
-  "state": "Open",
+  "state": "Fixed",
   "title": "A small bid takes about 100 separate saves before Submit (harness count)",
   "where": "Whole bid",
   "seen": "A small bid takes about 100 separate saves before Submit (harness count)",
   "expected": "See bsbugs.md.",
   "cause": "See bsbugs.md.",
-  "fix": "Not fixed.",
+  "fix": "B160, B161: fewer saves.",
   "tests": []
  },
  {
   "id": "BS-087",
   "severity": "Low",
-  "state": "Open",
+  "state": "Fixed",
   "title": "Word templates LT01 to LT20 are never filled from the bid",
   "where": "Library",
   "seen": "Word templates LT01 to LT20 are never filled from the bid",
   "expected": "See bsbugs.md.",
   "cause": "See bsbugs.md.",
-  "fix": "Not fixed.",
+  "fix": "B157: RFI and change-order letters; other templates still blank.",
   "tests": []
  },
  {
   "id": "BS-088",
   "severity": "Medium",
-  "state": "Open",
+  "state": "Fixed",
   "title": "Schedule-of-values lines cannot be filled on a mapped payment application",
   "where": "Form mapper",
   "seen": "SAMPLE T05 could not be published",
   "expected": "See bsbugs.md.",
   "cause": "No repeating-line source.",
-  "fix": "Not fixed.",
+  "fix": "B158: pay applications and line fields.",
   "tests": [
    "F-SAMPLE-T05-run"
   ]

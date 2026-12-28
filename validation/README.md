@@ -74,6 +74,10 @@ Since 2026-12-28: the service-quote run also covers award, start of Purchasing a
 checked threshold row and an award date, and carries a fee of 452.42 so its price ties to M1's price lines. The five master bids
 are M2 to M6; M1 is an extra bid that still counts in every score.
 
+`two_people.py setup` once, then `two_people.py M1 <suffix> --quick`: a company of two people, using the pages that save several
+things at once. `sample_forms.py <bid uuid> "<bid type>"`: the SAMPLE forms on an awarded bid. The awarded masters also price a
+contract change and issue a pay application ("billing"); its figures are worked out in the harness.
+
 ## Rerun only what changed
 
 Every test has a fixed ID, so run only the part a fix touches and build the report again:

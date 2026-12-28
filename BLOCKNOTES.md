@@ -3225,3 +3225,24 @@ TODO(design): 7.4b T5 / 7.6 "when one applies" names no record that none applies
 - validation/sample_forms/make_forms.py: 12 original SAMPLE fillable PDFs (bonds, pay application, qualification, change order, closeout, bid form, subcontract data). Not copies of any publisher's form.
 - validation/harness/sample_forms.py: upload, map, publish, fill, read back. T05 open as BS-088.
 - TODO(design): 4C names no way to retire a mapped form.
+
+## B155 – Stale status after Submit (BS-080), 2026-12-28
+- evaluation.evaluation_for(): reads the bid again after its revision before caching. revision.bump(): a rolled-back bump no longer hides the next one.
+- Rules engine: needs a second reviewer. Tests: tests/test_b155_stale_status.py.
+
+## B156 – Company address, telephone, e-mail (BS-085), 2026-12-28
+- core RegistrationVersion: street, city, state, zip_code, phone, email (migration core 0039). licences.CONTACT_FIELDS, Registration.contact(), .address_lines. The page starts a new version from the current values.
+- Used by offer.py, quotefill.py, mapper SOURCES, priceschedule.letterhead(), the proposal and quote letters. The quote letter now names the company and is US Letter size.
+- TODO(design): 4D.3 and 4D.6 hold no such fields; a joint venture's address is not held.
+
+## B157, B158 – RFI and change-order letters; pay applications (BS-087, BS-088), 2026-12-28
+- estimating/recordletters.py, billing.py, billingpages.py, typed.py; forms/payfields.py; exports/payworkbook.py. Models ChangeAmount, PayApplication, PayApplicationLine (migration estimating 0072).
+- /bids/<id>/pay-applications/: one form, one Save; 40% means complete to date; lines come from T10 Base lines and approved changes.
+- Mapper: the bid field is typed from a list ("Pay line 3: This period").
+- TODO(design): 7.12 and 7.13 name no pay application, retainage rule or approved change amount. Over the block size guide.
+- The weekly payroll (WH-347) was built and taken out the same day at the owner's request; nothing of it was committed.
+
+## B160, B161 – Production rates; fewer saves (BS-086), 2026-12-28
+- core/productionrates.py: /administration/company/production-rates/ (migration core 0040). T5 row form: "Use a company production rate" copies rate, source and date; the unit must match.
+- estimating/bulk.py, bulkpages.py: grids/<key>/paste/, release-checks/, steps/start-ready/. takeoff QA: action answer-all. Each row, check and answer keeps its single-save rules.
+- TODO(design): 11.6 and 7.9 describe one row at a time; pasted text is treated as typing, not as a file import.

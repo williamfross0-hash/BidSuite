@@ -75,14 +75,6 @@ workaround · Low = wording, display or convenience.
 - Expected: the check looks only at the value cells.
 - Not fixed (test only, not the application).
 
-### BS-080 – Once, the bid page did not show "Submitted" straight after Submit (Medium)
-- Found: 2026-12-28, run-1228c, extra run of master M6. Where: Bid page after "Submit the bid".
-- Seen: the post redirected and the next page did not contain "Submitted"; a later read showed Status: Submitted, so the write was kept. Not seen again in 3 repeats of M6 or about 10 other submits.
-- Expected: the page after Submit shows the new status.
-- Cause: Not verified. A stale cached status is one possibility; nothing proves it.
-- Not fixed. The run keeps the Fail (and the Blocked stage after it).
-- Harness test: M6-S-submit_bid
-
 ### BS-081 – A service quote started by someone else cannot have an estimator on its team (Low)
 - Found: 2026-12-28, run-1228c. Where: Start a service quote.
 - Seen: the start page has no Estimator field. When the Contracts Lead starts the quote, the estimator gets 403 on the release inputs.
@@ -96,26 +88,6 @@ workaround · Low = wording, display or convenience.
 - Seen: read_fields() reads PDF fields only, so a Word or Excel form cannot be mapped.
 - Expected: the company's licensed copy can be filled from the bid. TODO(design): 7.10 makes AIA forms "data export only".
 - Not fixed. Needs the owner's licensed files, and a check that the licence allows filling them by program.
-
-### BS-085 – The company's address, telephone and e-mail are not held, so letters and forms leave them blank (Medium)
-- Found: 2026-12-28. Where: Administration, company registration; proposal letter, SF 24 principal, SF 1442 and SF 1449.
-- Expected: entered once in company settings and used everywhere. TODO(design): 4D.3 and 7.10 hold no such field.
-- Not fixed.
-
-### BS-086 – A small bid takes about 100 separate saves before Submit (Medium)
-- Found: 2026-12-28, two-person run. Counted from the server log up to Submit: commercial 99, state 107, federal 143. The harness saves each row by itself, so a person using multi-row saves needs fewer; the number for a person is Not verified.
-- Expected: a small shop finishes a simple bid with far less typing (owner's goal: faster and still accurate). The design sets no number.
-- Largest groups: takeoff, 20 release checks, uploads, step starts. Not fixed; needs a design decision on what a simple bid may skip or accept together.
-
-### BS-087 – The Word templates LT01 to LT20 are only blank files; none is filled from the bid (Low)
-- Found: 2026-12-28. RFI, subcontractor RFQ, change order request, submittal and transmittal are typed by hand. LT06 now has a generated version (BS-082).
-- Not fixed.
-
-### BS-088 – A payment application's schedule-of-values lines cannot be filled on a mapped form (Medium)
-- Found: 2026-12-28, SAMPLE test form T05 (continuation sheet). Where: Form mapper.
-- Seen: the mapper fills one value per field; it has no source for repeating lines (item, scheduled value, work completed, stored material, retainage), so the form could not even be published. The Schedule of values report holds the scheduled values only.
-- Expected: after award, the pay application and its continuation sheet fill from the schedule of values. TODO(design): 7.12 names no pay-application columns.
-- Not fixed. Harness test: F-SAMPLE-T05-run
 
 ## Work log: validation harness (2026-12-27) – read this first to pick the work up
 
@@ -301,6 +273,36 @@ Each phase is reviewed against design 11.2a (plain-language labels, status in wo
 one main action per page) and checked with the AT-UI tests.
 
 ## Fixed
+
+### BS-080 – Once, the bid page did not show "Submitted" straight after Submit (Medium)
+- Found: 2026-12-28, run-1228c, extra run of master M6. Where: Bid page after "Submit the bid".
+- Seen: the post redirected and the next page did not contain "Submitted"; a later read showed Status: Submitted, so the write was kept. Not seen again in 3 repeats of M6 or about 10 other submits.
+- Expected: the page after Submit shows the new status.
+- Cause: Not verified. A stale cached status is one possibility; nothing proves it.
+- Harness test: M6-S-submit_bid
+- Cause found 2026-12-28: a page read the bid first and its revision second. When a Submit landed between the two, another person's page kept the old status under the new revision (reproduced in tests/test_b155_stale_status.py). A second weak spot was closed too: after a refused save, the next save could leave the revision unchanged.
+- Fixed 2026-12-28, B155, PR #228 (not merged). Rules-engine change: needs a second reviewer.
+
+### BS-085 – The company's address, telephone and e-mail are not held, so letters and forms leave them blank (Medium)
+- Found: 2026-12-28. Where: Administration, company registration; proposal letter, SF 24 principal, SF 1442 and SF 1449.
+- Expected: entered once in company settings and used everywhere. TODO(design): 4D.3 and 7.10 hold no such field.
+- Fixed 2026-12-28, B156, PR #228 (not merged): entered once under Administration, Registration; printed on proposal and quote letters, SF 18, SF 24, SF 1442, SF 1449 and mapped forms. A joint venture's own address is still not held.
+
+### BS-086 – A small bid takes about 100 separate saves before Submit (Medium)
+- Found: 2026-12-28, two-person run. Counted from the server log up to Submit: commercial 99, state 107, federal 143. The harness saves each row by itself, so a person using multi-row saves needs fewer; the number for a person is Not verified.
+- Expected: a small shop finishes a simple bid with far less typing (owner's goal: faster and still accurate). The design sets no number.
+- Largest groups: takeoff, 20 release checks, uploads, step starts. Not fixed; needs a design decision on what a simple bid may skip or accept together.
+- Improved 2026-12-28, B160 and B161, PR #228 (not merged): commercial 99 to 60 saves, federal 143 to 101, before the takeoff checklist also got one save (see REPORT.md for the final count). Added: all release checks on one page, start every ready step, paste rows from a spreadsheet, answer the takeoff checklist at once, company production rates.
+
+### BS-087 – The Word templates LT01 to LT20 are only blank files; none is filled from the bid (Low)
+- Found: 2026-12-28. RFI, subcontractor RFQ, change order request, submittal and transmittal are typed by hand. LT06 now has a generated version (BS-082).
+- Partly fixed 2026-12-28, B157, PR #228 (not merged): the RFI letter (Outputs) and the change order request (Contract changes) are made from the bid. The other templates are still blank files.
+
+### BS-088 – A payment application's schedule-of-values lines cannot be filled on a mapped form (Medium)
+- Found: 2026-12-28, SAMPLE test form T05 (continuation sheet). Where: Form mapper.
+- Seen: the mapper fills one value per field; it has no source for repeating lines (item, scheduled value, work completed, stored material, retainage), so the form could not even be published. The Schedule of values report holds the scheduled values only.
+- Expected: after award, the pay application and its continuation sheet fill from the schedule of values. TODO(design): 7.12 names no pay-application columns.
+- Fixed 2026-12-28, B158, PR #228 (not merged): Pay applications page; its lines and totals fill a mapped form, which is refused when it has too few lines.
 
 ### BS-083 – A mapped customer form could not take the price, project, customer or bid guarantee (High)
 - Found: 2026-12-28. Where: Administration, Form mapper. State bid forms and bond forms would have come out mostly blank.

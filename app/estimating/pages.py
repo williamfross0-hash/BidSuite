@@ -274,10 +274,12 @@ def _render_bid(
     from app.estimating.copypages import copy_links  # copypages imports this module
 
     context = _bid_context(bid) | copy_links(user, bid)
+    offers = steps.start_offers(bid, person_id(user))
     context |= {
+        "ready_steps": sum(1 for why in offers.values() if not why),  # B161
         "changed": whatchanged.opened(user, bid),  # B83a (11.2a "What changed")
         "due_local": home.due_local(bid),  # B122 (BS-007)
-        "start_offers": steps.start_offers(bid, person_id(user)),  # B117 (7.3b, 11.2a)
+        "start_offers": offers,  # B117 (7.3b, 11.2a)
         "waiting_steps": home.waiting_steps(bid, user),
         "price_owner": steps.second_price_approver(bid) or "Pricing Approver",  # B120
         "step_error": step_error,

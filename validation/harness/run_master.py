@@ -14,11 +14,11 @@ STAGES = {
  "estimate": ("finance", "7.6 T5 estimate", True), "markups": ("finance", "7.4b T6", True), "bidform": ("finance", "7.7 T10 bid form", True), "inputs": ("compliance", "4D.4 B, D, E; G-4, G-6, G-7", True),
  "differences": ("finance", "7.7 step 5 difference approval", True), "steps_0_to_6": ("functions", "7.3 steps 0 to 6, 11.6 permission matrix", True), "review_price": ("compliance", "7.3 step 7, 5.4 thresholds", True),
  "package": ("proposal", "7.4c T11, 7.9 outputs, step 8", True), "release": ("proposal", "7.4c T12 release checks, step 9", True), "submit_bid": ("proposal", "5.3 READY to SUBMITTED with receipt", True),
- "award": ("postaward", "7.12 award setup, G-14", True), "purchasing": ("postaward", "9.1 start Purchasing", True), "contract_change": ("postaward", "7.13 contract changes", False), "step10": ("postaward", "7.3 step 10 closeout and lessons", True),
+ "award": ("postaward", "7.12 award setup, G-14", True), "purchasing": ("postaward", "9.1 start Purchasing", True), "contract_change": ("postaward", "7.13 contract changes", False), "billing": ("postaward", "7.12 schedule of values, 7.13 (B157, B158)", True), "step10": ("postaward", "7.3 step 10 closeout and lessons", True),
  "contract_closeout": ("postaward", "7.12a prime closeout, 11.6 retention", True), "lost": ("postaward", "5.3 NOT AWARDED, step 10", True), "withdraw": ("postaward", "5.3 WITHDRAWN (Authorized Official)", True),
 }
 PRE = "start data_approval bid_type documents solicitation takeoff takeoff_lines checklist scope quotes wage_decision estimate markups bidform inputs differences steps_0_to_6 review_price package release submit_bid".split()
-POST = {"AWARDED": ["award", "purchasing", "contract_change", "step10", "contract_closeout"], "NOT AWARDED": ["lost", "step10"], "WITHDRAWN": ["withdraw"]}
+POST = {"AWARDED": ["award", "purchasing", "contract_change", "billing", "step10", "contract_closeout"], "NOT AWARDED": ["lost", "step10"], "WITHDRAWN": ["withdraw"]}
 
 
 def num(text):

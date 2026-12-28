@@ -382,7 +382,10 @@ def evaluation_for(bid: Bid) -> BidEvaluation:
     key = _key(bid.bid_id, rev)
     found = cache.get(key)
     if not isinstance(found, BidEvaluation):
-        found = evaluate(bid, rev)
+        # BS-080: the caller may have read the bid before another person's write that made
+        # this revision. Read it again, after the revision, so an old bid (its status) is
+        # never kept under the new revision.
+        found = evaluate(Bid.objects.get(pk=bid.pk), rev)
         cache.set(key, found)
     return found
 

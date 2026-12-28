@@ -49,6 +49,13 @@
   <h2 id="easy">Easy-to-miss checklist <small>8.4a, EM-01 to EM-09</small></h2>
   <p>Answer every category for each package with a takeoff line. Taken off needs Item IDs; Not shown needs the sheets reviewed;
     Out of scope and Not applicable need a reason; RFI raised needs a T8 RFI. A blank answer is Unknown.</p>
+  {% if packages %}<details id="all-at-once"><summary>Answer several at once</summary><form method="post">{% csrf_token %}<input type="hidden" name="action" value="answer-all">
+    <p class="hint">In the last box give what the answer needs: Item IDs for Taken off, the sheets reviewed for Not shown, the RFI ID for RFI raised, a reason for the others. All are saved, or none.</p>
+    <table><thead><tr><th scope="col">Package</th><th scope="col">Category</th><th scope="col">Answer now</th><th scope="col">Answer</th><th scope="col">Item IDs, sheets, RFI ID or reason</th></tr></thead><tbody>
+    {% for p in packages %}{% for r in p.rows %}<tr><td>{{ p.package }}</td><td>{{ r.category.code }} {{ r.category.label }}</td><td>{{ r.label|default:"Unknown" }}</td>
+      <td><select name="answer|{{ p.package }}|{{ r.category.code }}" aria-label="Answer {{ p.package }} {{ r.category.code }}"><option value="">No change</option>{% for key, label in answers.items %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select></td>
+      <td><input name="detail|{{ p.package }}|{{ r.category.code }}" size="40" aria-label="Detail {{ p.package }} {{ r.category.code }}"></td></tr>{% endfor %}{% endfor %}
+    </tbody></table><button type="submit">Save these answers</button></form></details>{% endif %}
 {% for p in packages %}
   <section class="package" data-package="{{ p.package }}">
     <h3>Package {{ p.package }}</h3>

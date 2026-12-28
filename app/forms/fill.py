@@ -30,6 +30,7 @@ from app.forms.contracts import (
     FormRefused,
 )
 
+CONTACT = "Business unit registration: address and contact"  # B156
 NOT_HELD = "Unknown: 7.10 names no bid field for it"  # TODO(design), see B31b BLOCKNOTES
 
 
@@ -43,6 +44,11 @@ class Spec:
     rest_prefix: Mapping[str, FieldKind]  # field-name prefix -> kind, checked before rest
 
 
+def _held(label: str) -> tuple[str, FieldKind, str]:
+    """An address or telephone field, filled from the registration (B156, BS-085)."""
+    return (label, FieldKind.FILL, CONTACT)
+
+
 def _not_held(label: str) -> tuple[str, FieldKind, str]:
     return (label, FieldKind.NOT_MAPPED, NOT_HELD)
 
@@ -51,12 +57,12 @@ P2 = "topmostSubform[0].Page2[0]."
 SF1442 = Spec(
     form_id="FL-010",
     named={
-        P2 + "NameofOfferor[0]": (  # B141 (BS-037); the address is not held
+        P2 + "NameofOfferor[0]": (  # B141 (BS-037), B156
             "14 Name and address of offeror",
             FieldKind.FILL,
             "Legal name: JV record or the unit's registration",
         ),
-        P2 + "TelephoneNo\\.[0]": _not_held("15 Telephone number"),
+        P2 + "TelephoneNo\\.[0]": _held("15 Telephone number"),
         P2 + "CodeField[0]": _not_held("14 Code"),
         P2 + "FacilityCode[0]": _not_held("14 Facility code"),
         P2 + "RemittanceAddress[0]": _not_held("16 Remittance address"),
@@ -166,11 +172,11 @@ SF18 = Spec(
         ),
         Q1 + "NameOfSigner[0]": ("16a Name of signer", FieldKind.FILL, "Authorized Official"),
         Q1 + "Title[0]": ("16c Title of signer", FieldKind.FILL, "Offer data: signer title"),
-        Q1 + "StreetAddress3[0]": _not_held("13b Quoter street address"),
+        Q1 + "StreetAddress3[0]": _held("13b Quoter street address"),
         Q1 + "Country[0]": _not_held("13c Quoter country"),
-        Q1 + "City3[0]": _not_held("13d Quoter city"),
-        Q1 + "State3[0]": _not_held("13e Quoter state"),
-        Q1 + "ZipCode3[0]": _not_held("13f Quoter ZIP code"),
+        Q1 + "City3[0]": _held("13d Quoter city"),
+        Q1 + "State3[0]": _held("13e Quoter state"),
+        Q1 + "ZipCode3[0]": _held("13f Quoter ZIP code"),
         Q1 + "AreaCode2[0]": _not_held("16b Signer telephone area code"),
         Q1 + "Number2[0]": _not_held("16b Signer telephone number"),
         Q1 + "CalendarDays10[0]": _not_held("12a Discount, 10 calendar days (%)"),
@@ -216,7 +222,7 @@ SF1449 = Spec(
         R1 + "signertitle[0]": ("30b Title of signer", FieldKind.FILL, "Offer data: signer title"),
         R1 + "contractorcode[0]": _not_held("17a Contractor/offeror code"),
         R1 + "TextField1[0]": _not_held("17a Facility code"),
-        R1 + "TextField1[1]": _not_held("17a Telephone number"),
+        R1 + "TextField1[1]": _held("17a Telephone number"),
         R1 + "bremittanceisdifferent[0]": _not_held("17b Remittance address is different"),
         R1 + "Date[1]": _not_held("30c Date signed"),
     }

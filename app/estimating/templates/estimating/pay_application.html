@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Pay application {{ app.number }} – {{ bid.name }} – BidSuite</title></head>
+<body>
+<main>
+  <h1>Pay application {{ app.number }} <small>7.12</small></h1>
+  <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small> · <a href="{% url 'bid_pay_applications' bid.bid_id %}">Pay applications</a> · <a href="{% url 'bid_documents' bid.bid_id %}">Documents</a></p>
+  {% if error %}<ul id="errors" role="alert"><li>{{ error }}</li></ul>{% endif %}
+  {% if done %}<p id="done" role="status">{{ done }}</p>{% endif %}
+  {% if app.issued_at %}<p id="issued"><strong>Issued</strong> {{ app.issued_at }} by {{ app.issued_by.username }}. Its figures are fixed.</p>
+  <form method="post">{% csrf_token %}<input type="hidden" name="action" value="documents"><button type="submit" class="primary">Make the PDF and the workbook</button></form>{% endif %}
+  <form method="post">{% csrf_token %}
+  <section id="main-action" aria-label="Main action">
+    <h2>Work and materials</h2>
+    {% if can_edit %}<p class="hint">This period: type an amount, or the percent complete to date such as <strong>40%</strong>. Type 0 when nothing is billed on a line. A blank stays Unknown and the application cannot be issued.</p>
+    <label>Period ends <input type="date" name="period_to" value="{{ period_to }}" required></label>
+    <label>Retainage on work (%) <input name="retainage_work" value="{{ retainage.retainage_work }}" inputmode="decimal"></label>
+    <label>Retainage on stored materials (%) <input name="retainage_stored" value="{{ retainage.retainage_stored }}" inputmode="decimal"></label>{% endif %}
+    <table id="lines"><thead><tr>{% for h in headings %}<th scope="col">{{ h }}</th>{% endfor %}</tr></thead><tbody>
+      {% for line, cells, this, stored in entry %}<tr id="line-{{ line.key }}">{% for cell in cells %}<td>{% if can_edit and forloop.counter == 5 %}<input name="this_{{ line.position }}" value="{{ this }}" size="12" aria-label="Work this period, line {{ line.key }}">{% elif can_edit and forloop.counter == 6 %}<input name="stored_{{ line.position }}" value="{{ stored }}" size="12" aria-label="Materials stored now, line {{ line.key }}">{% else %}{{ cell }}{% endif %}</td>{% endfor %}</tr>{% endfor %}
+    </tbody></table>
+    {% if can_edit %}<button type="submit" name="action" value="save" class="primary">Save</button> <button type="submit" name="action" value="issue">Save and issue</button>{% endif %}
+  </section></form>
+  <section id="summary" aria-label="Summary"><h2>Summary</h2>
+    <table><tbody>{% for key, words, value in sums %}<tr id="sum-{{ key }}"><th scope="row">{{ words }}</th><td>{{ value }}</td></tr>{% endfor %}</tbody></table>
+    {% if missing %}<h3>Before it can be issued ({{ missing|length }})</h3><ul id="missing">{% for m in missing %}<li>{{ m }}</li>{% endfor %}</ul>{% endif %}
+  </section>
+  <section id="help" aria-label="Help for this page"><h2>Help for this page</h2>
+    <p>BidSuite works out the totals, retainage and payment due. It never certifies or signs. To use the owner's form, map it once in Administration, Form mapper, with the "Pay application" fields; it is then filled on the bid's Forms page from the last issued application.</p></section>
+</main>
+</body>
+</html>

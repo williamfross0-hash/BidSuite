@@ -31,4 +31,4 @@ if __name__ == "__main__":
         ppl = real(); a, b = ppl["two_a"], ppl["two_b"]
         return {"admin": ppl["admin"], "estimator": a, "outsider": ppl["outsider"], **{k: b for k in ("manager", "reviewer", "pricing", "official", "contracts", "compliance", "quality")}}
     run_master.refresh = two
-    r = run_master.Run(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else "-2p"); r.key = "2P-" + r.key; r.stages()
+    r = run_master.Run(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else "-2p"); r.key = "2P-" + r.key; r.b.quick = "--quick" in sys.argv; r.stages()

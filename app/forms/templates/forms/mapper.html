@@ -25,8 +25,10 @@
         <tbody>{% for row in form.fields %}<tr>
           <td>{{ row.label }}</td>
           <td><select name="kind_{{ forloop.counter0 }}" aria-label="What {{ row.label }} is">{% for value, label in kinds.items %}<option value="{{ value }}"{% if value == row.kind %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></td>
-          <td><select name="source_{{ forloop.counter0 }}" aria-label="Bid field for {{ row.label }}"><option value="">(none)</option>{% for s in sources %}<option value="{{ s }}"{% if s == row.bid_field %} selected{% endif %}>{{ s }}</option>{% endfor %}</select></td>
+          <td><input name="source_{{ forloop.counter0 }}" list="bid-fields" value="{% if row.kind == fill %}{{ row.bid_field }}{% endif %}" autocomplete="off" size="38" aria-label="Bid field for {{ row.label }}"></td>
           <td><small>{{ row.pdf_field }} {{ row.type }}</small></td></tr>{% endfor %}</tbody></table>
+      <datalist id="bid-fields">{% for s in sources %}<option value="{{ s }}"></option>{% endfor %}</datalist>
+      <p class="hint">Type part of a name to find a bid field, for example "Company" or "Pay line 3".</p>
       <button type="submit" id="save-mapping">Save the mapping</button></form>
     <form method="post">{% csrf_token %}<input type="hidden" name="action" value="publish">
       <button type="submit" id="publish">Publish to the form library</button>

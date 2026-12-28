@@ -8,20 +8,36 @@ from decimal import Decimal as D
 class Bid:
     def __init__(self, ppl, m, log):
         self.P, self.m, self.log, self.files, self.ids = ppl, m, log, {}, {}
+        self.quick = False; self.pasted = None   # quick: use the pages that save several things at once (B161)
 
     # ---- small helpers
     def u(self, path=""): return f"/bids/{self.id}/{path}"
     def get(self, who, path=""): return self.P[who].get(self.u(path))
     def row(self, grid, values, who="estimator", row_id=None):
+        if self.pasted is not None and not row_id: self.pasted.setdefault(grid, []).append(values); return None
         pg = self.get(who, f"grids/{grid}/" + (f"rows/{requests.utils.quote(row_id)}/" if row_id else "new/"))
         p = pg.submit(values, button="^Save")
         if p.status != 200 or (row_id is None and p.url.rstrip("/").endswith("/new")): raise Refused(f"{grid}: {p.messages()[:6] or p.text[:400]}")
         return p
+    def paste(self):
+        """The rows gathered since self.pasted was set, pasted grid by grid as from a spreadsheet."""
+        import csv, io
+        rows, self.pasted = self.pasted, None
+        for grid, found in rows.items():
+            heads = list(dict.fromkeys(k for r in found for k in r)); out = io.StringIO()
+            csv.writer(out, delimiter="\t", lineterminator="\n").writerows([heads] + [[r.get(h, "") for h in heads] for r in found])
+            p = self.do("estimator", f"grids/{grid}/paste/", {"rows": out.getvalue()}, button="Add the rows")
+            if p.url.rstrip("/").endswith("/paste"): raise Refused(f"{grid} rows not added: {p.messages()[:4]}")
     def do(self, who, path, values=None, button=None, **kw):
         p = self.get(who, path).submit(values or {}, button=button, **kw)
         if p.status not in (200, 201): raise Refused(f"HTTP {p.status} {path}: {p.messages()[:12] or p.text[:500]}")
         return p
-    def step(self, n): self.do("estimator", "", button="Start this step", action=rf"/steps/{n}/start/")
+    def step(self, n):
+        if self.quick and re.search(r"in_progress|accepted", self.state(n)): return   # started with the others
+        if self.quick:
+            try: self.do("estimator", "", button="Start all"); return
+            except NoControl: pass
+        self.do("estimator", "", button="Start this step", action=rf"/steps/{n}/start/")
     def accept(self, who, n, evidence="01_Solicitation.pdf", kind="step", **extra):
         p = self.P[who].get("/approvals/")
         w = lambda f: f.node.find("input", attrs={"name": "item"}) is not None and f.node.find("input", attrs={"name": "item"})["value"] == f"{self.id}:{kind}:{n}" and "return_reason" not in f.fields()
@@ -75,14 +91,27 @@ class Bid:
     def bid_type(self): return self.do("contracts", "bid-type/", {"bid_type": self.m["bid_type"]}, button="Confirm")
 
     def documents(self):
-        for n, d in docs.package(self.m).items():
-            if "Amendment" not in n: self.upload(n, d, ["Proprietary quotes"] if n.startswith("Quote_") else [])
+        found = {n: d for n, d in docs.package(self.m).items() if "Amendment" not in n}
+        if self.quick:   # all the plain files in one upload, the quotes in another
+            for cats, part in ((["Proprietary quotes"], {n: d for n, d in found.items() if n.startswith("Quote_")}), ([], {n: d for n, d in found.items() if not n.startswith("Quote_")})):
+                if not part: continue
+                self.do("estimator", "files/upload/", {"category": cats, "attest_unclassified": "yes"}, button="Upload", files={"file": [(n, d, "application/pdf") for n, d in part.items()]})
+                d = self.get("estimator", "documents/")
+                for n in part:
+                    a = [x for x in d.soup.find_all("a", href=re.compile(r"/files/\d+/$")) if n in clean(x.find_parent(["tr", "li"]).text if x.find_parent(["tr", "li"]) else x.text)]
+                    if not a: raise Refused(f"{n} is not on Documents after the upload")
+                    self.files[n] = re.search(r"/files/(\d+)/", a[-1]["href"]).group(1)
+        else:
+            for n, d in found.items(): self.upload(n, d, ["Proprietary quotes"] if n.startswith("Quote_") else [])
+        if self.quick: self.pasted = {}
         for i, (f, t, rank) in enumerate([("01_Solicitation.pdf", "Solicitation", 1), ("02_Drawings_and_Schedules.pdf", "Drawings", 2)], 1):
             self.row("documents", {"doc_id": f"D-{i:03}", "attachment": self.files[f], "file_name": f, "title": t, "document_type": t, "revision": "0", "issue_date": str(TODAY - dt.timedelta(10)), "date_received": str(TODAY - dt.timedelta(9)),
                 "received_from": self.m["owner"], "precedence_rank": str(rank), "pages_reviewed": "All", "vector_or_raster": "Vector", "readability_status": "Readable", "marking": "None"})
+        if self.quick: self.paste()
         self.log("documents", "registered")
 
     def solicitation(self):
+        if self.quick: self.pasted = {}
         for i, r in enumerate(self.m["reqs"], 1):
             self.row("compliance", {"req_id": f"R-{i:03}", "business_unit": UNIT, "source_doc_id": "D-001", "section_page_clause": r["ref"], "obligation": r["text"], "due_phase": r.get("phase", "With Offer"), "applicability": "Applicable",
                 "rationale": "Stated in the solicitation", "information_category": "None", "responsible_role": "Bid Manager", "responsible_person": self.P["manager"].pk, "proof_required": "In the offer", "destination": "Volume", "status": "Closed",
@@ -90,6 +119,7 @@ class Bid:
         tz = {"due_tz": "America/New_York", "controlling_source": "Section L"}
         for i, (ev, days, t) in enumerate([("Questions Due", 12, "16:00"), ("Quote Cutoff", 6, "17:00"), ("Price Approval", 3, "12:00"), ("Addenda Check", 1, "10:00"), ("Sign-off", 1, "15:00"), ("Delivery", 0, "14:00")], 1):
             self.row("calendar", {"event_id": f"C-{i:02}", "event": ev, "due_date": str(self.due - dt.timedelta(days)), "due_time": t, "owner": self.P["estimator"].pk, "status": "Planned", **tz})
+        if self.quick: self.paste()
 
     def takeoff(self):
         e, m = "estimator", self.m
@@ -125,7 +155,10 @@ class Bid:
 
     def checklist(self):
         p = self.get("estimator", "takeoff/qa/")
-        for pk in self.m["packages"]:
+        if self.quick:
+            v = {k: x for pk in self.m["packages"] for c in range(1, 10) for k, x in ((f"answer|{pk['prefix']}|EM-0{c}", "NotApplicable"), (f"detail|{pk['prefix']}|EM-0{c}", "SAMPLE: none in this scope"))}
+            need(p.submit(v, button="Save these answers"))
+        for pk in [] if self.quick else self.m["packages"]:
             for c in range(1, 10):
                 p = p.submit({"answer": "NotApplicable", "reason": "SAMPLE: none in this scope"}, button="^Save$", where=lambda f: dict(f.defaults()).get("package") == pk["prefix"] and dict(f.defaults()).get("code") == f"EM-0{c}")
                 need(p)
@@ -310,7 +343,13 @@ class Bid:
 
     def release(self):
         ev = self.files["20_Release_Evidence.pdf"]; bad = []
-        for n in range(1, 22):
+        if self.quick:   # the same results, chosen on one page: the N/A ones by the Contracts Lead
+            na = self.m.get("na", {}); passed = {f"result_{n:02}": "Pass" for n in range(1, 22) if n != 17 and f"{n:02}" not in na}
+            sent = [("estimator", {"evidence": ev, **passed})] + ([("contracts", {k: v for c, why in na.items() for k, v in ((f"result_{c}", "N/A"), (f"reason_{c}", why))})] if na else [])
+            for who, values in sent:
+                p = self.do(who, "release-checks/", values, button="Save the results")
+                bad += [clean(x.text)[:260] for x in p.soup.find_all(attrs={"role": "alert"}) if "Not saved" in x.text]
+        for n in [] if self.quick else range(1, 22):
             c = f"{n:02}"
             if c == "17": continue
             na = self.m.get("na", {}).get(c)
@@ -421,6 +460,26 @@ class Bid:
     def contract_change(self):
         C = "contract-changes/"
         self.do("contracts", C, {"description": "SAMPLE: buyer adds one outlet", "source": "Change order or directive", "owner": self.P["contracts"].pk}, button="Record the contract change")
+
+    def billing(self):
+        """Prices a contract change, then bills 25 % of every line (B157, B158). The expected figures are worked out here from
+        the priced lines the bid form shows, not read from the application."""
+        c = "contract-changes/"; ev = self.files["31_Contract.pdf"]
+        cents = lambda x: x.quantize(D("0.01"), rounding="ROUND_HALF_UP")
+        self.do("contracts", c, {"labor": "400", "material": "250.25", "equipment": "0", "subcontract": "0", "markup": "65.03", "days": "2", "basis": "SAMPLE takeoff"}, button="Save the requested price")
+        self.do("estimator", c, button="Make the change order request")
+        self.do("contracts", c, {"amount": "700", "days": "2", "evidence": ev}, button="Record the approved amount")
+        base = [cents(D(r["Extended Price"].split(" (")[0].replace(",", "").replace("$", ""))) for r in self.table("bidform") if next(iter(r.values())) in {l["line"] for l in self.m["lines"] if l["type"] == "Base"}]
+        if len(base) != sum(l["type"] == "Base" for l in self.m["lines"]): raise Refused("base lines not found on the bid form export")
+        p = self.do("estimator", "pay-applications/", {"period_to": str(TODAY + dt.timedelta(30))}, button="Start the application")
+        lines = base + [D("700.00")]
+        v = {"retainage_work": "10", "retainage_stored": "0", **{f"this_{n}": "25%" for n in range(1, len(lines) + 1)}, **{f"stored_{n}": "0" for n in range(1, len(lines) + 1)}}
+        p = p.submit(v, button="Save and issue"); need(p, "Issued")
+        work = [cents(x * D("0.25")) for x in lines]; kept = [cents(x * D("0.10")) for x in work]
+        want = {"to_date": sum(lines), "done": sum(work), "retainage": sum(kept), "due": sum(work) - sum(kept), "balance": sum(lines) - sum(work) + sum(kept)}
+        got = {k: D(clean(p.soup.find(id=f"sum-{k}").find("td").text).replace("$", "").replace(",", "")) for k in want}
+        if got != want: raise Refused(f"pay application: expected {want}, shown {got}")
+        need(p.submit({}, button="Make the PDF and the workbook"), "on Documents")
 
     def contract_closeout(self):
         C = "contract-closeout/"; c = "contracts"

@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Production rates – BidSuite</title></head>
+<body>
+<main>
+  <p><a href="{% url 'administration' %}">Administration</a></p>
+  <h1>Production rates</h1>
+  <p>How much of a task one labor-hour does, from the company's own jobs. An estimator picks a rate on an estimate line; the line keeps its own copy, so a change here never changes a bid already priced.</p>
+  {% if error %}<p role="alert">Not saved: {{ error }}</p>{% endif %}
+  <section id="main-action" aria-label="Main action"><h2>{% if entered.replaces %}Replace a rate{% else %}Add a rate{% endif %}</h2>
+  <form method="post">{% csrf_token %}{% if entered.replaces %}<input type="hidden" name="replaces" value="{{ entered.replaces }}">{% endif %}
+    <label>Task <input name="task" value="{{ entered.task }}" required></label>
+    <label>Units per labor-hour <input name="per_hour" value="{{ entered.per_hour }}" inputmode="decimal" required></label>
+    <label>Unit <select name="unit" required>{% for u in units %}<option{% if u == entered.unit %} selected{% endif %}>{{ u }}</option>{% endfor %}</select></label>
+    <label>Labor class <input name="wage_class" value="{{ entered.wage_class }}"></label>
+    <label>Conditions <input name="conditions" value="{{ entered.conditions }}"> <small>such as height, access or season</small></label>
+    <label>Where it comes from <input name="source" value="{{ entered.source }}" required> <small>the job or study it was measured on</small></label>
+    <label>Measured on <input type="date" name="as_of" value="{{ entered.as_of|default:'' }}" required></label>
+    <button type="submit" class="primary">Save the rate</button></form></section>
+  <section id="rates" aria-label="Rates in use"><h2>Rates in use ({{ rows|length }})</h2>
+    {% if rows %}<table><thead><tr><th scope="col">No.</th><th scope="col">Task</th><th scope="col">Per labor-hour</th><th scope="col">Labor class</th><th scope="col">Conditions</th><th scope="col">Source</th><th scope="col">Measured</th><th scope="col"></th></tr></thead><tbody>
+    {% for r in rows %}<tr><td>{{ r }}</td><td>{{ r.task }}</td><td>{{ r.per_hour.normalize }} {{ r.unit }}</td><td>{{ r.wage_class|default:"Any" }}</td><td>{{ r.conditions }}</td><td>{{ r.source }}</td><td>{{ r.as_of }}</td>
+      <td><a href="?replace={{ r.rate_id }}#main-action">Replace</a> <form method="post">{% csrf_token %}<input type="hidden" name="action" value="retire"><input type="hidden" name="rate" value="{{ r.rate_id }}"><button type="submit">Retire</button></form></td></tr>{% endfor %}</tbody></table>
+    {% else %}<p>None yet. Until one is added, estimators type the rate and its basis on each line.</p>{% endif %}</section>
+  {% if old %}<details><summary>Replaced and retired ({{ old|length }})</summary><ul>{% for r in old %}<li>{{ r }} {{ r.task }}: {{ r.per_hour.normalize }} {{ r.unit }} per hour, {{ r.as_of }}</li>{% endfor %}</ul></details>{% endif %}
+</main>
+</body>
+</html>

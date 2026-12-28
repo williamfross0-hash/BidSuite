@@ -415,6 +415,30 @@ def generate(bid: Bid, kind: str, *, by: User, prime: BidPrime | None = None) ->
         )
 
 
+def keep(bid: Bid, kind: str, stem: str, ext: str, data: bytes, *, by: User) -> BidOutput:
+    """Store a document made for one record of the bid (an RFI, a change, a pay application;
+    B157) and list it with the outputs. stem names the record."""
+    if not on_team(by, bid):
+        raise OutputRefused("Only the bid's creator and team can make its documents.")
+    version = latest_version(bid)
+    if version is None:
+        raise OutputRefused("The bid has no version yet.")
+    name = re.sub(r"[^A-Za-z0-9._-]", "_", f"{stem}_{bid.bid_no}.{ext}")
+    with transaction.atomic():
+        stored = _store(bid, name, data, by)
+        return BidOutput.objects.create(
+            bid=bid, version=version, kind=kind, file=stored, sha256=stored.sha256, created_by=by
+        )
+
+
+# B157: the words for kinds that are made on their own pages, not with a button on Outputs.
+RECORD_WORDS = {
+    "rfi-letter": "Request for information",
+    "change-request": "Change order request",
+    "pay-application": "Application for payment",
+}
+
+
 def outputs_for(bid: Bid) -> list[BidOutput]:
     """Every output generated for the bid, newest first."""
     rows = BidOutput.objects.filter(bid=bid).select_related("version", "file", "created_by")

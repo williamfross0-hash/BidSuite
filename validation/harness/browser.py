@@ -11,7 +11,7 @@ SIZES = {"desktop 1440x900": (1440, 900), "small laptop 1000x700": (1000, 700), 
 def main():
     ppl = refresh(); e = ppl["estimator"]
     import os
-    d = [x for x in (pickle.load(open(f, "rb")) for f in sorted(glob.glob(str(results.REPORTS.parent / "evidence/SAMPLE-M1*/bid.pkl")), key=os.path.getmtime)) if x["id"] and x["ids"]][-1]; bid = d["id"]
+    d = [x for x in (pickle.load(open(f, "rb")) for f in sorted(glob.glob(str(results.REPORTS.parent / "evidence/SAMPLE-M1-run*/bid.pkl")), key=os.path.getmtime)) if x["id"] and x["ids"]][-1]; bid = d["id"]
     shots = results.REPORTS.parent / "evidence" / "browser"; shots.mkdir(parents=True, exist_ok=True)
     with sync_playwright() as pw:
         br = pw.chromium.launch(executable_path=os.environ.get("BSV_CHROME", "/opt/pw-browsers/chromium-1243/chrome-linux64/chrome"), args=["--no-sandbox"])

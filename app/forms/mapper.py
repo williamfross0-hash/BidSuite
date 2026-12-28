@@ -43,6 +43,7 @@ from app.core.models import LibraryEntry, LibraryFolder, User
 from app.core.templatetags.ui import dollars
 from app.estimating import priceschedule, reconcile, releaseterms
 from app.estimating.models import Bid
+from app.forms import payfields
 from app.forms.contracts import (
     FieldKind,
     FieldMapEntry,
@@ -53,7 +54,15 @@ from app.forms.contracts import (
 )
 from app.forms.fill import fill_form
 from app.forms.models import MappedForm, OfferData
-from app.forms.offer import _mmddyyyy, _principal, _signer, _team
+from app.forms.offer import (
+    _address,
+    _contact,
+    _mmddyyyy,
+    _name_and_address,
+    _principal,
+    _signer,
+    _team,
+)
 from app.forms.quotefill import _offer_date, _official, _title
 from app.rules.contracts import Marker
 from app.rules.tracked import Tracked, total
@@ -123,6 +132,10 @@ def _guarantee(name: str) -> Callable[[Bid], FilledValue | None]:
     return read
 
 
+def _pay(name: str) -> Callable[[Bid], FilledValue | None]:
+    return lambda bid: payfields.values(bid).get(name)
+
+
 # Bid field -> its value on a bid (None = Unknown: left blank and listed).
 SOURCES: dict[str, Callable[[Bid], FilledValue | None]] = {
     "Bid number": lambda bid: FilledValue("", bid.bid_no, "bid record: bid number"),
@@ -133,6 +146,14 @@ SOURCES: dict[str, Callable[[Bid], FilledValue | None]] = {
     "Offer data: offer date": lambda bid: _offer_date(_offer(bid)),
     "Offer data: acceptance period": _days,
     "Bid due date": _due,
+    "Company address": _address,
+    "Company name and address": _name_and_address,
+    "Company street address": lambda bid: _contact(bid, "street"),
+    "Company city": lambda bid: _contact(bid, "city"),
+    "Company state": lambda bid: _contact(bid, "state"),
+    "Company ZIP code": lambda bid: _contact(bid, "zip_code"),
+    "Company telephone": lambda bid: _contact(bid, "phone"),
+    "Company e-mail": lambda bid: _contact(bid, "email"),
     "Project name": lambda bid: _text(bid.name, "name"),
     "Project location": lambda bid: _text(bid.location, "location"),
     "Solicitation or project number": lambda bid: _text(bid.project_id, "project ID"),
@@ -140,6 +161,7 @@ SOURCES: dict[str, Callable[[Bid], FilledValue | None]] = {
     "Bid price: total of the base lines": _price,
     "Bid guarantee: percent of the bid": _guarantee("penal_pct"),
     "Bid guarantee: amount": _guarantee("penal_sum"),
+    **{name: _pay(name) for name in payfields.NAMES},  # B158
 }
 
 
@@ -277,9 +299,13 @@ def fill_mapped(bid: Bid, form_id: str, *, by: User) -> FilledForm:
     if hashlib.sha256(data).hexdigest() != form.sha256:
         raise FormRefused(f"{form.form_id}: the library file does not match its hash")
     values: dict[str, FilledValue] = {}
+    used = [r["bid_field"] for r in form.fields if r["kind"] == FieldKind.FILL.value]
+    payfields.check_room(bid, used)
+    pay = payfields.values(bid) if set(used) & set(payfields.NAMES) else {}  # worked out once
     for row in form.fields:
         if row["kind"] == FieldKind.FILL.value:
-            found = SOURCES[row["bid_field"]](bid)
+            name = row["bid_field"]
+            found = pay.get(name) if name in payfields.NAMES else SOURCES[name](bid)
             if found is not None:
                 values[row["pdf_field"]] = FilledValue(row["pdf_field"], found.value, found.source)
     return fill_form(mapped_form_map(form), data, values)

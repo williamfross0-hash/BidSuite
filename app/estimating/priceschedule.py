@@ -44,6 +44,16 @@ def offeror(bid: Bid) -> str:
     return registration_in_effect(bid.business_unit_id).legal_name or ""
 
 
+def letterhead(bid: Bid) -> list[str]:
+    """The address, telephone and e-mail under the company name on a letter (B156); a joint
+    venture's own are not held."""
+    if bid.role == BidRole.JV.value:
+        return []
+    found = registration_in_effect(bid.business_unit_id)
+    reach = [x for x in (found.contact("phone"), found.contact("email")) if x]
+    return [*found.address_lines, *([" · ".join(reach)] if reach else [])]
+
+
 def _money(value: Tracked) -> str:
     return "Unknown" if value.value is None else dollars(value.value)
 

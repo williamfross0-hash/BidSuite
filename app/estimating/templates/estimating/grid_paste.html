@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Paste rows – {{ grid.title }} – BidSuite</title></head>
+<body>
+<main>
+  <h1>Paste rows into {{ grid.title }} <small>{{ grid.template }}</small></h1>
+  <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small> · <a href="{% url 'bid_grid' bid.bid_id grid.key %}">{{ grid.title }}</a></p>
+  {% if errors %}<div id="errors" role="alert"><p><strong>Nothing was saved.</strong> Fix these and paste again:</p><ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
+  <section id="main-action" aria-label="Main action">
+    <form method="post">{% csrf_token %}
+      <label for="rows">Copy the heading row and the rows from your spreadsheet, and paste them here (at most {{ most }} rows)</label>
+      <textarea id="rows" name="rows" rows="14" cols="100" required>{{ text }}</textarea>
+      <button type="submit" class="primary">Add the rows</button></form>
+  </section>
+  <section id="headings" aria-label="Headings"><h2>Headings you can use</h2>
+    <p>Use only the ones you need, in any order. A blank cell stays Unknown. All rows are saved, or none.</p>
+    <ul>{% for c in columns %}<li>{{ c.header }}{% if c.required or forloop.first %} <strong>(needed)</strong>{% endif %}{% if c.choices and c.choices|length < 15 %}: {{ c.choices|join:", " }}{% endif %}</li>{% endfor %}</ul></section>
+</main>
+</body>
+</html>

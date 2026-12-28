@@ -1374,6 +1374,13 @@ class RegistrationVersion(models.Model):
     legal_name = models.CharField(max_length=300, blank=True)
     uei = models.CharField(max_length=40, blank=True)
     cage = models.CharField(max_length=40, blank=True)
+    # B156 (BS-085): the business address and contact printed on letters and forms.
+    street = models.CharField(max_length=200, blank=True)
+    city = models.CharField(max_length=100, blank=True)
+    state = models.CharField(max_length=40, blank=True)
+    zip_code = models.CharField(max_length=20, blank=True)
+    phone = models.CharField(max_length=40, blank=True)
+    email = models.CharField(max_length=200, blank=True)
     sam_expires = TrackedDateField()
     last_checked = TrackedDateField()
     effective_from = models.DateField()
@@ -2566,3 +2573,52 @@ class GridView(models.Model):
 
     def delete(self, *args: object, **kwargs: object) -> NoReturn:
         raise GridViewRefused("grid views are never deleted")
+
+
+class ProductionRate(models.Model):
+    """One of the company's own production rates (B160): how much of a task one labor-hour does.
+    A change is a new row that names the one it replaces; a retired rate is no longer offered.
+    Never deleted.
+    TODO(design): 7.6 takes the rate and its basis typed on each T5 line and 7.4e keeps unit
+    costs only; no company list is defined (owner request 2026-12-28)."""
+
+    rate_id = models.BigAutoField(primary_key=True)
+    task = models.CharField(max_length=200)
+    unit = models.CharField(max_length=4, choices=[(u, u) for u in RATE_UNITS])
+    per_hour = models.DecimalField(max_digits=18, decimal_places=4)
+    wage_class = models.CharField(max_length=120, blank=True)
+    conditions = models.CharField(max_length=300, blank=True)
+    source = models.TextField()
+    as_of = models.DateField()
+    replaces = models.OneToOneField(
+        "self", on_delete=models.PROTECT, null=True, blank=True, related_name="replaced_by"
+    )
+    retired_at = models.DateTimeField(null=True, blank=True)
+    retired_by = models.CharField(max_length=20, blank=True)
+    created_by = models.CharField(max_length=20)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=~Q(task="") & ~Q(source="") & Q(unit__in=RATE_UNITS),
+                name="core_productionrate_filled",
+            ),
+            models.CheckConstraint(
+                condition=Q(per_hour__gt=0), name="core_productionrate_positive"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"PR-{self.rate_id:04d}"
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if not self._state.adding:
+            stored = ProductionRate.objects.get(pk=self.pk)
+            if stored.retired_at is not None or self.retired_at is None:
+                raise CompanySettingChangeRefused("a production rate is replaced, never changed")
+            kwargs["update_fields"] = ["retired_at", "retired_by"]
+        super().save(*args, **kwargs)
+
+    def delete(self, *args: Any, **kwargs: Any) -> NoReturn:
+        raise CompanySettingChangeRefused("production rates are never deleted")

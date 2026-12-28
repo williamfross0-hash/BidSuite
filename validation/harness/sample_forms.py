@@ -14,7 +14,16 @@ MAP = {  # words in a field's name -> the bid field that fills it (first match w
     "Base bid in figures": "Bid price: total of the base lines", "1 Original contract sum": "Bid price: total of the base lines",
     "Bond amount (sum)": "Bid guarantee: amount", "Bond amount (percent of bid)": "Bid guarantee: percent of the bid", "Days the bid stays open": "Offer data: acceptance period",
 }
-NEVER = ("signature", "notary", "seal", "certif", "statement", "consents", "are paid", "are released", "non-collusion")
+MAP |= {f"{who} address": "Company address" for who in ("Contractor (principal)", "Contractor", "Bidder")} | {"Telephone": "Company telephone", "E-mail": "Company e-mail", "Contract number": "Contract number",
+    "Application number": "Pay application: number", "Period to": "Pay application: period to", "Contract amount": "Bid price: total of the base lines",
+    "1 Original contract sum": "Pay application: original contract sum", "2 Net change by change orders": "Pay application: net change by approved changes", "Net change by change orders": "Pay application: net change by approved changes",
+    "3 Contract sum to date": "Pay application: contract sum to date", "4 Total completed and stored to date": "Pay application: total completed and stored", "5 Total retainage": "Pay application: total retainage",
+    "6 Total earned less retainage": "Pay application: total earned less retainage", "7 Less earlier certificates for payment": "Pay application: less earlier applications", "8 Current payment due": "Pay application: payment due now",
+    "9 Balance to finish including retainage": "Pay application: balance to finish with retainage"}
+_COLS = {"Item number": "Item number", "Description of work": "Description", "Scheduled value": "Scheduled value", "Work completed, earlier applications": "Billed before", "Work completed, this period": "This period",
+         "Materials stored now": "Stored now", "Total completed and stored to date": "Completed and stored", "Completed and stored to date": "Completed and stored", "Percent complete": "Percent complete", "Balance to finish": "Balance to finish", "Retainage": "Retainage"}
+MAP |= {f"L{n} {k}": f"Pay line {n}: {v}" for n in (1, 2) for k, v in _COLS.items()} | {f"Total {k}": f"Pay lines, total: {v}" for k, v in _COLS.items() if v not in ("Item number", "Description", "Percent complete")}
+NEVER = ("signature", "notary", "seal", "certifies", "certification", "amount certified", "statement", "consents", "are paid", "are released", "non-collusion")
 HERE = Path(__file__).resolve().parents[1] / "sample_forms"
 
 

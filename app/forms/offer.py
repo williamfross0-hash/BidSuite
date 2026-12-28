@@ -150,7 +150,8 @@ def fill_sf1442(bid: Bid, *, by: User) -> FilledForm:
             _put(values, P2 + "OfferDate[0]",
                  FilledValue("", _mmddyyyy(offered.value), "offer data: offer date"))  # fmt: skip
     _put(values, P2 + "NameandTitle[0]", _signer(bid, offer))
-    _put(values, P2 + "NameofOfferor[0]", _principal(bid))
+    _put(values, P2 + "NameofOfferor[0]", _name_and_address(bid))
+    _put(values, P2 + "TelephoneNo\\.[0]", _contact(bid, "phone"))
     _put(values, P2 + "Amounts[0]", _amounts(bid))
     record, pdf = _blank_form(SF1442.form_id)
     return fill_form(field_map(record.form_id, record.form_no, record.edition, pdf), pdf, values)
@@ -220,8 +221,35 @@ def _principal(bid: Bid) -> FilledValue | None:
     else:
         found = registration_in_effect(bid.business_unit_id)
         name, source = (found.legal_name or ""), "business unit registration: legal name"
-    # TODO(design): 7.10 SF 24 principal "Legal Name and Business Address": no address held.
     return FilledValue("", name, source) if name.strip() else None
+
+
+def _contact(bid: Bid, name: str) -> FilledValue | None:
+    """One part of the unit's address or contact (B156, BS-085). A joint venture's own address
+    is not held, so it stays blank."""
+    if bid.role == BidRole.JV.value:
+        return None
+    text = registration_in_effect(bid.business_unit_id).contact(name)
+    return FilledValue("", text, f"business unit registration: {name}") if text else None
+
+
+def _address(bid: Bid) -> FilledValue | None:
+    """The unit's business address on two lines, street and city given (B156)."""
+    if bid.role == BidRole.JV.value:
+        return None
+    found = registration_in_effect(bid.business_unit_id)
+    if not (found.contact("street") and found.contact("city")):
+        return None
+    lines = "\n".join(found.address_lines)
+    return FilledValue("", lines, "business unit registration: address")
+
+
+def _name_and_address(bid: Bid) -> FilledValue | None:
+    """The legal name, with the address under it when it is held (B156)."""
+    name, address = _principal(bid), _address(bid)
+    if name is None or address is None:
+        return name
+    return FilledValue("", f"{name.value}\n{address.value}", f"{name.source}; address")
 
 
 def fill_sf24(bid: Bid, *, by: User) -> FilledForm:
@@ -230,7 +258,7 @@ def fill_sf24(bid: Bid, *, by: User) -> FilledForm:
     _team(bid, by)
     due = bid.due_utc.astimezone(ZoneInfo(bid.due_tz)).date()
     values: dict[str, FilledValue] = {}
-    _put(values, S0 + "princple[0]", _principal(bid))
+    _put(values, S0 + "princple[0]", _name_and_address(bid))
     _put(values, S0 + "BIDDATE[0]", FilledValue("", _mmddyyyy(due), "bid due date"))
     _put(values, S0 + "INVITATIONNO[0]", _solicitation_no(bid))
     _penal_sum(bid, values)

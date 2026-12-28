@@ -15,7 +15,7 @@ acknowledged or the validity period is not confirmed.
 
 TODO(design): 7.9 names no proposal letter for construction bids and LT06 is offered only as a
 blank Word file (owner request 2026-12-28 to add what a small shop needs). The contents are the
-LT06 blanks the bid holds; address, telephone and lead time are not held and are not shown.
+LT06 blanks the bid holds; the lead time is not held and is not shown.
 """
 
 from typing import Any
@@ -90,6 +90,7 @@ def letter_html(ctx: outputs.Context) -> str:
         "groups": groups,
         "why": why,
         "offeror": priceschedule.offeror(bid),
+        "letterhead": priceschedule.letterhead(bid),
         "to": _addressee(bid, primes),
         "to_blank": len(primes) > 1,
         "days": "" if days is None or days.value is None else f"{days.value.normalize():f}",

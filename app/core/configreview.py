@@ -44,6 +44,7 @@ AREAS: tuple[tuple[str, str, str, tuple[str, ...]], ...] = (
     ("Role defaults", "Who holds each designation by default", "role_defaults", ()),
     ("Labor rate card", "Labor rates by unit and date", "rate_cards", ("labor",)),
     ("Service process rate card", "Service rates by unit and date", "rate_cards", ("service",)),
+    ("Production rates", "Units per labor-hour from the company's jobs", "production_rates", ()),
     ("Standard markup bases", "Markup bases bids start from", "markup_bases", ()),
     ("Bonding", "Bonding capacity and surety details", "bonding", ()),
     ("Licences", "Contractor licences and their dates", "licences", ()),

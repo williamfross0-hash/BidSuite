@@ -34,6 +34,7 @@ from app.core.audit import audit_context
 from app.core.contracts import Designation
 from app.core.models import User
 from app.core.pdflock import html_to_pdf
+from app.estimating import priceschedule
 from app.estimating.capturegates import material
 from app.estimating.contracts import BidType
 from app.estimating.models import Bid, BidTeamMember, ComplianceReq, ComplianceReqItem
@@ -337,6 +338,8 @@ def letter_html(bid: Bid, *, by: User) -> str:
         "strategy": price.strategy.value if price.strategy else "",
         "price": _money(price.price),
         "rows": rows,
+        "offeror": priceschedule.offeror(bid),
+        "letterhead": priceschedule.letterhead(bid),
         "marking": banner(bid),
         "made": f"{timezone.localtime():%d %b %Y} by {by.get_full_name() or by.username}",
     }

@@ -474,7 +474,7 @@ def g_speed():
 # ---------------------------------------------------------------- lists: filter, sort, pages, exports, reports
 def g_grid():
     import glob
-    d = [x for x in (pickle.load(open(f, "rb")) for f in sorted(glob.glob(str(results.REPORTS.parent / "evidence/SAMPLE-M1*/bid.pkl")), key=os.path.getmtime)) if x["id"] and x["ids"]]
+    d = [x for x in (pickle.load(open(f, "rb")) for f in sorted(glob.glob(str(results.REPORTS.parent / "evidence/SAMPLE-M1-run*/bid.pkl")), key=os.path.getmtime)) if x["id"] and x["ids"]]
     if not d: return log("G-grid", None, area="functions", req="11.6 grids", component="grid checks", expected="a finished master bid", actual="no master bid evidence yet")
     d = d[-1]; b = Bid(P, d["m"], lambda *a: None); b.id, b.files, b.ids = d["id"], d["files"], d["ids"]; e = "estimator"
     def chk(tid, comp, want, fn, req="11.6 grids page, sort and filter in the database", sev="Medium", area="functions"): case(tid, area=area, req=req, component=comp, expected=want, bid=b.m["no"], severity=sev)(fn)()

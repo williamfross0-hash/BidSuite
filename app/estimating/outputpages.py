@@ -13,9 +13,9 @@ from django.http import HttpRequest, HttpResponse
 from django.shortcuts import render
 from django.views.decorators.http import require_http_methods
 
-from app.estimating import outputs
+from app.estimating import outputs, recordletters
 from app.estimating.contracts import BidRole
-from app.estimating.models import Bid, BidPrime
+from app.estimating.models import Bid, BidPrime, Rfi
 from app.estimating.outputs import OutputRefused
 from app.estimating.pages import _open_bid
 from app.estimating.release import latest_version
@@ -35,7 +35,11 @@ def outputs_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
         chosen = str(request.POST.get("prime", ""))
         prime = next((p for p in primes if str(p.bid_prime_id) == chosen), None)
         try:
-            made = outputs.generate(bid, str(request.POST.get("kind", "")), by=user, prime=prime)
+            if request.POST.get("kind") == "rfi-letter":  # B157
+                made = recordletters.make_rfi(bid, str(request.POST.get("rfi", "")), by=user)
+            else:
+                kind = str(request.POST.get("kind", ""))
+                made = outputs.generate(bid, kind, by=user, prime=prime)
         except OutputRefused as exc:
             errors, status = (str(exc),), 400
     shown, not_applicable = _applies(bid, bool(primes))
@@ -46,7 +50,8 @@ def outputs_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
         "not_applicable": not_applicable,
         "per_prime": outputs.PER_PRIME,
         "primes": primes,
-        "words": outputs.WORDS,
+        "rfis": Rfi.objects.filter(bid=bid).order_by("rfi_id"),
+        "words": outputs.WORDS | outputs.RECORD_WORDS,
         "rows": outputs.outputs_for(bid),
         "made": made,
         "errors": errors,
