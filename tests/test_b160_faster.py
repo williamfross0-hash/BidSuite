@@ -59,7 +59,7 @@ def test_b160_a_company_rate_is_copied_to_the_line(team: Team) -> None:
     assert pr.current() == [newer]
     line.refresh_from_db()
     assert tracked(line, "prod_rate").value == 12.5  # a priced bid keeps its rate
-    newer.per_hour = 11  # type: ignore[assignment]
+    newer.per_hour = 11
     with pytest.raises(CompanySettingChangeRefused):
         newer.save()
     admin = _client(team.admin, team.admin_secret)

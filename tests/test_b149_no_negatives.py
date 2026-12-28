@@ -3,11 +3,12 @@
 from decimal import Decimal
 
 import pytest
+from test_b18a_steps import Team, _bid
+from test_b20a_estimate import _calc, _item, _t, team  # noqa: F401
 
 from app.estimating import estimate
 from app.estimating.grids import GridInputError
 from app.rules.tracked import Marker, Tracked
-from tests.test_b20a_estimate import _bid, _calc, _item, _t, team  # noqa: F401
 
 
 @pytest.mark.parametrize("name", estimate.NOT_NEGATIVE)
@@ -18,7 +19,7 @@ def test_b149_below_zero(name: str) -> None:
 
 
 @pytest.mark.django_db
-def test_b149_estimate_line_refuses(team) -> None:  # noqa: F811
+def test_b149_estimate_line_refuses(team: Team) -> None:  # noqa: F811
     bid = _bid(team, "SAMPLE-B149")
     _item(bid, team, "MP-EST-0001")
     with pytest.raises(GridInputError, match="cannot be negative"):

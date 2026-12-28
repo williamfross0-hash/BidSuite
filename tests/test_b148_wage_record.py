@@ -3,25 +3,28 @@ Contracts Lead records that none applies. SAMPLE data only."""
 
 from __future__ import annotations
 
+from typing import Any
+
 import pytest
 from django.urls import reverse
 from test_b17b_wizard import _client
+from test_b18a_steps import _bid
 from test_b20a_estimate import _calc, _item
-from test_b59b_wage_decisions import _bid, _decision
+from test_b24_reconcile import _line as _t10
+from test_b59b_wage_decisions import _decision
 from test_b59b_wage_decisions import team as team
-from test_b146_validation_fixes import _line as _t10
 
 from app.estimating import estimate, reconcile, steps
 from app.estimating import wagedecisions as wd
 from app.estimating.estimate import save_line
 from app.estimating.grids import GridInputError
-from app.estimating.models import EstimateLine, WageNotApplicable
+from app.estimating.models import Bid, EstimateLine, WageNotApplicable
 from app.rules.tracked import Marker
 
 pytestmark = pytest.mark.django_db
 
 
-def _priced(bid, team, item_id: str, text: str) -> EstimateLine:
+def _priced(bid: Bid, team: Any, item_id: str, text: str) -> EstimateLine:
     """A T5 labor line and the T10 bid line it rolls up into."""
     _item(bid, team, item_id)
     calc = _calc(texts={"wage_decision": text, "bid_item": "0001"})
@@ -36,14 +39,14 @@ def _marker(line: EstimateLine) -> Marker:
 
 
 @pytest.mark.parametrize("typed", ["", "SAMPLE any text"])
-def test_typed_text_does_not_clear_the_mark(team, typed: str) -> None:
+def test_typed_text_does_not_clear_the_mark(team: Any, typed: str) -> None:
     bid = _bid(team, "SAMPLE-B148-A")
     line = _priced(bid, team, "MP-EST-0001", typed)
     assert _marker(line) is Marker.NOT_VERIFIED
     assert steps._not_verified_lines(bid) == ["0001"]
 
 
-def test_only_the_contracts_lead_records_and_the_record_clears_the_mark(team) -> None:
+def test_only_the_contracts_lead_records_and_the_record_clears_the_mark(team: Any) -> None:
     bid = _bid(team, "SAMPLE-B148-B")
     line = _priced(bid, team, "MP-EST-0001", "")
 
@@ -71,7 +74,7 @@ def test_only_the_contracts_lead_records_and_the_record_clears_the_mark(team) ->
     assert _marker(line) is Marker.NOT_VERIFIED
 
 
-def test_a_wage_decision_ends_the_record(team) -> None:
+def test_a_wage_decision_ends_the_record(team: Any) -> None:
     bid = _bid(team, "SAMPLE-B148-C")
     line = _priced(bid, team, "MP-EST-0001", "SAMPLE any text")
     wd.record_not_applicable(bid, by=team.lead, reason="SAMPLE")

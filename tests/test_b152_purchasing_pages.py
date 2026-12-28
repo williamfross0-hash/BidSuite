@@ -12,6 +12,8 @@ from test_b52a_award import PKG, _package
 from test_b52b_release import today
 from test_b53a_release_plan import _ready
 
+from app.core.models import User
+from app.estimating.models import Bid
 from app.purchasing import sections
 from app.purchasing.models import (
     LienWaiver,
@@ -27,7 +29,7 @@ from app.rules.status import PoStatus
 pytestmark = pytest.mark.django_db
 
 
-def _client(user) -> Client:
+def _client(user: User) -> Client:
     if not Authenticator.objects.filter(user=user).exists():  # a made-up SAMPLE account
         TOTP.activate(user, generate_totp_secret())
     client = Client()
@@ -35,7 +37,7 @@ def _client(user) -> Client:
     return client
 
 
-def _url(bid, section: str) -> str:
+def _url(bid: Bid, section: str) -> str:
     return reverse("bid_purchasing_work", args=[bid.bid_id, section])
 
 
@@ -98,7 +100,7 @@ def test_b152_a_quote_price_with_dates_saves_from_the_page(team: Team) -> None: 
                                "date_checked": "2026-12-02"})  # fmt: skip
     assert priced.status_code == 302, priced.content.decode()[:600]
     row = QuotePrice.objects.get(bid=bid, quote_id=quote.quote_id)
-    assert str(row.expiration.value) == "2027-03-01"
+    assert str(getattr(row, "expiration").value) == "2027-03-01"  # noqa: B009
 
 
 def test_b152_sam_exclusion_is_picked_not_typed(team: Team) -> None:  # noqa: F811

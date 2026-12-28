@@ -39,7 +39,9 @@ def _ctx(bid: Bid, team: Team) -> outputs.Context:
 
 def _qualify(bid: Bid, team: Team, qual_id: str, text: str, **more: Any) -> None:
     more.setdefault("kind", "Clarification")
-    Qualification.objects.create(bid=bid, version=latest_version(bid), qual_id=qual_id, text=text,
+    version = latest_version(bid)
+    assert version is not None
+    Qualification.objects.create(bid=bid, version=version, qual_id=qual_id, text=text,
                                  created_by=team.estimator, **more)  # fmt: skip
 
 

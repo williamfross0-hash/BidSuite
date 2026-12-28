@@ -2,7 +2,10 @@
 
 import pytest
 from django.urls import reverse
-from test_b17b_wizard import _account, _client
+from test_b11a_signin import _account
+from test_b17b_wizard import _client
+from test_b18a_steps import Team
+from test_b33c1_release import UNIT, _priced, _ready_but_review, _record, team  # noqa: F401
 
 from app.core.access import grant_designation
 from app.core.contracts import Designation
@@ -10,18 +13,17 @@ from app.estimating import evaluation
 from app.estimating.models import Bid, BidTeamMember
 from app.servicequote.models import RecordKind
 from app.servicequote.pages import TEAM_FIELDS, StartForm
-from tests.test_b33c1_release import UNIT, _priced, _ready_but_review, _record, team  # noqa: F401
 
 pytestmark = pytest.mark.django_db
 
 
-def test_b151_start_form_offers_every_team_role():
+def test_b151_start_form_offers_every_team_role() -> None:
     fields = StartForm().fields
     assert all(name in fields for name, _ in TEAM_FIELDS)
     assert {"contracts_lead", "authorized_official"} <= set(fields)
 
 
-def test_b151_quote_holds_are_quote_checks_not_construction_steps(team):  # noqa: F811
+def test_b151_quote_holds_are_quote_checks_not_construction_steps(team: Team) -> None:  # noqa: F811
     bid = _priced(team, "SAMPLE-B151")
     evidence = _ready_but_review(bid, team)
     held = [h.text for h in evaluation.evaluate(bid).hold_reasons]
@@ -32,7 +34,7 @@ def test_b151_quote_holds_are_quote_checks_not_construction_steps(team):  # noqa
     assert not any("Second review" in h.text for h in evaluation.evaluate(bid).hold_reasons)
 
 
-def test_b151_a_quote_starts_from_the_page_with_a_full_team(team):  # noqa: F811
+def test_b151_a_quote_starts_from_the_page_with_a_full_team(team: Team) -> None:  # noqa: F811
     lead, _ = _account("b151-contracts")
     official, _ = _account("b151-official")
     grant_designation(team.admin, lead, Designation.CONTRACTS_LEAD)

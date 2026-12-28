@@ -78,4 +78,4 @@ certifications. The contracting authority signs, submits and accepts changes. Te
 ## Files
 
 `README.md` (rerun guide), `reports/BidSuite_Validation_Results.xlsx`, `reports/AI_TESTS.md`, `reports/results.jsonl`,
-`reports/defects.json`, `reports/ai_matrix.csv`, `reports/suite_after.xml`, `reports/suite_docker.xml`, `evidence/`, `harness/`, `oracle/`.
+`reports/defects.json`, `reports/ai_matrix.csv`, `reports/suite_after.xml`, `reports/suite_docker.xml`, `evidence/` (this run only; older runs are in the branch history), `harness/`, `oracle/`.

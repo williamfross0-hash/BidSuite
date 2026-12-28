@@ -10,9 +10,10 @@ from django.conf import settings
 from django.urls import reverse
 from test_b17b_wizard import BASICS, ROUTING, People, _client, _team
 from test_b17b_wizard import people as people  # noqa: PLC0414
+from test_b18a_steps import Team, _bid
 from test_b21a_markups import _priced_bid
 from test_b21a_markups import team as pricing_team  # noqa: F401, PLC0414
-from test_b34_takeoff import Team, _bid, _stored
+from test_b34_takeoff import _stored
 from test_b34_takeoff import team as team  # noqa: PLC0414
 from test_b59a_pricing_inputs import _joc_check, _payment
 

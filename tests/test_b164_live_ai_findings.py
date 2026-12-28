@@ -70,7 +70,7 @@ def test_b164_the_offer_made_on_upload_can_run(team: Team, monkeypatch: Any) -> 
     bid = _bid(team, "SAMPLE-B164-ADD")
     file = BidFile.objects.create(
         bid_ref=str(bid.bid_id), name="SAMPLE_Addendum_2.pdf", revision=1, sha256="0" * 64,
-        size=1, categories=[], uploaded_by=team.estimator, path="SAMPLE",
+        size=1, categories=[], uploaded_by=str(team.estimator.pk), path="SAMPLE",
     )  # fmt: skip
     check = UploadCheck.objects.create(
         bid=bid, file=file, kind="Addendum", found="the file name names an addendum",
@@ -80,7 +80,7 @@ def test_b164_the_offer_made_on_upload_can_run(team: Team, monkeypatch: Any) -> 
     start = AiTaskStart.objects.create(
         task_id="EST-13", bid=bid, user=team.estimator, how=StartedBy.OFFER, offer=offer
     )
-    monkeypatch.setattr(packagetasks.doctext, "file_text", lambda row: "SAMPLE add one box")
+    monkeypatch.setattr("app.ai.doctext.file_text", lambda row: "SAMPLE add one box")
     token = CURRENT_START.set(start.pk)
     try:
         found: Any = packagetasks.input_13(bid).slots["addendum"]
