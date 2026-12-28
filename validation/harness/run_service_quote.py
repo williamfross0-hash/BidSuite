@@ -85,6 +85,16 @@ def letter():
     raise Refused(f"no letter with the price among {len(hrefs)} documents; page said: {p.text[:300]}")
 
 
+def bid_inputs():
+    """What a person records for any bid: the set-aside (Contracts Lead), the delivery details (estimator) and the step 0
+    data-handling acceptance (Compliance Officer)."""
+    b.P = ppl; b.due = TODAY + dt.timedelta(20); b.m = {**b.m, "reqs": []}
+    pg = ppl["contracts"].get(f"/bids/{b.id}/facts/")
+    need(pg.submit({"value": "None", "source": "SAMPLE RFQ p.1"}, where=lambda f: dict(f.defaults()).get("fact") == "set_aside_type"))
+    b.release_inputs()
+    b.step(0); b.accept("compliance", 0, "SAMPLE_evidence.pdf")
+
+
 def submit_and_result():
     p = ppl[e].get(f"/bids/{b.id}/status/") if ppl[e].get(f"/bids/{b.id}/").status == 200 else None
     page = ppl["official"].get(f"/bids/{b.id}/status/")
@@ -95,7 +105,7 @@ def submit_and_result():
     b.P = ppl; post("official", f"/bids/{b.id}/status/", {"file": b.files["SAMPLE_evidence.pdf"]}, "Submit the bid")
 
 
-for name, fn, area in (("start", start, "functions"), ("data_approval_type_upload", inputs, "compliance"), ("lines_and_price", lines, "finance"), ("release_checks_and_approvals", checks, "compliance"), ("quote_letter", letter, "proposal"), ("submit_and_result", submit_and_result, "functions")):
+for name, fn, area in (("start", start, "functions"), ("data_approval_type_upload", inputs, "compliance"), ("lines_and_price", lines, "finance"), ("release_checks_and_approvals", checks, "compliance"), ("quote_letter", letter, "proposal"), ("bid_inputs", bid_inputs, "compliance"), ("submit_and_result", submit_and_result, "functions")):
     if failed: st, act = "Blocked", f"not run: {failed} failed"
     else:
         try: fn(); st, act = "Pass", "done"
