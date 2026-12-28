@@ -294,5 +294,31 @@
    "P-page-takeoff-page",
    "P-page-takeoff-qa"
   ]
+ },
+ {
+  "id": "BS-072",
+  "severity": "High",
+  "state": "Open",
+  "title": "A Cost proposal bid can never be submitted: no page records the threshold row or expected award date",
+  "where": "Cost proposal, gate G-16",
+  "seen": "Submit refused: Certified-data threshold row Not verified.",
+  "expected": "A person records and checks the row and the award date (7.5b, 4D.4 D).",
+  "cause": "Services built, no pages.",
+  "tests": [
+   "V-CP-S-submit_bid"
+  ]
+ },
+ {
+  "id": "BS-073",
+  "severity": "High",
+  "state": "Open",
+  "title": "The Cost proposal price is never shown or produced and can differ from the submitted price",
+  "where": "Cost proposal, outputs",
+  "seen": "Elements give 90,000.00; the approved price schedule totals 82,952.42; no workbook, no warning.",
+  "expected": "Cost-element workbook (7.5b Output).",
+  "cause": "Strategy price used by no page or output.",
+  "tests": [
+   "V-CP-CP-price-shown"
+  ]
  }
 ]

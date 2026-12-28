@@ -91,6 +91,21 @@ workaround · Low = wording, display or convenience.
 - Expected: the check looks only at the value cells.
 - Not fixed (test only, not the application).
 
+### BS-072 – A Cost proposal bid can never be submitted: no page records the threshold table row or the expected award date (High)
+- Found: 2026-12-28, validation harness (`validation/harness/run_variants.py V-CP`), SAMPLE bid on an isolated instance.
+- Seen: Steps 0 to 9 pass, then Submit is refused: G-16 "Certified-data threshold row (AT-CP3) Not verified". The row needs app.estimating.thresholds.add_row(), record_check() and record_award_date(); no page calls any of them.
+- Expected: A person records the row, checks it and records the expected award date in the app (7.5b, 4D.4 D).
+- Cause: Services built, no pages (TODO(design) in models.py RegulatoryThreshold: no Company page named for it).
+- Not fixed. Needs the owner's decision on where the pages go. The gate is correct to hold.
+
+### BS-073 – The Cost proposal price is never shown or produced, and can differ from the submitted price with no warning (High)
+- Found: 2026-12-28, same run.
+- Seen: Cost elements give 90,000.00 (50,000 + 20,000 + 0 + 1,500 + 6,000 + 25 % of 50,000). No page shows it and there is no cost-element workbook. The price schedule that was approved and packaged totals 82,952.42, from the bid-form lines. No check compares the two.
+- Expected: The cost-element workbook (or the buyer's format) is produced (7.5b Output). The design does not say how it must tie to the bid-form lines: TODO(design).
+- Cause: CostProposalStrategy.price() is used by no page or output (BLOCKNOTES B50b: "Not built: the cost-element workbook output").
+- Not fixed. Larger than a fix; needs a block.
+
+
 ## Work log: validation harness (2026-12-27) – read this first to pick the work up
 
 **Request (owner, 2026-12-27).** Build and run a reusable, unattended harness that checks whether estimators can prepare
