@@ -38,7 +38,7 @@ from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods
 
 from app.core.models import User
-from app.estimating import pricing, pricingterms, taxtreatment, versions
+from app.estimating import pricing, pricingterms, regulatory, taxtreatment, versions
 from app.estimating.capture import latest_version
 from app.estimating.changepages import _files
 from app.estimating.grids import GridInputError, team_people
@@ -48,6 +48,7 @@ from app.estimating.models import (
     BidPrime,
     BidVersion,
     PricingTerm,
+    RegulatoryCheck,
     TaxTreatment,
     VersionReason,
 )
@@ -79,6 +80,7 @@ class Entry:
     text: str = ""
     source: str = ""
     new: bool = False
+    text_label: str = ""  # the words for a picked value (BS-061)
     typed: dict[str, str] = field(default_factory=dict)  # what was posted, shown on a refusal
 
 
@@ -91,6 +93,7 @@ class Input:
     percent: bool
     missing: list[str] = field(default_factory=list)
     rows: list[Entry] = field(default_factory=list)
+    choices: list[tuple[str, str]] = field(default_factory=list)  # a list to pick from (BS-061)
 
 
 def _value(text: str, source: str, what: str, percent: bool) -> Tracked | None:
@@ -101,6 +104,18 @@ def _value(text: str, source: str, what: str, percent: bool) -> Tracked | None:
             raise ValueError(f"{what}: a reason is required after the colon (5.1)")
         return Tracked.not_applicable(reason)
     return _tracked(text, source, what, percent, False)
+
+
+def _checks(bid: Bid) -> list[tuple[str, str]]:
+    """The latest version's regulatory checks, in words (BS-061)."""
+    found = []
+    for c in RegulatoryCheck.objects.filter(bid=bid, version=latest_version(bid)).order_by(
+        "subject_type", "citation"
+    ):
+        state = "Verified" if regulatory.state(c) == regulatory.VERIFIED else "Not verified"
+        value = c.verified_value or "no value recorded"
+        found.append((str(c.check_id), f"{c.subject_type} {c.citation}: {value} ({state})"))
+    return found
 
 
 def _inputs(bid: Bid, payment_type: str) -> list[Input]:
@@ -127,6 +142,11 @@ def _inputs(bid: Bid, payment_type: str) -> list[Input]:
             item.rows += [Entry(f"{key}__new{n}", new=True) for n in range(NEW_ROWS)]
         elif not item.rows:
             item.rows.append(Entry(f"{key}__0"))
+        if key == "joc.book_edition_check":
+            item.choices = _checks(bid)
+            names = dict(item.choices)
+            for r in item.rows:
+                r.text_label = names.get(r.text, "")
         out.append(item)
     return out
 

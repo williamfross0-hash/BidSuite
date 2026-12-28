@@ -10,7 +10,7 @@ AI tasks are left out. All data is invented and labelled SAMPLE.
 | Path | What it is |
 |---|---|
 | `stack.sh` | Starts an isolated BidSuite on this machine: PostgreSQL, Gunicorn with TLS, the worker and a real ClamAV scanner. Everything lives in `/tmp/bsv`. |
-| `bsv_settings.py` | BidSuite's production settings plus one change: server errors are written to the web log (see BS-057). |
+| `bsv_settings.py` | BidSuite's production settings, unchanged. |
 | `harness/ui.py` | A person at a browser, without the browser. It fills only fields that are on the page and presses only buttons that are there and enabled. A missing or disabled control fails the step, so no workaround can pass. |
 | `harness/company.py` | Sets up the SAMPLE company and the nine accounts through the Administration pages. |
 | `harness/masters.py` | The six master bids and the inputs for every payment type. |

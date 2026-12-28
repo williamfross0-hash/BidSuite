@@ -21,6 +21,7 @@ from test_b18a_steps import Team, _bid
 from app.core.items import create_item, supersede
 from app.core.models import ChangeLog, Item, ItemOrigin
 from app.estimating import estimate, evaluation, revision
+from app.estimating import wagedecisions as wd
 from app.estimating.estimate import LineInputs, save_line
 from app.estimating.grids import GridInputError
 from app.estimating.models import T5_TRACKED, Bid, BidDeleteRefused, EstimateLine
@@ -65,6 +66,11 @@ def _item(bid: Bid, team: Team, item_id: str, origin: ItemOrigin = ItemOrigin.ES
     )
 
 
+def _no_wage_decision(bid: Bid, team: Team) -> None:
+    """The Contracts Lead records that no wage decision applies (B148, BS-058)."""
+    wd.record_not_applicable(bid, by=team.lead, reason="SAMPLE: no wage decision applies")
+
+
 def _calc(amount: str = "120", **kw: Any) -> LineInputs:
     texts = {"wage_class": WAGE, "wage_decision": "SAMPLE-WD-1 Mod 0"} | kw.pop("texts", {})
     base: dict[str, Any] = {
@@ -96,6 +102,7 @@ def test_b20a_labor_equipment_material_math(
     a Takeoff quantity is looked up, never typed; the T5 total is on the evaluation."""
     with django_capture_on_commit_callbacks(execute=True):
         bid = _bid(team, "SAMPLE-B20A-1")
+    _no_wage_decision(bid, team)
     _item(bid, team, "MP-EST-0001")
     _item(bid, team, "MP-0002", ItemOrigin.TAKEOFF)
     before = revision.current(bid.bid_id)

@@ -40,6 +40,7 @@ from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods
 
 from app.core.models import User
+from app.estimating import estimate
 from app.estimating import wagedecisions as wd
 from app.estimating.capture import latest_version
 from app.estimating.changepages import _files
@@ -113,6 +114,14 @@ def wage_decisions_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse
         try:
             if blocked:
                 raise GridInputError({"": blocked})
+            if data.get("action") in ("none-applies", "withdraw-none"):  # B148 (BS-058)
+                change = (
+                    wd.record_not_applicable
+                    if data["action"] == "none-applies"
+                    else wd.withdraw_not_applicable
+                )
+                change(bid, by=user, reason=data.get("reason", ""))
+                return redirect("bid_wage_decisions", bid_id=bid_id)
             if data.get("action") in ("link", "map"):  # B139 (BS-011)
                 if data["action"] == "link":
                     done = wd.link_lines(bid, by=user)
@@ -148,6 +157,8 @@ def wage_decisions_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse
         "version": latest_version(bid),
         "rows": [_row(d) for d in wd.decisions(bid)],
         "reasons": wd.problems(bid),
+        "none_applies": estimate.none_applies(bid),
+        "lead_blocked": "" if wd.is_contracts_lead(bid, user) else wd.LEAD_RECORDS,
         "governing": governing,
         "governing_label": "" if governing is None else wd.label(governing),
         "to_link": wd.to_link(bid),

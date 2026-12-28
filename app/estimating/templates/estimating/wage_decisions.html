@@ -22,6 +22,20 @@
     {% if mapped %}<p id="mapped"><small>Recorded: {% for name, kind in mapped %}{{ name }} is {{ kind }}{% if not forloop.last %}; {% endif %}{% endfor %}.</small></p>{% endif %}
   </section>{% endif %}
 
+  {% if not rows %}<section id="none-applies" aria-label="No wage decision applies">
+    <h2>Does a wage decision apply to this bid?</h2>
+    {% if none_applies %}<p id="none-recorded"><strong>No wage decision applies.</strong> Recorded by {{ none_applies.official_name }}, Contracts Lead, on {{ none_applies.on }}: {{ none_applies.reason }}</p>{% endif %}
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="{% if none_applies %}withdraw-none{% else %}none-applies{% endif %}">
+      <fieldset{% if lead_blocked %} disabled{% endif %}>
+        <legend>{% if none_applies %}Withdraw this record{% else %}Record that no wage decision applies{% endif %}</legend>
+        {% if lead_blocked %}<p><strong>Not available:</strong> {{ lead_blocked }}</p>{% endif %}
+        <p><small>Labor lines are priced again and the price needs approval again. Until this is recorded, labor rates without a wage decision stay Not verified and the price cannot be approved.</small></p>
+        <label>Reason <input name="reason" required></label>
+        <button type="submit">{% if none_applies %}Withdraw{% else %}No wage decision applies{% endif %}</button>
+      </fieldset>
+    </form>
+  </section>{% endif %}
+
   <section id="main-action" aria-label="Main action">
     <form method="post">{% csrf_token %}
       <fieldset{% if blocked %} disabled{% endif %}>

@@ -166,6 +166,9 @@ SESSION_SAVE_EVERY_REQUEST = True
 BIDSUITE_LOG_FORWARD_TARGET: ForwardTarget | None = None  # shown on the System page (B15d1)
 LOGGING = audit_logging(None)
 
+# BS-069: the takeoff grid saves up to 500 rows of 24 fields; Django's default is 1,000 fields.
+DATA_UPLOAD_MAX_NUMBER_FIELDS = 15_000
+
 # Files (B13a, design 4C, 4.4). Files live outside the containers; the scan container's
 # clamd checks every upload. BIDSUITE_BID_FILES names the BidFilesHook class (bid access,
 # data state, data approval): the Bid block's hook (B62a; bid creator or team may open).

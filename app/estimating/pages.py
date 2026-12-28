@@ -55,8 +55,11 @@ from app.estimating.wizard import (
     copy_initial,
     copy_parties,
     derived_type,
+    drop_draft,
     first_missing,
     keep,
+    new_draft,
+    open_draft,
     prefill,
     role_of,
     screens_for,
@@ -91,10 +94,18 @@ def bid_new(request: HttpRequest) -> HttpResponse:
     chosen = request.POST.get("path", "")
     if request.method == "POST" and paths.get(chosen):
         if chosen == "construction":
-            request.session[SESSION_KEY] = {}
-            return redirect("bid_start_screen", screen="basics")
+            draft = new_draft(request.session)
+            return _screen(request, "basics", draft)
         return redirect("service_quote_new")
     return render(request, "estimating/bid_new.html", {"paths": paths})
+
+
+def _screen(request: HttpRequest, screen: str, draft: str) -> HttpResponse:
+    """Go to a wizard screen, naming the draft while the person has more than one (BS-056)."""
+    url = reverse("bid_start_screen", args=[screen])
+    if len(request.session.get(SESSION_KEY, {})) > 1:
+        url = f"{url}?draft={draft}"
+    return redirect(url)
 
 
 @require_http_methods(["GET", "POST"])
@@ -108,27 +119,26 @@ def bid_start_screen(request: HttpRequest, screen: str) -> HttpResponse:
     if not work_type_enabled(WorkType.CONSTRUCTION):
         return redirect("bid_new")
     me = person_id(user)
-    state: dict[str, Any] = request.session.setdefault(SESSION_KEY, {})
+    draft, state = open_draft(
+        request.session, request.POST.get("draft") or request.GET.get("draft", "")
+    )
     screens = screens_for(state)
     order = [key for key, _ in screens]
     missing = first_missing(state, me)
     if screen not in order:  # the parties screen of a Prime bid, or before Bid basics
-        return redirect("bid_start_screen", screen=missing or "basics")
+        return _screen(request, missing or "basics", draft)
     if missing is not None and order.index(screen) > order.index(missing):
-        return redirect("bid_start_screen", screen=missing)
+        return _screen(request, missing, draft)
     copying = _copying(state, user)
     error = ""
     if request.method == "POST":
         keep(state, screen, request.POST)
-        request.session.modified = True
         if screen == PARTIES and ADD_ROW in request.POST:
             add_row(state)
-            return redirect("bid_start_screen", screen=PARTIES)
+            return _screen(request, PARTIES, draft)
         form = bound(state, screen, me) or _fresh(screen, state, me, copying)
         if form.is_valid() and screen != "team":
-            return redirect(
-                "bid_start_screen", screen=screens_for(state)[order.index(screen) + 1][0]
-            )
+            return _screen(request, screens_for(state)[order.index(screen) + 1][0], draft)
         if form.is_valid():
             primes, jv = build_parties(state)
             start = build_start(state, me)
@@ -142,12 +152,13 @@ def bid_start_screen(request: HttpRequest, screen: str) -> HttpResponse:
             except (BidStartRefused, CopyRefused) as exc:
                 error = str(exc)
             else:
-                request.session.pop(SESSION_KEY, None)
+                drop_draft(request.session, draft)
                 return redirect("bid_page", bid_id=bid_id)
     else:
         form = bound(state, screen, me) or _fresh(screen, state, me, copying)
     context = {
         "copying": copying,
+        "draft": draft,
         "screen": screen,
         "screens": screens,
         "title": dict(screens)[screen],

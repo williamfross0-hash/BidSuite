@@ -3399,6 +3399,50 @@ class WageDetermination(Stamped):
     def __str__(self) -> str:
         return f"determination {self.determination_id} for {self.decision_id}"
 
+
+class WageNotApplicable(Stamped):
+    """B148 (BS-058; owner decision 2026-12-27): the Contracts Lead's record that no wage
+    decision applies to the bid (who, when, why). While one stands and the bid holds no wage
+    decision, T5 base rate and fringe from the bid rate table are not marked Not verified.
+    Withdrawn, never edited or deleted.
+
+    TODO(design): 7.4b T5 and 7.6 say "cite the wage decision when one applies" and 4D.4 C
+    "Required when ... trigger Davis-Bacon", but name no record that none applies. The owner
+    chose this one.
+    """
+
+    record_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="+")
+    person = models.ForeignKey("core.User", on_delete=models.PROTECT, related_name="+")
+    official_name = models.TextField()
+    designation = models.TextField()
+    on = models.DateField()
+    reason = models.TextField()
+    withdrawn_by = models.ForeignKey(
+        "core.User", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    withdrawn_on = models.DateField(null=True, blank=True)
+    withdrawn_reason = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "wage_not_applicable"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(designation=Designation.CONTRACTS_LEAD.value)
+                & ~Q(reason="")
+                & ~Q(official_name=""),
+                name="wage_not_applicable_filled",
+            ),
+            models.UniqueConstraint(
+                fields=["bid"],
+                condition=Q(withdrawn_on__isnull=True),
+                name="wage_not_applicable_one_standing",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"no wage decision applies to {self.bid_id}"
+
     @property
     def audit_bid_ref(self) -> str:
         return str(self.bid_id)

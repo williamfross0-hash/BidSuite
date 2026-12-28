@@ -47,6 +47,8 @@ from app.estimating.models import (
     Bid,
     EstimateLine,
     ScopeAssignment,
+    WageDecision,
+    WageNotApplicable,
 )
 from app.estimating.typedsnapshots import bid_rates
 from app.rules.tracked import Marker, NotApplicableFactor, Total, Tracked, total
@@ -134,6 +136,14 @@ class Rate:
     burden_pct: Tracked
 
 
+def none_applies(bid: Bid) -> WageNotApplicable | None:
+    """The standing "No wage decision applies" record (BS-058); None once the bid holds a
+    wage decision."""
+    if WageDecision.objects.filter(bid=bid).exists():
+        return None
+    return WageNotApplicable.objects.filter(bid=bid, withdrawn_on__isnull=True).first()
+
+
 def line_rate(bid: Bid, wage_class: str, wage_decision: str) -> Rate:
     """Base rate, fringe and burden % for a wage class from the bid's own rate table, each
     with the row's source ("Company rate card – <card>" or "Bid rate") and as-of; base rate
@@ -145,9 +155,11 @@ def line_rate(bid: Bid, wage_class: str, wage_decision: str) -> Rate:
         return Rate(*(wage or (missing, missing)), missing)
     source = f"{row.source} – {row.card_name}"
 
+    cleared = none_applies(bid) is not None
+
     def cite(t: Tracked, wage: bool) -> Tracked:
         t = replace(t, source_ref=source, as_of=row.as_of)
-        if wage and not wage_decision and t.marker is Marker.NONE:
+        if wage and not cleared and t.marker is Marker.NONE:
             return replace(t, marker=Marker.NOT_VERIFIED, reason=NO_WAGE_DECISION)
         return t
 

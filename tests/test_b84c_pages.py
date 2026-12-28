@@ -66,7 +66,7 @@ def _walk(
     answer = client.post(
         reverse("bid_copy"), {"version": str(version.version_id), "groups": chosen}
     )
-    assert answer["Location"].endswith("/bids/new/basics/")
+    assert answer["Location"].split("?")[0].endswith("/bids/new/basics/")  # BS-056: ?draft=
 
     screen = "basics"
     while True:
@@ -88,7 +88,7 @@ def _walk(
         response = client.post(reverse("bid_start_screen", args=[screen]), data)
         if screen == "team" or response.status_code != 302:
             return response
-        screen = response["Location"].rstrip("/").rsplit("/", 1)[-1]
+        screen = response["Location"].split("?")[0].rstrip("/").rsplit("/", 1)[-1]
 
 
 def test_at_e14_copy_resets_progress_through_the_pages(team: Team) -> None:

@@ -12,8 +12,9 @@ wage modification" (rule 3). G-5 holds steps 3, 6 and 7 while any reason stands.
 
 TODO(design): 4D.4 C "Required when funding or clauses trigger Davis-Bacon or related acts":
 no field records the trigger. G-5 applies when the latest version holds a wage decision; a
-bid with none keeps B20a's T5 behaviour (Wage Decision ID/Mod is free text, and a blank one
-leaves base rate and fringe Not verified).
+bid with none keeps B20a's T5 behaviour (Wage Decision ID/Mod is free text). Its base rate
+and fringe stay Not verified, whatever the text says, until the Contracts Lead records that
+no wage decision applies (B148, BS-058).
 TODO(design): 7.4d replaces estimate_line.wage_decision with a wd_id reference; adding a
 column rebuilds estimate_line on SQLite (B54b note), so the text column stays and is resolved
 by the rule 4 format. The "re-price" flag is worked out (lines on a decision that has a
@@ -56,9 +57,11 @@ from app.estimating.models import (
     WageClassMap,
     WageDecision,
     WageDetermination,
+    WageNotApplicable,
     WageRate,
 )
 from app.estimating.transitions import file_of
+from app.rules.status import BidStatus
 from app.rules.tracked import Marker, Tracked
 
 GATE_ID = "G-5"
@@ -190,8 +193,9 @@ def add_decision(
         errors["modification_no"] = "this decision and modification is already recorded"
     if errors or version is None:
         raise GridInputError(errors)
+    standing = estimate.none_applies(bid)
     with audit_context(person=str(by.pk), source="user", reason="wage decision"):
-        return WageDecision.objects.create(
+        made = WageDecision.objects.create(
             bid=bid,
             version=version,
             applies_to=applies_to.strip(),
@@ -204,6 +208,9 @@ def add_decision(
             created_by=by,
             **fields,
         )
+    if standing is not None:  # BS-058: a recorded decision ends "none applies"
+        _end(standing, by, f"wage decision {label(made)} recorded")
+    return made
 
 
 @transaction.atomic
@@ -392,6 +399,85 @@ def receive_modification(
     except steps.StepRefused as exc:
         raise GridInputError({"": str(exc)}) from exc
     return new
+
+
+# ---- "No wage decision applies" (B148, BS-058) ----
+LEAD_RECORDS = "only the bid's Contracts Lead records whether a wage decision applies"
+CLOSED = (
+    BidStatus.SUBMITTED.value,
+    BidStatus.AWARDED.value,
+    BidStatus.NOT_AWARDED.value,
+    BidStatus.WITHDRAWN.value,
+)
+
+
+def _lead_may_change(bid: Bid, by: User, reason: str) -> None:
+    errors: dict[str, str] = {}
+    if not is_contracts_lead(bid, by):
+        errors[""] = LEAD_RECORDS
+    elif Bid.objects.get(pk=bid.pk).status in CLOSED:
+        errors[""] = "the bid is submitted, decided or withdrawn"
+    if not reason.strip():
+        errors["reason"] = "give the reason"
+    if errors:
+        raise GridInputError(errors)
+
+
+@transaction.atomic
+def record_not_applicable(bid: Bid, *, by: User, reason: str) -> WageNotApplicable:
+    """The Contracts Lead records that no wage decision applies to the bid (who, when, why)."""
+    _lead_may_change(bid, by, reason)
+    if decisions(bid):
+        raise GridInputError({"": "the bid holds a wage decision, so one applies"})
+    if estimate.none_applies(bid) is not None:
+        raise GridInputError({"": "it is already recorded"})
+    with audit_context(person=str(by.pk), source="user", reason="no wage decision applies"):
+        row = WageNotApplicable.objects.create(
+            bid=bid,
+            person=by,
+            official_name=by.get_full_name() or by.username,
+            designation=Designation.CONTRACTS_LEAD.value,
+            on=timezone.localdate(),
+            reason=reason.strip(),
+            created_by=by,
+        )
+    _after_change(bid, by, "Recorded: no wage decision applies")
+    return row
+
+
+@transaction.atomic
+def withdraw_not_applicable(bid: Bid, *, by: User, reason: str) -> None:
+    _lead_may_change(bid, by, reason)
+    standing = estimate.none_applies(bid)
+    if standing is None:
+        raise GridInputError({"": "nothing is recorded"})
+    _end(standing, by, reason.strip())
+
+
+def _end(row: WageNotApplicable, by: User, reason: str) -> None:
+    row.withdrawn_by, row.withdrawn_on = by, timezone.localdate()
+    row.withdrawn_reason, row.updated_by = reason, by
+    with audit_context(person=str(by.pk), source="user", reason="no wage decision withdrawn"):
+        row.save()
+    _after_change(row.bid, by, f"Withdrawn: no wage decision applies ({reason})")
+
+
+def _after_change(bid: Bid, by: User, detail: str) -> None:
+    """Price every T5 line again, then reopen as for a wage change (Appendix B Q8), which
+    clears the price approval."""
+    with audit_context(person=str(by.pk), source="user", reason=detail):
+        found = decisions(bid)
+        for line in EstimateLine.objects.filter(bid=bid, item__status=ItemStatus.ACTIVE).order_by(
+            "item_id"
+        ):
+            text = line.wage_decision
+            if found and text.strip() and resolve(found, text) is None:
+                text = ""  # 7.4d rule 4: names no decision of this bid; the change log keeps it
+            estimate.use_wage_decision(bid, line, text, by=by)
+    try:
+        steps.record_change(bid.bid_id, ChangeTrigger.WAGE_CHANGE, by=str(by.pk), detail=detail)
+    except steps.StepRefused as exc:
+        raise GridInputError({"": str(exc)}) from exc
 
 
 def is_contracts_lead(bid: Bid, user: User) -> bool:

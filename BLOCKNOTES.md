@@ -3170,3 +3170,15 @@ Also new: validation/ (harness, answer key, results; not application code; see v
 Tests: tests/test_b146_validation_fixes.py (3). No migration.
 Known gaps: BS-055 to BS-070 are open in bsbugs.md. The block touches more than 6 files because it is five small fixes found in one run; split on review if wanted.
 TODO(design): D3 step 10 "after submission" names no later status (taken as: any status after SUBMITTED but WITHDRAWN). 7.7 step 5 names no page for the approval (put on the bid form page). 9.4 names no page for the FASCSA search (put on Regulatory checks).
+
+## B147 – Medium fixes from the validation harness (2026-12-27, bsbugs BS-056, 057, 060, 061, 065, 069)
+Built: wizard.new_draft/open_draft/drop_draft, one draft per tab (?draft=); bids.BID_NO_USED refusal; register_file refuses an unreadable PDF; pricing_inputs lists the regulatory checks for joc.book_edition_check; logforward.ServerErrorFormatter for django.request (no message or values); DATA_UPLOAD_MAX_NUMBER_FIELDS = 15000.
+config/ changed (BS-057, BS-069): needs a second reviewer. validation/bsv_settings.py no longer adds its own log handler.
+Tests: tests/test_b147_medium_fixes.py; two URL lines in test_b84c_pages and one refusal in test_b17a_bids updated to the new behaviour. No migration.
+Known gaps: BS-062 waits for the owner (7.6 silent on negative values); BS-070 not profiled.
+
+## B148 – A price that is Not verified cannot be approved (2026-12-27, bsbugs BS-058; 5.1, 7.4d, 7.6)
+Built (owner approved 2026-12-27): steps.approve_price refuses while a T10 line is Not verified; wagedecisions.record_not_applicable / withdraw_not_applicable (Contracts Lead, reason; reprices T5, reopens as a wage change); form on the wage decisions page; estimate.none_applies; typed text no longer clears the mark; adding a wage decision ends the record.
+Migration 0070_wage_not_applicable. estimating rules changed: second reviewer advised.
+Tests: tests/test_b148_wage_record.py. Older tests that relied on typed text now record it (b20a, b20b, b21a, b24, b53c); expected numbers unchanged.
+TODO(design): 7.4b T5 / 7.6 "when one applies" names no record that none applies. The record is per bid, so it carries to a new bid version. A line whose amount is Unknown is not part of this refusal. When a decision ends the record, line text naming no decision is cleared.

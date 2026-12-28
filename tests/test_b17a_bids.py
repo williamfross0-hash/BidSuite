@@ -214,8 +214,8 @@ def test_start_bid_refusals(people: People) -> None:
         start_bid(_start(people), by=by)
     switch_work_type(people.admin, WorkType.CONSTRUCTION, True, "SAMPLE: back on")
     start_bid(_start(people), by=by)
-    with pytest.raises(IntegrityError), transaction.atomic():
-        start_bid(_start(people), by=by)  # bid_no is unique
+    with pytest.raises(BidStartRefused, match="already used"):
+        start_bid(_start(people), by=by)  # bid_no is unique (BS-060: said in words)
 
 
 def test_price_required_default_and_override(people: People) -> None:

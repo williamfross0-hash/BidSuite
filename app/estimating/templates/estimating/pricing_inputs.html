@@ -26,9 +26,10 @@
               {% if item.kind == "T10" %}
                 <td colspan="4">Entered on the <a href="{% url 'bid_grid' bid.bid_id 'bidform' %}">bid-form lines</a> <small>T10</small></td>
               {% else %}
-                <td>{{ row.recorded }}{% if row.text %} {{ row.text }}{% endif %}</td>
+                <td>{{ row.recorded }}{% if row.text %} {{ row.text_label|default:row.text }}{% endif %}</td>
                 <td>{% if item.kind != "text" %}<input name="value__{{ row.name }}" value="{{ row.typed.value }}" aria-label="{{ item.label }} value">{% endif %}</td>
                 <td>{% if item.key == "escalation.bearer" %}<select name="text__{{ row.name }}" aria-label="{{ item.label }}"><option value="">{% if row.text %}Keep: {{ row.text }}{% else %}Choose{% endif %}</option>{% for b in bearers %}<option{% if row.typed.text == b %} selected{% endif %}>{{ b }}</option>{% endfor %}</select>
+                  {% elif item.key == "joc.book_edition_check" %}<select name="text__{{ row.name }}" aria-label="{{ item.label }}"><option value="">{% if row.text %}Keep the recorded check{% elif item.choices %}Choose a check{% else %}No check recorded yet{% endif %}</option>{% for id, words in item.choices %}<option value="{{ id }}"{% if row.typed.text == id %} selected{% endif %}>{{ words }}</option>{% endfor %}</select>
                   {% elif item.kind != "amount" %}<input name="text__{{ row.name }}" value="{{ row.typed.text }}" aria-label="{{ item.label }} text">{% endif %}</td>
                 <td><input name="source__{{ row.name }}" value="{{ row.typed.source }}" aria-label="{{ item.label }} source">{% if row.source %} <small>{{ row.source }}</small>{% endif %}</td>
               {% endif %}

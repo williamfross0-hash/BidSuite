@@ -23,6 +23,7 @@ from test_b17b_wizard import _client
 from test_b17c2b_typed_snapshots import _card
 from test_b18a_steps import Team, _bid
 from test_b19a_grids import _csv
+from test_b20a_estimate import _no_wage_decision
 
 from app.core.contracts import Role
 from app.core.items import create_item, supersede
@@ -144,13 +145,19 @@ def test_b20b_estimate_grid_edit_and_export(
     takeoff = EstimateLine.objects.get(bid=bid, item_id="MP-0002")
     assert _t(takeoff, "qty").value is None and _t(takeoff, "direct_cost").value is None
 
+    # B148 (BS-058): typed text does not make the rate usable; the Contracts Lead's record does.
+    assert (
+        '<td class="marker-nv num">40.00 (Not verified)</td>'
+        in client.get(grid_url).content.decode()
+    )
+    with django_capture_on_commit_callbacks(execute=True):
+        _no_wage_decision(bid, team)
     page = client.get(grid_url).content.decode()
     assert "T = IF(COUNT(N,Q,R,S)=4, N*(Q+R)*(1+S), &quot;Unknown&quot;)" in page
     assert "Formula, not typed" in page and '<td class="num">3,900.00</td>' in page
     assert '<td class="num">5,500.00</td>' in page  # B133: money with separators
     # B83c: a Not verified cell also carries the dotted-outline class (11.2), words kept.
     assert "<td>Not applicable</td>" in page
-    assert '<td class="marker-nv num">40.00 (Not verified)</td>' in page
     assert "<td>0</td>" not in page  # Unknown never shows as 0
 
     edit_url = reverse("bid_grid_row", args=[bid.bid_id, "estimate", "MP-EST-0001"])
@@ -186,7 +193,7 @@ def test_b20b_estimate_grid_edit_and_export(
     assert (take["Quantity"], take["Unit"], take["Total Direct Cost"]) == (
         "Unknown", "Unknown", "Unknown",
     )  # fmt: skip
-    assert take["Base Rate ($/hr)"] == "40 (Not verified)"  # no Wage Decision ID/Mod
+    assert take["Base Rate ($/hr)"] == "40"  # none applies, recorded above
     assert DownloadLog.objects.filter(file_ref=f"grid:T5:{bid.bid_id}", outcome="Allowed")
 
 
