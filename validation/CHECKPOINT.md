@@ -1,6 +1,6 @@
 # Validation checkpoint (resume here)
 
-Updated 2026-12-27. Branch `validation-harness`, draft PR #228. Do not merge, tag or release without the owner's OK.
+Updated 2026-12-28. Branch `validation-harness`, draft PR #228. Do not merge, tag or release without the owner's OK.
 
 ## Brief (owner, 2026-12-27), in short
 Extend and rerun the unattended harness in isolation; decide whether estimators can reliably produce submission-ready bids and
@@ -18,16 +18,12 @@ No cost, external message, transaction, real submission, production change or st
 The brief says five master bids; the harness has six (M1 to M6). All six are kept unchanged until the owner says which five.
 
 ## Verified
-- Regression: 1550 passed, 2 skipped (`reports/suite_after.xml`, commit after 1d9dd40 code).
-- Docker tests (install, update, backup, restore, Caddy, release): pass, 1 skip (`reports/suite_docker.xml` for six files; the
-  other three files passed in the same session). Behind a re-signing proxy set `BIDSUITE_EXTRA_CA=<CA file>`. `dockerd` can be
-  started in the workspace. shellcheck on `installer/*.sh`: clean.
-- Harness: last full run is from B146 (before B147 and B148). Rating then: Not Ready, 93.8 %.
+- Regression 1550 passed, 2 skipped; Docker tests pass (`BIDSUITE_EXTRA_CA` behind a re-signing proxy). No app code changed since.
+- Harness run `run-1228b`: masters, variants, service quote, all check groups, speed, browser. See `reports/REPORT.md`.
+  Rating: Not Ready; AI: Validation Incomplete.
 
-## Tasks, in order
-1. [ ] Harness: record "No wage decision applies" as the SAMPLE Contracts Lead where a bid has no wage decision; pick the JOC
-       check from the list; rerun affected paths.
-2. [ ] Lifecycles: FP with EPA, Incentive, JOC, Cost proposal, service quote. A missing baseline means Blocked.
-3. [ ] AI: inventory (gateway, tasks, prompts, providers, jobs); simulated provider tests; live AI is unavailable here.
-4. [ ] Documents, fault and security variants not yet covered; rebuild report and workbook; rate.
-5. [ ] BS-055 purchasing pages (see bsbugs): waits for the owner's OK on the split. BS-062: waits for the owner. BS-070: profile.
+## Next, in order
+1. Waits for the owner: BS-055 split; BS-072/073 pages and price tie; BS-074/075 design; BS-062; which five master bids.
+2. Document variants logged Not Tested (X-doc-*): build cases with reference answers.
+3. AI: provider, fallback and job map; live tests need an approved service and independent reference answers.
+4. BS-070: profile the Takeoff and QA pages.

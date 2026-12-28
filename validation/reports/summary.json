@@ -1,18 +1,18 @@
 {
  "rating": "Not Ready for Operational Use",
- "overall": 95.16,
+ "overall": 93.63,
  "areas": {
   "Finance": {
    "weight": 25,
    "passed": 700,
-   "counted": 708,
-   "rate": 98.9
+   "counted": 710,
+   "rate": 98.6
   },
   "Compliance": {
    "weight": 20,
    "passed": 74,
-   "counted": 77,
-   "rate": 96.1
+   "counted": 80,
+   "rate": 92.5
   },
   "Functions and workflows": {
    "weight": 15,
@@ -23,14 +23,14 @@
   "Proposal completeness and readiness": {
    "weight": 15,
    "passed": 84,
-   "counted": 87,
-   "rate": 96.6
+   "counted": 88,
+   "rate": 95.5
   },
   "Integrity and traceability": {
    "weight": 10,
    "passed": 39,
-   "counted": 39,
-   "rate": 100.0
+   "counted": 40,
+   "rate": 97.5
   },
   "Post-award and closeout": {
    "weight": 5,
@@ -41,24 +41,24 @@
   "Security, access and audit": {
    "weight": 5,
    "passed": 30,
-   "counted": 31,
-   "rate": 96.8
+   "counted": 32,
+   "rate": 93.8
   },
   "Reliability, recovery and performance": {
    "weight": 5,
    "passed": 17,
-   "counted": 22,
-   "rate": 77.3
+   "counted": 23,
+   "rate": 73.9
   }
  },
  "statuses": {
   "Pass": 1124,
   "Fail": 21,
-  "Not Tested": 6,
+  "Not Tested": 15,
   "Not Applicable": 8,
   "Blocked": 12
  },
- "tests": 1171,
+ "tests": 1180,
  "mandatory": [
   974,
   994

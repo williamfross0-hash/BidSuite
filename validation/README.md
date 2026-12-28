@@ -19,6 +19,9 @@ AI tasks are left out. All data is invented and labelled SAMPLE.
 | `harness/run_master.py` | Runs one master bid, compares its numbers and files, logs each test. |
 | `harness/checks.py` | Everything else: payment types, bad input, access, records, outages, speed, lists and reports, other branches. |
 | `harness/browser.py` | Real Chromium at three window sizes. |
+| `harness/run_variants.py` | Full lifecycles for the payment types no master bid uses (SAMPLE copies of M1). |
+| `harness/run_service_quote.py` | Service-quote lifecycle with hand-worked numbers. |
+| `harness/ai_matrix.py` | AI task IDs, the unit tests naming them and their last result. |
 | `harness/build_report.py` | Scores the log and writes the workbook and the summary. |
 | `oracle/oracle.py` | The answer key (design 5.1, 7.6, 7.7). It imports nothing from BidSuite. |
 | `reports/results.jsonl` | One line per test run. A rerun adds a line; the workbook shows the latest and keeps the first result. |
@@ -58,6 +61,9 @@ for m in M1 M2 M3 M4 M5 M6; do ~/hv/bin/python run_master.py $m -$BSV_RUN & done
 ~/hv/bin/python browser.py
 ~/hv/bin/python checks.py recover                 # stops and starts services: run it alone
 ~/hv/bin/python checks.py speed                   # 5,000 lines: run it alone
+for v in V-EPA V-INC V-JOC V-CP; do ~/hv/bin/python run_variants.py $v -$BSV_RUN; done
+~/hv/bin/python run_service_quote.py -$BSV_RUN; ~/hv/bin/python run_service_quote.py -$BSV_RUN-w --workaround
+~/hv/bin/python ai_matrix.py
 ~/hv/bin/python build_report.py
 ```
 
