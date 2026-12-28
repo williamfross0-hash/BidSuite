@@ -75,6 +75,22 @@ workaround · Low = wording, display or convenience.
 - Expected: the check looks only at the value cells.
 - Not fixed (test only, not the application).
 
+### BS-080 – Once, the bid page did not show "Submitted" straight after Submit (Medium)
+- Found: 2026-12-28, run-1228c, extra run of master M6. Where: Bid page after "Submit the bid".
+- Seen: the post redirected and the next page did not contain "Submitted"; a later read showed Status: Submitted, so the write was kept. Not seen again in 3 repeats of M6 or about 10 other submits.
+- Expected: the page after Submit shows the new status.
+- Cause: Not verified. A stale cached status is one possibility; nothing proves it.
+- Not fixed. The run keeps the Fail (and the Blocked stage after it).
+- Harness test: M6-S-submit_bid
+
+### BS-081 – A service quote started by someone else cannot have an estimator on its team (Low)
+- Found: 2026-12-28, run-1228c. Where: Start a service quote.
+- Seen: the start page has no Estimator field. When the Contracts Lead starts the quote, the estimator gets 403 on the release inputs.
+- Expected: the team can include the estimator. The design (7.11) does not list the start fields: TODO(design).
+- Cause: TEAM_FIELDS in app/servicequote/pages.py has no estimator.
+- Not fixed. An estimator who starts the quote is not affected.
+- Harness test: SQW-S-bid_inputs
+
 ## Work log: validation harness (2026-12-27) – read this first to pick the work up
 
 **Request (owner, 2026-12-27).** Build and run a reusable, unattended harness that checks whether estimators can prepare

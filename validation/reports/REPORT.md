@@ -1,6 +1,6 @@
 # BidSuite validation report
 
-Date: 2026-12-28. Run `run-1228b`. Application code: commit 1d9dd40 on branch `validation-harness` (draft PR #228, not merged).
+Date: 2026-12-28. Run `run-1228c`. Application code: the head on branch `validation-harness` (draft PR #228, not merged).
 All data is invented and labelled SAMPLE. The live test instance was not touched.
 
 ## Rating
@@ -10,69 +10,78 @@ All data is invented and labelled SAMPLE. The live test instance was not touched
 
 | Rule for "Ready" | Result |
 |---|---|
-| Overall 98 % or more (only Pass counts) | **93.63 %**: not met |
-| Every mandatory check passes | **974 of 994**: not met |
-| Every lifecycle and supported type through closeout | **Not met** (see below) |
-| No open High or Critical defect | **Five open High: BS-055, 072, 073, 074, 075**: not met |
-| No regressions in existing tests | Met: 1,550 passed, 2 skipped, 0 failed; Docker tests passed |
+| Overall 98 % or more (only Pass counts) | **95.60 %**: not met (was 93.63 %) |
+| Every mandatory check passes | **994 of 1002**: not met |
+| All five master bids (M2 to M6) through closeout | **4 of 5**: M6 stopped once at Submit (BS-080) |
+| Extra bid M1 (purchasing bid) through closeout | Met; still counted in every score |
+| No open High or Critical defect | Met: none open |
+| No regressions in existing tests | Met: 1,567 passed, 2 skipped, 0 failed. Docker tests (82, 1 skipped) reused from 2026-12-27: no installer code changed since |
 
-The score fell from a first rerun figure of 96.9 % because this run added harder areas (Cost proposal, service quotes, untested
-document cases). No check was changed or loosened to make it pass.
+No check was loosened to make it pass. The owner decided on 2026-12-28 that the five master bids are M2 to M6.
 
 ## In plain words
 
-- **Construction bids, priced line by line:** the arithmetic matched an independent calculator (565 of 569
-  number checks; the 4 misses are a wrong label, BS-066, not wrong math). These bids can be built, approved and submitted.
-- **After award:** a contract with any subcontract or purchase order cannot be closed out (BS-055).
-- **Cost proposals:** cannot be submitted, and the cost-element price is never shown or produced (BS-072, BS-073).
-- **Service quotes:** the quote letter is correct (1,007.75 by hand and in the letter) only when the Contracts Lead starts the
-  quote; the quote can never be recorded as submitted or awarded (BS-074, BS-075).
+- **Construction bids priced line by line:** the arithmetic matched an independent calculator (565 of 569 number checks; the
+  4 misses are a wrong label, BS-066, not wrong math).
+- **After award:** a package can now be bought, released and closed on the pages, and the contract closed (BS-055 fixed).
+- **Cost proposals:** the price is shown and downloadable, and a mismatch with the bid lines holds the bid (BS-072, 073 fixed).
+- **Service quotes:** an estimator can now take one from start through submission, award and contract closeout. The test quote
+  made 2 purchasing items but no purchasing package, so package buying was not tested on a quote.
+- **One unexplained failure:** on one extra M6 run the page did not show "Submitted" right after Submit. A later look showed it
+  was saved. It did not repeat in 3 more M6 runs. It stays counted as a failure (BS-080).
 
 ## Score by area
 
 | Area | Weight | Passed | Rate |
 |---|---|---|---|
-| Finance | 25 | 700 of 710 | 98.6 % |
-| Compliance | 20 | 74 of 80 | 92.5 % |
-| Functions and workflows | 15 | 145 of 152 | 95.4 % |
-| Proposal completeness and readiness | 15 | 84 of 88 | 95.5 % |
-| Integrity and traceability | 10 | 39 of 40 | 97.5 % |
-| Post-award and closeout | 5 | 35 of 47 | 74.5 % |
+| Finance | 25 | 704 of 710 | 99.2 % |
+| Compliance | 20 | 77 of 82 | 93.9 % |
+| Functions and workflows | 15 | 146 of 152 | 96.1 % |
+| Proposal completeness and readiness | 15 | 87 of 89 | 97.8 % |
+| Integrity and traceability | 10 | 41 of 42 | 97.6 % |
+| Post-award and closeout | 5 | 46 of 50 | 92.0 % |
 | Security, access and audit | 5 | 30 of 32 | 93.8 % |
-| Reliability, recovery and performance | 5 | 17 of 23 | 73.9 % |
+| Reliability, recovery and performance | 5 | 18 of 23 | 78.3 % |
 
-Tests: 1180. Pass 1124, Fail 21, Blocked 12, Not Tested 15, justified Not Applicable 8.
+Tests: 1188. Pass 1149, Fail 12, Blocked 5, Not Tested 14, justified Not Applicable 8.
+
+One failing row (`SQW-status-after-letter`) is left over from the run before the service-quote fix. The harness no longer
+produces it. It is still counted as a failure.
 
 ## Contract types
 
 | Type | Status |
 |---|---|
-| Lump sum, GMP, unit price, T&M, cost-plus-fee, IDIQ (master bids M1 to M6) | M2, M4, M5 through contract closeout; M3 lost-bid branch and M6 withdrawal complete; M1 stops at contract closeout (BS-055) |
-| Fixed price with price adjustment, incentive, JOC (SAMPLE copies of M1) | Run through step 10; contract closeout blocked (BS-055). JOC now passes (BS-061 fixed) |
-| Cost proposal | Stops at Submit (BS-072) |
-| Service quote | Stops at bid type for an estimator (BS-074); never reaches Submit (BS-075) |
+| Lump sum (M1), GMP, unit price, T&M, cost-plus-fee | Through contract closeout; M3 is the lost-bid branch |
+| IDIQ / task order (M6) | Stopped at Submit once (BS-080); earlier and repeat runs passed Submit |
+| Fixed price with price adjustment, incentive, JOC, cost proposal (SAMPLE copies of M1) | Every stage passed through closeout |
+| Service quote (SAMPLE, no master benchmark) | Every stage passed when an estimator starts it; not when the Contracts Lead starts it (BS-081) |
 | Award-fee, requirements, blanket agreement, hybrid payment types, multiple-award ordering rules | Unsupported |
 
-M2, M4 and M5 finish only because they have no subcontract package.
+The cost-proposal sample was changed so its price ties to M1's price lines (a fee of 452.42 was added, total 82,952.42), and it
+now records a checked threshold row and an award date. No master benchmark was changed.
 
-## Fixed so far (not merged)
+## Fixed (not merged)
 
-BS-050 to 054, 056, 057, 058, 060, 061, 065, 069. Each has a unit test. BS-057 touches `config/`, which needs a second reviewer.
-BS-054 and BS-058 carry `TODO(design)` items for a person to confirm.
+BS-050 to 058, 060 to 062, 065, 069, 072 to 079. BS-076 to 079 were faults in this round's own new pages, found and fixed
+before merge. BS-057 (config) and the BS-075 status rule need a second reviewer.
 
 ## Open
 
 | No. | Severity | Problem |
 |---|---|---|
-| BS-055 | High | No pages to release or close a purchasing package |
-| BS-072 | High | Cost proposal cannot be submitted: no page for the threshold row or expected award date |
-| BS-073 | High | Cost proposal price never shown or produced; submitted price can differ with no warning |
-| BS-074 | High | A service quote's team cannot include the Contracts Lead or Authorized Official |
-| BS-075 | High | A service quote stays On hold and cannot be submitted or awarded |
-| BS-062, 070 | Medium | Negative rate or cost accepted; Takeoff and QA pages slow with 5,000 lines (p95 3.8 s and 2.0 s) |
-| BS-059, 063, 064, 066, 067, 068, 071 | Low | See `bsbugs.md` |
+| BS-080 | Medium | Once, the bid page did not show "Submitted" straight after Submit; cause Not verified |
+| BS-070 | Medium | Takeoff page slow with 5,000 lines (p95 3.0 s, target 2 s) |
+| BS-059, 063, 064, 066, 067, 068, 071, 081 | Low | See `bsbugs.md` |
 
 Reproduction steps, expected and actual results and cause are in `bsbugs.md` and `reports/defects.json`.
+
+## Judgment calls to confirm (the design is silent)
+
+1. Negative rates and costs are refused; a deduct is entered as a change or a markup.
+2. Thresholds admin page; cost-proposal workbook columns; the bid is held if the price differs from the bid lines by over 1.00.
+3. Service quote team of six roles; READY uses the quote's own checks, not construction steps or gate G-4.
+4. Purchasing screen layout. Still no pages for submittals, subcontracting-plan goals, ethics concerns or change orders.
 
 ## AI (classified separately)
 
@@ -90,9 +99,8 @@ Design tests: 221 of 223 have a unit test or harness case. Pages: 116 exercised,
 
 ## Safe uses today, with restrictions
 
-Suggested only for a supervised trial with SAMPLE or parallel-run data, not as the system of record:
-line-by-line construction estimating up to submission, with a person checking the price and every generated document.
-Not for: cost proposals, service quotes, or managing awards that involve purchasing.
+Suggested only for a supervised trial with SAMPLE or parallel-run data, not as the system of record. A person checks the price
+and every generated document, and reloads the bid page after Submit to confirm the status.
 
 ## Approvals that stay with people
 
@@ -101,12 +109,11 @@ certifications. The contracting authority signs, submits and accepts changes. Te
 
 ## Needed before "Ready"
 
-1. Build the purchasing release and close pages (split proposed; waits for the owner).
-2. Decide and build the cost-proposal pages and output, and how its price ties to the bid lines.
-3. Decide the service-quote team and what makes a service quote READY.
-4. Decide whether negative rates and costs are refused.
-5. Build the missing document cases; test AI with a live service and independent reference answers.
-6. Prove install, update and restore on a real server; repeat speed tests on the intended hardware.
+1. Find or rule out the cause of BS-080.
+2. Fix or accept the open Medium and Low items.
+3. Confirm the judgment calls above; second review of the rules changes.
+4. Build the missing document cases; test AI with a live service and independent reference answers.
+5. Prove install, update and restore on a real server; repeat speed tests on the intended hardware.
 
 ## Files
 

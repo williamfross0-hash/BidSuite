@@ -105,7 +105,23 @@ def submit_and_result():
     b.P = ppl; post("official", f"/bids/{b.id}/status/", {"file": b.files["SAMPLE_evidence.pdf"]}, "Submit the bid")
 
 
-for name, fn, area in (("start", start, "functions"), ("data_approval_type_upload", inputs, "compliance"), ("lines_and_price", lines, "finance"), ("release_checks_and_approvals", checks, "compliance"), ("quote_letter", letter, "proposal"), ("bid_inputs", bid_inputs, "compliance"), ("submit_and_result", submit_and_result, "functions")):
+def award():
+    """After submission: the result, contract record and acceptance; then Purchasing and contract closeout (7.11: lines flow into Purchasing)."""
+    b.m = {**b.m, "owner": "SAMPLE Plant Co", "contract_type": "Fixed price"}
+    b.files.setdefault("31_Contract.pdf", b.files["SAMPLE_evidence.pdf"])
+    for f in ("30_Notice.pdf", "20_Release_Evidence.pdf", "40_Closeout.pdf", "31_Contract.pdf"): b.upload(f, __import__("docs").pdf(f, ["SAMPLE " + f]), who="estimator")
+    b.award()
+
+
+def post_award():
+    b.purchasing()
+
+
+def closeout():
+    b.contract_closeout()
+
+
+for name, fn, area in (("start", start, "functions"), ("data_approval_type_upload", inputs, "compliance"), ("lines_and_price", lines, "finance"), ("release_checks_and_approvals", checks, "compliance"), ("quote_letter", letter, "proposal"), ("bid_inputs", bid_inputs, "compliance"), ("submit_and_result", submit_and_result, "functions"), ("award", award, "postaward"), ("post_award", post_award, "postaward"), ("closeout", closeout, "postaward")):
     if failed: st, act = "Blocked", f"not run: {failed} failed"
     else:
         try: fn(); st, act = "Pass", "done"

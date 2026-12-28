@@ -68,6 +68,9 @@ def main():
     life = {}
     for b in masters:
         s = [r for r in rows if r["bid"] == b and "-S-" in r["id"]]; life[b] = (all(r["status"] == "Pass" for r in s), next((r["component"] for r in s if r["status"] == "Fail"), ""))
+    # Owner's decision (2026-12-28): the five master bids are M2 to M6. M1 stays an extra bid: its results still count in
+    # every score and gate, it is only left out of the "five masters" count.
+    five = {b: v for b, v in life.items() if "-M1-" not in b}
     fin = [r for r in rows if r["area"] == "finance" and "-N-" in r["id"]]
     if not rows: rating = "Validation Incomplete — Readiness Not Verified"
     elif overall >= 98 and mand_pass == len(mand) and not open_high and not reg_new and all(v[0] for v in life.values()): rating = "Ready for Operational Use"
@@ -77,7 +80,7 @@ def main():
     S = [["BidSuite validation results (AI excluded)", ""], ["Code tested", subprocess.run(["git", "-C", str(REPO), "log", "-1", "--format=%h %s (%cd)", "--date=short"], capture_output=True, text=True).stdout.strip()], ["Base commit", "b3c7a27 (main, 2026-12-27) plus the fixes on branch validation-harness"],
          ["Readiness rating", rating], ["Overall score (only Pass counts)", f"{overall:.1f} %"], ["Required for Ready", "98 % overall, 100 % of mandatory checks, no new regression, every master lifecycle through closeout, no open High or Critical defect"],
          ["Tests", len(rows)], *[[k, st.get(k, 0)] for k in results.STATUSES], ["Mandatory checks passed", f"{mand_pass} of {len(mand)} ({100 * mand_pass / max(len(mand), 1):.1f} %)"],
-         ["Independent number checks passed", f"{sum(r['status'] == 'Pass' for r in fin)} of {len(fin)}"], ["Master bids with a complete lifecycle", f"{sum(v[0] for v in life.values())} of {len(life)}"],
+         ["Independent number checks passed", f"{sum(r['status'] == 'Pass' for r in fin)} of {len(fin)}"], ["Five master bids (M2-M6) with a complete lifecycle", f"{sum(v[0] for v in five.values())} of {len(five)}"], ["Extra bid M1 with a complete lifecycle", "Yes" if all(v[0] for k, v in life.items() if k not in five) else "No"],
          ["Open High or Critical defects", len(open_high)], ["Existing test suite before the fixes", dict(collections.Counter(before.values()))], ["Existing test suite after the fixes", dict(collections.Counter(after.values())) or "Not run"], ["New failures in the existing suite (regressions)", len(reg_new) if after else "Not verified"], ["", ""],
          ["Area", "Weight | Passed / Counted | Pass rate"]] + [[NAMES[a], f"{W[a]} | {areas[a][0]} / {areas[a][1]} | {areas[a][2]:.1f} %"] for a in W if a in areas]
     for r in S: ws.append([str(x) if isinstance(x, dict) else x for x in r])

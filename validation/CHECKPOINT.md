@@ -14,16 +14,11 @@ Ready: 98 % or more, all mandatory and regression passes, all five lifecycles an
 Critical defect. Final rating: Ready / Conditionally Ready / Not Ready / Validation Incomplete; AI classified separately.
 No cost, external message, transaction, real submission, production change or stored credential. SAMPLE data only.
 
-## Open question for the owner
-The brief says five master bids; the harness has six (M1 to M6). All six are kept unchanged until the owner says which five.
+## Owner's decisions (2026-12-28)
+- Use best judgment as an expert estimator on the four design questions. The five master bids are M2 to M6; M1 is an extra
+  test whose results still count.
 
-## Verified
-- Regression 1550 passed, 2 skipped; Docker tests pass (`BIDSUITE_EXTRA_CA` behind a re-signing proxy). No app code changed since.
-- Harness run `run-1228b`: masters, variants, service quote, all check groups, speed, browser. See `reports/REPORT.md`.
-  Rating: Not Ready; AI: Validation Incomplete.
-
-## Next, in order
-1. Waits for the owner: BS-055 split; BS-072/073 pages and price tie; BS-074/075 design; BS-062; which five master bids.
-2. Document variants logged Not Tested (X-doc-*): build cases with reference answers.
-3. AI: provider, fallback and job map; live tests need an approved service and independent reference answers.
-4. BS-070: profile the Takeoff and QA pages.
+## State now (run-1228c)
+- Rating: Not Ready (95.60 %, mandatory 994 of 1002). See reports/REPORT.md. AI: Validation Incomplete.
+- Open: BS-080 (Medium, intermittent, cause Not verified), BS-070, and Low items. No open High.
+- Next: find BS-080; owner confirms the judgment calls; second review of rules changes. Do not merge without the owner's OK.

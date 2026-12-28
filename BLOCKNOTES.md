@@ -3205,3 +3205,9 @@ TODO(design): 7.4b T5 / 7.6 "when one applies" names no record that none applies
 - Each action calls one existing service as the signed-in person; no rule changed. Withdraw needs the bid's Authorized Official and an evidence file.
 - TODO(design): Section 9 names no screens. Gaps: submittals, subcontracting-plan goals, ethics concerns and change orders still have no page here.
 - Over the block size guide.
+
+## B152 follow-up – fixes found by the rerun (BS-076 to BS-079), 2026-12-28
+- purchasing/sections.py: quote dates are tracked dates; SAM exclusion and FASCSA result are choices.
+- servicequote/pages.py: team also takes Compliance Officer and Bid Manager; non-team roles join without a designation.
+- evaluation.py: release checks show on every bid; a quote with no construction step started is not held by them.
+- Gap: record_sam_check() still accepts any text; BS-080 and BS-081 open. Rules change: needs a second reviewer.

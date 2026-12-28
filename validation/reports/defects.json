@@ -75,13 +75,13 @@
  {
   "id": "BS-055",
   "severity": "High",
-  "state": "Open",
+  "state": "Fixed",
   "title": "Purchasing after award has almost no pages, so a package can never be released or closed and a contract with a subcontract can never be closed out",
   "where": "PO and subcontract packages; Contract closeout",
   "seen": "After Start Purchasing the package TP-CTRL showed 12 release checks failing ('no award record', 'no Selected supplier', ...). No page downloads or uploads the buyout workbook (9.5), adds vendors or quotes, selects a quote, records the award record, receipts, waivers or payrolls, or closes or withdraws a package. Contract closeout then says 'package TP-CTRL is HOLD (9.9)' and Approve is off for good.",
   "expected": "The 9.x purchasing work can be done by a person without AI, through to CLOSED, so prime closeout can be approved (7.12a).",
   "cause": "Purchasing services exist (workbook, workbookimport, vendors, selection, awardrecord, closeout, changerules ...) but only the packages and package pages call them. The AI tasks were the only writers.",
-  "fix": "Not fixed: several blocks of pages. Proposed order: buyout workbook download and upload; award record and selection; receipts, waivers, close and withdraw.",
+  "fix": "Purchasing work pages added (B152); a package now closes from the pages.",
   "tests": [
    "M1-S-contract_closeout"
   ]
@@ -171,13 +171,13 @@
  {
   "id": "BS-062",
   "severity": "Medium",
-  "state": "Open",
+  "state": "Fixed",
   "title": "A negative production rate or unit cost is accepted with no warning",
   "where": "Estimate line",
   "seen": "Production rate -4 saved: labor hours -28.875 and labor cost -1,908.02. Unit cost -5 saved: material cost -577.50.",
   "expected": "Refused, or a clear warning; a credit is its own line with a reason.",
   "cause": "The tracked input accepts any number below 100 trillion.",
-  "fix": "Not fixed: design 7.6 does not say whether a negative is allowed.",
+  "fix": "Negative rates, hours and costs are refused (B149).",
   "tests": [
    "B-prod-negative",
    "B-mat-negative"
@@ -298,7 +298,7 @@
  {
   "id": "BS-072",
   "severity": "High",
-  "state": "Open",
+  "state": "Fixed",
   "title": "A Cost proposal bid can never be submitted: no page records the threshold row or expected award date",
   "where": "Cost proposal, gate G-16",
   "seen": "Submit refused: Certified-data threshold row Not verified.",
@@ -306,12 +306,13 @@
   "cause": "Services built, no pages.",
   "tests": [
    "V-CP-S-submit_bid"
-  ]
+  ],
+  "fix": "Threshold table page and expected award date (B150)."
  },
  {
   "id": "BS-073",
   "severity": "High",
-  "state": "Open",
+  "state": "Fixed",
   "title": "The Cost proposal price is never shown or produced and can differ from the submitted price",
   "where": "Cost proposal, outputs",
   "seen": "Elements give 90,000.00; the approved price schedule totals 82,952.42; no workbook, no warning.",
@@ -319,12 +320,13 @@
   "cause": "Strategy price used by no page or output.",
   "tests": [
    "V-CP-CP-price-shown"
-  ]
+  ],
+  "fix": "Cost-proposal price shown, workbook, and tie to the price schedule (B150)."
  },
  {
   "id": "BS-074",
   "severity": "High",
-  "state": "Open",
+  "state": "Fixed",
   "title": "A service quote's team has no Contracts Lead or Authorized Official",
   "where": "Service quote start",
   "seen": "Bid type, flowdown review and Submit are refused (403).",
@@ -333,12 +335,13 @@
   "tests": [
    "SQ-S-data_approval_type_upload",
    "SQW-S-submit_and_result"
-  ]
+  ],
+  "fix": "Quote team includes Contracts Lead and Authorized Official (B151, corrected same day)."
  },
  {
   "id": "BS-075",
   "severity": "High",
-  "state": "Open",
+  "state": "Fixed",
   "title": "A service quote stays On hold on the construction steps and cannot be submitted or awarded",
   "where": "Service quote status",
   "seen": "On hold, 35 items after the quote letter.",
@@ -346,6 +349,83 @@
   "cause": "Status comes from the construction step engine.",
   "tests": [
    "SQW-status-after-letter"
+  ],
+  "fix": "Service-quote READY follows the 7.11 checks (B151, corrected same day)."
+ },
+ {
+  "id": "BS-076",
+  "severity": "High",
+  "state": "Fixed",
+  "title": "Saving a quote price with a date gave a server error",
+  "where": "Purchasing and service-quote pages",
+  "seen": "Saving a quote price with a date gave a server error",
+  "expected": "Works as the design says.",
+  "cause": "New code of this round, found by the harness or the test suite before merge.",
+  "fix": "The date was passed to the wrong field type.",
+  "tests": []
+ },
+ {
+  "id": "BS-077",
+  "severity": "High",
+  "state": "Fixed",
+  "title": "A typed SAM.gov exclusion could pass release check 3",
+  "where": "Purchasing and service-quote pages",
+  "seen": "A typed SAM.gov exclusion could pass release check 3",
+  "expected": "Works as the design says.",
+  "cause": "New code of this round, found by the harness or the test suite before merge.",
+  "fix": "The page now offers a fixed choice.",
+  "tests": []
+ },
+ {
+  "id": "BS-078",
+  "severity": "High",
+  "state": "Fixed",
+  "title": "Starting a service quote with a Contracts Lead was refused",
+  "where": "Purchasing and service-quote pages",
+  "seen": "Starting a service quote with a Contracts Lead was refused",
+  "expected": "Works as the design says.",
+  "cause": "New code of this round, found by the harness or the test suite before merge.",
+  "fix": "The person joins the team as a member.",
+  "tests": []
+ },
+ {
+  "id": "BS-079",
+  "severity": "High",
+  "state": "Fixed",
+  "title": "A defense subcontract service quote lost its T12 release checks",
+  "where": "Purchasing and service-quote pages",
+  "seen": "A defense subcontract service quote lost its T12 release checks",
+  "expected": "Works as the design says.",
+  "cause": "New code of this round, found by the harness or the test suite before merge.",
+  "fix": "Release lines show again; construction-step quotes keep the 5.3 rule.",
+  "tests": []
+ },
+ {
+  "id": "BS-080",
+  "severity": "Medium",
+  "state": "Open",
+  "title": "Once, the bid page did not show Submitted straight after Submit",
+  "where": "Bid page",
+  "seen": "1 of about 14 submits; a later read showed Submitted",
+  "expected": "The page after Submit shows the new status.",
+  "cause": "Not verified.",
+  "fix": "Not fixed.",
+  "tests": [
+   "M6-S-submit_bid"
+  ]
+ },
+ {
+  "id": "BS-081",
+  "severity": "Low",
+  "state": "Open",
+  "title": "A service quote started by someone else cannot have an estimator on its team",
+  "where": "Start a service quote",
+  "seen": "403 on release inputs for the estimator",
+  "expected": "The team can include the estimator (design silent).",
+  "cause": "No estimator field in TEAM_FIELDS.",
+  "fix": "Not fixed.",
+  "tests": [
+   "SQW-S-bid_inputs"
   ]
  }
 ]

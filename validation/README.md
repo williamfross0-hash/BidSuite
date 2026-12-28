@@ -70,6 +70,10 @@ for v in V-EPA V-INC V-JOC V-CP; do ~/hv/bin/python run_variants.py $v -$BSV_RUN
 The second argument of `run_master.py` is added to the bid number, so a rerun never meets a
 number already in use (BS-060).
 
+Since 2026-12-28: the service-quote run also covers award, start of Purchasing and contract closeout. The V-CP variant records a
+checked threshold row and an award date, and carries a fee of 452.42 so its price ties to M1's price lines. The five master bids
+are M2 to M6; M1 is an extra bid that still counts in every score.
+
 ## Rerun only what changed
 
 Every test has a fixed ID, so run only the part a fix touches and build the report again:

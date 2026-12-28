@@ -324,7 +324,10 @@ class Bid:
         t = self.get("estimator").text
         if "READY" not in t[t.find("Status:"):][:120]: raise Refused("not ready: " + t[t.find("Status:"):][:500])
         self.do("official", "status/", {"file": self.files["21_Submission_Receipt.pdf"]}, button="Submit the bid")
-        need(self.get("estimator"), "Submitted")
+        p = self.get("estimator")
+        if "Submitted" not in p.alltext:   # keep what the page said instead, for diagnosis; the step still fails
+            again = self.get("estimator").text
+            raise Refused(f"'Submitted' not shown: page said {p.text[p.text.find('Status:'):][:200]!r}; read again: {again[again.find('Status:'):][:120]!r}")
 
     def fascsa(self):
         if self.m["bid_type"] not in ("Federal", "Defense"): return

@@ -75,8 +75,8 @@ def g_types():
                 C = "cost-proposal/"; b.do("estimator", C, button="Start the cost proposal")
                 for el, amt in (("Direct labor", "50000"), ("Direct material", "20000"), ("Subcontracts", "Known zero: none"), ("Other direct costs", "1500"), ("Profit or fee", "6000")):
                     b.do("estimator", C, {"element": el, "description": f"SAMPLE {el}", "amount": amt, "amount_source": "Estimate", "allowability": "Allowable", "basis": "SAMPLE"}, button="Add a cost element")
-                b.do("estimator", C, {"name": "Overhead", "rate": "0.25", "rate_source": "SAMPLE forward pricing rate", "base": "50000", "base_source": "Direct labor"}, button="Add an indirect rate")
-                t = b.get("estimator", C).text; price = re.search(r"(?:Price|Total)[^0-9]{0,40}([\d,]+\.\d+)", t)
+                b.do("estimator", C, {"name": "Overhead", "rate": "25", "rate_source": "SAMPLE forward pricing rate", "base": "50000", "base_source": "Direct labor"}, button="Add an indirect rate")
+                t = b.get("estimator", C).text; price = re.search(r"Proposed price from these elements:\s*([\d,]+(?:\.\d+)?)", t)
                 log(tid + "-price", bool(price) and num(price.group(1)) == D("90000") if price else None, area="finance", req="7.5b cost proposal: elements + rate x base", component=f"{pt}: price", expected="90000.00 (50000+20000+0+1500+6000+0.25x50000)", actual=price.group(1) if price else "no price found on the page: " + t[:200], bid=b.m["no"], btype=pt, severity="High")
                 log(tid, gate(b, "G-16") != "not shown", area="functions", req="7.5b, 4D.5 G-16", component=f"{pt}: inputs can be entered", expected="cost elements and rates save; G-16 shown", actual=f"G-16 {gate(b, 'G-16')}", bid=b.m["no"], btype=pt, severity="High", mandatory=True); continue
             values = b.pricing_values()
