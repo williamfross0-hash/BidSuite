@@ -89,13 +89,13 @@
  {
   "id": "BS-056",
   "severity": "Medium",
-  "state": "Open",
+  "state": "Fixed",
   "title": "Starting two bids in two browser tabs mixes them up",
   "where": "Start a new bid (wizard)",
   "seen": "Tab A filled Bid basics, tab B filled Bid basics with another bid number, tab A finished: the bid was created with tab B's number and name. In an earlier parallel run a Federal bid was created as State and local the same way.",
   "expected": "Each tab keeps its own answers, or the second start warns that it replaces the first.",
   "cause": "The wizard keeps one draft per sign-in session.",
-  "fix": "Not fixed. Smallest option: a draft ID in the wizard address, or a warning when a draft already exists.",
+  "fix": "Each start of the wizard has its own draft, named in the address when there is more than one. Branch validation-harness.",
   "tests": [
    "X-two-tabs-wizard"
   ]
@@ -103,25 +103,25 @@
  {
   "id": "BS-057",
   "severity": "Medium",
-  "state": "Open",
+  "state": "Fixed",
   "title": "A server error leaves no record anywhere",
   "where": "Web logs",
   "seen": "Three HTTP 500 answers left no traceback in the web log, the worker log or the audit log. The harness had to add its own log handler to find the cause.",
   "expected": "Each server error is written to the log with its cause (11.1 logging).",
   "cause": "LOGGING has no handler for django.request; Django's default sends errors by email to ADMINS, which is empty.",
-  "fix": "Not fixed (config/ is a second-reviewer area). Proposed: one console handler for django.request at ERROR.",
+  "fix": "A django.request log handler writes the path, error type and code locations. Branch validation-harness.",
   "tests": []
  },
  {
   "id": "BS-058",
   "severity": "High",
-  "state": "Open",
+  "state": "Fixed",
   "title": "On a bid with no wage decision the price stays Not verified, yet it can be approved and submitted, and the priced bid schedule says 'DRAFT, do not submit'",
   "where": "Estimate (T5), price approval, Outputs",
   "seen": "On the state GMP, defense unit-price, commercial T&M and federal cost-plus master bids every labor line read '(Not verified)' because no wage decision is cited. Step 7 approved the price, the bid reached SUBMITTED, and the priced bid schedule generated after approval was headed 'DRAFT, do not submit: not verified: line 1, 2'. Typing any text in 'Wage Decision ID/Mod' removes the mark, which is an undocumented workaround.",
   "expected": "Either a person can record that no wage decision applies (and by whom), or the price cannot be approved while it is Not verified (5.1: Not verified is not usable for approval).",
   "cause": "7.6 'when one applies; otherwise Not verified' has no record of whether one applies (TODO in estimate.py).",
-  "fix": "Not fixed: needs the owner's decision between the two options above.",
+  "fix": "Price approval is refused while a bid line is Not verified, and names the lines. The Contracts Lead records 'No wage decision applies' with a reason (never deleted, can be withdrawn). Typed text no longer clears the mark. Branch validation-harness.",
   "tests": [
    "M\\d-O-SCHED-draft"
   ]
@@ -143,13 +143,13 @@
  {
   "id": "BS-060",
   "severity": "Medium",
-  "state": "Open",
+  "state": "Fixed",
   "title": "A bid number already in use ends in a bare error page after all four start screens",
   "where": "Start a new bid, last screen",
   "seen": "HTTP 500 'Server Error' on Start bid; nothing on the first screen says the number is taken.",
   "expected": "Refused on the first screen with 'this bid number is already used'.",
   "cause": "The unique constraint is the only check.",
-  "fix": "Not fixed.",
+  "fix": "A used bid number is refused on the first screen with words. Branch validation-harness.",
   "tests": [
    "B-dup-bid-number"
   ]
@@ -157,13 +157,13 @@
  {
   "id": "BS-061",
   "severity": "Medium",
-  "state": "Open",
+  "state": "Fixed",
   "title": "JOC bids cannot clear gate G-4 without typing an internal ID the pages never show",
   "where": "Pricing inputs, JOC",
   "seen": "'JOC book edition check' takes text; G-4 clears only when that text is the internal ID of a verified regulatory check, which appears only in the browser address bar.",
   "expected": "A list of the bid's checks to choose from.",
   "cause": "pricingterms._joc_verified() reads a UUID from a text field.",
-  "fix": "Not fixed.",
+  "fix": "The JOC book edition check is chosen from a list of the bid's regulatory checks. Branch validation-harness.",
   "tests": [
    "T-JOC"
   ]
@@ -215,13 +215,13 @@
  {
   "id": "BS-065",
   "severity": "Medium",
-  "state": "Open",
+  "state": "Fixed",
   "title": "A damaged PDF added to the Sheet Register ends in a bare error page",
   "where": "Sheet Register",
   "seen": "HTTP 500 on 'Add to the Sheet Register' for a PDF with a valid header and unreadable content.",
   "expected": "'This file cannot be read as a PDF' beside the button.",
   "cause": "The analyzer's error is not caught by the page.",
-  "fix": "Not fixed.",
+  "fix": "A PDF that cannot be read is refused with words on the Sheet Register. Branch validation-harness.",
   "tests": [
    "B-drawing-corrupt"
   ]
@@ -269,13 +269,13 @@
  {
   "id": "BS-069",
   "severity": "Medium",
-  "state": "Open",
+  "state": "Fixed",
   "title": "The takeoff grid loses everything typed when more than 41 rows are saved at once",
   "where": "Takeoff > Enter lines in a grid",
   "seen": "60 rows pasted and saved: a bare 'Bad Request' page, nothing saved, the typed rows gone. 40 rows save in under 2 seconds. The page allows up to 500 rows.",
   "expected": "Up to 500 rows save, or the page says how many it takes.",
   "cause": "Django refuses a form with more than 1,000 fields (DATA_UPLOAD_MAX_NUMBER_FIELDS); a row has 24.",
-  "fix": "Not fixed (the setting is in config/, a second-reviewer area).",
+  "fix": "DATA_UPLOAD_MAX_NUMBER_FIELDS raised to 15,000. Branch validation-harness.",
   "tests": [
    "P-grid-60-rows"
   ]

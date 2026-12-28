@@ -1,0 +1,13 @@
+Priced bid schedule
+Project SAMPLE cleaning supplies task order (federal IDIQ supply)
+Location SAMPLE Depot, FL
+Submitted to SAMPLE Federal Supply Office
+Offeror SAMPLE Validation Company, Inc.
+Base
+Line Item/CLIN Description Quantity Unit Unit price Amount
+0001 0001 Wipes, case 1,500 EA $26.86 $40,290.00
+0002 0002 Solvent,
+drum
+37 EA $728.44 $26,952.28
+Total of the base lines $67,242.28
+Page 1 of 1

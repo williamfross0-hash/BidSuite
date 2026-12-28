@@ -232,7 +232,7 @@ class Bid:
                 elif k == "url": v[k] = "https://www.ecfr.gov/current/title-48"
                 elif k == "applies": v[k] = "Yes"
                 elif k == "rationale": v[k] = "SAMPLE: checked for the validation only"
-                elif k in ("verified_value", "value"): v[k] = "90" if "interval" in q.text else "20" if "guarantee" in q.text else self.m.get("cmmc", "x") if "CMMC level" in q.text else "19000000"
+                elif k in ("verified_value", "value"): v[k] = "SAMPLE unit price book 2026" if "JOC book" in q.text else "90" if "interval" in q.text else "20" if "guarantee" in q.text else self.m.get("cmmc", "x") if "CMMC level" in q.text else "19000000"
                 elif k in ("checked_date",): v[k] = str(TODAY)
             r = q.submit(v, button="verif|save|record")
             if r.status not in (200, 201): self.log("check refused", todo[0][-8:], r.messages()[:3])
@@ -276,7 +276,9 @@ class Bid:
 
     def wage_decision(self):
         w = self.m.get("wd")
-        if not w: return
+        if not w:  # B148 (BS-058): the SAMPLE Contracts Lead records that none applies
+            self.do("contracts", "wage-decisions/", {"reason": "SAMPLE: the solicitation cites no wage decision"}, button="No wage decision applies")
+            return
         p = self.do("estimator", "wage-decisions/", {"identifier": w["id"], "issuing_authority": "Federal", "modification_no": "0", "locality": "SAMPLE County", "construction_type": "Building", "applies_to": "", "published_date": str(TODAY - dt.timedelta(20)), "source_url": "https://sam.gov/", "source_doc_id": "D-001"}, button="Add a wage decision")
         href = [a["href"] for a in self.get("estimator", "wage-decisions/").soup.find_all("a", href=re.compile(r"/wage-decisions/[0-9a-f-]{36}/$"))][-1]
         for c, b, f in w["rates"]:

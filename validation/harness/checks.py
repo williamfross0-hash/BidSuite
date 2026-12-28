@@ -1,6 +1,8 @@
 """Checks that are not part of one master's happy path: every payment type, bad input, missing approvals, late changes,
 access control, records that cannot be altered, outages and restarts, speed, search and sort, and the two-tab hazard.
   python checks.py [group ...]      groups: types bad access integrity recover speed grid branch"""
+from pathlib import Path
+import xml.etree.ElementTree as ET
 import sys, io, subprocess, threading, statistics
 from decimal import Decimal as D
 sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[1] / "oracle"))
@@ -50,6 +52,17 @@ def gate(b, g):
     mt = re.search(rf"{g} (Passed|Failed|Not verified|HOLD|Not applicable)", b.get("estimator").text); return mt.group(1) if mt else "not shown"
 
 
+def joc_check(b):
+    """The book edition is verified by the Contracts Lead, then chosen from the page's list (BS-061)."""
+    b.do("contracts", "regulation-baseline/", {"basis": "Codified FAR and DFARS", "clause_dates": "SAMPLE clause dates", "source_ref": "Section I"}, button="Record the regulation baseline")
+    b.do("contracts", "regulatory-checks/", {"subject_type": "FormEdition", "citation": "SAMPLE JOC book", "material": "Y"}, button="Add a check")
+    b.verify_checks()
+    sel = b.get("estimator", "pricing-inputs/").soup.find("select", attrs={"name": "text__joc.book_edition_check__0"})
+    hit = [o["value"] for o in sel.find_all("option") if "SAMPLE JOC book" in o.text] if sel else []
+    if not hit: raise NoControl("the JOC book edition check is not in the list")
+    return {"text__joc.book_edition_check__0": hit[0]}
+
+
 # ---------------------------------------------------------------- every payment type
 def g_types():
     for pt, terms in masters.TYPES.items():
@@ -57,7 +70,7 @@ def g_types():
         try:
             b = new_bid("pt", payment=pt, terms=terms, quotes=[], items=[i for i in masters.M1["items"] if i["perf"] == "Self-perform"], packages=masters.M1["packages"][:1], lines=[dict(masters.M1["lines"][1], line="0002"), dict(line="0001", desc="Base work", type="Base", kind="UP", owner_qty="1", unit="LS")], wd=None, wd_cite="")
             before = gate(b, "G-4")
-            for s in ("data_approval", "bid_type", "documents", "takeoff", "takeoff_lines", "scope", "estimate", "markups", "bidform"): getattr(b, s)()
+            for s in ("data_approval", "bid_type", "documents", "takeoff", "takeoff_lines", "scope", "wage_decision", "estimate", "markups", "bidform"): getattr(b, s)()
             if pt == "Cost proposal":
                 C = "cost-proposal/"; b.do("estimator", C, button="Start the cost proposal")
                 for el, amt in (("Direct labor", "50000"), ("Direct material", "20000"), ("Subcontracts", "Known zero: none"), ("Other direct costs", "1500"), ("Profit or fee", "6000")):
@@ -66,7 +79,9 @@ def g_types():
                 t = b.get("estimator", C).text; price = re.search(r"(?:Price|Total)[^0-9]{0,40}([\d,]+\.\d+)", t)
                 log(tid + "-price", bool(price) and num(price.group(1)) == D("90000") if price else None, area="finance", req="7.5b cost proposal: elements + rate x base", component=f"{pt}: price", expected="90000.00 (50000+20000+0+1500+6000+0.25x50000)", actual=price.group(1) if price else "no price found on the page: " + t[:200], bid=b.m["no"], btype=pt, severity="High")
                 log(tid, gate(b, "G-16") != "not shown", area="functions", req="7.5b, 4D.5 G-16", component=f"{pt}: inputs can be entered", expected="cost elements and rates save; G-16 shown", actual=f"G-16 {gate(b, 'G-16')}", bid=b.m["no"], btype=pt, severity="High", mandatory=True); continue
-            b.do("estimator", "pricing-inputs/", b.pricing_values(), button="Save the pricing inputs")
+            values = b.pricing_values()
+            if pt == "JOC": values |= joc_check(b)
+            b.do("estimator", "pricing-inputs/", values, button="Save the pricing inputs")
             after = gate(b, "G-4"); why = b.get("estimator", "pricing-inputs/").text; why = why[why.find("What is holding pricing"):][:300]
             log(tid, after == "Passed", area="functions", req="7.5, 7.5a, 4D.4 B, gate G-4", component=f"{pt}: pricing inputs clear G-4", expected="G-4 Passed once every input of the payment type is entered", actual=f"G-4 before: {before}; after: {after}. {'' if after == 'Passed' else why}", bid=b.m["no"], btype=pt, severity="High", mandatory=True)
         except Exception as x: log(tid, False if isinstance(x, (NoControl, Refused)) else None, area="functions", req="7.5, 4D.4 B", component=f"{pt}: bid can be set up and priced", expected="pages accept the inputs", actual=f"{type(x).__name__}: {str(x)[:400]}", btype=pt, severity="High", mandatory=True)
@@ -400,9 +415,19 @@ def g_recover():
         r = P[e].get(b.u("grids/estimate/")); subprocess.Popen(["bash", "-c", f"cd {REPO} && BIDSUITE_PROCESS=worker nohup setsid {REPO}/.venv/bin/python manage.py run_worker > {HOME}/log/worker.log 2>&1 &"], env={**os.environ, **dict(l.split("=", 1) for l in subprocess.run(["bash", "-c", f"set -a; source <(grep -E '^export' {STACK} | sed 's/^export //;s/ \\\\$//' ) 2>/dev/null; env"], capture_output=True, text=True).stdout.splitlines() if "=" in l)})
         return r.status == 200, f"worker killed: estimate page HTTP {r.status} (manual entry, calculations and exports do not need the worker)"
     chk("R-worker-down", "the background worker is killed", "manual entry and calculations still work", f, req="CLAUDE.md 5: with no AI, manual entry, calculations, QA and exports still work", sev="Medium")
-    log("R-backup-restore", None, area="reliability", req="11.6 backup targets, AT-I4; 4.4", component="'bidsuite backup' and restore on a second host", expected="restore brings back database and files", actual="NOT TESTED here: the backup command is part of the installer and needs the Docker images, which this workspace cannot pull. Covered by tests/test_b06_backup.py on GitHub CI only.", scenario="Backup and restore", severity="", mandatory=False)
-    log("R-install-update", None, area="reliability", req="4.2, 4.6, AT-I1 to AT-I3", component="install and update on a barebones Ubuntu Server", expected="installs and updates", actual="NOT TESTED here: needs Docker images and a signed release. Covered on GitHub CI only.", scenario="Install and update", severity="", mandatory=False)
-    log("R-tls-proxy", None, area="security", req="4.4 Caddy, 11.1 HSTS", component="Caddy proxy, HSTS, TLS settings", expected="HSTS sent; TLS 1.2+", actual="NOT TESTED here: the harness serves TLS from Gunicorn, not from Caddy.", scenario="Transport", severity="", mandatory=False)
+    docker_evidence("R-backup-restore", ("test_b06_backup",), area="reliability", req="11.6 backup targets, AT-I4; 4.4", component="'bidsuite backup' and restore on a second host", expected="restore brings back database and files")
+    docker_evidence("R-install-update", ("test_b04_install", "test_b05b_start", "test_b06b_update"), area="reliability", req="4.2, 4.6, AT-I1 to AT-I3", component="install and update on a barebones Ubuntu Server", expected="installs and updates")
+    docker_evidence("R-tls-proxy", ("test_b02_stack",), area="security", req="4.4 Caddy, 11.1 HSTS", component="the five-container stack through the Caddy proxy over HTTPS", expected="healthy over HTTPS")
+
+
+def docker_evidence(tid, modules, **k):
+    """Docker behaviour is proven by the repository's own tests: read their JUnit record, never assume it."""
+    f = Path(__file__).resolve().parents[1] / "reports" / "suite_docker.xml"
+    cases = [c for c in ET.parse(f).iter("testcase") if c.get("classname").split(".")[-1] in modules] if f.exists() else []
+    run = [c for c in cases if c.find("skipped") is None]
+    bad = sum(c.find("failure") is not None or c.find("error") is not None for c in run)
+    ok = None if not run or {c.get("classname").split(".")[-1] for c in run} != set(modules) else not bad
+    log(tid, ok, actual=f"{len(run) - bad} of {len(run)} tests passed ({', '.join(modules)})" if run else "NOT TESTED: no Docker test record", evidence="reports/suite_docker.xml", severity="High", **k)
 
 
 # ---------------------------------------------------------------- speed, size, several people at once

@@ -289,7 +289,7 @@ one main action per page) and checked with the AT-UI tests.
 - Seen: Three HTTP 500 answers left no traceback in the web log, the worker log or the audit log. The harness had to add its own log handler to find the cause.
 - Expected: Each server error is written to the log with its cause (11.1 logging).
 - Cause: LOGGING has no handler for django.request; Django's default sends errors by email to ADMINS, which is empty.
-- Not fixed. Not fixed (config/ is a second-reviewer area). Proposed: one console handler for django.request at ERROR.
+- **Fixed 2026-12-27 (B147), PR #228, not merged:** A django.request log handler writes the path, error type and code locations (not the message or values) to the log. Tests: tests/test_b147_medium_fixes.py. config/ needs a second reviewer.
 
 ### BS-058 – On a bid with no wage decision the price stays Not verified, yet it can be approved and submitted, and the priced bid schedule says 'DRAFT, do not submit' (High)
 - Found: 2026-12-27, validation harness run (`validation/`), SAMPLE bids on an isolated instance of `main` b3c7a27. Where: Estimate (T5), price approval, Outputs.
