@@ -150,6 +150,27 @@ def _team(by: User, bid: Bid) -> None:
         raise DataApprovalRefused("Only the bid team can change this bid's data handling.")
 
 
+def add_categories(by: User, bid: Bid, values: list[str]) -> list[str]:
+    """BS-095: a file that arrives later can hold a kind of information the bid was not started
+    with. A bid-team member adds it; the 5.5 fingerprint then makes the approval stale, so
+    uploads and AI close until the Compliance Officer approves again. Returns those added.
+    TODO(design): 5.5 says the category may change but names no page; nothing is taken off here."""
+    from app.estimating.models import BidCategory
+
+    _team(by, bid)
+    try:
+        wanted = {InformationCategory(v) for v in values}
+    except ValueError:
+        raise DataApprovalRefused("Unknown information category.") from None
+    new = sorted(c.value for c in wanted - categories(bid))
+    if not new:
+        raise DataApprovalRefused("Tick a category this bid does not have yet.")
+    with transaction.atomic(), audit_context(person=person_id(by), source="Data approval"):
+        for value in new:
+            BidCategory.objects.create(bid=bid, category=value, created_by=by)
+    return new
+
+
 def choose_connector(by: User, bid: Bid, row: AiConnector | None) -> BidAiChoice:
     """A bid-team member picks the bid's connector (None = the install default)."""
     _team(by, bid)

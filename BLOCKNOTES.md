@@ -3246,3 +3246,19 @@ TODO(design): 7.4b T5 / 7.6 "when one applies" names no record that none applies
 - core/productionrates.py: /administration/company/production-rates/ (migration core 0040). T5 row form: "Use a company production rate" copies rate, source and date; the unit must match.
 - estimating/bulk.py, bulkpages.py: grids/<key>/paste/, release-checks/, steps/start-ready/. takeoff QA: action answer-all. Each row, check and answer keeps its single-save rules.
 - TODO(design): 11.6 and 7.9 describe one row at a time; pasted text is treated as typing, not as a file import.
+
+## B162 – AI failures say why; the evaluation kit can be approved (BS-089, BS-090), 2026-12-28
+- ai/transport.meaning(status, reason); relay returns the refusal text (no secret); registry sets row.test_failure for the page.
+- evalkit.approval_needed(bid, conn, by): Compliance Officers join the kit's bid; the kit stops before the first call without an approval.
+- BIDSUITE_AI_TIMEOUT_SECONDS from the environment (default 120). config/ changed: second reviewer. Tests: tests/test_b162_ai_reason.py.
+
+## B163 – Small items before merge (BS-063, 064, 066 to 068, 070, 071, 081), 2026-12-28
+- wizard past_due_ok; files._is_program; evaluation._shown_total; 500.html, 404.html; qa reads the lines once a run and NO_LINES keeps DRAFT; takeoff list pages of 200 (takeoffpage.PAGE_LINES); service quote Estimator field.
+- TODO(design): 4C names no refused file types; 7.11 names no team. qa and evaluation changed: second reviewer.
+- Tests: tests/test_b163_before_merge.py. No migration. Over the block size guide (many one-line fixes).
+
+## B164 – What the live AI test found (BS-091 to BS-096), 2026-12-28
+- tkocount.write_tko03 refuses a second count of a tag on a sheet; tkotasks._sheet_of_row names a replaced sheet; legends.symbol_options uses the replaced sheet's legend.
+- dataapproval.add_categories and the form on Data handling; gateway names the uncovered category; packagetasks._offered_upload feeds EST-13 from an upload offer.
+- TODO(design): 5.5 names no page to change the category. Data gate behaviour unchanged. Security: second reviewer.
+- Open: BS-097, BS-098. Tests: tests/test_b164_live_ai_findings.py, tests/test_b41b_tko03.py.

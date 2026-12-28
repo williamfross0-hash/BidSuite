@@ -81,7 +81,37 @@ M6 = dict(no="SAMPLE-M6", name="SAMPLE cleaning supplies task order (federal IDI
     quotes=[], markups=[dict(cat="Overhead", basis="% of Cost", rate="0.085", base="Total direct cost (T5)"), dict(cat="Fee", basis="% of Cost", rate="0.06", base="Direct cost plus indirects")],
     terms={"text__idiq.master_terms_ref__0": "Master contract section C", "text__idiq.order_terms_ref__0": "Task order 0007", "value__idiq.ceiling__0": "250000", "value__idiq.min__0": "2500", "value__idiq.max__0": "250000"})
 
-MASTERS = {m["no"][-2:]: m for m in (M1, M2, M3, M4, M5, M6)}
+
+
+def big():
+    """X1: a large, messy bid made from a fixed seed (2026): 4 packages, 10 bid lines, 120 items, 24 quotes with adjustments,
+    very small and very large quantities, and descriptions with quotes, commas, accents, script tags and long text. Not one of the scored masters."""
+    import random
+    r = random.Random(2026); x = copy.deepcopy(M1); num = lambda a, b, n: str(round(r.uniform(a, b), n))
+    x |= dict(no="SAMPLE-X1", name="SAMPLE hospital central plant, four trades (large bid)", result="AWARDED")
+    pk = [("DUCT", "Ductwork", "Sheet Metal Worker"), ("PIPE", "Piping", "Pipefitter"), ("PLMB", "Plumbing", "Welder"), ("CTRL", "Controls", "Pipefitter")]
+    x["packages"] = [dict(prefix=a, desc=b) for a, b, _ in pk]
+    x["lines"] = [dict(line=f"{n:04d}", desc=f"SAMPLE area {n}", type="Base", kind="LS") for n in range(1, 6)] + \
+        [dict(line="0006", desc="Unit price: extra hangers", type="Base", kind="UP", owner_qty="333", unit="EA"), dict(line="0007", desc="Unit price: extra pipe", type="Base", kind="UP", owner_qty="1234.5", unit="LF"),
+         dict(line="0008", desc="Alternate 1", type="Alternate", kind="LS"), dict(line="0009", desc="Option 1", type="Option", kind="LS"), dict(line="0010", desc="Option 2", type="Option", kind="LS")]
+    odd = ['24" x 18" duct, 26 ga, "lined"', "Tubería de cobre 2 ½ in", "<script>alert(1)</script> hanger", "Valve; gate, 4 in | flanged", "=SUM(A1:A9) label", "Long " + "description " * 30, "O'Brien fitting & cap 100%"]
+    ext = ["0.0001", "0.3333", "999999.9999", "1", "12500.5", "7.7777"]; items, quotes = [], []
+    for p_, (pre, _, wage) in enumerate(pk):
+        for n in range(1, 31):
+            i = p_ * 30 + n - 1; unit = r.choice(["LF", "EA", "LB", "SF"]); it = dict(key=f"{pre}-{n}", pkg=pre, desc=f"SAMPLE ({pre}-{n}) " + odd[i % 40] if i % 40 < len(odd) else f"SAMPLE item ({pre}-{n})", unit=unit, line=f"{i % 10 + 1:04d}")
+            if n % 5 == 0:
+                it |= dict(raw_qty="1", unit="LS", perf="Subcontract"); q = f"Q-{len(quotes) + 1}"
+                quotes.append(dict(ref=q, bidder=f"SAMPLE Trade {len(quotes) + 1} Co", amount=num(900, 88000, 2), scope=f"{pre} {n}", tax=num(0, 900, 2), freight=num(0, 700, 2), item=it["key"], expires="2027-09-30", adjust=[("Add omitted work", num(10, 4000, 2)), ("Deduct duplicate scope", "-" + num(1, 300, 2))]))
+            else:
+                it |= dict(raw_qty=ext[i % 23] if i % 23 < len(ext) else num(1, 900, 4), perf="Self-perform", prod=num(0.05, 40, 4), wage=wage, mat=num(0.01, 400, 4))
+                if i % 23 == 2: it |= dict(prod="250", mat="0.0125")
+                if n % 7 == 0: it |= dict(eqh=num(1, 60, 2), eqr=num(20, 300, 4))
+                if n % 11 == 0: it |= dict(odc=num(5, 900, 2))
+            items.append(it)
+    x |= dict(items=items, quotes=quotes); return x
+
+
+MASTERS = {m["no"][-2:]: m for m in (M1, M2, M3, M4, M5, M6, big())}
 # every payment type the routing page offers, with inputs that should clear gate G-4
 TYPES = {
  "Lump sum / FFP": M1["terms"], "T&M / labor-hour": {"entry__tm.rate_schedule__new0": "Sheet Metal Worker", "value__tm.rate_schedule__new0": "92.00", "entry__tm.rate_schedule__new1": "Welder", "value__tm.rate_schedule__new1": "104.50", "entry__tm.rate_schedule__new2": "Pipefitter", "value__tm.rate_schedule__new2": "98.25", "value__tm.material_handling_pct__0": "10", "value__tm.ceiling__0": "250000"}, "Cost-plus-fee": M5["terms"], "IDIQ / task order": M6["terms"], "Unit price": {},

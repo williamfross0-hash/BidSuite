@@ -73,6 +73,9 @@ def _candidates(sheet: Sheet, own: bool) -> list[SymbolOption]:
 def symbol_options(sheet: Sheet) -> list[SymbolOption]:
     """The symbol list on a plan sheet (8.1 step 5, AT-T16)."""
     found = _candidates(sheet, own=True)
+    # BS-093: until the revised sheet's own legend is read, the sheet it replaced supplies it.
+    for before in Sheet.objects.filter(replaced_by=sheet).order_by("-pk"):
+        found += [o for o in _candidates(before, own=False) if o.kind != "Schedule"]
     for other in register_sheets(sheet.bid_id).exclude(pk=sheet.pk):
         found += _candidates(other, own=False)
     best: dict[str, SymbolOption] = {}

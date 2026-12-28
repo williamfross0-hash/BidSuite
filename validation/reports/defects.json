@@ -129,13 +129,13 @@
  {
   "id": "BS-059",
   "severity": "Low",
-  "state": "Open",
+  "state": "Fixed",
   "title": "List exports write negative numbers as text",
   "where": "Any list export (CSV)",
   "seen": "Difference exported as '-0.6547 with a leading apostrophe.",
   "expected": "A number.",
   "cause": "The guard against spreadsheet formulas treats a leading minus as a formula.",
-  "fix": "Not fixed. Proposed: leave values that parse as numbers alone.",
+  "fix": "Confirmed fixed: the harness check passes.",
   "tests": [
    "M\\d-N-CSV-negative"
   ]
@@ -186,13 +186,13 @@
  {
   "id": "BS-063",
   "severity": "Low",
-  "state": "Open",
+  "state": "Fixed",
   "title": "A due date in the past is accepted without a word",
   "where": "Start a new bid",
   "seen": "A bid due last week went straight on to the next screen.",
   "expected": "A warning.",
   "cause": "",
-  "fix": "Not fixed.",
+  "fix": "B163: warned on the first screen; a tick is needed to go on.",
   "tests": [
    "B-due-in-past"
   ]
@@ -200,13 +200,13 @@
  {
   "id": "BS-064",
   "severity": "Low",
-  "state": "Open",
+  "state": "Fixed",
   "title": "An empty file and a program file (.exe) are stored as bid documents",
   "where": "Upload files",
   "seen": "Both 'Stored ... as revision 1'.",
   "expected": "An empty file refused; a file type that is no document refused or warned. Design 4C names no list.",
   "cause": "",
-  "fix": "Not fixed: design 4C is silent.",
+  "fix": "B163: refused.",
   "tests": [
    "B-file-empty",
    "B-file-exe"
@@ -229,13 +229,13 @@
  {
   "id": "BS-066",
   "severity": "Low",
-  "state": "Open",
+  "state": "Fixed",
   "title": "'Indirects (T6): Unknown \u2013 nothing priced yet' on a bid that has no indirect rows and a complete price",
   "where": "Bid page, Totals",
   "seen": "Shown on four master bids whose T6 holds only Overhead and Fee, beside a known selling price.",
   "expected": "0, or 'none' (5.1: a total of no components is Known zero).",
   "cause": "",
-  "fix": "Not fixed.",
+  "fix": "B163: reads 0.00 – none entered.",
   "tests": [
    "M\\d-N-TOT-Indirects"
   ]
@@ -243,13 +243,13 @@
  {
   "id": "BS-067",
   "severity": "Low",
-  "state": "Open",
+  "state": "Fixed",
   "title": "While the database is down the page says only 'Server Error (500)'",
   "where": "Every page",
   "seen": "No word on what to do. Pages worked again without a restart once the database was back.",
   "expected": "A plain message: try again shortly or tell the Administrator (11.2a).",
   "cause": "No 500 page template.",
-  "fix": "Not fixed.",
+  "fix": "B163: plain error page.",
   "tests": [
    "R-db-outage-message"
   ]
@@ -257,13 +257,13 @@
  {
   "id": "BS-068",
   "severity": "Low",
-  "state": "Open",
+  "state": "Fixed",
   "title": "The takeoff read READY FOR QUOTING with the intake complete and no sheet or line",
   "where": "Takeoff page",
   "seen": "Seen once during the run, after 'Complete intake' and before any drawing was added: label READY FOR QUOTING, 'No takeoff lines yet'. Not seen before the intake (label DRAFT).",
   "expected": "DRAFT until at least one line exists.",
   "cause": "Not verified.",
-  "fix": "Not fixed.",
+  "fix": "B163: stays DRAFT with no line.",
   "tests": []
  },
  {
@@ -283,13 +283,13 @@
  {
   "id": "BS-070",
   "severity": "Medium",
-  "state": "Open",
+  "state": "Fixed",
   "title": "With 5,000 takeoff lines the Takeoff page takes 4.6 seconds and the QA page 2.5 seconds",
   "where": "Takeoff; Takeoff QA checks",
   "seen": "p95 4.60 s and 2.48 s over 7 loads each, on a 2-core test machine; the bid summary took 1.0 s and the lists 0.4 s. With 8 people loading 4 pages each at once the slowest page took 44 s.",
   "expected": "p95 under 2 s for grids of up to 5,000 lines (11.6, a target the design marks Unknown until load-tested).",
   "cause": "Not verified. The Takeoff page lists every line without paging.",
-  "fix": "Not fixed. Measure again on the production-size server before deciding.",
+  "fix": "B163: lines read once a run; 200 lines a page.",
   "tests": [
    "P-page-takeoff-page",
    "P-page-takeoff-qa"
@@ -417,13 +417,13 @@
  {
   "id": "BS-081",
   "severity": "Low",
-  "state": "Open",
+  "state": "Fixed",
   "title": "A service quote started by someone else cannot have an estimator on its team",
   "where": "Start a service quote",
   "seen": "403 on release inputs for the estimator",
   "expected": "The team can include the estimator (design silent).",
   "cause": "No estimator field in TEAM_FIELDS.",
-  "fix": "Not fixed.",
+  "fix": "B163: Estimator field.",
   "tests": [
    "SQW-S-bid_inputs"
   ]
@@ -513,5 +513,125 @@
   "tests": [
    "F-SAMPLE-T05-run"
   ]
+ },
+ {
+  "id": "BS-089",
+  "severity": "Low",
+  "state": "Fixed",
+  "title": "A failed AI connector test says only failed",
+  "where": "See bsbugs.md",
+  "seen": "See bsbugs.md",
+  "expected": "See bsbugs.md",
+  "cause": "See bsbugs.md",
+  "fix": "B162: see bsbugs.md",
+  "tests": []
+ },
+ {
+  "id": "BS-090",
+  "severity": "Medium",
+  "state": "Fixed",
+  "title": "The AI evaluation kit could never run on a real install",
+  "where": "See bsbugs.md",
+  "seen": "See bsbugs.md",
+  "expected": "See bsbugs.md",
+  "cause": "See bsbugs.md",
+  "fix": "B162: see bsbugs.md",
+  "tests": []
+ },
+ {
+  "id": "BS-091",
+  "severity": "High",
+  "state": "Fixed",
+  "title": "The same AI count could be accepted twice, doubling the takeoff",
+  "where": "See bsbugs.md",
+  "seen": "See bsbugs.md",
+  "expected": "See bsbugs.md",
+  "cause": "See bsbugs.md",
+  "fix": "B164: see bsbugs.md",
+  "tests": []
+ },
+ {
+  "id": "BS-092",
+  "severity": "Low",
+  "state": "Fixed",
+  "title": "Puzzling refusal for a row read from a replaced sheet",
+  "where": "See bsbugs.md",
+  "seen": "See bsbugs.md",
+  "expected": "See bsbugs.md",
+  "cause": "See bsbugs.md",
+  "fix": "B164: see bsbugs.md",
+  "tests": []
+ },
+ {
+  "id": "BS-093",
+  "severity": "Medium",
+  "state": "Fixed",
+  "title": "On a revised sheet counted items took the schedule title as their name",
+  "where": "See bsbugs.md",
+  "seen": "See bsbugs.md",
+  "expected": "See bsbugs.md",
+  "cause": "See bsbugs.md",
+  "fix": "B164: see bsbugs.md",
+  "tests": []
+ },
+ {
+  "id": "BS-094",
+  "severity": "Low",
+  "state": "Fixed",
+  "title": "The data-handling refusal did not name the missing kind of information",
+  "where": "See bsbugs.md",
+  "seen": "See bsbugs.md",
+  "expected": "See bsbugs.md",
+  "cause": "See bsbugs.md",
+  "fix": "B164: see bsbugs.md",
+  "tests": []
+ },
+ {
+  "id": "BS-095",
+  "severity": "Medium",
+  "state": "Fixed",
+  "title": "Information categories could not be changed after bid start",
+  "where": "See bsbugs.md",
+  "seen": "See bsbugs.md",
+  "expected": "See bsbugs.md",
+  "cause": "See bsbugs.md",
+  "fix": "B164: see bsbugs.md",
+  "tests": []
+ },
+ {
+  "id": "BS-096",
+  "severity": "Medium",
+  "state": "Fixed",
+  "title": "The AI offer after uploading an addendum could not run",
+  "where": "See bsbugs.md",
+  "seen": "See bsbugs.md",
+  "expected": "See bsbugs.md",
+  "cause": "See bsbugs.md",
+  "fix": "B164: see bsbugs.md",
+  "tests": []
+ },
+ {
+  "id": "BS-097",
+  "severity": "Low",
+  "state": "Open",
+  "title": "A quote that acknowledges an addendum is proposed as an addendum",
+  "where": "See bsbugs.md",
+  "seen": "See bsbugs.md",
+  "expected": "See bsbugs.md",
+  "cause": "See bsbugs.md",
+  "fix": "Not fixed: owner decision",
+  "tests": []
+ },
+ {
+  "id": "BS-098",
+  "severity": "Low",
+  "state": "Open",
+  "title": "The Excel estimate can differ by a cent on a line (0.03 on 25,115,263.06)",
+  "where": "See bsbugs.md",
+  "seen": "See bsbugs.md",
+  "expected": "See bsbugs.md",
+  "cause": "See bsbugs.md",
+  "fix": "Not fixed: owner decision",
+  "tests": []
  }
 ]

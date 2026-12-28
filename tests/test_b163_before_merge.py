@@ -61,7 +61,7 @@ def test_b163_a_due_date_in_the_past_needs_a_tick(people: People) -> None:
 
 
 def test_b163_no_indirect_rows_is_not_a_missing_price() -> None:
-    assert _shown_total("Indirects (T6)", total([])) == "None entered"
+    assert _shown_total("Indirects (T6)", total([])) == "0.00 – none entered"
     assert "Unknown" in _shown_total("Direct cost (T5)", total([]))
 
 

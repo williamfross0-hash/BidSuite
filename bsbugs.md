@@ -17,77 +17,32 @@ workaround · Low = wording, display or convenience.
 
 ## Open
 
-### BS-059 – List exports write negative numbers as text (Low)
-- Found: 2026-12-27, validation harness run (`validation/`), SAMPLE bids on an isolated instance of `main` b3c7a27. Where: Any list export (CSV).
-- Seen: Difference exported as '-0.6547 with a leading apostrophe.
-- Expected: A number.
-- Cause: The guard against spreadsheet formulas treats a leading minus as a formula.
-- Not fixed. Proposed: leave values that parse as numbers alone.
-- Harness test: M\d-N-CSV-negative
 
-### BS-063 – A due date in the past is accepted without a word (Low)
-- Found: 2026-12-27, validation harness run (`validation/`), SAMPLE bids on an isolated instance of `main` b3c7a27. Where: Start a new bid.
-- Seen: A bid due last week went straight on to the next screen.
-- Expected: A warning.
-- Not fixed. 
-- Harness test: B-due-in-past
 
-### BS-064 – An empty file and a program file (.exe) are stored as bid documents (Low)
-- Found: 2026-12-27, validation harness run (`validation/`), SAMPLE bids on an isolated instance of `main` b3c7a27. Where: Upload files.
-- Seen: Both 'Stored ... as revision 1'.
-- Expected: An empty file refused; a file type that is no document refused or warned. Design 4C names no list.
-- Not fixed. design 4C is silent.
-- Harness test: B-file-empty, B-file-exe
 
-### BS-066 – 'Indirects (T6): Unknown – nothing priced yet' on a bid that has no indirect rows and a complete price (Low)
-- Found: 2026-12-27, validation harness run (`validation/`), SAMPLE bids on an isolated instance of `main` b3c7a27. Where: Bid page, Totals.
-- Seen: Shown on four master bids whose T6 holds only Overhead and Fee, beside a known selling price.
-- Expected: 0, or 'none' (5.1: a total of no components is Known zero).
-- Not fixed. 
-- Harness test: M\d-N-TOT-Indirects
 
-### BS-067 – While the database is down the page says only 'Server Error (500)' (Low)
-- Found: 2026-12-27, validation harness run (`validation/`), SAMPLE bids on an isolated instance of `main` b3c7a27. Where: Every page.
-- Seen: No word on what to do. Pages worked again without a restart once the database was back.
-- Expected: A plain message: try again shortly or tell the Administrator (11.2a).
-- Cause: No 500 page template.
-- Not fixed. 
-- Harness test: R-db-outage-message
 
-### BS-068 – The takeoff read READY FOR QUOTING with the intake complete and no sheet or line (Low)
-- Found: 2026-12-27, validation harness run (`validation/`), SAMPLE bids on an isolated instance of `main` b3c7a27. Where: Takeoff page.
-- Seen: Seen once during the run, after 'Complete intake' and before any drawing was added: label READY FOR QUOTING, 'No takeoff lines yet'. Not seen before the intake (label DRAFT).
-- Expected: DRAFT until at least one line exists.
-- Cause: Not verified.
-- Not fixed. 
 
-### BS-070 – With 5,000 takeoff lines the Takeoff page takes 4.6 seconds and the QA page 2.5 seconds (Medium)
-- Found: 2026-12-27, validation harness run. Where: Takeoff; Takeoff QA checks.
-- Seen: p95 4.60 s and 2.48 s over 7 loads each, on a 2-core test machine; the bid summary took 1.0 s and the lists 0.4 s. With 8 people loading 4 pages each at once the slowest page took 44 s.
-- Expected: p95 under 2 s for grids of up to 5,000 lines (11.6, a target the design marks Unknown until load-tested).
-- Cause: Not verified. The Takeoff page lists every line without paging.
-- Not fixed. Measure again on the production-size server before deciding.
-- Harness test: P-page-takeoff-page, P-page-takeoff-qa
 
-### BS-071 – One estimate-grid test fails at random when a bid's random ID contains '777' (Low)
-- Found: 2026-12-27, test run. Where: tests/test_b20b_estimate_grid.py (formula columns cannot be typed).
-- Seen: the check that '777' is not on the page matched part of a bid ID in the page address. The next run passed.
-- Expected: the check looks only at the value cells.
-- Not fixed (test only, not the application).
 
-### BS-081 – A service quote started by someone else cannot have an estimator on its team (Low)
-- Found: 2026-12-28, run-1228c. Where: Start a service quote.
-- Seen: the start page has no Estimator field. When the Contracts Lead starts the quote, the estimator gets 403 on the release inputs.
-- Expected: the team can include the estimator. The design (7.11) does not list the start fields: TODO(design).
-- Cause: TEAM_FIELDS in app/servicequote/pages.py has no estimator.
-- Not fixed. An estimator who starts the quote is not affected.
-- Harness test: SQW-S-bid_inputs
 
 ### BS-084 – AIA forms come as Word and Excel files, and the form mapper takes only fillable PDFs (Medium)
 - Found: 2026-12-28. Where: Administration, Form mapper. AIA's format list shows A310, A312 and A305 edited offline in Word and G702/G703 in Excel.
 - Seen: read_fields() reads PDF fields only, so a Word or Excel form cannot be mapped.
 - Expected: the company's licensed copy can be filled from the bid. TODO(design): 7.10 makes AIA forms "data export only".
 - Not fixed. Needs the owner's licensed files, and a check that the licence allows filling them by program.
+
+### BS-097 – A supplier quote that says "Addendum 1 acknowledged" is proposed as an addendum (Low)
+- Found: 2026-12-28, live test. Where: Files to register, after an upload.
+- Seen: both SAMPLE quotes were proposed as addenda because their first page names one. The Bid Coordinator can dismiss it; nothing is registered by itself.
+- Not fixed: skipping quotes could hide a real addendum. Owner to decide.
+
+### BS-098 – The Excel estimate can differ from BidSuite by a cent on a line (Low)
+- Found: 2026-12-28, 120-item bid X1. Where: Estimate workbook, T5 Total Direct Cost.
+- Seen: 17 of 120 lines differ by 0.01; the total by 0.03 on 25,115,263.06. The workbook rounds labor, material and equipment to the cent and then adds; BidSuite adds at 4 places and then rounds.
+- Expected: 5.1 "an Excel round trip gives the same cents". TODO(design): 5.1 also stores 4 places, so the two rules disagree for a line with more than one cost.
+- Not fixed: a money rule, so the owner decides which rounding wins. The bid form and the submitted price come from BidSuite.
+- Harness test: X1-O-WB-recalc
 
 ## Work log: validation harness (2026-12-27) – read this first to pick the work up
 
@@ -273,6 +228,112 @@ Each phase is reviewed against design 11.2a (plain-language labels, status in wo
 one main action per page) and checked with the AT-UI tests.
 
 ## Fixed
+
+### BS-059 – List exports write negative numbers as text (Low)
+- Found: 2026-12-27, validation harness run (`validation/`), SAMPLE bids on an isolated instance of `main` b3c7a27. Where: Any list export (CSV).
+- Seen: Difference exported as '-0.6547 with a leading apostrophe.
+- Expected: A number.
+- Cause: The guard against spreadsheet formulas treats a leading minus as a formula.
+- Harness test: M\d-N-CSV-negative
+- Confirmed fixed 2026-12-28: the harness check of a negative number in a list export passes (run-1228d). PR #228 (not merged).
+
+### BS-063 – A due date in the past is accepted without a word (Low)
+- Found: 2026-12-27, validation harness run (`validation/`), SAMPLE bids on an isolated instance of `main` b3c7a27. Where: Start a new bid.
+- Seen: A bid due last week went straight on to the next screen.
+- Expected: A warning.
+- Harness test: B-due-in-past
+- Fixed 2026-12-28, B163: the first screen says the date has passed and needs a tick to go on. A service quote is not checked. PR #228 (not merged).
+
+### BS-064 – An empty file and a program file (.exe) are stored as bid documents (Low)
+- Found: 2026-12-27, validation harness run (`validation/`), SAMPLE bids on an isolated instance of `main` b3c7a27. Where: Upload files.
+- Seen: Both 'Stored ... as revision 1'.
+- Expected: An empty file refused; a file type that is no document refused or warned. Design 4C names no list.
+- Harness test: B-file-empty, B-file-exe
+- Fixed 2026-12-28, B163: an empty file and a program (by ending or by its first bytes) are refused. TODO(design): 4C names no list. PR #228 (not merged).
+
+### BS-066 – 'Indirects (T6): Unknown – nothing priced yet' on a bid that has no indirect rows and a complete price (Low)
+- Found: 2026-12-27, validation harness run (`validation/`), SAMPLE bids on an isolated instance of `main` b3c7a27. Where: Bid page, Totals.
+- Seen: Shown on four master bids whose T6 holds only Overhead and Fee, beside a known selling price.
+- Expected: 0, or 'none' (5.1: a total of no components is Known zero).
+- Harness test: M\d-N-TOT-Indirects
+- Fixed 2026-12-28, B163: reads "0.00 – none entered". PR #228 (not merged).
+
+### BS-067 – While the database is down the page says only 'Server Error (500)' (Low)
+- Found: 2026-12-27, validation harness run (`validation/`), SAMPLE bids on an isolated instance of `main` b3c7a27. Where: Every page.
+- Seen: No word on what to do. Pages worked again without a restart once the database was back.
+- Expected: A plain message: try again shortly or tell the Administrator (11.2a).
+- Cause: No 500 page template.
+- Harness test: R-db-outage-message
+- Fixed 2026-12-28, B163: plain 500 and 404 pages. PR #228 (not merged).
+
+### BS-068 – The takeoff read READY FOR QUOTING with the intake complete and no sheet or line (Low)
+- Found: 2026-12-27, validation harness run (`validation/`), SAMPLE bids on an isolated instance of `main` b3c7a27. Where: Takeoff page.
+- Seen: Seen once during the run, after 'Complete intake' and before any drawing was added: label READY FOR QUOTING, 'No takeoff lines yet'. Not seen before the intake (label DRAFT).
+- Expected: DRAFT until at least one line exists.
+- Cause: Not verified.
+- Fixed 2026-12-28, B163: with no takeoff line the label stays DRAFT. PR #228 (not merged).
+
+### BS-070 – With 5,000 takeoff lines the Takeoff page takes 4.6 seconds and the QA page 2.5 seconds (Medium)
+- Found: 2026-12-27, validation harness run. Where: Takeoff; Takeoff QA checks.
+- Seen: p95 4.60 s and 2.48 s over 7 loads each, on a 2-core test machine; the bid summary took 1.0 s and the lists 0.4 s. With 8 people loading 4 pages each at once the slowest page took 44 s.
+- Expected: p95 under 2 s for grids of up to 5,000 lines (11.6, a target the design marks Unknown until load-tested).
+- Cause: Not verified. The Takeoff page lists every line without paging.
+- Harness test: P-page-takeoff-page, P-page-takeoff-qa
+- Cause: the QA checks read the same lines six times, and the page listed every line. Fixed 2026-12-28, B163: read once, 200 lines a page. PR #228 (not merged).
+
+### BS-071 – One estimate-grid test fails at random when a bid's random ID contains '777' (Low)
+- Found: 2026-12-27, test run. Where: tests/test_b20b_estimate_grid.py (formula columns cannot be typed).
+- Seen: the check that '777' is not on the page matched part of a bid ID in the page address. The next run passed.
+- Expected: the check looks only at the value cells.
+- Fixed 2026-12-28, B163 (test only). PR #228 (not merged).
+
+### BS-081 – A service quote started by someone else cannot have an estimator on its team (Low)
+- Found: 2026-12-28, run-1228c. Where: Start a service quote.
+- Seen: the start page has no Estimator field. When the Contracts Lead starts the quote, the estimator gets 403 on the release inputs.
+- Expected: the team can include the estimator. The design (7.11) does not list the start fields: TODO(design).
+- Cause: TEAM_FIELDS in app/servicequote/pages.py has no estimator.
+- Harness test: SQW-S-bid_inputs
+- Fixed 2026-12-28, B163: the start page has an Estimator field. PR #228 (not merged).
+
+### BS-089 – A failed AI connector test says only "failed" (Low)
+- Found: 2026-12-28. Where: AI connectors, Test connection.
+- Seen: the reason (wrong key, no credit, wrong model, no answer, worker not running) was not shown; the 120-second limit could not be raised for a slow in-house model.
+- Fixed 2026-12-28, B162: the reason in plain words, never a key; BIDSUITE_AI_TIMEOUT_SECONDS can be set in the app settings file. PR #228 (not merged).
+
+### BS-090 – The AI evaluation kit could never run on a real install (Medium)
+- Found: 2026-12-28. Where: bidsuite manage ai_eval (10.7).
+- Seen: its SAMPLE bid had no team, so nobody could tick and approve its data handling; every call was refused and a report of zeros was stored.
+- Fixed 2026-12-28, B162: every Compliance Officer joins that bid; without an approval the kit stops before the first call and says what to do. PR #228 (not merged).
+
+### BS-091 – The same AI count could be accepted twice, doubling the takeoff (High)
+- Found: 2026-12-28. Where: AI review panel, TKO-03. Found with live ChatGPT on the test instance.
+- Seen: two accepts of one symbol on one sheet made two lines (11 + 11 boxes); only a double-count warning showed, and a warning does not hold READY FOR QUOTING.
+- Fixed 2026-12-28, B164: the second accept is refused and names the line that holds the count. PR #228 (not merged).
+
+### BS-092 – A row read from a replaced sheet was refused with a puzzling message (Low)
+- Found: 2026-12-28. Where: AI review panel.
+- Seen: "TKO-02: the row must cite a page of a sheet in the register".
+- Fixed 2026-12-28, B164: it says the sheet was replaced and what to do. PR #228 (not merged).
+
+### BS-093 – On a revised sheet, counted items took the schedule title as their name (Medium)
+- Found: 2026-12-28. Where: AI count on a revised sheet.
+- Seen: the line read "VAV BOX SCHEDULE" instead of the box, because the replaced sheet's legend was no longer used.
+- Fixed 2026-12-28, B164: until the new legend is read, the replaced sheet's legend names the symbol. PR #228 (not merged).
+
+### BS-094 – The data-handling refusal did not say which kind of information was missing (Low)
+- Found: 2026-12-28. Where: AI tasks on a quote.
+- Seen: "The data approval does not cover every category on the inputs".
+- Fixed 2026-12-28, B164: it names the category and the next step. PR #228 (not merged).
+
+### BS-095 – A bid's information categories could not be changed after bid start (Medium)
+- Found: 2026-12-28. Where: Data handling page (5.5).
+- Seen: a bid started with none could not take AI on a later quote, and could not be raised to FCI or CUI.
+- Fixed 2026-12-28, B164: a team member adds a category; uploads and AI then close until the Compliance Officer approves again. TODO(design): 5.5 names no page; nothing can be taken off. Security change: needs a second reviewer. PR #228 (not merged).
+
+### BS-096 – The AI offer shown after uploading an addendum could not run (Medium)
+- Found: 2026-12-28. Where: AI tasks, "Proposed addendum on upload".
+- Seen: "Unknown gate input: addendum".
+- Fixed 2026-12-28, B164: it reads the uploaded file, marked as not confirmed yet. PR #228 (not merged).
 
 ### BS-080 – Once, the bid page did not show "Submitted" straight after Submit (Medium)
 - Found: 2026-12-28, run-1228c, extra run of master M6. Where: Bid page after "Submit the bid".

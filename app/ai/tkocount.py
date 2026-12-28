@@ -38,9 +38,9 @@ from app.ai.models import AiReviewRow, AiTaskStart, Decision
 from app.ai.schemas.takeoff import CountOut
 from app.ai.tkotemplates import TKO_03
 from app.takeoff import legends
-from app.takeoff.detail import LineRefused, line_from_measurement
+from app.takeoff.detail import LineRefused, current_lines, line_from_measurement
 from app.takeoff.measuring import MeasurementRefused, save_measurement
-from app.takeoff.models import Sheet
+from app.takeoff.models import Measurement, Sheet
 from app.takeoff.pages import package_choices
 from app.takeoff.register import _stored_path
 
@@ -156,6 +156,17 @@ def write_tko03(bid: Bid, user: User, row: Mapping[str, Any]) -> None:
     boxes, tag = list(row.get("boxes") or []), str(row.get("tag") or "").strip()
     if not boxes:
         raise tasks.DecisionRefused("TKO-03: no boxes, nothing to count; reject the row")
+    # BS-091: a second accept of the same symbol on the same sheet would double the quantity.
+    held = current_lines(bid).filter(
+        item_id__in=Measurement.objects.filter(
+            sheet=sheet, tool="Count", tag=tag
+        ).values("item_id")
+    ).order_by("item_id").first()  # fmt: skip
+    if held is not None:
+        raise tasks.DecisionRefused(
+            f"{tag} is already counted on {sheet} as {held.item_id}. Reject this row, or mark "
+            f"{held.item_id} superseded first if this count should replace it."
+        )
     text = str(row.get("description") or "").strip() or f"{tag} (TKO-03 count)"
     try:
         found = save_measurement(sheet, tool="Count", geometry={"marks": _marks(sheet, boxes)},

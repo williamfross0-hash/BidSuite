@@ -140,16 +140,20 @@ class Bid:
         e, m = "estimator", self.m
         R = "takeoff/register/"
         self.do(e, R, {"sheet_number": "M-101", "title": "Drawings and schedules", "discipline": "Mechanical", "revision": "0", "sheet_date": str(TODAY - dt.timedelta(10))}, button="^Save$")
-        v = {}
-        for r, i in enumerate(m["items"], 1):
-            v |= {f"r{r}-c{c}": x for c, x in {1: "0", 2: i["pkg"], 4: i["desc"], 5: "SAMPLE", 7: i.get("spec", "SAMPLE spec"), 9: "M-101", 11: "Area 1", 12: "Schedule", 13: i["raw_qty"], 14: i["unit"], 15: i.get("formula", i["raw_qty"]), 19: "High", 21: i["key"]}.items()}
-        p = self.do(e, "takeoff/grid/", v, button="Save rows")
+        for at in range(0, len(m["items"]), 10):   # the grid opens with ten rows
+            v = {}
+            for r, i in enumerate(m["items"][at:at + 10], 1):
+                v |= {f"r{r}-c{c}": x for c, x in {1: "0", 2: i["pkg"], 4: i["desc"], 5: "SAMPLE", 7: i.get("spec", "SAMPLE spec"), 9: "M-101", 11: "Area 1", 12: "Schedule", 13: i["raw_qty"], 14: i["unit"], 15: i.get("formula", i["raw_qty"]), 19: "High", 21: i["key"]}.items()}
+            p = self.do(e, "takeoff/grid/", v, button="Save rows")
+        reg = self.get(e, R)   # a long item list runs over more pages: say those pages are not measured
+        for w in [dict(f.defaults()).get("sheet") for f in reg.forms() if any(f.label(x) == "Save progress" for x in f.buttons())][1:]:
+            self.do(e, R, {"progress": "Not used", "reason": "SAMPLE: list continued from page 1"}, button="Save progress", where=lambda g, w=w: dict(g.defaults()).get("sheet") == w)
         self.read_item_ids(); return p
 
     def read_item_ids(self):
         t = self.get("estimator", "takeoff/")
         for i in self.m["items"]:
-            hit = [re.search(r"[A-Z]+-\d{4}(?:-[A-Z]+)?", clean(tr.text)) for tr in t.soup.find_all("tr") if i["desc"] in clean(tr.text)]
+            hit = [re.search(r"[A-Z]+-\d{4}(?:-[A-Z]+)?", clean(tr.text)) for tr in t.soup.find_all("tr") if clean(i["desc"]) in clean(tr.text)]
             if not hit or not hit[0]: raise Refused(f"no Item ID shown for {i['desc']}")
             self.ids[i["key"]] = hit[0].group(0)
 

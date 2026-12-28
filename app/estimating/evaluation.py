@@ -265,9 +265,9 @@ def _total_text(t: Total) -> str:
 
 
 def _shown_total(label: str, t: Total) -> str:
-    """BS-066: a bid may have no indirect rows (T6); that is "none", not a missing price."""
+    """BS-066: a bid may have no indirect rows (T6); that is zero, not a missing price."""
     if t.component_count == 0 and label.startswith("Indirects"):
-        return "None entered"
+        return "0.00 – none entered"
     return _total_text(t)
 
 
