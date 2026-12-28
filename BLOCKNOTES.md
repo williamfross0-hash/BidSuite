@@ -3199,3 +3199,9 @@ TODO(design): 7.4b T5 / 7.6 "when one applies" names no record that none applies
 - StartForm takes Contracts Lead and Authorized Official (TEAM_FIELDS).
 - evaluation.evaluate(): a service quote holds on step 0, blocking gates except G-4, and servicequote.release.blockers(); no steps 1-9, no T12.
 - TODO(design): 7.11 "status follows 5.3" names neither the team nor the quote's READY conditions. Evaluation is a rules change: needs a second reviewer.
+
+## B152 – Purchasing work pages (BS-055), 2026-12-28
+- app/purchasing/forms.py, sections.py, workpages.py, work.html: /bids/<id>/purchasing/{suppliers,award,reviews,closeout}/ and /buyout-workbook/ (+upload).
+- Each action calls one existing service as the signed-in person; no rule changed. Withdraw needs the bid's Authorized Official and an evidence file.
+- TODO(design): Section 9 names no screens. Gaps: submittals, subcontracting-plan goals, ethics concerns and change orders still have no page here.
+- Over the block size guide.

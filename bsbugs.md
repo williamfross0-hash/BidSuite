@@ -17,14 +17,6 @@ workaround · Low = wording, display or convenience.
 
 ## Open
 
-### BS-055 – Purchasing after award has almost no pages, so a package can never be released or closed and a contract with a subcontract can never be closed out (High)
-- Found: 2026-12-27, validation harness run (`validation/`), SAMPLE bids on an isolated instance of `main` b3c7a27. Where: PO and subcontract packages; Contract closeout.
-- Seen: After Start Purchasing the package TP-CTRL showed 12 release checks failing ('no award record', 'no Selected supplier', ...). No page downloads or uploads the buyout workbook (9.5), adds vendors or quotes, selects a quote, records the award record, receipts, waivers or payrolls, or closes or withdraws a package. Contract closeout then says 'package TP-CTRL is HOLD (9.9)' and Approve is off for good.
-- Expected: The 9.x purchasing work can be done by a person without AI, through to CLOSED, so prime closeout can be approved (7.12a).
-- Cause: Purchasing services exist (workbook, workbookimport, vendors, selection, awardrecord, closeout, changerules ...) but only the packages and package pages call them. The AI tasks were the only writers.
-- Not fixed. several blocks of pages. Proposed order: buyout workbook download and upload; award record and selection; receipts, waivers, close and withdraw.
-- Harness test: M1-S-contract_closeout
-
 ### BS-059 – List exports write negative numbers as text (Low)
 - Found: 2026-12-27, validation harness run (`validation/`), SAMPLE bids on an isolated instance of `main` b3c7a27. Where: Any list export (CSV).
 - Seen: Difference exported as '-0.6547 with a leading apostrophe.
@@ -267,6 +259,15 @@ Each phase is reviewed against design 11.2a (plain-language labels, status in wo
 one main action per page) and checked with the AT-UI tests.
 
 ## Fixed
+
+### BS-055 – Purchasing after award has almost no pages, so a package can never be released or closed and a contract with a subcontract can never be closed out (High)
+- Found: 2026-12-27, validation harness run (`validation/`), SAMPLE bids on an isolated instance of `main` b3c7a27. Where: PO and subcontract packages; Contract closeout.
+- Seen: After Start Purchasing the package TP-CTRL showed 12 release checks failing ('no award record', 'no Selected supplier', ...). No page downloads or uploads the buyout workbook (9.5), adds vendors or quotes, selects a quote, records the award record, receipts, waivers or payrolls, or closes or withdraws a package. Contract closeout then says 'package TP-CTRL is HOLD (9.9)' and Approve is off for good.
+- Expected: The 9.x purchasing work can be done by a person without AI, through to CLOSED, so prime closeout can be approved (7.12a).
+- Cause: Purchasing services exist (workbook, workbookimport, vendors, selection, awardrecord, closeout, changerules ...) but only the packages and package pages call them. The AI tasks were the only writers.
+- Not fixed. several blocks of pages. Proposed order: buyout workbook download and upload; award record and selection; receipts, waivers, close and withdraw.
+- Harness test: M1-S-contract_closeout
+- **Fixed 2026-12-28 (B152), PR #228, not merged:** pages Suppliers and quotes, Award record, Package reviews, Receipts and closeout, and buyout workbook download/upload; they call the existing services. TODO(design): Section 9 names no screens. Tests: tests/test_b152_purchasing_pages.py. Full lifecycle retest pending in the harness.
 
 ### BS-075 – A service quote stays On hold on the construction steps, so it can never be Submitted or Awarded (High)
 - Found: 2026-12-28, same run.
