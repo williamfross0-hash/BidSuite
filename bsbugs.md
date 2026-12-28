@@ -260,6 +260,25 @@ one main action per page) and checked with the AT-UI tests.
 
 ## Fixed
 
+### BS-079 – The BS-075 change made a defense subcontract service quote lose its T12 release checks (AT-E30 failed) (High)
+Fixed 2026-12-28, PR #228. Introduced the same day, caught by the full test suite before merge. T12 release lines show for
+every bid again, and a quote that has been worked through construction steps 1-9 keeps the 5.3 construction rule; only a
+quote that has not follows the shorter 7.11 path. TODO(design): 7.11 does not say which rule applies; please confirm.
+
+### BS-078 – Starting a service quote with a Contracts Lead was refused, so no full-team quote could start (High)
+Fixed 2026-12-28, PR #228. Introduced by the BS-074 change the same day and caught by the harness before merge. Contracts Lead
+is not a 4B bid-team designation; the start page now adds that person as a member. Regression now posts the real page.
+
+### BS-077 – The SAM.gov exclusion was free text, so "Yes" or "Active exclusion" passed release check 3 (High)
+Fixed 2026-12-28, PR #228. Expected: an excluded supplier can never pass 9.8 check 3. Cause: the B152 page took typed text and
+check 3 stops only the exact word "Excluded". The page now offers "No exclusion found" or "Excluded" (FASCSA result likewise).
+Still open in the service: record_sam_check accepts any text, so another caller must pass "Excluded" exactly.
+
+### BS-076 – Saving a quote's price with any date on the Suppliers page gives a server error (High)
+Fixed 2026-12-28, PR #228. Steps: Purchasing › Suppliers and quotes › Record a quote's price and delivery, fill Quote date.
+Expected: saved. Actual: HTTP 500 (TypeError). Cause: the B152 page passed a plain date to a TrackedDate field. Found by the
+harness lifecycle; regression in tests/test_b152_purchasing_pages.py.
+
 ### BS-055 – Purchasing after award has almost no pages, so a package can never be released or closed and a contract with a subcontract can never be closed out (High)
 - Found: 2026-12-27, validation harness run (`validation/`), SAMPLE bids on an isolated instance of `main` b3c7a27. Where: PO and subcontract packages; Contract closeout.
 - Seen: After Start Purchasing the package TP-CTRL showed 12 release checks failing ('no award record', 'no Selected supplier', ...). No page downloads or uploads the buyout workbook (9.5), adds vendors or quotes, selects a quote, records the award record, receipts, waivers or payrolls, or closes or withdraws a package. Contract closeout then says 'package TP-CTRL is HOLD (9.9)' and Approve is off for good.

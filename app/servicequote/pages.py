@@ -29,6 +29,7 @@ from app.core.contracts import Designation
 from app.core.models import BidFile, WorkType
 from app.estimating.bids import start_service_quote
 from app.estimating.contracts import (
+    BID_TEAM_DESIGNATIONS,
     BidRole,
     BidStart,
     BidStartRefused,
@@ -57,6 +58,8 @@ TEAM_FIELDS = (
     ("pricing_approver", Designation.PRICING_APPROVER),
     ("contracts_lead", Designation.CONTRACTS_LEAD),
     ("authorized_official", Designation.AUTHORIZED_OFFICIAL),
+    ("compliance_officer", Designation.COMPLIANCE_OFFICER),  # accepts step 0 (G-2)
+    ("bid_manager", Designation.BID_MANAGER),  # G-2 asks for one while step 1 is open
 )
 
 
@@ -77,6 +80,8 @@ class StartForm(forms.Form):
     pricing_approver = forms.ChoiceField(label="Pricing Approver", required=False)
     contracts_lead = forms.ChoiceField(label="Contracts Lead", required=False)
     authorized_official = forms.ChoiceField(label="Authorized Official", required=False)
+    compliance_officer = forms.ChoiceField(label="Compliance Officer", required=False)
+    bid_manager = forms.ChoiceField(label="Bid Manager", required=False)
     strategy = forms.ChoiceField(label="Pricing strategy", choices=STRATEGIES, required=False)
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
@@ -96,9 +101,13 @@ class StartForm(forms.Form):
 
 def _start(data: dict[str, Any]) -> BidStart:
     due = data["due"].replace(tzinfo=ZoneInfo(data["due_tz"])).astimezone(UTC)
-    team = tuple(
-        TeamAssignment(data[key], designation) for key, designation in TEAM_FIELDS if data[key]
+    # 4B: only the bid-team designations are recorded; the others join the team without one.
+    picked = (
+        TeamAssignment(data[key], d if d in BID_TEAM_DESIGNATIONS else None)
+        for key, d in TEAM_FIELDS
+        if data[key]
     )
+    team = tuple(dict.fromkeys(picked))  # one person, one plain membership
     routing = RoutingAnswers(
         FundingSource(data["funding_source"]),
         data["defense_buyer"],

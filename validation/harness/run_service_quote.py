@@ -40,7 +40,7 @@ def start():
     opts = ppl[e].get("/service-quotes/new/")
     pick = lambda name, pk: str(pk)
     p = post(e, "/service-quotes/new/", {"bid_no": NO, "name": "SAMPLE valve cleaning and test", "customer": "SAMPLE Plant Co", "rfq_po_ref": "SAMPLE-RFQ-7", "business_unit": UNIT, "funding_source": "Private", "due": due, "due_tz": "America/New_York",
-                                        "second_reviewer": pick("r", ppl["reviewer"].pk), "pricing_approver": pick("p", ppl["pricing"].pk), "strategy": "Lump sum / FFP"}, "Start the service quote")
+                                        "second_reviewer": pick("r", ppl["reviewer"].pk), "pricing_approver": pick("p", ppl["pricing"].pk), "contracts_lead": pick("c", ppl["contracts"].pk), "authorized_official": pick("a", ppl["official"].pk), "compliance_officer": pick("m", ppl["compliance"].pk), "bid_manager": pick("b", ppl["manager"].pk), "strategy": "Lump sum / FFP"}, "Start the service quote")
     m = re.search(r"/service-quotes/([0-9a-f-]{36})/", p.url)
     if not m: raise Refused(f"not started: {p.url} {p.messages()[:6] or p.text[:300]}")
     b.id = m.group(1)

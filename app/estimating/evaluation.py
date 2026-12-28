@@ -283,7 +283,11 @@ def _quote_holds(bid: Bid) -> list[HoldReason]:
 def evaluate(bid: Bid, rev: int | None = None) -> BidEvaluation:
     """Work out every result for the bid now (fixed number of queries, never per row)."""
     step_lines = _steps(bid)
-    quote = ServiceQuote.objects.filter(bid=bid).exists()
+    # A quote worked through the construction steps (1 to 9) keeps the 5.3 construction rule,
+    # as AT-E30 does; otherwise the shorter 7.11 path decides.
+    quote = ServiceQuote.objects.filter(bid=bid).exists() and not any(
+        s.number > 0 and s.state != StepState.NOT_STARTED.value for s in step_lines
+    )
     skipped = QUOTE_SKIP_GATES if quote else frozenset()
     holds = _step_holds(bid, tuple(s for s in step_lines if s.number == 0) if quote else step_lines)
     if bid.is_practice:
@@ -308,8 +312,8 @@ def evaluate(bid: Bid, rev: int | None = None) -> BidEvaluation:
                     "; ".join(line.reasons) or f"Clears when {gate_id} passes.",  # B83a (11.2a)
                 )
             )
-    release = [] if quote else _run(Kind.RELEASE, bid)
-    if quote:
+    release = _run(Kind.RELEASE, bid)  # shown for every bid
+    if quote:  # 7.11: T12-S decides, not the T12 checklist
         holds.extend(_quote_holds(bid))
     elif not release:  # T12 not built: the checklist cannot pass (5.3)
         holds.append(
@@ -320,7 +324,7 @@ def evaluate(bid: Bid, rev: int | None = None) -> BidEvaluation:
                 "Clears when every T12 release check passes.",
             )
         )
-    for line, reg in release:
+    for line, reg in [] if quote else release:
         if reg.holds and line.outcome != Outcome.PASSED.value:
             holds.append(
                 HoldReason(

@@ -8,12 +8,19 @@ from django.urls import reverse
 from test_b18a_steps import Team
 from test_b19a_grids import _file
 from test_b20a_estimate import team  # noqa: F401
-from test_b52a_award import PKG
+from test_b52a_award import PKG, _package
 from test_b52b_release import today
 from test_b53a_release_plan import _ready
 
 from app.purchasing import sections
-from app.purchasing.models import LienWaiver, PoPackage, PurchasingItem, Vendor
+from app.purchasing.models import (
+    LienWaiver,
+    PoPackage,
+    PurchasingItem,
+    Quote,
+    QuotePrice,
+    Vendor,
+)
 from app.purchasing.release import release
 from app.rules.status import PoStatus
 
@@ -72,3 +79,29 @@ def test_b152_a_released_package_closes_from_the_pages(team: Team) -> None:  # n
         assert response.status_code == 302, (post["action"], response.content.decode()[:600])
     assert LienWaiver.objects.filter(bid=bid).count() == 1
     assert PoPackage.objects.get(bid=bid, package_id=PKG).status == PoStatus.CLOSED.value
+
+
+def test_b152_a_quote_price_with_dates_saves_from_the_page(team: Team) -> None:  # noqa: F811
+    bid, _item, _by = _package(team, "SAMPLE-B152-PRICE")
+    item = PurchasingItem.objects.get(bid=bid, package_id=PKG).item_id
+    client = _client(team.estimator)
+    url = _url(bid, "suppliers")
+    entered = client.post(url, {"action": "quote", "item_id": item, "slot": "2",
+                                "supplier_name": "SAMPLE Dated Co",
+                                "fallback_reason": "Too few suppliers",
+                                "evidence_type": "Formal supplier quotation"})  # fmt: skip
+    assert entered.status_code in (302, 400)
+    quote = Quote.objects.get(bid=bid, item_id=item, slot=2, is_current=True)
+    QuotePrice.objects.filter(bid=bid, quote_id=quote.quote_id).delete()
+    priced = client.post(url, {"action": "price", "quote_id": quote.quote_id, "unit_price": "12.50",
+                               "quote_date": "2026-12-01", "expiration": "2027-03-01",
+                               "date_checked": "2026-12-02"})  # fmt: skip
+    assert priced.status_code == 302, priced.content.decode()[:600]
+    row = QuotePrice.objects.get(bid=bid, quote_id=quote.quote_id)
+    assert str(row.expiration.value) == "2027-03-01"
+
+
+def test_b152_sam_exclusion_is_picked_not_typed(team: Team) -> None:  # noqa: F811
+    bid, _by = _ready(team, "SAMPLE-B152-SAM")
+    page = _client(team.estimator).get(_url(bid, "suppliers")).content.decode()
+    assert '<select name="exclusion">' in page and '<option value="Excluded">' in page

@@ -13,7 +13,7 @@ from datetime import date
 from typing import Any, cast
 
 from app.core.models import User
-from app.estimating.models import Bid, ComplianceReq, RegulatoryCheck
+from app.estimating.models import FASCSA_RESULTS, Bid, ComplianceReq, RegulatoryCheck
 from app.estimating.transitions import is_authorized_official
 from app.purchasing import (
     awardrecord,
@@ -60,7 +60,7 @@ from app.purchasing.models import (
     WaiverKind,
 )
 from app.rules.approvals import ApprovalRecord
-from app.rules.tracked import Tracked
+from app.rules.tracked import Tracked, TrackedDate
 
 SECTIONS = {
     "suppliers": "Suppliers and quotes",
@@ -132,7 +132,11 @@ def _suppliers(pick: Lists, by: str) -> list[Action]:
     quote = _choice("quote_id", "Quote", pick.quotes)
 
     def price(bid: uuid.UUID, _: str, v: dict[str, Any]) -> object:
-        known = {k: x for k, x in v.items() if not (isinstance(x, Tracked) and x.value is None)}
+        known = {
+            k: x
+            for k, x in v.items()
+            if not (isinstance(x, Tracked | TrackedDate) and x.value is None)
+        }
         return quoteprices.set_price(bid, known.pop("quote_id"), by=by, **known)
 
     return [
@@ -159,7 +163,11 @@ def _suppliers(pick: Lists, by: str) -> list[Action]:
             (
                 vendor,
                 _f("registration", "Registration status"),
-                _f("exclusion", "Exclusion status"),
+                _choice(
+                    "exclusion",
+                    "Exclusion found on SAM.gov",
+                    [("None", "No exclusion found"), (vendors.SAM_EXCLUDED, "Excluded")],
+                ),
                 _f("checked", "Date checked", "date"),
             ),
             lambda b, _, v: vendors.record_sam_check(b, v.pop("vendor_id"), by=by, **v),
@@ -192,9 +200,9 @@ def _suppliers(pick: Lists, by: str) -> list[Action]:
                 _f("tax", "Tax", "number"),
                 _f("other_charges", "Other charges", "number"),
                 _f("lead_time", "Lead time (days)", "number"),
-                _f("quote_date", "Quote date", "date", False),
-                _f("expiration", "Good until", "date", False),
-                _f("date_checked", "Date checked", "date", False),
+                _f("quote_date", "Quote date", "tdate", False),
+                _f("expiration", "Good until", "tdate", False),
+                _f("date_checked", "Date checked", "tdate", False),
                 _f("currency", "Currency", required=False),
                 _f("selling_unit", "Selling unit", required=False),
                 _f("completeness", "Completeness", required=False),
@@ -330,7 +338,7 @@ def _reviews(pick: Lists, by: str) -> list[Action]:
             (
                 package,
                 _f("searched_on", "Date searched", "date"),
-                _f("result", "Result"),
+                _choice("result", "Result", list(options(FASCSA_RESULTS))),
                 _f("order_ref", "Order reference", required=False),
                 Field("evidence_file_id", "Evidence file", "file", required=False),
                 _f("note", "Note", required=False),

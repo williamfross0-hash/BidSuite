@@ -2,6 +2,7 @@
 result is judged from what the page then shows, and logged. No BidSuite code is imported."""
 from company import *
 import docs
+from decimal import Decimal as D
 
 
 class Bid:
@@ -351,6 +352,68 @@ class Bid:
         self.do("estimator", "packages/", button="Start Purchasing")
         p = self.get("estimator", "packages/")
         self.pkgs = sorted({a["href"].rstrip("/").split("/")[-1] for a in p.soup.find_all("a", href=re.compile(r"/packages/[^/]+/$"))})
+        self.buy_packages()
+
+    # ---- Purchasing through the work pages (B152): the buyer's records, the approver's approval, the checks, release, closeout
+    def work(self, who, section, title, values):
+        return self.do(who, f"purchasing/{section}/", values, button="^" + re.escape(title) + "$")
+
+    def checks_now(self, k):
+        soup = self.get("estimator", f"packages/{k}/").soup
+        return {int(tr["data-check"]): (tr["data-result"], clean(tr.find_all("td")[3].text)) for tr in soup.find_all("tr", attrs={"data-check": True})}
+
+    def mark_check(self, who, k, no, how, reason, evidence=""):
+        p = self.get(who, f"packages/{k}/")
+        v = {"how": how, "reason": reason} | ({"evidence": self.files[evidence]} if evidence else {})
+        need(p.submit(v, where=lambda f: dict(f.defaults()).get("check_no") == str(no)))
+
+    def buy_packages(self):
+        """Each package: suppliers and quotes, award record (a second person approves), the release checks, release,
+        acceptance, waiver and payroll needs, close. Every value is SAMPLE."""
+        S, E, today = "20_Release_Evidence.pdf", "estimator", str(TODAY)
+        for k in self.pkgs:
+            soup = self.get(E, f"packages/{k}/").soup
+            items = [clean(li.text).split()[0] for li in soup.find(id="items").find_all("li")]
+            self.work(E, "suppliers", "Add a supplier to the list", {"legal_name": f"SAMPLE {k} Sub LLC", "use_flag": "Use"})
+            sel = self.get(E, "purchasing/suppliers/").soup.find("select", attrs={"name": "vendor_id"})
+            vendor = next(o["value"] for o in sel.find_all("option") if f"SAMPLE {k} Sub LLC" in o.text)
+            self.work(E, "suppliers", "Record a SAM.gov check you did", {"vendor_id": vendor, "registration": "Active", "exclusion": "None", "checked": today})
+            for n, item in enumerate(items):
+                for slot in (1, 2, 3):
+                    who = {"supplier_name": f"SAMPLE {k} Sub LLC", "vendor_id": vendor} if slot == 1 else {"supplier_name": f"SAMPLE Bidder {slot}", "fallback_reason": "Too few suppliers"}
+                    self.work(E, "suppliers", "Enter a supplier quote", {"item_id": item, "slot": str(slot), "evidence_type": "Formal supplier quotation", **who})
+                    q = self.get(E, "purchasing/suppliers/").soup.find("select", attrs={"name": "quote_id"})
+                    ids = [o["value"] for o in q.find_all("option") if o["value"] and item in o.text and who["supplier_name"] in o.text]
+                    price = D("1000.00") * (n + 1) + D(50) * (slot - 1)
+                    self.work(E, "suppliers", "Record a quote's price and delivery", {"quote_id": ids[-1], "quote_number": f"SAMPLE-{item}-{slot}", "unit_price": str(price), "required_qty": "1", "conversion": "1",
+                        "minimum_order": "1", "discounts": "Known zero: SAMPLE none offered", "freight": "Known zero: SAMPLE freight included", "tax": "Known zero: SAMPLE tax exempt", "other_charges": "Known zero: SAMPLE none", "lead_time": "30", "quote_date": today, "expiration": str(TODAY + dt.timedelta(120)),
+                        "date_checked": today, "currency": "USD", "selling_unit": "LS", "completeness": "Complete", "payment_terms": "Net 30", "source_reference": "SAMPLE quote"})
+                    if slot == 1: first = ids[-1]
+                self.work(E, "suppliers", "Select the quote for an item", {"item_id": item, "quote_id": first})
+            self.work(E, "award", "Write the award record (buyer)", {"package_id": k, "basis": "Lowest evaluated price", "price_method": "Competition", "narrative": "SAMPLE: lowest of three formal quotes"})
+            self.work("pricing", "award", "Approve the award record (approver)", {"package_id": k})
+            self.work(E, "reviews", "Say what a package needs from its supplier", {"package_id": k, "kind": "Insurance certificate or endorsement", "basis": "SAMPLE company setting"})
+            self.work(E, "reviews", "Record a supplier's qualification", {"vendor_id": vendor, "kind": "Insurance certificate or endorsement", "issued": str(TODAY - dt.timedelta(30)), "expires": str(TODAY + dt.timedelta(300)), "evidence_file_id": self.files[S], "checked": "1"})
+            self.work(E, "reviews", "Add a flowdown clause", {"package_id": k, "clause_number": "SAMPLE-CLAUSE-1", "recipient_type": "Subcontractor"})
+            sel = self.get(E, "purchasing/reviews/").soup.find("select", attrs={"name": "flowdown_id"})
+            fld = [o["value"] for o in sel.find_all("option") if o["value"] and "SAMPLE-CLAUSE-1" in o.text][-1]
+            self.work("contracts", "reviews", "Decide whether a clause applies", {"flowdown_id": fld, "applies": "Yes", "rationale": "SAMPLE: applies to the subcontractor", "acceptance_evidence": "SAMPLE signed acceptance on file"})
+            self.work("contracts", "reviews", "Say whether consent or notice is required", {"package_id": k, "required": "", "basis": "SAMPLE: the prime contract has no consent requirement for this package"})
+            self.work("contracts", "reviews", "Record a FASCSA order search", {"package_id": k, "searched_on": today, "result": "No FASCSA order found", "evidence_file_id": self.files[S]})
+            for no, (result, why) in self.checks_now(k).items():
+                if result == "Not verified":
+                    try: self.mark_check("contracts", k, no, "Confirmed", "SAMPLE: reviewed against the records on this bid", S)
+                    except (Refused, NoControl): self.mark_check("contracts", k, no, "Not applicable", "SAMPLE: does not apply to this package", S)
+            left = {n: v for n, v in self.checks_now(k).items() if v[0] not in ("Pass", "Not applicable")}
+            if left: raise Refused(f"{k} release checks still open: {left}")
+            need(self.get(E, f"packages/{k}/").submit(button="^Move to Ready to release$"))
+            need(self.get(E, f"packages/{k}/").submit({"evidence": self.files[S]}, button="^Record the release$"))
+            for item in items:
+                self.work("manager", "closeout", "Record receiving, inspection or acceptance", {"package_id": k, "item_id": item, "kind": "Acceptance evidence", "evidence_file_id": self.files["40_Closeout.pdf"]})
+            for kind in ("Final lien waiver or release", "Final certified payroll"):
+                self.work("contracts", "closeout", "Settle whether a final waiver or payroll is needed", {"package_id": k, "need": kind, "required": "1" if kind.startswith("Final lien") else "", "basis": "SAMPLE clause 12"})
+            self.work("manager", "closeout", "Record a lien waiver or release", {"package_id": k, "kind": "Lien waiver", "evidence_file_id": self.files["40_Closeout.pdf"], "final": "1"})
+            self.work("manager", "closeout", "Close a released package", {"package_id": k})
 
     def contract_change(self):
         C = "contract-changes/"
