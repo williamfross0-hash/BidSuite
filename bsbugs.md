@@ -114,7 +114,8 @@ before B147).
 3. Full lifecycles: FP with EPA, Incentive, JOC, Cost proposal, and a service quote.
 4. Harness rerun of affected paths (`validation/README.md`). The harness must now record "No wage decision applies" as the
    SAMPLE Contracts Lead on bids with no wage decision, and pick the JOC check from the list.
-5. Not tested: install, update, backup and restore (need Docker), Caddy and HSTS, SSO, Firefox and Safari, every AI task.
+5. Docker tests (install, update, backup, restore, Caddy) passed on 2026-12-27. Not tested: SSO, Firefox and Safari, live AI.
+   Current task list: `validation/CHECKPOINT.md`.
 
 
 ## Work log: interface rework (BS-UI-1) – read this first to pick the work up

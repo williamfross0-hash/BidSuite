@@ -86,7 +86,8 @@ uv run pytest -q --junitxml=validation/reports/suite_after.xml \
   --ignore=tests/test_b06b_update.py --ignore=tests/test_b112_installer_fixes.py --ignore=tests/test_b90_private_release.py
 ```
 
-The ignored files need Docker images; GitHub CI runs them. `reports/suite_before.xml` is the
+The ignored files need Docker; run them separately once `dockerd` is up (about 75 minutes on 2 cores). Behind a
+proxy that re-signs TLS set `BIDSUITE_EXTRA_CA` to its CA file. `reports/suite_before.xml` is the
 same run on `main` before the fixes; the report lists any test that passed before and fails after.
 
 ## Rules the harness keeps
@@ -107,5 +108,5 @@ the weighted sum.
 
 ## Not covered here
 
-Install, update, backup and restore (need Docker images); the Caddy proxy and HSTS; SSO; the
+Install, update, backup, restore and the Caddy proxy are covered by the existing Docker tests, not by this harness; SSO; the
 service-quote path end to end; Firefox and Safari; every AI task.
