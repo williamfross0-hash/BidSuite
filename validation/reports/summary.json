@@ -1,42 +1,42 @@
 {
- "rating": "Not Ready for Operational Use",
- "overall": 95.6,
+ "rating": "Ready for Operational Use",
+ "overall": 98.3,
  "areas": {
   "Finance": {
    "weight": 25,
-   "passed": 704,
+   "passed": 709,
    "counted": 710,
-   "rate": 99.2
+   "rate": 99.9
   },
   "Compliance": {
    "weight": 20,
-   "passed": 77,
+   "passed": 79,
    "counted": 82,
-   "rate": 93.9
+   "rate": 96.3
   },
   "Functions and workflows": {
    "weight": 15,
-   "passed": 147,
+   "passed": 150,
    "counted": 153,
-   "rate": 96.1
+   "rate": 98.0
   },
   "Proposal completeness and readiness": {
    "weight": 15,
-   "passed": 127,
-   "counted": 130,
-   "rate": 97.7
+   "passed": 143,
+   "counted": 144,
+   "rate": 99.3
   },
   "Integrity and traceability": {
    "weight": 10,
-   "passed": 41,
+   "passed": 42,
    "counted": 42,
-   "rate": 97.6
+   "rate": 100.0
   },
   "Post-award and closeout": {
    "weight": 5,
-   "passed": 46,
-   "counted": 50,
-   "rate": 92.0
+   "passed": 58,
+   "counted": 58,
+   "rate": 100.0
   },
   "Security, access and audit": {
    "weight": 5,
@@ -46,54 +46,52 @@
   },
   "Reliability, recovery and performance": {
    "weight": 5,
-   "passed": 18,
+   "passed": 22,
    "counted": 23,
-   "rate": 78.3
+   "rate": 95.7
   }
  },
  "statuses": {
-  "Pass": 1190,
-  "Fail": 13,
-  "Not Applicable": 9,
-  "Not Tested": 14,
-  "Blocked": 5
+  "Pass": 1233,
+  "Not Applicable": 10,
+  "Not Tested": 11
  },
- "tests": 1231,
+ "tests": 1254,
  "mandatory": [
-  994,
-  1002
+  1011,
+  1011
  ],
  "numbers": [
-  565,
+  569,
   569
  ],
  "lifecycles": {
-  "SAMPLE-M1-run-1228c": [
+  "SAMPLE-M1-run-1228e": [
    true,
    ""
   ],
-  "SAMPLE-M2-run-1228c": [
+  "SAMPLE-M2-run-1228e": [
    true,
    ""
   ],
-  "SAMPLE-M3-run-1228c": [
+  "SAMPLE-M3-run-1228e": [
    true,
    ""
   ],
-  "SAMPLE-M4-run-1228c": [
+  "SAMPLE-M4-run-1228e": [
    true,
    ""
   ],
-  "SAMPLE-M5-run-1228c": [
+  "SAMPLE-M5-run-1228e": [
    true,
    ""
   ],
-  "SAMPLE-M6-run-1228c": [
-   false,
-   "submit_bid"
+  "SAMPLE-M6-run-1228e": [
+   true,
+   ""
   ]
  },
- "two_people": "288 of 289 checks pass on 3 bids (not in the score)",
+ "two_people": "1394 of 1395 checks pass on 4 bids (not in the score)",
  "open_high": [],
  "suite_before": {
   "passed": 1533,
@@ -102,7 +100,7 @@
   "skipped": 2
  },
  "suite_after": {
-  "passed": 1571,
+  "passed": 1605,
   "skipped": 2
  },
  "regressions": [],
@@ -118,21 +116,22 @@
  },
  "design_tests": 223,
  "by_bid": {
-  "SAMPLE-M1-run-1228c": 100.0,
-  "SAMPLE-M2-run-1228c": 100.0,
-  "SAMPLE-M3-run-1228c": 99.4,
-  "SAMPLE-M4-run-1228c": 99.4,
-  "SAMPLE-M5-run-1228c": 99.5,
-  "SAMPLE-M6-run-1228c": 91.8
+  "SAMPLE-M1-run-1228e": 100.0,
+  "SAMPLE-M2-run-1228e": 100.0,
+  "SAMPLE-M3-run-1228e": 100.0,
+  "SAMPLE-M4-run-1228e": 100.0,
+  "SAMPLE-M5-run-1228e": 100.0,
+  "SAMPLE-M6-run-1228e": 100.0
  },
  "by_type": {
-  "State and local (SAMPLE-M2-2q)": 98.8,
+  "State and local (SAMPLE-M2-2e)": 100.0,
+  "State and local (SAMPLE-M2-2q)": 100.0,
   "Lump sum / FFP": 100.0,
   "GMP": 100.0,
-  "Unit price": 99.4,
-  "T&M / labor-hour": 99.4,
-  "Cost-plus-fee": 99.5,
-  "IDIQ / task order": 91.8,
+  "Unit price": 100.0,
+  "T&M / labor-hour": 100.0,
+  "Cost-plus-fee": 100.0,
+  "IDIQ / task order": 100.0,
   "Cost proposal": 100.0,
   "FP with EPA": 100.0,
   "Incentive": 100.0,

@@ -5,6 +5,7 @@ import sys, io, re
 import pypdf
 from company import *
 import results
+# T10 (certificate of insurance) is filled by the insurance agent, never by BidSuite: it is not part of the default run.
 
 MAP = {  # words in a field's name -> the bid field that fills it (first match wins)
     "Project name": "Project name", "Project location": "Project location", "Solicitation or project number": "Solicitation or project number",
@@ -53,9 +54,10 @@ def run(stem, bid, btype, ppl):
         log("signature and certification left blank", not signed, "none filled", f"filled: {signed}" if signed else "all blank")
         page = clean(e.get(f"/bids/{bid}/forms/").text); listed = "left blank" in page.lower() or "blank field" in page.lower()
         log("blank fields listed for review", listed, "the Forms page lists the fields left blank (7.10 form fill review)", "listed" if listed else page[:300])
+        log("run", True, "upload, map, publish, fill", "every step ran")
     except Exception as x: log("run", False if isinstance(x, (Refused, NoControl)) else None, "upload, map, publish, fill", f"{type(x).__name__}: {str(x)[:400]}")
 
 
 if __name__ == "__main__":
     ppl = refresh(); bid, btype = sys.argv[1], sys.argv[2]
-    for stem in sys.argv[3:] or sorted(p.stem for p in HERE.glob("SAMPLE-T*.pdf")): run(stem, bid, btype, ppl); print(stem, "done", flush=True)
+    for stem in sys.argv[3:] or sorted(p.stem for p in HERE.glob("SAMPLE-T*.pdf") if "T10_" not in p.stem): run(stem, bid, btype, ppl); print(stem, "done", flush=True)

@@ -63,6 +63,8 @@ for m in M1 M2 M3 M4 M5 M6; do ~/hv/bin/python run_master.py $m -$BSV_RUN & done
 ~/hv/bin/python checks.py speed                   # 5,000 lines: run it alone
 for v in V-EPA V-INC V-JOC V-CP; do ~/hv/bin/python run_variants.py $v -$BSV_RUN; done
 ~/hv/bin/python run_service_quote.py -$BSV_RUN; ~/hv/bin/python run_service_quote.py -$BSV_RUN-w --workaround
+~/hv/bin/python two_people.py setup; for m in M1 M2 M4 X1; do ~/hv/bin/python two_people.py $m -2p --quick; done
+~/hv/bin/python doc_checks.py SAMPLE-X1-2p            # duplicates, extreme quantities
 ~/hv/bin/python ai_matrix.py
 ~/hv/bin/python build_report.py
 ```

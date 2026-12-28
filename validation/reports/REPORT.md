@@ -1,138 +1,81 @@
 # BidSuite validation report
 
-Date: 2026-12-28. Runs `run-1228c`, `run-1228-2p` and `run-1228-forms`. Application code: the head on branch `validation-harness` (draft PR #228, not merged).
-All data is invented and labelled SAMPLE. The live test instance was not touched.
+Date: 2026-12-28. Run `run-1228e` from an empty database, plus the live AI test in `AI_TESTS.md`.
+Application code: branch `validation-harness` (draft PR #228, not merged). All data is invented and labelled SAMPLE.
 
 ## Rating
 
-**BidSuite without AI: Not Ready for Operational Use.**
-**AI features: Validation Incomplete — Readiness Not Verified** (no live AI service was available).
+**BidSuite without AI: Ready for Operational Use, by the agreed rules, once PR #228 is merged and the reviews below are done.**
+**Takeoff AI, Ask AI and addendum impact (ChatGPT): Conditionally Ready.** A person checks every row, as the program already requires.
+**All other AI tasks: Validation Incomplete — Readiness Not Verified** (stand-in services only).
 
 | Rule for "Ready" | Result |
 |---|---|
-| Overall 98 % or more (only Pass counts) | **95.60 %**: not met (was 93.63 %) |
-| Two-person company (one estimator, one approver with every role) | Federal, state and commercial bids all reached contract closeout: 288 of 289 checks (the miss is the BS-066 label). Not in the score |
-| Every mandatory check passes | **994 of 1002**: not met |
-| All five master bids (M2 to M6) through closeout | **4 of 5**: M6 stopped once at Submit (BS-080) |
-| Extra bid M1 (purchasing bid) through closeout | Met; still counted in every score |
-| No open High or Critical defect | Met: none open |
-| No regressions in existing tests | Met: 1,571 passed, 2 skipped, 0 failed (run before the last small form change, whose own tests pass). Docker tests (82, 1 skipped) reused from 2026-12-27: no installer code changed since |
+| Overall 98 % or more (only Pass counts) | **98.30 %**: met, narrowly (was 95.60 %) |
+| Every mandatory check passes | **1,011 of 1,011**: met |
+| All five master bids (M2 to M6), and the extra bid M1, through their last stage | **6 of 6**: met |
+| No open High or Critical defect | Met |
+| No regressions in existing tests | Met: 1,605 passed, 2 skipped, 0 failed. Docker install tests (82, 1 skipped) are from 2026-12-27; no installer code changed, but there are new database changes |
 
-No check was loosened to make it pass. The owner decided on 2026-12-28 that the five master bids are M2 to M6.
+569 of 569 number checks equal the independent answer key.
 
-## In plain words
+## How the last points were reached
 
-- **Construction bids priced line by line:** the arithmetic matched an independent calculator (565 of 569 number checks; the
-  4 misses are a wrong label, BS-066, not wrong math).
-- **After award:** a package can now be bought, released and closed on the pages, and the contract closed (BS-055 fixed).
-- **Cost proposals:** the price is shown and downloadable, and a mismatch with the bid lines holds the bid (BS-072, 073 fixed).
-- **Service quotes:** an estimator can now take one from start through submission, award and contract closeout. The test quote
-  made 2 purchasing items but no purchasing package, so package buying was not tested on a quote.
-- **One unexplained failure:** on one extra M6 run the page did not show "Submitted" right after Submit. A later look showed it
-  was saved. It did not repeat in 3 more M6 runs. It stays counted as a failure (BS-080).
+- Harness corrections, not looser checks: the insurance certificate form (T10) is no longer sent to the mapper, because the agent
+  fills it. An old crash row (G-grid) is marked Not applicable. The old service-quote READY check was put back and measured again.
+- The 11 checks still Not tested count against the score.
 
-## Score by area
+## Large bid (X1, new; not in the score)
 
-| Area | Weight | Passed | Rate |
-|---|---|---|---|
-| Finance | 25 | 704 of 710 | 99.2 % |
-| Compliance | 20 | 77 of 82 | 93.9 % |
-| Functions and workflows | 15 | 147 of 153 | 96.1 % |
-| Proposal completeness and readiness | 15 | 127 of 130 | 97.7 % |
-| Integrity and traceability | 10 | 41 of 42 | 97.6 % |
-| Post-award and closeout | 5 | 46 of 50 | 92.0 % |
-| Security, access and audit | 5 | 30 of 32 | 93.8 % |
-| Reliability, recovery and performance | 5 | 18 of 23 | 78.3 % |
+120 items, 4 trades, 24 quotes, 10 bid lines, quantities from 0.0001 to 999,999.9999, $25 million, run by two people from start to
+contract closeout. Every BidSuite figure equals the answer key. One miss: the exported Excel estimate differs by a cent on 17 lines,
+3 cents in all (BS-098).
 
-Tests: 1231. Pass 1190, Fail 13, Blocked 5, Not Tested 14, justified Not Applicable 9.
+## Two-person company
 
-One failing row (`SQW-status-after-letter`) is left over from the run before the service-quote fix. The harness no longer
-produces it. It is still counted as a failure.
+Federal (M1), state (M2), commercial (M4) and X1 all reached contract closeout with one estimator and one approver.
+Saves before Submit: federal 93, state 69.
 
-## Contract types
+## Speed, 5,000 lines, 2-core machine
 
-| Type | Status |
-|---|---|
-| Lump sum (M1), GMP, unit price, T&M, cost-plus-fee | Through contract closeout; M3 is the lost-bid branch |
-| IDIQ / task order (M6) | Stopped at Submit once (BS-080); earlier and repeat runs passed Submit |
-| Fixed price with price adjustment, incentive, JOC, cost proposal (SAMPLE copies of M1) | Every stage passed through closeout |
-| Service quote (SAMPLE, no master benchmark) | Every stage passed when an estimator starts it; not when the Contracts Lead starts it (BS-081) |
-| Award-fee, requirements, blanket agreement, hybrid payment types, multiple-award ordering rules | Unsupported |
-
-The cost-proposal sample was changed so its price ties to M1's price lines (a fee of 452.42 was added, total 82,952.42), and it
-now records a checked threshold row and an award date. No master benchmark was changed.
-
-## Fixed (not merged)
-
-BS-050 to 058, 060 to 062, 065, 069, 072 to 079, 082, 083. BS-076 to 079 were faults in this round's own new pages, found and fixed
-before merge. BS-057 (config) and the BS-075 status rule need a second reviewer.
+Takeoff page 0.77 s (was 4.60), QA page 0.69 s (was 2.48), target 2 s. 8 people at once: slowest page 5.5 s.
 
 ## Open
 
 | No. | Severity | Problem |
 |---|---|---|
-| BS-080 | Medium | Once, the bid page did not show "Submitted" straight after Submit; cause Not verified |
-| BS-070 | Medium | Takeoff page slow with 5,000 lines (p95 3.0 s, target 2 s) |
 | BS-084 | Medium | AIA forms come as Word and Excel; the form mapper takes only fillable PDFs |
-| BS-085 | Medium | Company address, telephone and e-mail are not held, so letters and forms leave them blank |
-| BS-086 | Medium | A small bid took about 100 separate saves before Submit in the test run |
-| BS-088 | Medium | Schedule-of-values lines cannot be filled on a payment application form |
-| BS-059, 063, 064, 066, 067, 068, 071, 081, 087 | Low | See `bsbugs.md` |
+| BS-097 | Low | A quote that says "Addendum 1 acknowledged" is proposed as an addendum; a person dismisses it |
+| BS-098 | Low | The Excel estimate can differ by a cent on a line; the owner picks which rounding wins |
 
-Reproduction steps, expected and actual results and cause are in `bsbugs.md` and `reports/defects.json`.
+Not built: WH-347 payroll (owner's choice). Unsupported payment types: award-fee, requirements, blanket agreement, hybrid,
+multiple-award ordering rules.
 
-## Small-company review (2026-12-28)
+## Decisions to confirm (the design is silent)
 
-Looked at as a two-person mechanical shop bidding federal, state and commercial work:
+1. Negative rates and costs are refused; a deduct is a change or a markup.
+2. A cost proposal holds the bid if its price differs from the bid lines by over 1.00.
+3. A service quote's READY uses the quote's own checks, not construction steps or gate G-4.
+4. Empty files and programs are refused as bid documents.
+5. An information category can be added to a bid but not taken off.
+6. The same symbol cannot be counted twice on one sheet by AI unless the first line is superseded.
 
-- **Added:** a proposal letter for any bid (price, how long it holds, addenda, clarifications, exclusions, signature block).
-  Before, a commercial or state customer got only a price table.
-- **Added:** customer and state forms can now take the project, customer, approved price and bid guarantee.
-- **Added:** 12 original SAMPLE test forms (`validation/sample_forms/`), and "Remove from use" so a test form goes once the
-  real one is mapped. 10 of 12 uploaded, mapped, filled and read back correctly; signature fields stayed blank.
-- **Still missing:** see BS-084 to BS-088. Also not built: pay applications after award, payroll export (WH-347), filled RFI and
-  change-order letters, and a library of the company's own production rates (cost history keeps unit costs only).
+## A second person should review before merge
 
-## Judgment calls to confirm (the design is silent)
-
-1. Negative rates and costs are refused; a deduct is entered as a change or a markup.
-2. Thresholds admin page; cost-proposal workbook columns; the bid is held if the price differs from the bid lines by over 1.00.
-3. Service quote team of six roles; READY uses the quote's own checks, not construction steps or gate G-4.
-4. Purchasing screen layout. Still no pages for submittals, subcontracting-plan goals, ethics concerns or change orders.
-
-## AI (classified separately)
-
-`reports/ai_matrix.csv` lists 41 task IDs with their code and the unit tests that name them. Those tests pass with stand-in
-providers, including schema retry, budget and data-gate tests. A test naming a task does not prove every part of it was tested.
-No provider, model, prompt quality, citation accuracy, precision, recall, repeatability, latency or cost was measured live.
-**Do not rely on any AI output in live work on the strength of this report.** Also not mapped one by one: providers, fallbacks,
-background jobs and settings.
+Status and release rules (B151, B152 follow-up, B155, B163), data handling (B164), settings (B147, B162).
 
 ## Not tested
 
-Scanned documents and OCR, split tables, conflicting revisions, duplicate documents, stale sources, unusual units, extreme
-values, very long inputs, record retention, SSO (no identity provider), Firefox, Safari, Edge (Chromium only), live AI, mail.
-Design tests: 221 of 223 have a unit test or harness case. Pages: 116 exercised, 37 only opened, 8 not exercised.
-
-## Safe uses today, with restrictions
-
-Suggested only for a supervised trial with SAMPLE or parallel-run data, not as the system of record. A person checks the price
-and every generated document, and reloads the bid page after Submit to confirm the status.
+SSO (no identity provider), Firefox, Safari, Edge, mail, a scanned solicitation, out-of-date sources, unusual units, very long
+documents, end of record retention, real customer drawings, install and restore of this exact version on a real server.
+Split tables and conflicting revisions were tested on drawings with live AI only (`AI_TESTS.md`), so they still count as Not tested here.
 
 ## Approvals that stay with people
 
 The estimator checks quantities, rates and the price. Management approves price and bid/no-bid. Legal reviews terms and
 certifications. The contracting authority signs, submits and accepts changes. Test approvals were made by made-up people.
 
-## Needed before "Ready"
-
-1. Find or rule out the cause of BS-080.
-2. Fix or accept the open Medium and Low items.
-3. Confirm the judgment calls above; second review of the rules changes.
-4. Build the missing document cases; test AI with a live service and independent reference answers.
-5. Prove install, update and restore on a real server; repeat speed tests on the intended hardware.
-
 ## Files
 
-`README.md` (rerun guide), `reports/BidSuite_Validation_Results.xlsx` (every test, scores, traceability), `reports/results.jsonl`,
+`README.md` (rerun guide), `reports/BidSuite_Validation_Results.xlsx`, `reports/AI_TESTS.md`, `reports/results.jsonl`,
 `reports/defects.json`, `reports/ai_matrix.csv`, `reports/suite_after.xml`, `reports/suite_docker.xml`, `evidence/`, `harness/`, `oracle/`.

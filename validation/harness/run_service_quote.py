@@ -98,6 +98,9 @@ def bid_inputs():
 def submit_and_result():
     p = ppl[e].get(f"/bids/{b.id}/status/") if ppl[e].get(f"/bids/{b.id}/").status == 200 else None
     page = ppl["official"].get(f"/bids/{b.id}/status/")
+    now = clean(ppl[e].get(f"/bids/{b.id}/").text); at = now.find("Status:"); shown = now[at:at + 120]
+    results.log(f"{TAG}-status-after-letter", area="functions", req="7.11 step 6: status follows 5.3", scenario="Service-quote lifecycle (SAMPLE)", component="bid status after every T12-S check, both approvals and the quote letter",
+                expected="READY, so the quote can be submitted", actual=shown, status="Pass" if "READY" in shown and "HOLD" not in shown else "Fail", bid=NO, severity="High", mandatory=True)
     form = None
     try: form = page.find_form("Submit the bid")
     except NoControl: pass
