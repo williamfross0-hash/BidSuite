@@ -84,6 +84,12 @@ MARKUP_TOOLS = (  # B166: the button and what it says when pointed at
     ("Highlight", "Click two opposite corners of the part to highlight"),
     ("Dimension", "Click two points; the distance is shown and kept as a markup"),
 )
+CHECK_TOOLS = (  # 8.9.2: look-only; "Keep as a note" saves a Check markup
+    ("Angle", "Angle", "Click a point on one line, the corner, then a point on the other line"),
+    ("Diameter", "Diameter", "Click two points across the circle"),
+    ("Radius", "Radius", "Click the centre, then a point on the edge"),
+    ("Radius3", "3-point radius", "Click three points on the edge of a curve"),
+)
 if tuple(k for k, _ in MARKUP_TOOLS) != MARKUP_KINDS:
     raise ImportError("MARKUP_TOOLS must name every markup kind")
 
@@ -218,6 +224,7 @@ def viewer(request: HttpRequest, bid_id: uuid.UUID, sheet_id: int) -> HttpRespon
         "measurements": measurements,
         "markups": config["markups"],
         "markup_tools": MARKUP_TOOLS,
+        "check_tools": CHECK_TOOLS,
         "symbols": symbol_options(sheet),
         "scales_found": sheet.scales_found,
         "last_check": latest_check(sheet),

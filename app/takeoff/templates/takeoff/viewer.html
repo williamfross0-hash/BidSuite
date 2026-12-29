@@ -100,7 +100,8 @@
         <span data-for="Area Volume" hidden><label title="Click two opposite corners"><input type="checkbox" id="rect"> Rectangle <small>2 clicks</small></label>
           <button type="button" id="deduct" disabled title="Trace an opening to take it out">Add deduction</button>
           <select id="deduction-shape" aria-label="Shape of the next deduction" title="The shape of the next opening taken out"><option value="">Deduction: traced</option><option value="ellipse">Deduction: ellipse</option><option value="circle">Deduction: circle</option></select></span>
-        <span data-for="Note Arrow Cloud Highlight Dimension" hidden><label>Text <input id="markup-text" size="22" maxlength="500" placeholder="for a note or an arrow"></label></span>
+        <span data-for="Angle Diameter Radius Radius3" hidden><button type="button" id="keep-check" disabled title="Saves the value as a markup of kind Check; it is never a quantity">Keep as a note</button></span>
+        <span data-for="Note Arrow Cloud Highlight Dimension Angle Diameter Radius Radius3" hidden><label>Text <input id="markup-text" size="22" maxlength="500" placeholder="for a note or an arrow"></label></span>
         <button type="button" id="finish">Save the measurement <kbd>Enter</kbd></button>
       </div>
       <div class="row" role="group" aria-label="View of the drawing">
@@ -136,6 +137,8 @@
       {% for kind, tip in markup_tools %}<button type="button" data-tool="{{ kind }}" aria-pressed="false" title="{{ tip }}. A markup never changes a quantity.">{{ kind }}</button>
       {% endfor %}<strong>Look</strong>
       <button type="button" data-tool="Ruler" aria-pressed="false" title="Click two points to read a distance; nothing is saved">Ruler</button>
+      {% for tool, name, tip in check_tools %}<button type="button" data-tool="{{ tool }}" aria-pressed="false" title="{{ tip }}. Nothing is saved unless you press Keep as a note.">{{ name }}</button>
+      {% endfor %}
       <button type="button" data-tool="Move" aria-pressed="false" title="Drag the sheet to move around it">Move</button>
     </div>
   </section>
@@ -189,7 +192,7 @@
       <label><input type="checkbox" id="also-volume"> Volume</label>
       <label>Depth <input id="also-depth" size="4" inputmode="decimal" aria-describedby="also-note"></label>
       <small id="also-note">feet, or m on a metric sheet; a blank height or depth is saved as Unknown, never zero</small></fieldset>
-    {% if detail_checks %}<label data-for="Length Wall Area Volume Ruler Dimension" hidden>Scale used <select id="scale-used"><option value="">The sheet's scale</option>{% for c in detail_checks %}{% if c.result == "Pass" %}<option value="{{ c.view }}">Detail {{ c.view }} ({{ c.stated_scale }})</option>{% endif %}{% endfor %}</select></label>{% endif %}
+    {% if detail_checks %}<label data-for="Length Wall Area Volume Ruler Dimension Diameter Radius Radius3" hidden>Scale used <select id="scale-used"><option value="">The sheet's scale</option>{% for c in detail_checks %}{% if c.result == "Pass" %}<option value="{{ c.view }}">Detail {{ c.view }} ({{ c.stated_scale }})</option>{% endif %}{% endfor %}</select></label>{% endif %}
     <label>Confidence <select id="confidence">{% for c in confidence %}<option{% if c == "Medium" %} selected{% endif %}>{{ c }}</option>{% endfor %}</select> <small>at most Medium on a raster sheet (8.2)</small></label>
     <details id="line-fields"><summary>More takeoff line columns <small>8.2; remembered between measurements</small></summary>
       {% for name, label in field_labels.items %}<label>{{ label }} <input data-field="{{ name }}"{% if name == "linked_rfi_id" %} size="10"{% endif %}></label>

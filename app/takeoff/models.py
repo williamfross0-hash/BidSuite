@@ -634,6 +634,8 @@ class WorkbookImport(Stamped):
 
 
 MARKUP_KINDS = ("Note", "Arrow", "Cloud", "Highlight", "Dimension")
+CHECK_KIND = "Check"  # 8.9.2: a kept Angle, Diameter, Radius or 3-point radius
+ALL_MARKUP_KINDS = (*MARKUP_KINDS, CHECK_KIND)
 
 
 class SheetMarkup(Stamped):
@@ -644,8 +646,10 @@ class SheetMarkup(Stamped):
 
     bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="sheet_markups")
     sheet = models.ForeignKey(Sheet, on_delete=models.PROTECT, related_name="markups")
-    kind = models.CharField(max_length=9, choices=[(k, k) for k in MARKUP_KINDS])
-    geometry = models.JSONField()  # {"points": [[x, y], ...]}: 1 for a Note, 2 for the others
+    kind = models.CharField(max_length=9, choices=[(k, k) for k in ALL_MARKUP_KINDS])
+    # {"points": [[x, y], ...]}: 1 for a Note, 2 for the others; a Check also keeps
+    # {"check": "Angle" | "Diameter" | "Radius" | "3-point radius"} with 2 or 3 points
+    geometry = models.JSONField()
     text = models.TextField(blank=True, default="")
     removed_by = models.ForeignKey(
         "core.User", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
@@ -656,7 +660,7 @@ class SheetMarkup(Stamped):
         db_table = "takeoff_sheet_markup"
         constraints = [
             models.CheckConstraint(
-                condition=Q(kind__in=sorted(MARKUP_KINDS)), name="takeoff_sheet_markup_kind"
+                condition=Q(kind__in=sorted(ALL_MARKUP_KINDS)), name="takeoff_sheet_markup_kind"
             ),
             models.CheckConstraint(
                 condition=Q(removed_at__isnull=True, removed_by__isnull=True)

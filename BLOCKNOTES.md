@@ -3337,3 +3337,12 @@ TODO(design): 7.4b T5 / 7.6 "when one applies" names no record that none applies
 - Tests: tests/test_t5_count_shapes_cutouts.py (AT-T34): 20 x 10 ft less a 4 ft circle = 187.4336 SF. Checked in a real browser on the SAMPLE stack (validation/manual/s18.py).
 - TODO(design): 8.9.2 "one of the viewer's palette" names no colours; blue, orange, green, red, purple, brown, pink, grey are used.
 - Known gap: a round deduction cannot be dragged after it is placed; Clear and redraw it.
+
+## T6 – Look-only checks: Angle, Diameter, Radius, 3-point radius (design 8.9.2), 2026-12-29
+- app/takeoff/checks.py: angle() (degrees to 2 places at the second point), three_point_radius(), value_text(); all in Decimal (own arctan series, no floats).
+- markups.add(kind="Check"): "Keep as a note" keeps a markup whose text is the value worked out by the server from the points, plus the typed text. geometry keeps {"points", "check", "scale_view"?}.
+- models: CHECK_KIND, ALL_MARKUP_KINDS; migration takeoff 0021_check_markup (choices and the kind CHECK only). MARKUP_KINDS (the five drawn markups) is unchanged.
+- Diameter and both radii need a passing scale check (sheet or detail); an Angle needs none. Three points on a line are refused.
+- Viewer: four tools under Look (Angle, Diameter, Radius, 3-point radius = tool "Radius3"), the value in the readout "(not saved)", Keep as a note button; kept checks are drawn with the markups and listed under Markups, where Remove works as for any markup.
+- A check never makes a Measurement, Item ID or Takeoff Detail line.
+- Tests: tests/test_t6_checks.py (AT-T35). Checked in a real browser on the SAMPLE stack (validation/manual/s19.py).

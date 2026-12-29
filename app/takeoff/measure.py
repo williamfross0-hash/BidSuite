@@ -89,6 +89,9 @@ def _real_per_point(stated_scale: str, metric: bool) -> Decimal:
         return real_inches * METRES_PER_INCH if metric else real_inches / 12
 
 
+real_per_point = _real_per_point  # for the look-only checks (8.9.2)
+
+
 def _plain(value: Decimal) -> Tracked:
     return Tracked(value, Marker.NONE, source_ref=SOURCE).rounded()
 
