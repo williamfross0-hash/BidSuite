@@ -30,19 +30,7 @@ workaround · Low = wording, display or convenience.
 - Found: 2026-12-28. Where: Administration, Form mapper. AIA's format list shows A310, A312 and A305 edited offline in Word and G702/G703 in Excel.
 - Seen: read_fields() reads PDF fields only, so a Word or Excel form cannot be mapped.
 - Expected: the company's licensed copy can be filled from the bid. TODO(design): 7.10 makes AIA forms "data export only".
-- Not fixed. Needs the owner's licensed files, and a check that the licence allows filling them by program.
-
-### BS-097 – A supplier quote that says "Addendum 1 acknowledged" is proposed as an addendum (Low)
-- Found: 2026-12-28, live test. Where: Files to register, after an upload.
-- Seen: both SAMPLE quotes were proposed as addenda because their first page names one. The Bid Coordinator can dismiss it; nothing is registered by itself.
-- Not fixed: skipping quotes could hide a real addendum. Owner to decide.
-
-### BS-098 – The Excel estimate can differ from BidSuite by a cent on a line (Low)
-- Found: 2026-12-28, 120-item bid X1. Where: Estimate workbook, T5 Total Direct Cost.
-- Seen: 17 of 120 lines differ by 0.01; the total by 0.03 on 25,115,263.06. The workbook rounds labor, material and equipment to the cent and then adds; BidSuite adds at 4 places and then rounds.
-- Expected: 5.1 "an Excel round trip gives the same cents". TODO(design): 5.1 also stores 4 places, so the two rules disagree for a line with more than one cost.
-- Not fixed: a money rule, so the owner decides which rounding wins. The bid form and the submitted price come from BidSuite.
-- Harness test: X1-O-WB-recalc
+- Not fixed. Needs the owner's licensed files, and a check that the licence allows filling them by program. Deferred by the owner on 2026-12-28.
 
 ## Work log: validation harness (2026-12-27) – read this first to pick the work up
 
@@ -228,6 +216,14 @@ Each phase is reviewed against design 11.2a (plain-language labels, status in wo
 one main action per page) and checked with the AT-UI tests.
 
 ## Fixed
+
+### BS-098 – The Excel estimate could differ from BidSuite by a cent on a line (Low)
+- Found: 2026-12-28, 120-item bid X1. Seen: 17 of 120 lines differed by 0.01 in T5 Total Direct Cost.
+- Fixed: 2026-12-28, B168. Owner's decision: BidSuite's rounding wins. The file adds the unrounded costs and rounds once.
+
+### BS-097 – A supplier quote that says "Addendum 1 acknowledged" was proposed as an addendum (Low)
+- Found: 2026-12-28, live test. Where: Files to register, after an upload.
+- Fixed: 2026-12-28, B168. A line that only acknowledges an addendum no longer counts; a title line, an SF 30 line or the file name still does.
 
 ### BS-100 – The measuring page lacked common takeoff tools (Medium)
 - Found: 2026-12-28, tool review asked for by the owner. Where: Take off sheet (the viewer).

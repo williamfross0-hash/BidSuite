@@ -250,8 +250,24 @@ function redraw() {
 const turned = (pg) => (pg.rotate + state.turn) % 360;
 
 function fitWidth() {
-  const width = page.getViewport({ scale: 1, rotation: turned(page) }).width;
-  return Math.min(8, Math.max(0.25, (stage.clientWidth - 4) / width));
+  // The largest zoom that shows the whole width; in Full view, the whole sheet (B168).
+  const whole = page.getViewport({ scale: 1, rotation: turned(page) });
+  let fit = (stage.clientWidth - 4) / whole.width;
+  if (document.body.classList.contains("takeoff-full")) fit = Math.min(fit, (stage.clientHeight - 4) / whole.height);
+  return Math.min(8, Math.max(0.25, fit));
+}
+
+const FULL = "bidsuite-takeoff-full", DETAILS = "bidsuite-takeoff-details";
+const kept = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
+const keep = (key, value) => { try { localStorage.setItem(key, value); } catch { /* storage off */ } };
+
+function fullView(on, details = kept(DETAILS) !== "hidden") {
+  // B168: the drawing and its tools fill the window; the lists stay on the page underneath.
+  document.body.classList.toggle("takeoff-full", on);
+  document.body.classList.toggle("details-hidden", on && !details);
+  $("full-view").textContent = on ? "Exit full view" : "Full view";
+  $("details-toggle").textContent = details ? "Hide details" : "Show details";
+  svg.dataset.full = on ? "on" : "off";
 }
 
 async function zoomTo(value) {
@@ -495,6 +511,7 @@ async function finish() {
   if (!state.tool) { say("Choose a tool first."); return; }
   if (state.tool === "Scale") { saveScale(); return; }
   if (!["Count", ...SCALED].includes(state.tool)) { say(`${HINTS[state.tool]} There is nothing to save as a takeoff line.`); return; }
+  if (state.tool === "Wall" && !$("wall-height").value.trim() && document.body.classList.contains("details-hidden")) fullView(true, true);
   if (state.tool === "Wall" && !$("wall-height").value.trim()) { say("Enter the wall Height in the side panel first."); $("wall-height").focus(); return; }
   const common = { package: $("package").value, tag: $("tag").value.trim(), confidence: $("confidence").value, fields: fields() };
   const body = { tool: state.tool === "Wall" ? "Area" : state.tool, geometry: geometry(), description: $("description").value, ...common };
@@ -519,6 +536,7 @@ function light(itemId) {
   // Highlight one line's shape in red on the sheet; press again to put it back.
   lit = lit === itemId ? "" : itemId;
   document.querySelectorAll(".highlight").forEach((b) => b.setAttribute("aria-pressed", String(lit === b.dataset.item)));
+  if (lit) { fullView(kept(FULL) !== "off" && window.innerWidth >= 900); if (page) zoomTo(fitWidth()); }
   redraw();
   if (lit) stage.scrollIntoView({ block: "nearest" });
 }
@@ -529,6 +547,7 @@ function measureAgain(itemId) {
   const m = cfg.measurements.find((x) => x.item_id === itemId);
   if (!m) { say(`${itemId} has no measurement on this sheet to draw again.`); return; }
   const geo = m.geometry, pts = (list) => list.map((p) => [Number(p[0]), Number(p[1])]);
+  fullView(kept(FULL) !== "off" && window.innerWidth >= 900);  // back from the lists
   choose(geo.wall ? "Wall" : m.tool);
   if (state.tool !== (geo.wall ? "Wall" : m.tool)) return;  // locked
   state.replaces = itemId;
@@ -542,6 +561,7 @@ function measureAgain(itemId) {
   $("slope-rise").value = geo.slope?.rise ?? ""; $("slope-run").value = geo.slope?.run ?? "";
   $("wall-height").value = geo.wall?.height ?? "";
   if ($("scale-used")) $("scale-used").value = geo.scale_view || "";
+  if (page) zoomTo(fitWidth());
   say(`Measuring ${itemId} again: drag a point, press Undo point and click new ones, or Clear and redraw. Then press Save the measurement. ${itemId} is kept as superseded and the new line gets a new Item ID.${m.tool === "Volume" ? " Check the Depth." : ""}`);
   redraw();
   stage.scrollIntoView({ block: "nearest" });
@@ -661,6 +681,23 @@ $("rotate").addEventListener("click", async () => {
   try { localStorage.setItem(TURN, String(state.turn)); } catch { /* storage off */ }
   await zoomTo(fitWidth());
 });
+$("full-view").addEventListener("click", async () => {
+  const on = !document.body.classList.contains("takeoff-full");
+  keep(FULL, on ? "on" : "off");
+  fullView(on);
+  if (page) await zoomTo(fitWidth());
+});
+$("details-toggle").addEventListener("click", async () => {
+  const show = document.body.classList.contains("details-hidden");
+  keep(DETAILS, show ? "shown" : "hidden");
+  fullView(true, show);
+  if (page) await zoomTo(fitWidth());
+});
+$("lists-link").addEventListener("click", async () => {
+  fullView(false);  // this once; the choice of Full view is kept
+  if (page) await zoomTo(fitWidth());
+  $("sheet-lines").scrollIntoView();
+});
 $("overlay-earlier")?.addEventListener("change", () => zoomTo(state.zoom));
 document.querySelectorAll(".redo").forEach((b) => b.addEventListener("click", () => measureAgain(b.dataset.item)));
 document.querySelectorAll(".remove-markup").forEach((b) => b.addEventListener("click", () => removeMarkup(b.dataset.markup)));
@@ -679,6 +716,8 @@ $("tag").addEventListener("input", redraw);
 document.querySelectorAll(".highlight").forEach((b) => b.addEventListener("click", () => light(b.dataset.item)));
 document.querySelectorAll(".make-line").forEach((b) => b.addEventListener("click", () => makeLine(b.dataset.item)));
 restore();
+// Full view is how the page opens on a screen wide enough for it, unless it was turned off.
+fullView(kept(FULL) !== "off" && window.innerWidth >= 900);
 
 pdfjs = await import(cfg.pdfjs);
 pdfjs.GlobalWorkerOptions.workerSrc = cfg.worker;

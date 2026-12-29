@@ -12,7 +12,9 @@ with sync_playwright() as pw:
     ctx = br.new_context(ignore_https_errors=True, viewport={"width": 1440, "height": 900}); page = ctx.new_page(); errs = []
     page.on("console", lambda m: errs.append(m.text[:160]) if m.type == "error" else None); page.on("pageerror", lambda x: errs.append("pageerror " + str(x)[:200]))
     e.get("/"); ctx.add_cookies([{"name": c.name, "value": c.value, "domain": "localhost", "path": "/", "secure": True} for c in e.h.cookies])
-    def load(): page.goto(U); page.wait_for_load_state("networkidle"); page.wait_for_timeout(700)
+    def load():   # Full view is the default; zoom in so one screen pixel is a small part of a measurement
+        page.goto(U); page.wait_for_load_state("networkidle"); page.wait_for_timeout(700)
+        while float(page.get_attribute("#overlay", "data-zoom")) < 1.9: page.click("#zoom-in"); page.wait_for_timeout(400)
     load(); t = lambda i: page.inner_text("#" + i)
     if page.locator("#hold-reasons").count():   # record a passing scale check: 180 points at 1/4 in = 1 ft is 10 ft
         r = page.evaluate("""async (u) => { const c = document.querySelector('[name=csrfmiddlewaretoken]').value;
@@ -64,7 +66,7 @@ with sync_playwright() as pw:
     page.uncheck("#show-markups"); check("Show markups hides them", page.locator("#overlay g.markup").count() == 0); page.check("#show-markups")
     load(); check("markups are still there after a reload", marks() == m0 + 5 and page.locator("#overlay g.markup").count() >= 5, marks())
     page.screenshot(path="/tmp/shots_after/v_tools.png")
-    page.locator(".remove-markup").first.click(); page.wait_for_timeout(700)
+    page.click("#lists-link"); page.wait_for_timeout(600); page.locator(".remove-markup").first.click(); page.wait_for_timeout(700)
     check("Remove takes one markup off", marks() == m0 + 4 and "removed" in t("message").lower(), t("message"))
     # Move the sheet
     page.click("#zoom-in"); page.click("#zoom-in"); page.wait_for_timeout(600); page.click('[data-tool="Move"]'); page.evaluate("document.getElementById('stage').scrollIntoView({block: 'end'})")

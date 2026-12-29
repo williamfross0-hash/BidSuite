@@ -2,22 +2,22 @@
 PASS scaled tools open after the scale check | 
 PASS Ruler reads 10.00 LF and saves nothing | Last segment: 10.01 LF · Running total: 10.01 LF (not saved)
 PASS Close the loop is offered after 3 points | 
-PASS perimeter readout 20.00 LF | Last segment: 5.01 LF · Running total: 20.03 LF
-PASS perimeter saved as 20 LF | Saved CHLR-0066: 20.0273 LF
+PASS perimeter readout 20.00 LF | Last segment: 5.02 LF · Running total: 20.08 LF
+PASS perimeter saved as 20 LF | Saved CHLR-0126: 20.0768 LF
 PASS readout shows the drops | Last segment: 10.01 LF · Running total: 48.01 LF (with 4 × 9.5 drops and risers)
-PASS length with drops saved as 48 LF | Saved CHLR-0067: 48.0137 LF
+PASS length with drops saved as 48 LF | Saved CHLR-0127: 48.0092 LF
 PASS a wrong drop count is refused with the reason | Not saved: drops and risers: the count is a whole number, 1 or more
-PASS rectangle readout 50.00 SF | Last segment: 10.01 LF · Running total: 49.55 SF net
-PASS rectangle saved as 50 SF | Saved CHLR-0068: 49.5540 SF
+PASS rectangle readout 50.00 SF | Last segment: 10.01 LF · Running total: 50.24 SF net
+PASS rectangle saved as 50 SF | Saved CHLR-0128: 50.2380 SF
 PASS a note with no text asks for the text | Type the note's text in the bar above first, then click where it goes.
-PASS five markups saved and listed | 30
-PASS markups made no takeoff line | 65
-PASS markups are drawn | 30
+PASS five markups saved and listed | 51
+PASS markups made no takeoff line | 121
+PASS markups are drawn | 51
 PASS the dimension shows 10.00 LF | 
 PASS Show markups hides them | 
-PASS markups are still there after a reload | 30
+PASS markups are still there after a reload | 51
 PASS Remove takes one markup off | Markup removed.
-PASS dragging with Move the sheet scrolls the drawing | ([166, 196], [316, 276])
+PASS dragging with Move the sheet scrolls the drawing | ([166, 215], [316, 295])
 PASS Move adds no point and saves nothing | 
 PASS Save under a look-only tool explains itself | Move the sheet: hold the mouse button down on the drawing and drag. There is nothing to save as a takeoff line.
 PASS print view shows only the sheet | 0
@@ -29,23 +29,25 @@ PASS Count shows no length or area options |
 PASS Length shows Close the loop, Curve, bends, drops, slope | 
 PASS Volume shows Rectangle, Add deduction, Depth; no slope | 
 PASS Note shows the Text box only | 
-PASS the drawing starts in the top half of a 900 px screen | 431.578125
+PASS the drawing starts in the top half of a 900 px screen | 157.359375
 PASS Wall area with no height asks for it | Enter the wall Height in the side panel first.
-PASS wall readout 80 SF | Last segment: 10.01 LF · Running total: 80.11 SF (run 10.01 LF × height 8)
-PASS wall area saved as 80 SF | Saved CHLR-0069: 80.1096 SF
-PASS sloped length readout 11.18 LF | Last segment: 10.01 LF · Running total: 11.20 LF (on the slope)
-PASS sloped length saved as 11.18 LF | Saved CHLR-0070: 11.1957 LF
-PASS sloped area saved as 55.90 SF | Saved CHLR-0071: 55.4031 SF
+PASS wall readout 80 SF | Last segment: 10.01 LF · Running total: 80.07 SF (run 10.01 LF × height 8)
+PASS wall area saved as 80 SF | Saved CHLR-0129: 80.0736 SF
+PASS sloped length readout 11.18 LF | Last segment: 10.01 LF · Running total: 11.19 LF (on the slope)
+PASS sloped length saved as 11.18 LF | Saved CHLR-0130: 11.1906 LF
+PASS sloped area saved as 55.90 SF | Saved CHLR-0131: 56.1678 SF
 PASS a slope with a run of 0 is refused with the reason | Not saved: the slope's run is a number above 0
-PASS curve readout 15.71 LF | Last segment: 0.44 LF · Running total: 15.67 LF
+PASS curve readout about 15.71 LF | Last segment: 0.44 LF · Running total: 15.69 LF
 PASS Undo takes the whole curve back | Last segment: – · Running total: –
-PASS curved run saved as 15.71 LF | Saved CHLR-0072: 15.7245 LF
-PASS the run and its 2 elbows are saved as two lines | Saved CHLR-0073: 12.2260 LF, and CHLR-0074: 2.0000 EA (Elbow, one at each bend)
+PASS every point of the curve lies on one circle | (37, 90.08275841854227, 90.08392887791724)
+PASS the server's length is the length of those points | (15.6883, 15.688316022058693)
+PASS curved run saved as about 15.71 LF | Saved CHLR-0132: 15.6883 LF
+PASS the run and its 2 elbows are saved as two lines | Saved CHLR-0133: 12.2270 LF, and CHLR-0134: 2.0000 EA (Elbow, one at each bend)
 PASS the elbow line names the run | 
 PASS dragging the end point changes the length to 15 LF | Last segment: 15.02 LF · Running total: 15.02 LF
-PASS with Snap on, two near-misses land exactly on the saved ends | (10.014, 'Last segment: 10.01 LF · Running total: 10.01 LF (not saved)')
-PASS with Snap on, a click on white 6 px beside a drawn line lands on the line | ([90, 64], [True, 90, 64])
-PASS Rotate turns the sheet a quarter turn | (584, 755.75, 584, 451.265625)
+PASS with Snap on, two near-misses land exactly on saved ends | (['10.00 LF', '10.01 LF', '10.02 LF', '9.97 LF'], ' 9.97 LF (not saved)', ' 8.75 LF (not saved)')
+PASS with Snap on, a click on white 6 px beside a drawn line lands on the line | ([248, 40], [True, 248, 39])
+PASS Rotate turns the sheet a quarter turn | (1165.125, 1507.8125, 992, 766.53125)
 PASS a saved horizontal run is drawn vertical after the turn | 
 PASS the turn is remembered for this sheet | 
 PASS four turns bring it back | 
@@ -53,28 +55,35 @@ PASS a detail scale check is recorded | [201, '{"result": "Pass", "scaled_tools_
 PASS the sheet's own scale is still its latest check | Latest scale check: Pass at 1/4" = 1'-0"
 PASS Scale used is offered | 
 PASS at the sheet scale 180 points read 10 LF | Last segment: 10.01 LF · Running total: 10.01 LF
-PASS at the detail scale they read 5.00 LF | Last segment: 5.01 LF · Running total: 5.01 LF
-PASS saved at the detail scale as 5 LF | Saved CHLR-0075: 5.0069 LF
+PASS at the detail scale they read 5.00 LF | Last segment: 5.00 LF · Running total: 5.00 LF
+PASS saved at the detail scale as 5 LF | Saved CHLR-0135: 5.0046 LF
 PASS the line's formula names the detail scale | Scaled polyline, 2 points at 1/2" = 1'-0" (detail SAMPLE Detail 3)
-PASS Measure again loads the old points and says what will happen | Measuring CHLR-0075 again: drag a point, press Undo point and click new ones, or Clear and redraw. Then press Save the m
-PASS old line superseded and kept, new line 7.5 LF with a new Item ID | ['CHLR-0075:true:5.0069', 'CHLR-0076:false:7.5080']
-PASS the sheet's list shows the new line, not the old one | 72
+PASS Measure again loads the old points and says what will happen | Measuring CHLR-0135 again: drag a point, press Undo point and click new ones, or Clear and redraw. Then press Save the m
+PASS old line superseded and kept, new line 7.5 LF with a new Item ID | ['CHLR-0135:true:5.0046', 'CHLR-0136:false:7.5107']
+PASS the sheet's list shows the new line, not the old one | 128
 PASS the old shape is no longer drawn | 
 PASS no script errors | ['Failed to load resource: the server responded with a status of 404 (Not Found)', 'Failed to load resource: the server responded with a status of 400
-37 of 37 passed
+39 of 39 passed
 == browser_takeoff_tools_c.py ==
 PASS the earlier revision is offered on a revised sheet | 
-PASS before: the sheet is in its own colours | [0, 0, 2986]
-PASS this sheet is drawn in blue | [0, 6895, 0]
-PASS the earlier revision is drawn in red on top of it | [6656, 0, 0]
-PASS both zoom together | [730, 730]
-PASS unticking puts the sheet back in its own colours | [0, 0, 7725]
+PASS before: the sheet is in its own colours | [0, 0, 2958]
+PASS this sheet is drawn in blue | [0, 7314, 0]
+PASS the earlier revision is drawn in red on top of it | [7331, 0, 0]
+PASS both zoom together | [745, 745]
+PASS unticking puts the sheet back in its own colours | [0, 0, 7689]
 PASS a sheet with no earlier revision does not offer it | 
+PASS the page opens in Full view and the drawing area is over half the window | 0.6
+PASS Hide details gives the drawing three quarters of the window or more | 0.79
+PASS Fit shows the whole sheet inside the drawing area | (596.53125, 772, 1310.40625, 777.671875)
+PASS a count click registers in Full view | 
+PASS Exit full view brings the page back | 0.32
+PASS the choice is remembered | 
+PASS Lists leaves Full view and shows the lines | 
 PASS no script errors at 1440 | ['Failed to load resource: the server responded with a status of 404 (Not Found)']
-PASS at 1000 px wide the page does not scroll sideways and the drawing is shown | (502, False)
+PASS at 1000 px wide the page does not scroll sideways and the drawing is shown | (558.40625, False)
 PASS at 1000 px a count click registers | Last segment: – · Running total: 1 EA
 PASS no script errors at 1000 | []
 PASS at 390 px wide the page does not scroll sideways and the drawing is shown | (332, False)
 PASS at 390 px a count click registers | Last segment: – · Running total: 1 EA
 PASS no script errors at 390 | []
-14 of 14 passed
+21 of 21 passed

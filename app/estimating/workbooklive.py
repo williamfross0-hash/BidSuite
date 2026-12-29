@@ -23,7 +23,8 @@ driving input (Production Rate, Material Unit Cost, Equipment Hours) makes its c
 Not applicable, as B20a does.
 TODO(design): 5.1 rounds money "at the line where the source document rounds it" with
 ROUND(value, 2), while BidSuite stores T5 and T6 values at 4 places: the file's money lines
-equal BidSuite's to the cent.
+equal BidSuite's to the cent. BS-098 (owner, 2026-12-28): where the two differ BidSuite wins,
+so T5 Total Direct Cost adds the unrounded costs and rounds once.
 TODO(design): 7.9a "the T6 price check" is not defined: the Price Check sheet is this
 block's reading of it (7.6 price summary). T5 Quantity and Unit look up T4, which has no
 grid yet (Section 8): they are BidSuite's values, as are the bid-rate Base Rate, Fringe and
@@ -97,12 +98,17 @@ def v(x: str) -> str:
     return f'IF(LEFT({x},10)="{KZ}",0,{x})'
 
 
-def _sum(parts: list[str], money: bool = True) -> str:
+def _sum(parts: list[str], money: bool = True, exact: list[str] | None = None) -> str:
     """5.1 total of components: each a number or Not applicable, else Unknown; all Not
-    applicable gives Not applicable."""
+    applicable gives Not applicable. exact (BS-098, owner's decision 2026-12-28: BidSuite's
+    rounding wins): the unrounded value of each part, added and then rounded once, as
+    estimate.compute does (stored at 4 places, shown to the cent)."""
     complete = ",".join(f"OR(ISNUMBER({p}),{na(p)})" for p in parts)
     all_na = ",".join(na(p) for p in parts)
     added = "+".join(f"N({p})" for p in parts)
+    if exact is not None:
+        added = "+".join(f"IF(ISNUMBER({p}),{e},0)" for p, e in zip(parts, exact, strict=True))
+        added = f"ROUND({added},4)"
     value = f"ROUND({added},2)" if money else added
     return f'IF(AND({complete}),IF(AND({all_na}),"{NA}",{value}),{UNKNOWN})'
 
@@ -131,7 +137,16 @@ T5: dict[str, Formula] = {
     ),
     "direct_cost": lambda c: (
         f'=IF({c("labor_cost")}="","",'
-        + _sum([c("labor_cost"), c("mat_cost"), c("equip_cost"), v(c("sub_cost")), v(c("odc"))])
+        + _sum(
+            [c("labor_cost"), c("mat_cost"), c("equip_cost"), v(c("sub_cost")), v(c("odc"))],
+            exact=[
+                f"{c('labor_hours')}*({c('base_rate')}+{c('fringe')})*(1+{c('burden_pct')})",
+                f"{c('qty')}*{v(c('mat_unit_cost'))}",
+                f"{v(c('equip_hours'))}*{v(c('equip_rate'))}",
+                v(c("sub_cost")),
+                v(c("odc")),
+            ],
+        )
         + ")"
     ),
 }

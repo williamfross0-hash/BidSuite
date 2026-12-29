@@ -3288,3 +3288,12 @@ TODO(design): 7.4b T5 / 7.6 "when one applies" names no record that none applies
 - Tests: tests/test_b167_takeoff_tools.py (9), browser_takeoff_tools_b.py (37 checks) and _c.py (14 checks: underlay, 1000 and 390 px).
 - Known gaps: no snap to PDF vector geometry (pixels only); curves are arcs, not splines; markups are not in the Excel workbook; print uses the browser's page size.
 - TODO(design): 8.1 step 4 names one scale a sheet; 8.1 step 6 names no wall area, slope, curve or re-measure. Smallest option taken each time. Over the 400-line block size: built as one piece at the owner's direction; needs a second reviewer (touches measuring rules).
+
+## B168 – Owner decisions of 2026-12-28: rounding, acknowledged addenda, viewer polish
+- BS-098: workbooklive._sum(exact=…): T5 Total Direct Cost in the Excel file adds the unrounded costs and rounds once, as estimate.compute does. BidSuite's rounding wins. Test: tests/test_b168_workbook_rounding.py.
+- BS-097: uploadchecks._own_lines: a first-page line that only acknowledges an addendum ("acknowledg…", "receipt of") no longer proposes the file as one; a title line, an SF 30 line and the file name still do. tests/test_b137_addenda.py changed to the new rule.
+- Viewer: bid link and sheet links on one line; view controls on one row; compact tool strip (no longer sticky, it overlapped the hint); panel help text spans both columns.
+- Full view (default at 900 px wide or more, remembered in the browser): #workspace fills the window; #full-view, #details-toggle (collapses the side panel), #lists-link; Fit shows the whole sheet. body classes takeoff-full, details-hidden.
+- Checked on the owner's test server (v1.0.9, signed-in estimator, bid SAMPLE-AI-TEST): tools, markups, detail scale, measure again, underlay.
+- TODO(design): 5.1 (round at the source line) against 4-place storage, and 7.8a (acknowledgement against addendum): owner's decisions recorded here. Money and intake rules: second reviewer; the owner accepted B166 and B167 as sole reviewer on 2026-12-28.
+

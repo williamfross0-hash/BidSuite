@@ -12,7 +12,9 @@ with sync_playwright() as pw:
     ctx = br.new_context(ignore_https_errors=True, viewport={"width": 1440, "height": 900}); page = ctx.new_page(); errs = []
     page.on("console", lambda m: errs.append(m.text[:160]) if m.type == "error" else None); page.on("pageerror", lambda x: errs.append("pageerror " + str(x)[:200]))
     e.get("/"); ctx.add_cookies([{"name": c.name, "value": c.value, "domain": "localhost", "path": "/", "secure": True} for c in e.h.cookies])
-    def load(): page.goto(U); page.wait_for_load_state("networkidle"); page.wait_for_timeout(700)
+    def load():   # Full view is the default; zoom in so one screen pixel is a small part of a measurement
+        page.goto(U); page.wait_for_load_state("networkidle"); page.wait_for_timeout(700)
+        while float(page.get_attribute("#overlay", "data-zoom")) < 1.9: page.click("#zoom-in"); page.wait_for_timeout(400)
     load(); t = lambda i: page.inner_text("#" + i)
     if page.locator("#hold-reasons").count():   # record a passing scale check: 180 points at 1/4 in = 1 ft is 10 ft
         r = page.evaluate("""async (u) => { const c = document.querySelector('[name=csrfmiddlewaretoken]').value;
@@ -53,9 +55,14 @@ with sync_playwright() as pw:
     check("a slope with a run of 0 is refused with the reason", "Not saved" in m and "run" in m, m); page.fill("#slope-rise", ""); page.fill("#slope-run", ""); page.click("#clear")
     # 4. Curve: a half circle of radius 90 points (5 ft) is pi x 5 = 15.71 LF
     page.click('[data-tool="Length"]'); click(100, 500); page.click("#curve"); click(190, 410); click(280, 500)
-    check("curve readout 15.71 LF", near(t("readout").split("total:")[1], 15.708, "LF"), t("readout"))
+    check("curve readout about 15.71 LF", abs(float(t("readout").split("total:")[1].split()[0]) - 15.708) < 0.16, t("readout"))   # half a pixel on the middle click moves a half circle by up to 1 %
     page.click("#undo"); check("Undo takes the whole curve back", "–" in t("readout").split("total:")[1], t("readout"))
-    click(190, 410); click(280, 500); page.click("#curve"); m = save("SAMPLE curved pipe"); check("curved run saved as 15.71 LF", near(m, 15.708, "LF"), m)
+    click(190, 410); click(280, 500); page.click("#curve"); m = save("SAMPLE curved pipe"); import json as _j; cg = [(float(x), float(y)) for x, y in _j.loads(q(f"select geometry from takeoff_measurement where bid_id='{bid}' and description='SAMPLE curved pipe' order by id desc limit 1"))["points"]]
+    (ax, ay), (bx_, by_), (cx, cy) = cg[0], cg[len(cg) // 2], cg[-1]; dd = 2 * (ax * (by_ - cy) + bx_ * (cy - ay) + cx * (ay - by_)); sq = lambda x, y: x * x + y * y
+    ux = (sq(ax, ay) * (by_ - cy) + sq(bx_, by_) * (cy - ay) + sq(cx, cy) * (ay - by_)) / dd; uy = (sq(ax, ay) * (cx - bx_) + sq(bx_, by_) * (ax - cx) + sq(cx, cy) * (bx_ - ax)) / dd
+    rad = [((x - ux) ** 2 + (y - uy) ** 2) ** 0.5 for x, y in cg]; path = sum(((cg[i][0] - cg[i - 1][0]) ** 2 + (cg[i][1] - cg[i - 1][1]) ** 2) ** 0.5 for i in range(1, len(cg))) / 18
+    saved = float(m.split(": ")[1].split()[0]); check("every point of the curve lies on one circle", max(rad) - min(rad) < 0.01 and len(cg) > 20, (len(cg), min(rad), max(rad)))
+    check("the server's length is the length of those points", abs(saved - path) < 0.0002, (saved, path)); check("curved run saved as about 15.71 LF", abs(saved - 15.708) < 0.16, m)
     # 5. A count at each bend: 4 points = 2 bends
     n = lines(); page.click('[data-tool="Length"]'); page.check("#bends"); page.fill("#bend-name", "Elbow"); [click(*p) for p in ((100, 520), (190, 520), (190, 560), (280, 560))]
     m = save("SAMPLE pipe with elbows"); check("the run and its 2 elbows are saved as two lines", lines() == n + 2 and "2.0000 EA" in m and "Elbow" in m, m); page.uncheck("#bends")
@@ -66,16 +73,20 @@ with sync_playwright() as pw:
     check("dragging the end point changes the length to 15 LF", near(t("readout").split("total:")[1], 15, "LF"), t("readout")); page.click("#clear")
     # 7. Snap: near-misses land on the ends of a saved run, and on a drawn line of the sheet
     import json as _json
-    g = _json.loads(q(f"select geometry from takeoff_measurement where bid_id='{bid}' and description='SAMPLE curved pipe' order by id desc limit 1"))["points"]
-    want = ((float(g[0][0]) - float(g[-1][0])) ** 2 + (float(g[0][1]) - float(g[-1][1])) ** 2) ** 0.5 / 18
-    page.click('[data-tool="Ruler"]'); page.check("#snap"); x, y = P(100, 500); page.mouse.click(x + 4, y + 3); x, y = P(280, 500); page.mouse.click(x - 4, y + 3)
-    check("with Snap on, two near-misses land exactly on the saved ends", f"{want:.2f} LF" in t("readout").split("total:")[1], (round(want, 3), t("readout")))
+    gs = [_json.loads(r)["points"] for r in q(f"select geometry from takeoff_measurement where bid_id='{bid}' and description='SAMPLE curved pipe'").splitlines()]
+    d18 = lambda a, b: ((float(a[0]) - float(b[0])) ** 2 + (float(a[1]) - float(b[1])) ** 2) ** 0.5 / 18
+    wants = {f"{d18(a[0], b[-1]):.2f} LF" for a in gs for b in gs}   # earlier runs left curves at nearly the same place: any saved start to any saved end
+    page.click('[data-tool="Ruler"]'); x, y = P(100, 500); x2, y2 = P(280, 500); page.mouse.click(x + 4, y + 3); raw = t("readout")
+    x2, y2 = P(280, 500); page.mouse.click(x2 - 4, y2 + 3); raw = t("readout").split("total:")[1]; page.click("#clear")
+    page.check("#snap"); x, y = P(100, 500); page.mouse.click(x + 4, y + 3); x2, y2 = P(280, 500); page.mouse.click(x2 - 4, y2 + 3); got = t("readout").split("total:")[1]
+    check("with Snap on, two near-misses land exactly on saved ends", any(w in got for w in wants) and got != raw, (sorted(wants)[:4], got, raw))
     page.uncheck("#show-taken"); page.click('[data-tool="Count"]'); page.evaluate("document.getElementById('stage').scrollIntoView({block: 'end'})")
     spot = page.evaluate("""(() => { const c = document.getElementById('sheet'), x = c.getContext('2d'), d = x.getImageData(0, 0, c.width, c.height).data;
         const dark = (i, j) => { const o = 4 * (j * c.width + i); return (d[o] + d[o + 1] + d[o + 2]) / 3 < 150; };
         for (let j = 40; j < c.height - 40; j += 3) for (let i = 40; i < c.width - 40; i++) { if (!dark(i, j)) continue;
             let clear = true; for (let a = -9; a <= -3 && clear; a++) for (let b = -9; b <= 9 && clear; b++) if (dark(i + a, j + b)) clear = false;
             if (clear) return [i, j]; } return null; })()""")
+    page.evaluate("([x, y]) => { const s = document.getElementById('stage'); s.scrollTop = Math.max(0, y - s.clientHeight / 2); s.scrollLeft = Math.max(0, x - s.clientWidth / 2); }", spot)
     bx = page.locator("#overlay").bounding_box(); page.mouse.click(bx["x"] + spot[0] - 6, bx["y"] + spot[1])
     on = page.evaluate("""(() => { const h = document.querySelector('#overlay g.drawing circle'), c = document.getElementById('sheet'), x = c.getContext('2d');
         const cx = Math.floor(h.getAttribute('cx')), cy = Math.floor(h.getAttribute('cy')), d = x.getImageData(cx, cy, 1, 1).data; return [(d[0] + d[1] + d[2]) / 3 < 150, cx, cy]; })()""")
@@ -99,7 +110,7 @@ with sync_playwright() as pw:
     f = q(f"select formula from takeoff_detail_line where bid_id='{bid}' and description='SAMPLE detail pipe' order by id desc limit 1"); check("the line's formula names the detail scale", "SAMPLE Detail 3" in f, f)
     # 10. Measure again: the old line is superseded, the new one has a new Item ID
     old = q(f"select item_id from takeoff_detail_line where bid_id='{bid}' and description='SAMPLE detail pipe' order by id desc limit 1"); n = lines()
-    page.click(f'.redo[data-item="{old}"]'); check("Measure again loads the old points and says what will happen", "superseded" in msg() and near(t("readout").split("total:")[1], 5, "LF"), msg()[:120])
+    page.click("#lists-link"); page.wait_for_timeout(600); page.click(f'.redo[data-item="{old}"]'); page.wait_for_timeout(900); z = float(page.get_attribute("#overlay", "data-zoom")); check("Measure again loads the old points and says what will happen", "superseded" in msg() and near(t("readout").split("total:")[1], 5, "LF"), msg()[:120])
     a = P(480, 200); b = P(570, 200); page.mouse.move(*a); page.mouse.down(); page.mouse.move(*b, steps=6); page.mouse.up()
     page.click("#finish"); page.wait_for_timeout(2500); z = float(page.get_attribute("#overlay", "data-zoom"))
     rows = q(f"select l.item_id || ':' || (s.line_id is not null) || ':' || l.raw_quantity from takeoff_detail_line l left join takeoff_superseded_line s on s.line_id = l.id where l.bid_id='{bid}' and l.description='SAMPLE detail pipe' order by l.id desc limit 2").split()[::-1]

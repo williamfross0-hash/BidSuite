@@ -42,21 +42,23 @@ Takeoff page 0.77 s (was 4.60), QA page 0.69 s (was 2.48), target 2 s. 8 people 
 
 ## Takeoff measuring page, added after the run above (PR #229, B165 to B167)
 
-Not part of the scored run. Checked on its own: 9 server tests, and 74 browser checks in Chromium, all Pass
+Not part of the scored run. Checked on its own: 9 server tests, and 83 browser checks in Chromium, all Pass
 (`reports/takeoff_tools_browser.txt`; rerun with `harness/browser_takeoff_tools_a.py`, `_b.py`, `_c.py`).
 
 - Layout: tools in a strip left of the drawing; each tool shows only its own options.
 - Tools: count, length, area, volume, wall area, slope, drops and risers, rectangle, perimeter, curves, a count at each bend,
   detail scales, ruler, snap, rotate, move, earlier-revision underlay, five markups, print, drag a point, measure again.
+- On the owner's test server (v1.0.9, signed-in estimator, bid SAMPLE-AI-TEST, 2026-12-28): 30 checks run in the page, all
+  agreeing with the server's numbers; a real mouse drag of a point was Not verified there (window resized mid-test).
 - Not tested: Firefox, Safari, Edge, a touch screen, real customer drawings, a printed page on paper.
 
 ## Open
 
 | No. | Severity | Problem |
 |---|---|---|
-| BS-084 | Medium | AIA forms come as Word and Excel; the form mapper takes only fillable PDFs |
-| BS-097 | Low | A quote that says "Addendum 1 acknowledged" is proposed as an addendum; a person dismisses it |
-| BS-098 | Low | The Excel estimate can differ by a cent on a line; the owner picks which rounding wins |
+| BS-084 | Medium | AIA forms come as Word and Excel; the form mapper takes only fillable PDFs (deferred by the owner) |
+
+BS-097 and BS-098 fixed in B168 (owner's decisions of 2026-12-28); harness check X1-O-WB-recalc not rerun (Not verified).
 
 Not built: WH-347 payroll (owner's choice). Unsupported payment types: award-fee, requirements, blanket agreement, hybrid,
 multiple-award ordering rules.

@@ -212,7 +212,8 @@ def test_b167_page_offers_every_tool_and_only_its_own_options(team: Team) -> Non
         assert f'data-tool="{tool}"' in html, tool
     for control in ("undo", "clear", "finish", "close-loop", "curve", "rect", "deduct", "bends",
                     "zoom-in", "zoom-out", "zoom-fit", "rotate", "snap", "show-taken",
-                    "show-markups", "print", "wall-height", "slope-rise", "slope-run",
+                    "show-markups", "print", "full-view", "details-toggle", "lists-link",
+                    "wall-height", "slope-rise", "slope-run",
                     "vertical-count", "scale-view", "scale-used", "markup-text"):  # fmt: skip
         assert f'id="{control}"' in html, control
     assert '<option value="SAMPLE Detail 3">' in html
