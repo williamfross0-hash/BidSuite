@@ -42,7 +42,7 @@ Takeoff page 0.77 s (was 4.60), QA page 0.69 s (was 2.48), target 2 s. 8 people 
 
 ## Takeoff measuring page, added after the run above (PR #229, B165 to B167)
 
-Not part of the scored run. Checked on its own: 9 server tests, and 76 browser checks in Chromium, all Pass
+Not part of the scored run. Checked on its own: 9 server tests, and 83 browser checks in Chromium, all Pass
 (`reports/takeoff_tools_browser.txt`; rerun with `harness/browser_takeoff_tools_a.py`, `_b.py`, `_c.py`).
 
 - Layout: tools in a strip left of the drawing; each tool shows only its own options.

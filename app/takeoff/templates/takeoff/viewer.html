@@ -47,6 +47,25 @@
   #panel fieldset legend { font-weight: 600; padding: 0; }
   #panel fieldset > small, #panel #fittings > label { grid-column: 1 / -1; }
   #panel #fittings input[type="checkbox"] { margin-right: .35em; }
+  /* B168 Full view: the workspace fills the window so the drawing is as large as it can be. */
+  .full-only { display: none; }
+  @media screen {
+    body.takeoff-full { overflow: hidden; }
+    body.takeoff-full .full-only { display: inline; }
+    body.takeoff-full #workspace { position: fixed; inset: 0; z-index: 1000; background: var(--bg, #fff); padding: .35rem .5rem; grid-template-columns: minmax(0, 1fr) 19rem; gap: .5rem; align-items: stretch; }
+    body.takeoff-full.details-hidden #workspace { grid-template-columns: minmax(0, 1fr); }
+    body.takeoff-full.details-hidden #panel { display: none; }
+    body.takeoff-full #work { grid-template-columns: 6.6rem minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); height: 100%; min-height: 0; }
+    body.takeoff-full #bar { position: static; display: flex; flex-wrap: wrap; gap: .25rem .5rem; align-items: center; padding: 0 0 .25rem; }
+    body.takeoff-full #bar .row { display: contents; }
+    body.takeoff-full #readout { margin-left: auto; font-variant-numeric: tabular-nums; }
+    body.takeoff-full #message { flex-basis: 100%; min-height: 1.9rem; box-sizing: border-box; }
+    body.takeoff-full #palette { overflow: auto; min-height: 0; }
+    body.takeoff-full #stage { height: 100% !important; max-height: none; min-height: 0; }
+    body.takeoff-full #work > p { display: none; }
+    body.takeoff-full #panel { position: static; height: 100%; max-height: none; }
+    body.takeoff-full #main-action button { padding-block: .2rem; }
+  }
   @media print {
     @page { size: landscape; margin: 10mm; }
     body > *:not(main), main > *:not(h1):not(#workspace), #panel, #bar, #palette, #work > p { display: none !important; }
@@ -72,6 +91,7 @@
     {% csrf_token %}
     <div id="bar">
       <div class="row">
+        <strong class="full-only" id="full-title" title="{{ sheet.label }}">{{ sheet }}</strong>
         <button type="button" id="undo" title="Take back the last point">Undo point <kbd>Backspace</kbd></button>
         <button type="button" id="clear" title="Start this measurement again">Clear <kbd>Esc</kbd></button>
         <span class="sep"></span>
@@ -86,7 +106,7 @@
         <button type="button" id="zoom-out" aria-label="Zoom out" title="Zoom out">−</button>
         <span id="zoom-level" aria-live="polite">100%</span>
         <button type="button" id="zoom-in" aria-label="Zoom in" title="Zoom in (or Ctrl + wheel)">+</button>
-        <button type="button" id="zoom-fit" title="Show the whole width of the sheet">Fit</button>
+        <button type="button" id="zoom-fit" title="Show the whole sheet">Fit</button>
         <button type="button" id="rotate" title="Turn the sheet a quarter turn; measurements stay in place">Rotate</button>
         <span class="sep"></span>
         <label title="A click lands on the nearest drawn line or point"><input type="checkbox" id="snap"> Snap</label>
@@ -96,6 +116,10 @@
         <label title="Show markups"><input type="checkbox" id="show-markups" checked> markups</label>
         {% if earlier %}<label title="Red: only on the earlier revision. Blue: only on this sheet. Dark: on both."><input type="checkbox" id="overlay-earlier"> earlier revision</label>{% endif %}
         <button type="button" id="print" title="Print this sheet with its takeoff and markups">Print</button>
+        <span class="sep"></span>
+        <button type="button" id="full-view" title="Fill the window with the drawing and its tools">Full view</button>
+        <button type="button" id="details-toggle" class="full-only" title="Show or hide the side panel (package, description, scale check)">Details</button>
+        <button type="button" id="lists-link" class="full-only" title="Leave full view and go to the lines, markups and measurements under the drawing">Lists</button>
       </div>
       <p id="readout" aria-live="polite">Last segment: – · Running total: –</p>
       <p id="message" role="status">{% if saved %}{{ saved }}{% endif %}</p>
@@ -110,7 +134,7 @@
       {% for kind, tip in markup_tools %}<button type="button" data-tool="{{ kind }}" aria-pressed="false" title="{{ tip }}. A markup never changes a quantity.">{{ kind }}</button>
       {% endfor %}<strong>Look</strong>
       <button type="button" data-tool="Ruler" aria-pressed="false" title="Click two points to read a distance; nothing is saved">Ruler</button>
-      <button type="button" data-tool="Move" aria-pressed="false" title="Drag the sheet to move around it">Move sheet</button>
+      <button type="button" data-tool="Move" aria-pressed="false" title="Drag the sheet to move around it">Move</button>
     </div>
   </section>
   <div id="stage"><canvas id="sheet"></canvas>{% if earlier %}<canvas id="earlier" hidden></canvas>{% endif %}<svg id="overlay" role="img" aria-label="Measurements on the sheet"></svg></div>
