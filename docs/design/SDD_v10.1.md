@@ -60,6 +60,7 @@ Revision history:
 | 28 (v10.1)   | 2026-11-26 | AI-assisted revision for the design owner; to be reviewed        | Decided by the design owner on 2026-11-26 (origin U): on both profiles the installer offers sign-in by SSO, local BidSuite accounts, or both, and every local account uses authenticator-app MFA. Design choices (origin D): in the both mode each account is one kind or the other; an Administrator manages local accounts; password rules are set at install to match the SSP; an Enclave instance keeps SSO only until the Compliance Officer confirms the SSP covers local accounts (11.5 item 21). Updates 1A, 2.1, 4A, 4B, 11.1, 11.5, AT-G5 and block B11 (name, sections, split list).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | 29 (v10.1)   | 2026-11-26 | AI-assisted revision for the design owner                        | Decided by the design owner on 2026-11-26 (origin U): local passwords have at least 16 characters with an upper-case letter, a lower-case letter, a number and a special character; the best free open-source tool is used for each open package, chosen as django-tasks-db (task backend), django-allauth (local accounts, MFA, OpenID Connect), PDF.js, Tesseract OCR, ClamAV, WeasyPrint and pypdf; licences are handled by the company. On the instruction to do the rest of the open list, the design owner accepted the revision 28 design choices for sign-in, the Generic Edition requirements (security profiles, work types, business units, example content pack, tests AT-G1 to AT-G5) and revisions 4 to 28 as recorded. Also at the design owner's request, 12.2 now names the sections that govern core and exports, and calls ai/ the home of both prompt assets (10.2) and prompt templates (10.2a). Updates 2.1, 4.1, 11.1, 11.5 items 1 and 21, AT-G5 and 12.2.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | 30 (v10.1)   | 2026-11-29 | AI-assisted revision for the design owner                        | Requested by the design owner on 2026-11-29 (origin U): the Generic Edition names no accounting system and no source company. The ERP export format choice reads "generic accounting export (the company's accounting-system import template, uploaded), or generic CSV" (4B, 2.1); open item 14 asks to confirm the company's accounting-system licence (11.5); the revision 14 and 20 history notes are worded generically. The status line no longer says that only block B01a is built. |
+| 31 (v10.1)   | 2026-12-29 | AI-assisted revision for the design owner; to be reviewed        | Decided by the design owner on 2026-12-29 (origin U): adds 8.9 (more measuring tools, saved tools, spaces, layers, quantity table, custom takeoff columns, takeoff data feed and exports), tests AT-T30 to AT-T45, and OpenCV in 4.1 for the later phases of 8.9.5. Phases A and B (8.9.1 to 8.9.4) are approved to build; 8.9.5 is described only. |
 
 **Source documents (all read in full):**
 AI_Assisted_Construction_Estimating_Prompt_final.txt;
@@ -385,6 +386,7 @@ release in a signed manifest, never typed by hand.
 | AI clients                                                                       | Official openai Python library, current major, Responses API (OpenAI); plain HTTPS through requests for Anthropic, Gemini and every OpenAI-compatible service                                                                                                                                                                                                                                                                                                                          | ([OpenAI](https://pypi.org/project/openai/))                                                                                                                                                                                                                                                                                                                       | AI gateway connectors (Section 10)                                                        |
 | Excel                                                                            | openpyxl 3.1.5                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Current stable, MIT ([openpyxl list](https://groups.google.com/g/openpyxl-users/c/4umbO65FB3I))                                                                                                                                                                                                                                                                    | Workbook import and export                                                                |
 | PDF text and rendering                                                           | pypdfium2 5.x                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Apache-2.0 or BSD-3-Clause ([PyPI](https://pypi.org/project/pypdfium2/))                                                                                                                                                                                                                                                                                           | Sheet register, page images, text layer                                                   |
+| Image matching (8.9.5 only) | OpenCV (opencv-python-headless, Apache-2.0), added by the design owner on 2026-12-29 for symbol search and change clouds; used only inside the worker; version Not verified; not installed until an 8.9.5 block is approved |
 | Dependency lock                                                                  | uv with hashed uv.lock                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | ([uv docs](https://docs.astral.sh/uv/concepts/projects/sync/))                                                                                                                                                                                                                                                                                                     | Reproducible, current Python packages                                                     |
 | AI response schemas                                                              | pydantic 2 line                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | **Not verified**: current minor and licence confirmed in the software BOM at build start                                                                                                                                                                                                                                                                           | Task schemas and response validation (10.1, 10.4)                                         |
 | Browser PDF viewer, OCR, upload malware scan, sign-in (SSO, local accounts, MFA) | PDF.js 6.x (Apache-2.0), served from BidSuite itself, never a public CDN; Tesseract OCR 5 (Apache-2.0) from Ubuntu's packages in the worker image, run as a command; ClamAV (GPL-2.0) official image clamav/clamav on a feature-release tag in the scan container, called over clamd's INSTREAM protocol by a small BidSuite client; django-allauth with its mfa and socialaccount parts (MIT) for local accounts, authenticator-app MFA (TOTP, recovery codes) and OpenID Connect SSO | **Chosen by the design owner on 2026-11-26 (best free open-source options). django-allauth 65.23.0 passed a system check with OpenID Connect and MFA on Django 6.1.3 on 2026-11-26. Exact versions are locked at build start; the newest PDF.js, Tesseract and ClamAV releases found on 2026-11-26 (6.3.289, 5.5.3 and the 1.5 line) are Not verified as current** | Takeoff viewer, raster sheets, upload safety, sign-in                                     |
@@ -5563,6 +5565,257 @@ workbook, the TKO templates, the checks in 8.4b and the evaluation kit,
 so a change made in one is made in the other. The two never share a
 database; the workbook (8.7) is the only exchange.
 
+### 8.9 More measuring tools, saved tools, spaces and takeoff data
+
+Basis: Extension – user-directed (2026-12-29); decided by the design
+owner on 2026-12-29 after a review of 32 takeoff functions of a
+commercial PDF takeoff product against 8.0 to 8.8 (origin U). BidSuite
+copies functions, never another product's names, screens, icons or help
+text; every tool below carries a BidSuite name.
+
+Decisions of 2026-12-29 (design owner): (1) build phases A and B
+(8.9.1 to 8.9.4), then decide on 8.9.5; (2) OpenCV is added to 4.1 for
+symbol search and change clouds; (3) near-live teamwork is built before
+any push channel, and a push channel needs a further decision; (4) a
+takeoff formula never works out a cost or price; (5) the takeoff data
+feed is allowed, off by default on the Enclave profile; (6) a scale
+applied to a sheet without its own check is marked and caps confidence;
+(7) this section is the specification for the work; (8) BidSuite names
+only.
+
+#### 8.9.0 Rules every tool in 8.9 keeps
+
+1. A blank is Unknown, never zero (5.1): no tool, saved tool, formula or
+   table supplies a depth, height, waste or other number nobody typed.
+2. A saved measurement is never changed (8.1 step 6). Split, cutout on a
+   saved area, "Change to" and adding to or removing from a count make a
+   new measurement and line with a new Item ID (6.2) and record the old
+   line as superseded (8.7), as "Measure again" does.
+3. A quantity derived from another measurement (perimeter, wall area,
+   volume, fittings) is its own Takeoff Detail line with its own Item ID
+   and the source line as Parent Item ID (8.2).
+4. Length, Area, Volume, Fill, typed sizes and real-size marks need a
+   passing scale check for the sheet or scale region (8.1 step 4).
+5. The server works out every saved quantity again in Decimal from the
+   saved points; the browser's figures are a display aid.
+6. What the program finds (symbol matches, change clouds, filled
+   outlines) is a proposal until a person accepts it.
+7. None of 8.9 is an AI task; nothing in 8.9 calls the AI gateway or
+   sends data outside the server.
+8. Every write is logged (11.1). New records are never deleted.
+
+#### 8.9.1 Scales
+
+**Scale presets and applying a check to other sheets.** The Stated
+scale field of the scale check offers a list: the scales found in the
+sheet's text, the company's scale presets (a company setting: text of
+the scale, kept in order; seeded with the common architectural scales
+1/16", 3/32", 1/8", 3/16", 1/4", 3/8", 1/2", 3/4", 1", 1-1/2" and 3" to
+the foot and engineering scales 1" = 10', 20', 30', 40', 50', 60' and
+100'), and free text as before. A passing sheet check can be applied to
+other sheets of the bid: each chosen sheet gets its own scale-check row
+with result Pass, the same stated scale and written value, and
+"applied from" naming the source check. A sheet is offered only when its
+page size equals the source sheet's to within 0.5 point and, where the
+sheet's text holds scales, the stated scale is among them; any other
+sheet is refused with the reason. A measurement taken under an applied
+check is capped at Medium confidence, and the sheet shows "Applied from
+<sheet>, not checked on this sheet" until a check is made on it. An
+applied check never replaces a check made on the sheet.
+
+**Display precision.** A bid setting on the takeoff intake: decimals
+(two places, the default) or feet and inches to the nearest 1/16 inch,
+for lengths on Imperial sheets. It changes what is shown, never what is
+stored.
+
+**Separate Y scale.** Not built in phase A. TODO(design) if a drawing
+needs it.
+
+**Scale regions.** A detail scale check (8.3a) may carry a rectangle on
+the sheet (two corners in PDF points). When the first point of a
+measurement lies inside one region with a passing check, that region's
+scale is used and shown; where regions overlap, the smallest wins. A
+measurement whose points lie in more than one scale (two regions, or a
+region and the sheet) is refused: "This shape crosses two scales.
+Measure each part on its own." A "Show scale regions" choice outlines
+each region with its scale. A detail check with no rectangle is chosen
+by name, as before.
+
+#### 8.9.2 Measuring
+
+**Segment values.** A choice shows each segment's length beside it while
+drawing and on a highlighted line.
+
+**Slope.** Besides rise in a run, slope may be entered in degrees
+(0 < d < 90) or percent grade (g > 0); each is converted to the same
+factor, sqrt(1 + (rise/run)^2), with tan(d) or g/100 as rise/run.
+
+**Split a run.** A saved Length with three or more points may be split
+at an inner point. Two new Length lines take the points up to and from
+that point; vertical runs, fittings and a wall height do not carry over
+and are entered again; the old line is superseded (rule 2).
+
+**Also save, on Area.** With an Area the Estimator may also save
+Perimeter (the outline's length, LF or M), Wall area (perimeter times a
+height, SF or M2) and Volume (net area times a depth, CY or M3). Each is
+a line under rule 3. A height or depth left blank makes that line's
+quantity Unknown. The perimeter is the gross outline's; deductions do
+not change it.
+
+**Count marks.** A count mark has a shape (circle, square, triangle,
+diamond, cross, star, hexagon, tick; circle by default) and a colour
+(one of the viewer's palette; by tag as before when none is chosen),
+kept with the measurement. "Add to this count" and "Remove one mark"
+follow rule 2.
+
+**Ellipse and circle deductions.** A deduction may be an ellipse (two
+opposite corners of its box; area pi × a × b) or a circle (centre and a
+point on the edge; area pi × r^2), beside the polygon and rectangle.
+"Add a cutout" on a saved Area or Volume opens Measure again with its
+outline and deductions loaded (rule 2).
+
+**Checks: angle, diameter, radius.** Four look-only tools: Angle (three
+points; the angle at the second, in degrees to two places), Diameter
+(two points across), Radius (centre and edge) and 3-point radius (three
+points on the edge; refused when they lie on a line). Each shows its
+value like the Ruler and saves nothing; "Keep as a note" saves a markup
+of kind Check with the value in its text. They never make a Takeoff
+Detail line.
+
+**Type the size.** On Length, Area and Volume the Estimator may give the
+shape by numbers after clicking a start point: for a rectangle a width
+and a height; for a circle a radius; otherwise a length and an angle in
+degrees for each side (0 = to the right, counter-clockwise positive on
+the sheet as viewed). The shape is drawn at the scale in use and may be
+moved before saving. The line's Method is Written Dimension and its
+Formula holds the typed values.
+
+**Copy as, Change to, Offset.** From a saved line: "Copy as" makes a
+new line of another kind from the same points (a closed Length to an
+Area; an Area to a Perimeter length, a Wall area with a height, or a
+Volume with a depth; any line to the same kind under another package
+and description) and leaves the source; "Change to" does the same and
+supersedes the source (rule 2). "Offset" makes a parallel copy of a
+Length or an Area outline at a distance, outward or inward, with mitred
+corners up to a mitre limit of 4 times the distance and bevelled beyond
+it; an inward offset that collapses the shape is refused. Curved pieces
+are offset as the short straight pieces they are stored as.
+
+#### 8.9.3 Organization
+
+**Saved tools and tool sets.** A saved tool holds a name, the measuring
+tool, and what the Estimator would otherwise enter: package prefix,
+description, tag, colour, mark shape, hatch, layer, depth or height,
+slope, waste, confidence and the remembered Takeoff Detail columns
+(8.2). A tool set is a named, ordered list of saved tools. Tool sets are
+company settings kept by Administrators (4D.3: a Setting; every save is
+a new version and is logged). A bid takes a copy of the company's tool
+sets when its takeoff intake is completed and may add its own; later
+company changes do not alter the bid's copy. In the viewer, choosing a
+saved tool fills the panel; "Save as a tool" makes a bid tool from a
+saved line. A tool whose package prefix is not a quote package of the
+bid asks for one. Tool sets are exported and imported as a JSON file.
+A value left blank in a tool stays blank on the line (rule 1).
+
+**Real-size marks.** A saved Count tool may give the mark's real size
+(a length). Under a passing scale check the mark is drawn at that size
+on the sheet; otherwise at the fixed screen size. Display only.
+
+**Spaces.** A space is a named outline on a sheet (a room, floor or
+zone) with an optional parent space. On saving a measurement whose
+Location is blank, the Location is set to the name of the space that
+holds the most of its points (its full name, parents first, joined by
+" > "); the Estimator may change it. "Split by space" on a Count makes
+one line per space (rule 2); marks in no space form their own line.
+"Fill empty locations" sets the Location of lines that have none and
+never overwrites one. Spaces may be shown or hidden. A space is retired,
+never deleted.
+
+**Layers, hatch and captions.** Every measurement has a layer: its
+package prefix unless a saved tool or the Estimator names another. The
+viewer lists the layers with a show or hide choice each and "Only this
+one". Areas may carry a hatch (solid, diagonal, cross, dots, horizontal,
+vertical). A captions choice draws each line's quantity and unit on its
+shape. Each person's viewer choices (layers, captions, segment values,
+snap, full view, details) are kept with their account.
+
+**Quantity table.** A table placed on a sheet that lists, per
+description and unit, a sample of the mark or line, the description, the
+quantity and the unit, with optional Tag, Package, Size and Location
+columns. Its scope is this sheet, chosen sheets or the whole bid, and it
+may be limited to layers, packages or one tool set. It is worked out
+when shown, with total() (5.1): a total that includes an Unknown shows
+the known subtotal and the count of Unknown lines. It prints with the
+sheet. "Freeze a copy" keeps it as a dated markup. It is called Quantity
+table, never Legend (8.3a Legends are the designer's).
+
+#### 8.9.4 Data
+
+**Group by.** The takeoff grid may group by one column with subtotals
+under 5.1; a row opens its sheet with the line highlighted.
+
+**Custom takeoff columns.** A company may define extra Takeoff Detail
+columns of kind Checkmark, Choice, Date, Number, Text or Formula
+(company setting; a bid copies them at intake completion). A Choice item
+may carry a number and a package prefix that limits where it is offered,
+and choice items may be imported from a CSV file of item, package
+(optional) and number (optional). A Formula column is an expression of
+numbers, the names Quantity, QuantityWithWaste, Waste, Depth and Number
+or Choice columns, the operators + - * / ^ and brackets. It is worked
+out in Decimal; an Unknown operand or a division by zero gives Unknown
+(5.1). A formula never names or produces a price, rate or cost
+(decision 4): a column whose name or expression contains cost, price,
+rate or a currency sign is refused. Custom columns appear in the grid,
+the workbook's Takeoff Detail sheet (after the fixed columns, export
+only) and the exports below.
+
+**Takeoff data feed.** Each bid may offer its current Takeoff Detail
+lines as a CSV table at a private address for spreadsheet programs to
+refresh from: Item ID, package, description, location, layer, tag,
+quantity, quantity with waste, unit, confidence, sheet and the custom
+columns. The address carries a personal access token: created by a team
+member for one bid, shown once, stored as a hash, read-only, revocable,
+and logged on each use (11.1). The feed is a company setting, off by
+default on the Enclave profile and on by default on the Standard
+profile. A bid whose information categories include CUI or
+Export-controlled never offers a feed. Unknown quantities are sent as
+the word Unknown, never 0.
+
+**Linked total.** An Estimate line (T5) whose Quantity Source is
+Takeoff may take the sum of the Takeoff Detail lines matching a filter
+(package, tag, location, layer), with total() under 5.1, in place of
+one Item ID's quantity. TODO(design): built with the Estimating owner's
+review (rules and money).
+
+**Exports.** The takeoff exports as XML (one element per line, the
+names of the feed) and as a Takeoff summary PDF: bid and date, totals
+by package and unit, totals by location, then every line with its
+sheet; Unknown lines are counted and listed.
+
+#### 8.9.5 Later phases (described, not approved to build)
+
+Vector snapping to the drawing's own lines and a 45° lock; Fill (a
+flood fill from a click, with gap closing, temporary boundaries and
+islands as deductions); symbol search (template matching on the server
+with OpenCV, each match accepted or left out by the Estimator);
+two-colour overlay, change clouds and replacing a revised set in one
+pass; near-live teamwork (others' saved lines appear within seconds;
+sheets assigned to people) and a push channel. The design owner decides
+on these after phases A and B.
+
+#### 8.9.6 Records
+
+scale_preset; scale check: applied_from, region; measurement: layer,
+mark shape, colour, hatch, space, saved tool, caption-free; markup kind
+Check; saved_tool, tool_set, and their bid copies; space;
+quantity_table; takeoff_column, takeoff_choice, takeoff_value;
+feed_token; viewer_choice (per person). Each group is added by a
+contract block before its feature block (12.1).
+
+#### 8.9.7 Acceptance tests
+
+AT-T30 to AT-T45 (11.3).
+
 ## 9. Purchasing module
 
 After award, the Purchasing module builds the eight-sheet buyout
@@ -7298,6 +7551,22 @@ Tests: AT-UI1 to AT-UI11.
 | AT-T27 Manual source and grid                        | 8.7a                                    | A manual line with neither a sheet nor another document and reason is refused; a line with no drawing sheet is capped at Medium confidence; on the grid, rows with errors stay marked and unsaved while correct rows save                                                                                                                                                                                                                                         |
 | AT-T28 Specification sections                        | 8.3c                                    | TKO-05 section rows each cite their page and enter the register only when the Estimator accepts them; the specification slot of TKO-03 and TKO-04 is filled from accepted sections and is Unknown otherwise                                                                                                                                                                                                                                                       |
 | AT-T29 Sheet change list                             | 8.3c                                    | On a vector sheet the text comparison lists added, removed and changed text without AI; TKO-06 rows cite locations on the new sheet; on a raster sheet the list is marked image only; lines on the revised sheet stay flagged for re-measure                                                                                                                                                                                                                      |
+| AT-T30 Scale presets and applied checks | 8.9.1 | The stated-scale list offers the sheet's scales and the company presets; a passing check is applied to a sheet of the same page size and refused for one of another size, with the reason; a line measured under an applied check is capped at Medium; a check made on the sheet is never replaced |
+| AT-T31 Scale regions | 8.9.1 | A 10 ft line inside a 1/4 in. region on a 1/8 in. sheet saves 10 LF; the same points with no region save 20 LF; a line crossing the region's edge is refused |
+| AT-T32 Segment values, slope and split | 8.9.2 | Slope 6 in 12, 26.565 degrees and 50 percent give the same length to 2 places; a 20 + 10 + 20 ft run split at its second point gives lines of 20 and 30 LF with new Item IDs and the old line superseded, never changed |
+| AT-T33 Also save on Area | 8.9.2 | A 40 x 27 ft area with height 9 saves 1,080 SF, 134 LF and 1,206 SF as three lines, the last two with the area as parent; a blank height makes the wall area Unknown, not 0 |
+| AT-T34 Count marks and cutouts | 8.9.2 | A count keeps its shape and colour; a 20 x 10 ft area less a 4 ft circle saves 187.43 SF; an ellipse deduction uses pi a b; adding a cutout to a saved area makes a new line and supersedes the old |
+| AT-T35 Checks | 8.9.2 | Angle, diameter, radius and 3-point radius give the right values, save no line, and Keep as a note saves a Check markup; three points on a line are refused |
+| AT-T36 Type the size | 8.9.2 | A typed 20 x 10 ft rectangle saves 200 SF with Method Written Dimension and the typed values in Formula; sides typed by length and angle close to the same area as the clicked shape |
+| AT-T37 Copy as, Change to, Offset | 8.9.2 | A 40 x 24 ft area copied as a perimeter saves 128 LF and leaves the source; Change to supersedes it; offset 1 ft outward saves 1,092 SF; an inward offset that collapses is refused |
+| AT-T38 Saved tools | 8.9.3 | Choosing a saved tool fills the panel; a blank depth in the tool stays Unknown on the line; a bid keeps its copy when the company set changes; a tool set survives export and import unchanged |
+| AT-T39 Spaces | 8.9.3 | A measurement with a blank Location takes its space's full name; a typed Location is never overwritten; eight marks in four spaces split into four lines of 2 EA under rule 2 |
+| AT-T40 Layers, hatch and captions | 8.9.3 | A measurement's layer is its package unless named; hiding a layer hides its shapes only; a person's viewer choices come back on another browser |
+| AT-T41 Quantity table | 8.9.3 | The table's rows equal the grid's totals for its scope and filter; a total with an Unknown shows the known subtotal and the count; a frozen copy does not change |
+| AT-T42 Custom columns and formulas | 8.9.4 | Area / Coverage with 1,000 and 32 gives 31.25; a blank operand or a zero divisor gives Unknown; a formula naming cost, price or rate is refused; choice items import from CSV |
+| AT-T43 Takeoff data feed | 8.9.4 | A valid token returns the bid's lines as CSV with Unknown as a word; a revoked or wrong token, another bid's token and a CUI bid are refused; each use is logged; the Enclave profile starts with the feed off |
+| AT-T44 Takeoff exports | 8.9.4 | The XML and the summary PDF totals equal the grid's; Unknown lines are counted and listed |
+| AT-T45 Rules of 8.9 | 8.9.0 | No 8.9 tool changes a saved measurement, deletes a record, writes 0 for a blank, or calls the AI gateway |
 | AT-AI1 Provider request shapes                       | 10.0                                    | With the network replaced, each service sends the documented request (URL, authentication header, image part and structured-output field) and the key never appears in a log                                                                                                                                                                                                                                                                                      |
 | AT-AI2 CUI/ITAR mark and approval staleness          | 10.0, 5.5                               | A CUI bid cannot use an unmarked connector; removing a mark blocks AI on such bids; changing the bid's connector makes the data approval stale; the Standard profile shows no mark                                                                                                                                                                                                                                                                                |
 | AT-AI3 Validation and retries                        | 10.4                                    | An answer in code fences is parsed; an answer that fails the schema is retried once, then the task fails with nothing written; provider libraries make no retries of their own                                                                                                                                                                                                                                                                                    |
