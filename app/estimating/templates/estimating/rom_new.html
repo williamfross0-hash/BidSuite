@@ -9,11 +9,11 @@
   <form method="post" id="rom-form">{% csrf_token %}
     <label>Package <select name="package_id" required><option value=""></option>{% for p in packages %}<option value="{{ p.package_id }}"{% if p.package_id == values.package_id %} selected{% endif %}>{{ p.title }} ({{ p.package_id }})</option>{% endfor %}</select></label>
     <label>How is it built? <select name="rom_class" required><option value=""></option>{% for c in classes %}<option{% if c == values.rom_class %} selected{% endif %}>{{ c }}</option>{% endfor %}</select></label>
-    <small>R1: every line an Item ID with a quantity and a rate. R2: line 1 is history records × one driving quantity. R3: line 1's bid-time low / likely / high, no quantities.</small>
+    <p><small>R1: every line an Item ID with a quantity and a rate. R2: line 1 is history records × one driving quantity. R3: line 1's bid-time low / likely / high, no quantities.</small></p>
     <label>What is it for? <select name="purpose" required><option value=""></option>{% for p in purposes %}<option{% if p == values.purpose %} selected{% endif %}>{{ p }}</option>{% endfor %}</select></label>
     <label>Basis <input name="basis" value="{{ values.basis }}" required></label>
     <label>Trade for the sub overhead and profit line <input name="ohp_trade" value="{{ values.ohp_trade }}"></label>
-    <table>
+    <div class="wide-table" tabindex="0" role="region" aria-label="ROM lines, scrolls sideways"><table>
       <thead><tr><th scope="col">Line</th><th scope="col">Item ID</th><th scope="col">What it costs</th><th scope="col">Quantity source</th><th scope="col">Quantity</th><th scope="col">Quantity formula and source</th><th scope="col">Unit</th><th scope="col">Production rate (units per hour)</th><th scope="col">Rate source</th><th scope="col">Wage class</th><th scope="col">Wage decision</th><th scope="col">History records (; between)</th><th scope="col">Low</th><th scope="col">Likely</th><th scope="col">High</th><th scope="col">Reference or source</th><th scope="col">As of</th></tr></thead>
       <tbody>{% for i, f in lines %}
         <tr><th scope="row">{{ i }}</th>
@@ -35,7 +35,7 @@
           <td><input name="l{{ i }}-as_of" value="{{ f.as_of }}" placeholder="YYYY-MM-DD" aria-label="Line {{ i }} as of"></td>
         </tr>{% endfor %}
       </tbody>
-    </table>
+    </table></div>
     <p><small>A line with no rate source stays Unknown, never zero. A blank figure is Unknown.</small></p>
     <button type="submit">Build the ROM</button>
   </form>

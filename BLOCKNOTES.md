@@ -3297,3 +3297,10 @@ TODO(design): 7.4b T5 / 7.6 "when one applies" names no record that none applies
 - Checked on the owner's test server (v1.0.9, signed-in estimator, bid SAMPLE-AI-TEST): tools, markups, detail scale, measure again, underlay.
 - TODO(design): 5.1 (round at the source line) against 4-place storage, and 7.8a (acknowledgement against addendum): owner's decisions recorded here. Money and intake rules: second reviewer; the owner accepted B166 and B167 as sole reviewer on 2026-12-28.
 
+## B169 – Faults from the full interface check of v1.0.10, 2026-12-29
+- Checked on the owner's server, signed in as the estimator: 930 pages (all 200), 502 in a real window at 1440 px and 202 at 1024 px with no script or CSP errors; a practice bid taken through intake, line, estimate, markup and bid form.
+- bidsuite.css: .wide-table (a table scrolls in its own box), menu folds at 75rem (was 60rem), textareas and labels never wider than the page, plain tables scroll in place at 60rem or less.
+- grids._parse: a file value that is not a number is refused as "not a file of this bid" (the database's message showed before).
+- aria-labels on fields that had only a placeholder (takeoff QA, legends, bid reports).
+- validation/harness/browser_page_check.py: opens every kind of page (187 on the SAMPLE bid) at 1440, 1024, 800 and 572 px.
+- Known gap: checked as an Estimator only; administrator and approver pages are covered by the local harness, not on the server.

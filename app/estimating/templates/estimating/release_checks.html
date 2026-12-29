@@ -10,13 +10,13 @@
   <section id="main-action" aria-label="Main action">
     <p>Choose a result for each check you have done. A check left on "No change" is not touched.</p>
     <label>Evidence file for every row without its own <select name="evidence"><option value="">None</option>{% for f in files %}<option value="{{ f.file_id }}"{% if evidence == f.file_id|stringformat:"s" %} selected{% endif %}>{{ f.name }}</option>{% endfor %}</select></label>
-    <table><thead><tr><th scope="col">Check</th><th scope="col">Now</th><th scope="col">Result</th><th scope="col">Its own evidence</th><th scope="col">Reason, when N/A</th></tr></thead><tbody>
+    <div class="wide-table" tabindex="0" role="region" aria-label="Release checks, scrolls sideways"><table><thead><tr><th scope="col">Check</th><th scope="col">Now</th><th scope="col">Result</th><th scope="col">Its own evidence</th><th scope="col">Reason, when N/A</th></tr></thead><tbody>
     {% for row, why, result, reason in rows %}<tr id="check-{{ row.check_id }}"><td>{{ row.check_id }}. {{ row.check_text }}{% if why %}<br><strong role="alert">Not saved: {{ why }}</strong>{% endif %}</td>
       <td>{{ row.result|default:"Not recorded" }}{% if row.evidence %}<br><small>{{ row.evidence.name }}</small>{% endif %}</td>
       <td><select name="result_{{ row.check_id }}" aria-label="Result of check {{ row.check_id }}"><option value="">No change</option>{% for r in results %}<option{% if r == result %} selected{% endif %}>{{ r }}</option>{% endfor %}</select></td>
       <td><select name="evidence_{{ row.check_id }}" aria-label="Evidence for check {{ row.check_id }}"><option value="">Use the file above</option>{% for f in files %}<option value="{{ f.file_id }}">{{ f.name }}</option>{% endfor %}</select></td>
       <td><input name="reason_{{ row.check_id }}" value="{{ reason }}" aria-label="N/A reason for check {{ row.check_id }}"></td></tr>{% endfor %}
-    </tbody></table>
+    </tbody></table></div>
     <button type="submit" class="primary">Save the results</button></section></form>
   <section id="help" aria-label="Help for this page"><h2>Help for this page</h2>
     <p>Each result is recorded under your name with today's date, by the same rules as on the checklist. Check 17 is recorded by the Authorized Official on the release page.</p></section>

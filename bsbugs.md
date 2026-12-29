@@ -217,6 +217,10 @@ one main action per page) and checked with the AT-UI tests.
 
 ## Fixed
 
+### BS-101 – Pages wider than the window, and one database message shown to the user (Low)
+- Found: 2026-12-29, full interface check of v1.0.10. Where: Build a ROM (2,114 px too wide at any width), 33 kinds of page at 1024 px; Document register, Bid file.
+- Fixed: 2026-12-29, B169. No page is wider than the window at 1440, 1024, 800 or 572 px (187 kinds of page).
+
 ### BS-098 – The Excel estimate could differ from BidSuite by a cent on a line (Low)
 - Found: 2026-12-28, 120-item bid X1. Seen: 17 of 120 lines differed by 0.01 in T5 Total Direct Cost.
 - Fixed: 2026-12-28, B168. Owner's decision: BidSuite's rounding wins. The file adds the unrounded costs and rounds once.

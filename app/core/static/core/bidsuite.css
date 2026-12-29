@@ -109,8 +109,16 @@ body:has(#quick-menu) > #quick-menu { grid-column: 1; grid-row: 3 / span 2; }
 #quick-menu .menu-group ul a { padding-left: 1.9rem; }
 .skip-link { position: absolute; left: -100vw; }
 #quick-menu .skip-link:focus { position: static; }
+/* BS-101: a table wider than the page scrolls in its own box, not the whole page. */
+main textarea { max-width: 100%; box-sizing: border-box; }
+main label, main form > select, main p > select, main p > input { max-width: 100%; box-sizing: border-box; }
+main fieldset { min-width: 0; }
+@media (max-width: 60rem) { main table:not(.grid, .register) { display: block; overflow-x: auto; } main table:not(.grid, .register) thead th { position: static; } }
+.wide-table { overflow-x: auto; }
+.wide-table thead, .wide-table thead th { position: static !important; }  /* a sticky heading inside the box would cover row 1 */
+.wide-table input:not([type="checkbox"], [type="radio"], [type="hidden"]), .wide-table select { min-width: 6rem; max-width: 9rem; }
 @media (max-width: 75rem) { #site-search label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); } }
-@media (max-width: 60rem) {
+@media (max-width: 75rem) {  /* BS-101: was 60rem; at 1024 px the open menu pushed 33 pages wider than the screen */
   /* A narrow window: the menu is one press away behind a button that says Menu. */
   body:has(#quick-menu) { display: block; }
   .menu-js #quick-menu { display: none; position: fixed; top: var(--bar); left: 0; z-index: 12; width: min(20rem, 90vw); height: calc(100vh - var(--bar)); }
