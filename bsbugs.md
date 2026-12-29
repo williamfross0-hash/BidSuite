@@ -233,7 +233,7 @@ one main action per page) and checked with the AT-UI tests.
 - Found: 2026-12-28, tool review asked for by the owner. Where: Take off sheet (the viewer).
 - Seen: only Count, Length, Area and Volume. No markups, ruler, rectangle, perimeter, drops and risers, wall area, slope, curves, fitting counts, detail scales, snap, rotate, revision underlay, print, or a way to redraw a saved measurement.
 - Expected: an estimator can do the whole takeoff on the page.
-- Fixed: 2026-12-28, B166 and B167 (PR to follow). 74 browser checks and 9 server tests.
+- Fixed: 2026-12-28, PR #229 (B166, B167). 74 browser checks and 9 server tests.
 
 ### BS-099 – On the measuring page the tools were a full screen above the drawing (Medium)
 - Found: 2026-12-28, layout review asked for by the owner. Where: Take off sheet (the viewer).
