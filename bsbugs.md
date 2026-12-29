@@ -217,6 +217,22 @@ one main action per page) and checked with the AT-UI tests.
 
 ## Fixed
 
+### BS-108 – A "Not to scale" sheet pointed to a scale check that is not there (Medium)
+- **Found:** 2026-12-29, browser test of v1.0.11 on the test server. The page said a passing scale check opens the tools and linked to a box that such a sheet does not have.
+- **Fixed:** 2026-12-29, branch fix-takeoff-browser-test (not merged). It now points to entering a line by hand from the written dimensions.
+
+### BS-107 – Full view made the drawing smaller in a narrow window (Low)
+- **Found:** 2026-12-29, browser test of v1.0.11 on the test server. At 572 px the side panel stayed beside the drawing, which fell to 13 % of the window.
+- **Fixed:** 2026-12-29, branch fix-takeoff-browser-test (not merged). Under 900 px, Full view opens with the details hidden; Show details brings them back.
+
+### BS-106 – The drawing moved when a tool was chosen (Medium)
+- **Found:** 2026-12-29, browser test of v1.0.11 on the test server. The tool hint pushed the drawing down about 50 px, so clicks could land beside the item; dragging a point also selected the labels as text.
+- **Fixed:** 2026-12-29, branch fix-takeoff-browser-test (not merged). The page scrolls by the same amount, so the drawing stays under the mouse; labels cannot be selected.
+
+### BS-105 – A new line showed the confidence asked for, not the one saved (Low)
+- **Found:** 2026-12-29, browser test of v1.0.11 on the test server. On a scanned sheet the list said High until a reload; the saved line was Medium, as it should be.
+- **Fixed:** 2026-12-29, branch fix-takeoff-browser-test (not merged). The list shows the saved confidence.
+
 ### BS-104 – A scale or written value with a hyphenated fraction could not be read (Low)
 - **Found:** 2026-12-29, building the scale presets (T1). `1-1/2" = 1'-0"` and `2'-1-1/2"` were refused as unreadable; only `1 1/2` with a space was read.
 - **Fixed:** 2026-12-29, block T1 (PR pending). The scale check reads both forms. Test: tests/test_t1_scale_presets_applied.py.

@@ -29,7 +29,7 @@
   #stage { position: relative; overflow: auto; max-height: calc(100vh - var(--bar, 3.25rem) - 9.5rem); min-height: 18rem; border: 1px solid var(--border, #888); background: var(--surface, #f3f3f3); }
   #stage canvas, #stage svg { position: absolute; left: 0; top: 0; }
   #stage #earlier { mix-blend-mode: multiply; pointer-events: none; }
-  #stage svg { cursor: crosshair; }
+  #stage svg { cursor: crosshair; user-select: none; }
   #stage svg.moving { cursor: grab; }
   .taken-hidden .saved { display: none; }
   #work > p { grid-column: 1 / -1; margin: 0; }
@@ -72,6 +72,7 @@
     #workspace, #work { display: block; } #stage { max-height: none; overflow: visible; border: 0; }
   }
   @media (max-width: 75rem) { #workspace { grid-template-columns: minmax(0, 1fr); } #panel { position: static; max-height: none; } }
+  @media screen and (max-width: 899px) { body.takeoff-full #work { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); } body.takeoff-full #palette { position: static; flex-direction: row; flex-wrap: wrap; align-items: center; overflow: visible; } }
   @media (max-width: 48rem) { #work { grid-template-columns: minmax(0, 1fr); } #bar { position: static; } #palette { position: static; flex-direction: row; flex-wrap: wrap; align-items: center; } #palette strong { margin: 0; } #stage { max-height: 70vh; } }
 </style>
 </head>
@@ -83,7 +84,7 @@
     {% if next_sheet %}<a id="next-sheet" href="{% url 'takeoff_sheet_viewer' bid.bid_id next_sheet.pk %}">Next sheet: {{ next_sheet }}</a>{% endif %}
     <a href="{% url 'takeoff_register' bid.bid_id %}">Sheet register</a></nav>
   {% if locked_because %}<section id="hold-reasons" aria-label="Hold reasons"><h2>Length, Area and Volume are locked · 1 <small>scale lock · 8.1 step 4</small></h2>
-    <ul><li>{{ locked_because }}. Only written dimensions are allowed on this sheet; a passing scale check clears it. <a href="#scale-check">Check the scale</a></li></ul></section>{% endif %}
+    <ul><li>{{ locked_because }}. Only written dimensions are allowed on this sheet{% if sheet.not_to_scale %}: count items here, and <a href="{% url 'takeoff_line_new' bid.bid_id %}">enter a line by hand</a> from the dimensions written on it.{% else %}; a passing scale check clears it. <a href="#scale-check">Check the scale</a>{% endif %}</li></ul></section>{% endif %}
   {% if error %}<p role="alert" id="error">Not saved: {{ error }}</p>{% endif %}
   <div id="workspace">
   <div id="work">

@@ -112,7 +112,14 @@ function restore() {
   document.querySelectorAll("[data-field]").forEach((i) => { i.value = kept.fields?.[i.dataset.field] || ""; });
 }
 
-function say(text) { $("message").textContent = text; }
+function steady(change) {
+  // BS-106: a hint or a tool's options must not move the drawing under the mouse.
+  const before = stage.getBoundingClientRect().top;
+  change();
+  const moved = stage.getBoundingClientRect().top - before;
+  if (moved && !document.body.classList.contains("takeoff-full")) window.scrollBy(0, moved);
+}
+function say(text) { steady(() => { $("message").textContent = text; }); }
 
 function colour(tag) {
   // 8.3a "Count marks are coloured by legend tag" (also labelled, so never colour alone).
@@ -156,8 +163,9 @@ function mark(p, tag, cls, parent, style) {
   const [x, y] = toView(p);
   const g = el("g", { class: cls }, parent);
   const ink = PALETTE[style?.colour] || colour(tag);
-  const [name, attrs] = MARKS[style?.shape]?.() || ["circle", { r: 6 }];
-  el(name, { fill: ink, "fill-opacity": 0.5, stroke: ink, ...attrs, transform: `translate(${x} ${y})`, "data-shape": style?.shape || "circle" }, g);
+  const drawn = MARKS[style?.shape]?.();  // the default circle keeps its cx and cy
+  const [name, attrs] = drawn ? [drawn[0], { ...drawn[1], transform: `translate(${x} ${y})` }] : ["circle", { cx: x, cy: y, r: 6 }];
+  el(name, { fill: ink, "fill-opacity": 0.5, stroke: ink, ...attrs, "data-shape": style?.shape || "circle" }, g);
   if (tag) el("text", { x: x + 9, y: y - 9, fill: ink, "font-size": 12 }, g).textContent = tag;
 }
 const markEntered = () => ({ shape: $("mark-shape").value, colour: $("mark-colour").value });
@@ -484,7 +492,7 @@ function snapped(vx, vy) {
 function choose(tool) {
   if (cfg.locked_because && SCALED.includes(tool)) { say(`Locked: ${cfg.locked_because}`); return; }
   state.tool = tool; state.replaces = "";
-  document.querySelectorAll("[data-for]").forEach((n) => { n.hidden = !n.dataset.for.split(" ").includes(tool); });
+  steady(() => document.querySelectorAll("[data-for]").forEach((n) => { n.hidden = !n.dataset.for.split(" ").includes(tool); }));
   document.querySelectorAll("[data-tool]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.tool === tool)));
   $("scale-pick")?.setAttribute("aria-pressed", String(tool === "Scale"));
   if (tool === "Scale") say("Click the two ends of a written dimension, then enter the stated scale and the written value.");
@@ -622,7 +630,8 @@ async function applyScale() {
   window.location.reload();
 }
 
-function listed(data, confidence) {
+function listed(data, asked) {
+  const confidence = data.confidence || asked;  // BS-105: as saved, which may be capped
   // A saved measurement joins the two lists under the drawing.
   cfg.measurements.push(data);
   const q = `${data.quantity.value ?? data.quantity.marker} ${data.unit}`;
@@ -865,7 +874,8 @@ $("rotate").addEventListener("click", async () => {
 $("full-view").addEventListener("click", async () => {
   const on = !document.body.classList.contains("takeoff-full");
   keep(FULL, on ? "on" : "off");
-  fullView(on);
+  if (on && window.innerWidth < 900) fullView(true, false);  // BS-107: no room for the side panel beside it
+  else fullView(on);
   if (page) await zoomTo(fitWidth());
 });
 $("details-toggle").addEventListener("click", async () => {

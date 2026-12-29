@@ -13,6 +13,7 @@ change-logged by the B12 signals.
 
 import json
 import uuid
+from typing import Any
 
 from django.db import transaction
 from django.http import HttpRequest, HttpResponse, JsonResponse
@@ -72,7 +73,7 @@ def sheet_measurements(request: HttpRequest, bid_id: uuid.UUID, sheet_id: int) -
         if not isinstance(fields, dict):
             return JsonResponse({"error": "fields is a JSON object"}, status=400)
         confidence = str(body.get("confidence", ""))
-        extras: list[Measurement] = []
+        extras: list[dict[str, Any]] = []
         try:
             if body.get("split"):  # 8.9.2 Split a run
                 old = DetailLine.objects.filter(
@@ -86,10 +87,10 @@ def sheet_measurements(request: HttpRequest, bid_id: uuid.UUID, sheet_id: int) -
                 row = Measurement.objects.filter(sheet=sheet, item_id=str(body["line_for"])).first()
                 if row is None:
                     return JsonResponse({"error": "no such measurement on this sheet"}, status=404)
-                line_for(row, confidence=confidence, by=user, fields=fields)
+                line = line_for(row, confidence=confidence, by=user, fields=fields)
             else:
                 with transaction.atomic():  # the area and what is also saved, or nothing
-                    row, _line = save_measured_line(
+                    row, line = save_measured_line(
                         sheet,
                         tool=str(body.get("tool", "")),
                         geometry=body.get("geometry"),
@@ -104,14 +105,15 @@ def sheet_measurements(request: HttpRequest, bid_id: uuid.UUID, sheet_id: int) -
                     )
                     if body.get("also"):  # 8.9.2 Also save, on Area
                         extras = [
-                            m
-                            for m, _ in linetools.also_save(
+                            as_json(m) | {"confidence": ln.confidence}
+                            for m, ln in linetools.also_save(
                                 row, body["also"], confidence=confidence, by=user, fields=fields
                             )
                         ]
         except MeasurementRefused as e:
             return JsonResponse({"error": str(e)}, status=400)
-        return JsonResponse(as_json(row) | {"also": [as_json(m) for m in extras]}, status=201)
+        saved = as_json(row) | {"confidence": line.confidence, "also": extras}  # BS-105
+        return JsonResponse(saved, status=201)
     rows = sheet.measurements.order_by("created_at", "pk")
     reason = lock_reason(sheet)
     return JsonResponse({

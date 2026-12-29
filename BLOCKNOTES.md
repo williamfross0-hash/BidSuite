@@ -3358,3 +3358,11 @@ TODO(design): 7.4b T5 / 7.6 "when one applies" names no record that none applies
 - Tests: tests/test_t1_scale_presets_applied.py (AT-T30). Checked in a real browser on the SAMPLE stack (validation/manual/s20.py).
 - Not in this block: Display precision (8.9.1; next block T1b) and a page to edit the presets (TODO(design): 8.9.1 calls them a company setting but names no page or who edits them).
 - Changes the scale gate: needs a second reviewer.
+
+## Fixes from the browser test of v1.0.11 (BS-105 to BS-108), 2026-12-29
+- BS-105: POST sheet measurements answers "confidence" as saved (also on each "also" line); the list shows that.
+- BS-106: viewer steady(): a hint or a tool's options scroll the page by what they moved, so the drawing stays under the mouse; drawing labels cannot be selected.
+- BS-107: under 900 px, Full view hides the details and lays the tools out in rows above the drawing.
+- BS-108: a not-to-scale sheet points to New takeoff line, not to a scale check it does not have.
+- A default count mark is drawn with cx and cy again (T5 had moved it to a transform), which the harness reads.
+- Tests: tests/test_bs105_108_viewer.py; validation/manual/s21.py (14 of 14); harness browser_takeoff_tools a, b, c (83 of 83).
