@@ -19,7 +19,7 @@
     {% csrf_token %}
     <p>Amounts in dollars. Tier 1 starts at 0; each tier starts where the one before ends.
       Leave the last tier's upper bound blank for no upper limit. Leave unused rows blank.</p>
-    <table>
+    <div class="wide-table" tabindex="0" role="region" aria-label="Tiers, scrolls sideways"><table>
       <thead><tr><th scope="col">Tier</th><th scope="col">From</th><th scope="col">To</th>
         <th scope="col">Approver designation</th></tr></thead>
       <tbody>
@@ -33,7 +33,7 @@
           </select></td></tr>
       {% endfor %}
       </tbody>
-    </table>
+    </table></div>
     <label>Reason <textarea name="reason" required></textarea></label>
     <button type="submit">Ask for approval</button>
   </form>

@@ -217,6 +217,10 @@ one main action per page) and checked with the AT-UI tests.
 
 ## Fixed
 
+### BS-102 – Service quote pages showed raw program text for a number (Low)
+- Found: 2026-12-29, while making the manual's screenshots. Where: Service quote, its Lines and its Release page ("Tracked(value=Decimal(...").
+- Fixed: 2026-12-29, B169. The number and its marker in words. No number was wrong.
+
 ### BS-101 – Pages wider than the window, and one database message shown to the user (Low)
 - Found: 2026-12-29, full interface check of v1.0.10. Where: Build a ROM (2,114 px too wide at any width), 33 kinds of page at 1024 px; Document register, Bid file.
 - Fixed: 2026-12-29, B169. No page is wider than the window at 1440, 1024, 800 or 572 px (187 kinds of page).

@@ -3302,5 +3302,6 @@ TODO(design): 7.4b T5 / 7.6 "when one applies" names no record that none applies
 - bidsuite.css: .wide-table (a table scrolls in its own box), menu folds at 75rem (was 60rem), textareas and labels never wider than the page, plain tables scroll in place at 60rem or less.
 - grids._parse: a file value that is not a number is refused as "not a file of this bid" (the database's message showed before).
 - aria-labels on fields that had only a placeholder (takeoff QA, legends, bid reports).
+- templatetags/ui.py: filter tracked (a Tracked value in words), used on the service quote pages (BS-102).
 - validation/harness/browser_page_check.py: opens every kind of page (187 on the SAMPLE bid) at 1440, 1024, 800 and 572 px.
 - Known gap: checked as an Estimator only; administrator and approver pages are covered by the local harness, not on the server.

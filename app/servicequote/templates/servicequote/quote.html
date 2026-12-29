@@ -1,4 +1,4 @@
-<!doctype html>
+{% load ui %}<!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><title>Service quote – {{ bid.name }} – BidSuite</title></head>
 <body>
@@ -14,7 +14,7 @@
       <small>{{ price.strategy|default:"pricing strategy not chosen" }}</small></p>
     {% if price.findings %}<ul id="findings">{% for f in price.findings %}<li>{{ f }}</li>{% endfor %}</ul>{% endif %}
     <table id="lines"><thead><tr><th>Item ID</th><th>Part</th><th>Process</th><th>Test</th><th>Line total</th></tr></thead><tbody>
-    {% for line in lines %}<tr><td>{{ line.item_id }}</td><td>{{ line.part }}</td><td>{{ line.process }}</td><td>{{ line.test_type }}</td><td>{% if line.line_total is not None %}{{ line.line_total }}{% endif %} {{ line.line_total_m }}</td></tr>
+    {% for line in lines %}<tr><td>{{ line.item_id }}</td><td>{{ line.part }}</td><td>{{ line.process }}</td><td>{{ line.test_type }}</td><td>{{ line.line_total|tracked }}</td></tr>
     {% empty %}<tr><td colspan="5">No service lines yet.</td></tr>{% endfor %}</tbody></table>
   </section>
 

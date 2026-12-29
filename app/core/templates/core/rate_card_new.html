@@ -19,7 +19,7 @@
     <label>Effective from <input name="effective_from" type="date" required value="{{ entered.effective_from }}"></label>
     <label>Effective to (optional) <input name="effective_to" type="date" value="{{ entered.effective_to }}"></label>
     <label>Source (optional) <input name="source_ref" value="{{ entered.source_ref }}"></label>
-    <table>
+    <div class="wide-table" tabindex="0" role="region" aria-label="Rates, scrolls sideways"><table>
       <thead><tr><th scope="col">Row</th>
         {% if slug == "labor" %}<th scope="col">Labor classification</th><th scope="col">Base rate ($/hr)</th>
           <th scope="col">Fringe ($/hr)</th><th scope="col">Burden (%)</th>
@@ -44,7 +44,7 @@
         {% endif %}</tr>
       {% endfor %}
       </tbody>
-    </table>
+    </table></div>
     <label>Reason <textarea name="reason" required>{{ entered.reason }}</textarea></label>
     <button type="submit">Save card</button>
   </form>

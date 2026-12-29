@@ -1,4 +1,4 @@
-<!doctype html>
+{% load ui %}<!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><title>Service lines – {{ bid.name }} – BidSuite</title></head>
 <body>
@@ -8,7 +8,7 @@
   <nav aria-label="Service quote"><a href="{% url 'service_quote' bid.bid_id %}">Quote and price</a> · <a href="{% url 'service_quote_lines' bid.bid_id %}">Lines (T5-S)</a> · <a href="{% url 'service_quote_catalog' bid.bid_id %}">Catalog steps</a> · <a href="{% url 'service_quote_trials' bid.bid_id %}">Cleaning trials</a> · <a href="{% url 'service_quote_deliverables' bid.bid_id %}">Deliverables</a> · <a href="{% url 'service_quote_release' bid.bid_id %}">Release and quote letter</a></nav>
   {% if errors %}<ul id="errors" role="alert">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
   <table id="lines"><thead><tr><th>Item ID</th><th>Part</th><th>Process</th><th>Test</th><th>Quantity (F)</th><th>Labor Cost (Q)</th><th>Line Total (AB)</th><th>Intake still Unknown <small>4D.4 G</small></th></tr></thead><tbody>
-  {% for r in rows %}<tr id="{{ r.line.item_id }}"><td><a href="{% url 'service_quote_line' bid.bid_id r.line.item_id %}">{{ r.line.item_id }}</a></td><td>{{ r.line.part }}</td><td>{{ r.line.process }}</td><td>{{ r.line.test_type }}</td><td>{% if r.line.quantity is not None %}{{ r.line.quantity }}{% endif %} {{ r.line.quantity_m }}</td><td>{{ r.q }}</td><td>{{ r.ab }}</td><td class="intake">{{ r.intake|join:", "|default:"none" }}</td></tr>
+  {% for r in rows %}<tr id="{{ r.line.item_id }}"><td><a href="{% url 'service_quote_line' bid.bid_id r.line.item_id %}">{{ r.line.item_id }}</a></td><td>{{ r.line.part }}</td><td>{{ r.line.process }}</td><td>{{ r.line.test_type }}</td><td>{{ r.line.quantity|tracked }}</td><td>{{ r.q }}</td><td>{{ r.ab }}</td><td class="intake">{{ r.intake|join:", "|default:"none" }}</td></tr>
   {% empty %}<tr><td colspan="8">No service lines yet.</td></tr>{% endfor %}</tbody></table>
 
   <section id="line-form" aria-label="{% if line %}Change {{ line.item_id }}{% else %}New line{% endif %}">

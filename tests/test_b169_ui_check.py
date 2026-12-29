@@ -1,12 +1,16 @@
 """B169 (BS-101): faults found by the full interface check of 2026-12-29. SAMPLE data only."""
 
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
 from test_b18a_steps import Team, _bid
 from test_b21a_markups import team as team
 
+from app.core.templatetags.ui import tracked
 from app.estimating.grids import GRIDS, _parse
+from app.rules.contracts import Marker
+from app.rules.tracked import Tracked
 
 ROOT = Path(__file__).resolve().parent.parent / "app"
 pytestmark = pytest.mark.django_db
@@ -26,3 +30,16 @@ def test_b169_wide_tables_scroll_in_their_own_box() -> None:
         assert 'class="wide-table"' in (pages / name).read_text(), name
     css = (ROOT / "core/static/core/bidsuite.css").read_text()
     assert ".wide-table { overflow-x: auto; }" in css
+
+
+def test_b169_a_tracked_value_is_shown_in_words() -> None:
+    cases = (
+        (Tracked(Decimal("4.0000"), Marker.NONE, source_ref="SAMPLE"), "4"),
+        (Tracked(Decimal("1007.7500"), Marker.NOT_VERIFIED, source_ref="SAMPLE"),
+         "1,007.75 (Not verified)"),
+        (Tracked.unknown("SAMPLE"), "Unknown"),
+        (Tracked.not_applicable("SAMPLE"), "Not applicable"),
+        (None, ""),
+    )  # fmt: skip
+    for value, words in cases:
+        assert tracked(value) == words

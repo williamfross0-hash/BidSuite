@@ -1,4 +1,4 @@
-<!doctype html>
+{% load ui %}<!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><title>Release – {{ bid.name }} – BidSuite</title></head>
 <body>
@@ -41,7 +41,7 @@
   <section id="records" aria-label="Records">
     <h2>Records</h2>
     <table><thead><tr><th>What</th><th>By</th><th>Designation</th><th>Date</th><th>Detail</th></tr></thead><tbody>
-    {% for r in records %}<tr><td>{{ r.kind }}</td><td>{{ r.official_name }}</td><td>{{ r.designation }}</td><td>{{ r.on }}</td><td>{{ r.req_id }} {{ r.answer }} {{ r.reason }}{% if r.price is not None %} at {{ r.price }}{% endif %}</td></tr>
+    {% for r in records %}<tr><td>{{ r.kind }}</td><td>{{ r.official_name }}</td><td>{{ r.designation }}</td><td>{{ r.on }}</td><td>{{ r.req_id }} {{ r.answer }} {{ r.reason }}{% if r.price.value is not None %} at {{ r.price|tracked }}{% endif %}</td></tr>
     {% empty %}<tr><td colspan="5">None recorded.</td></tr>{% endfor %}</tbody></table>
   </section>
 </main>
