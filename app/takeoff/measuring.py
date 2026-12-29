@@ -38,6 +38,13 @@ def _text_points(pts: list[Point]) -> list[list[str]]:
     return [[str(p.x), str(p.y)] for p in pts]
 
 
+def _stored_opening(d: measure.Opening) -> Any:
+    """A deduction as kept: a polygon's points, or {"ellipse" | "circle": two points} (8.9.2)."""
+    if isinstance(d, measure.Round):
+        return {d.kind: _text_points([d.a, d.b])}
+    return _text_points(list(d))
+
+
 def _depth(raw: object) -> Tracked:
     if raw is None or raw == "":
         return Tracked.unknown("depth not entered")
@@ -73,7 +80,8 @@ def _work_out(sheet: Sheet, tool: str, geometry: dict[str, Any], depth: object) 
     na = Tracked.not_applicable("not a volume")
     if tool == "Count":
         marks = measure.points(geometry.get("marks"), 1, "a count")
-        return measure.count(marks), {"marks": _text_points(marks)}, na
+        style = {"mark": measure.mark_style(geometry["mark"])} if geometry.get("mark") else {}
+        return measure.count(marks), {"marks": _text_points(marks), **style}, na
     require_scaled_tool(sheet, ScaledTool(tool))
     check = used_check(sheet, geometry)
     scale, metric = check.stated_scale, check.metric
@@ -101,9 +109,10 @@ def _work_out(sheet: Sheet, tool: str, geometry: dict[str, Any], depth: object) 
     raw = geometry.get("deductions") or []
     if not isinstance(raw, list):
         raise GeometryRefused("deductions are a list of outlines")
-    openings = [measure.points(d, 3, "a deduction") for d in raw]
+    openings = [measure.opening(d) for d in raw]
     stored: dict[str, Any] = {
-        "outline": _text_points(outline), "deductions": [_text_points(d) for d in openings], **more
+        "outline": _text_points(outline), "deductions": [_stored_opening(d) for d in openings],
+        **more,
     }  # fmt: skip
     if tool == "Area":
         flat = measure.area(outline, openings, scale, metric)

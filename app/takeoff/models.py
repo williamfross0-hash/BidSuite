@@ -131,8 +131,9 @@ class Measurement(Stamped):
     highlighted again (8.2). It takes its own Item ID (6.2, B16), which the Takeoff Detail
     line (8.2, B36) carries. geometry: {"marks": [[x, y], ...]} for Count, {"points": ...}
     for Length, {"outline": [[x, y], ...], "deductions": [[[x, y], ...], ...]} for Area and
-    Volume (8.3a "stores the gross outline and the openings"). Values are text, so Decimal
-    points survive JSON."""
+    Volume (8.3a "stores the gross outline and the openings"); a deduction may also be
+    {"ellipse": [corner, corner]} or {"circle": [centre, edge]} (8.9.2), and a Count may keep
+    {"mark": {"shape", "colour"}}. Values are text, so Decimal points survive JSON."""
 
     bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="measurements")
     item_id = models.TextField()

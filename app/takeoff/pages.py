@@ -43,6 +43,7 @@ from app.takeoff.aids import register_sheets
 from app.takeoff.contracts import ScaleResult
 from app.takeoff.legends import symbol_options
 from app.takeoff.linetools import segments
+from app.takeoff.measure import MARK_COLOURS, MARK_SHAPES
 from app.takeoff.measuredline import LINE_FIELDS
 from app.takeoff.measuring import as_json
 from app.takeoff.models import CONFIDENCE, MARKUP_KINDS, SHEET_PROGRESS, DetailLine, Sheet
@@ -228,6 +229,8 @@ def viewer(request: HttpRequest, bid_id: uuid.UUID, sheet_id: int) -> HttpRespon
         "viewer_js": reverse("takeoff_asset", args=["viewer.mjs"]),
         "licence": reverse("takeoff_asset", args=["pdfjs/LICENSE"]),
         "lines": lines,
+        "mark_shapes": MARK_SHAPES,
+        "mark_colours": MARK_COLOURS,
         "unlined": [m for m in measurements if not m["has_line"]],
         "confidence": CONFIDENCE,
         "field_labels": FIELD_LABELS,

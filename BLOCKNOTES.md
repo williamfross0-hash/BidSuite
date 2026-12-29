@@ -3327,3 +3327,13 @@ TODO(design): 7.4b T5 / 7.6 "when one applies" names no record that none applies
 - Tests: tests/test_t4_segments_slope_split.py (AT-T32, AT-T33). Checked in a real browser on the SAMPLE stack (validation/manual/s17.py).
 - Known gap: segment labels are a display aid in the browser (2 places); the saved quantity is always worked out by the server.
 - Size: 7 source files changed, 1 new (one over the usual 6; the split would cut the viewer from its endpoint).
+
+## T5 – Count mark shapes, ellipse and circle deductions, cutout on a saved area (design 8.9.2), 2026-12-29
+- measure.mark_style(): a Count keeps {"mark": {"shape", "colour"}}; eight shapes (MARK_SHAPES), eight colours (MARK_COLOURS), a blank colour is "by tag" as before.
+- measure.Round, opening(), opening_points(): a deduction may be {"ellipse": [corner, corner]} (pi a b) or {"circle": [centre, edge]} (pi r squared) beside a traced outline; Area and Volume both take them.
+- changes._runs(): a round deduction is found by its box when a revision changes the sheet.
+- Viewer: Mark box on Count (shape, colour, Remove a mark); Deduction choice on Area and Volume (traced, ellipse, circle; two clicks each); "Add or remove marks" on Count lines and "Add a cutout" on Area and Volume lines, both through Measure again, so the old line is superseded and never changed (8.9.0 rule 2).
+- No model or contract change, no migration (geometry is JSON).
+- Tests: tests/test_t5_count_shapes_cutouts.py (AT-T34): 20 x 10 ft less a 4 ft circle = 187.4336 SF. Checked in a real browser on the SAMPLE stack (validation/manual/s18.py).
+- TODO(design): 8.9.2 "one of the viewer's palette" names no colours; blue, orange, green, red, purple, brown, pink, grey are used.
+- Known gap: a round deduction cannot be dragged after it is placed; Clear and redraw it.

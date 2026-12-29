@@ -233,14 +233,70 @@ def wall(
     return Quantity(q, unit, q, _plain(Decimal(0))), str(height)
 
 
+MARK_SHAPES = ("circle", "square", "triangle", "diamond", "cross", "star", "hexagon", "tick")
+# TODO(design): 8.9.2 says "one of the viewer's palette" and names no colours; these eight
+# are the smallest set that tells eight tags apart (also labelled, so never colour alone).
+MARK_COLOURS = ("blue", "orange", "green", "red", "purple", "brown", "pink", "grey")
+
+
+def mark_style(raw: object) -> dict[str, str]:
+    """A count's mark shape and colour (8.9.2), as entered; a blank colour is "by tag"."""
+    if not isinstance(raw, dict):
+        raise GeometryRefused("a mark is a shape and a colour")
+    shape, colour = str(raw.get("shape") or "circle"), str(raw.get("colour") or "")
+    if shape not in MARK_SHAPES:
+        raise GeometryRefused(f"mark shape: one of {', '.join(MARK_SHAPES)}")
+    if colour and colour not in MARK_COLOURS:
+        raise GeometryRefused(f"mark colour: one of {', '.join(MARK_COLOURS)}")
+    return {"shape": shape, "colour": colour}
+
+
+@dataclass(frozen=True)
+class Round:
+    """An ellipse (two opposite corners of its box) or a circle (centre, a point on the
+    edge) taken out of an area (8.9.2)."""
+
+    kind: str
+    a: Point
+    b: Point
+
+
+Opening = Sequence[Point] | Round
+
+
+def opening(raw: object) -> Opening:
+    """One deduction as sent: a list of points, {"ellipse": [p, p]} or {"circle": [p, p]}."""
+    if not isinstance(raw, dict):
+        return points(raw, 3, "a deduction")
+    kinds = [k for k in ("ellipse", "circle") if k in raw]
+    if len(kinds) != 1 or len(raw) != 1:
+        raise GeometryRefused("a round deduction is an ellipse or a circle")
+    two = points(raw[kinds[0]], 2, f"a {kinds[0]} deduction")
+    if len(two) != 2:
+        raise GeometryRefused(f"a {kinds[0]} deduction is two points")
+    return Round(kinds[0], two[0], two[1])
+
+
+def opening_points(d: Opening) -> Decimal:
+    """A deduction's area in square points: the polygon's, pi a b or pi r squared."""
+    if not isinstance(d, Round):
+        return area_points(d)
+    with localcontext(CALC):
+        dx, dy = d.b.x - d.a.x, d.b.y - d.a.y
+        found = PI * (dx * dx + dy * dy) if d.kind == "circle" else PI * abs(dx) * abs(dy) / 4
+    if found <= 0:
+        raise GeometryRefused(f"the {d.kind} deduction has no area")
+    return found
+
+
 def _area_values(
-    outline: Sequence[Point], deductions: Sequence[Sequence[Point]], scale: str, metric: bool
+    outline: Sequence[Point], deductions: Sequence[Opening], scale: str, metric: bool
 ) -> tuple[Decimal, Decimal, Decimal]:
     """Gross, deducted and net area in real units (unrounded)."""
     with localcontext(CALC):
         per = _real_per_point(scale, metric) ** 2
         gross = area_points(outline) * per
-        less = sum((area_points(d) * per for d in deductions), Decimal(0))
+        less = sum((opening_points(d) * per for d in deductions), Decimal(0))
         net = gross - less
     if gross <= 0:
         raise GeometryRefused("the outline has no area")
@@ -251,7 +307,7 @@ def _area_values(
 
 def area(
     outline: Sequence[Point],
-    deductions: Sequence[Sequence[Point]],
+    deductions: Sequence[Opening],
     stated_scale: str,
     metric: bool,
 ) -> Quantity:
@@ -263,7 +319,7 @@ def area(
 
 def volume(
     outline: Sequence[Point],
-    deductions: Sequence[Sequence[Point]],
+    deductions: Sequence[Opening],
     depth: Tracked,
     stated_scale: str,
     metric: bool,
