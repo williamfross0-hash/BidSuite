@@ -94,6 +94,12 @@ def test_at_t30_a_passing_check_is_applied_to_a_sheet_of_the_same_size(team: Tea
         scaleapply.apply(source, [], team.manager)
     with pytest.raises(scaleapply.ApplyRefused, match="no such sheet"):
         scaleapply.apply(source, [999999], team.manager)
+    # a sheet whose page cannot be read is refused with the reason, never an error page
+    ghost = Sheet.objects.get(pk=same.pk)
+    ghost.pk, ghost.page, ghost.label = None, 9, "SAMPLE missing page"
+    ghost.save()
+    assert "page 9 of" in {o.sheet.pk: o.reason for o in scaleapply.offers(source)}[ghost.pk]
+    assert scaleapply.offers(ghost) == []
     # one refused sheet refuses the whole request: nothing is applied
     third = _sheet(team, check=False)
     with pytest.raises(scaleapply.ApplyRefused, match="its page is"):

@@ -48,11 +48,15 @@ def choices(sheet: Sheet) -> list[str]:
 
 def page_size(sheet: Sheet) -> tuple[Decimal, Decimal]:
     """The sheet's page width and height in PDF points, read from the stored file."""
-    pdf = pdfium.PdfDocument(_stored_path(sheet.bid_file))
+    path = _stored_path(sheet.bid_file)
     try:
-        width, height = pdf[sheet.page - 1].get_size()
-    finally:
-        pdf.close()
+        pdf = pdfium.PdfDocument(path)
+        try:
+            width, height = pdf[sheet.page - 1].get_size()
+        finally:
+            pdf.close()
+    except (pdfium.PdfiumError, IndexError) as e:  # a damaged file, or no such page
+        raise RegisterRefused(f"page {sheet.page} of {sheet.bid_file.name} cannot be read") from e
     return Decimal(str(width)), Decimal(str(height))
 
 
