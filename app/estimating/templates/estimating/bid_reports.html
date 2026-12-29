@@ -11,7 +11,7 @@
     {% for r in built %}<label><input type="radio" name="report" value="{{ r.key }}"{% if r.key == chosen %} checked{% endif %}> {{ r.name }} <small>{{ r.key }}</small></label><br>{% endfor %}
     </fieldset>
     <fieldset><legend>Bid summary: which version? <small>B1</small></legend>
-      <select name="version"><option value="">Latest version</option>{% for v in versions %}<option value="{{ v.seq }}">Version {{ v.seq }}</option>{% endfor %}</select>
+      <select name="version" aria-label="Version of the bid"><option value="">Latest version</option>{% for v in versions %}<option value="{{ v.seq }}">Version {{ v.seq }}</option>{% endfor %}</select>
     </fieldset>
     <fieldset><legend>Version comparison: from which version to which? <small>B2</small></legend>
       <label>From <select name="from"><option value="">Choose</option>{% for v in versions %}<option value="{{ v.seq }}">Version {{ v.seq }}</option>{% endfor %}</select></label>

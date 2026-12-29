@@ -3297,3 +3297,21 @@ TODO(design): 7.4b T5 / 7.6 "when one applies" names no record that none applies
 - Checked on the owner's test server (v1.0.9, signed-in estimator, bid SAMPLE-AI-TEST): tools, markups, detail scale, measure again, underlay.
 - TODO(design): 5.1 (round at the source line) against 4-place storage, and 7.8a (acknowledgement against addendum): owner's decisions recorded here. Money and intake rules: second reviewer; the owner accepted B166 and B167 as sole reviewer on 2026-12-28.
 
+## B169 – Faults from the full interface check of v1.0.10, 2026-12-29
+- Checked on the owner's server, signed in as the estimator: 930 pages (all 200), 502 in a real window at 1440 px and 202 at 1024 px with no script or CSP errors; a practice bid taken through intake, line, estimate, markup and bid form.
+- bidsuite.css: .wide-table (a table scrolls in its own box), menu folds at 75rem (was 60rem), textareas and labels never wider than the page, plain tables scroll in place at 60rem or less.
+- grids._parse: a file value that is not a number is refused as "not a file of this bid" (the database's message showed before).
+- aria-labels on fields that had only a placeholder (takeoff QA, legends, bid reports).
+- templatetags/ui.py: filter tracked (a Tracked value in words), used on the service quote pages (BS-102).
+- validation/harness/browser_page_check.py: opens every kind of page (187 on the SAMPLE bid) at 1440, 1024, 800 and 572 px.
+- Known gap: checked as an Estimator only; administrator and approver pages are covered by the local harness, not on the server.
+
+## B170 – Change a bid's team after it starts, 2026-12-29
+- Owner's decision (2026-12-29): the Bid Manager on the bid adds or takes off a person, with a reason. Design 4A/4B name the team but no page.
+- app/estimating/bidteam.py: add(), remove(), candidates(); bidteampages.team_page at /bids/<uuid>/team/ (bid_team), in the Set up the bid menu and on the bid page.
+- bid_team_member (migration 0073): added_reason, removed_at, removed_by, removed_reason; a CHECK needs all three on a removal; the unique rule covers current rows only. Rows are never deleted.
+- BidTeamMember.objects and bid.team give current rows only, so every existing check closes for a removed person; .everyone gives all. Joins through Bid (home, search) filter removed_at.
+- Bid-start rules still hold: active User accounts, role only with its designation, Second Reviewer is not the starter. The starter cannot be taken off; nobody takes themselves off.
+- Approvals already given stay on record. Tests: tests/test_b170_bid_team.py.
+- TODO(design): 4A gives no way back when no Bid Manager is on the team; only a new bid start.
+- Access change: needs a second reviewer.

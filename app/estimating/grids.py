@@ -447,8 +447,10 @@ def _parse(grid: Grid, bid: Bid, col: Column, text: str, row_id: str) -> Any:
             raise ValueError("not on the bid team")
         return user
     if col.kind == "file":
-        bid_file = BidFile.objects.filter(bid_ref=str(bid.bid_id), file_id=text).first()
-        if not text.isdecimal() or bid_file is None:
+        bid_file = None
+        if text.isdecimal():  # BS-101: anything else would show the database's own message
+            bid_file = BidFile.objects.filter(bid_ref=str(bid.bid_id), file_id=text).first()
+        if bid_file is None:
             raise ValueError("not a file of this bid")
         return bid_file
     return text

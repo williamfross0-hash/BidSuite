@@ -165,7 +165,7 @@ def approval_needed(bid: Bid, conn: Connector, by: User) -> str:
             designation=Designation.COMPLIANCE_OFFICER.value, revoked_at__isnull=True
         ).values("user"), is_active=True,
     )  # fmt: skip
-    for officer in officers.exclude(bid_teams__bid=bid):
+    for officer in officers.exclude(pk__in=bid.team.values("user_id")):
         BidTeamMember.objects.create(bid=bid, user=officer, created_by=by)
     chosen = dataapproval.connector(bid)
     if chosen is not None and chosen.connector_id == conn.connector_id:

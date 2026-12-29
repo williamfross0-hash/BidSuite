@@ -217,6 +217,19 @@ one main action per page) and checked with the AT-UI tests.
 
 ## Fixed
 
+### BS-103 – A person could not be added to a bid's team after the bid started (Medium)
+- Found: 2026-12-29, while writing the user manual. Someone left out at bid start could never open the bid, and a person who left could not be replaced.
+- Decided by the owner, 2026-12-29: the Bid Manager changes the team, with a reason.
+- Fixed: 2026-12-29, B170: the Bid team page. Access change: needs a second reviewer.
+
+### BS-102 – Service quote pages showed raw program text for a number (Low)
+- Found: 2026-12-29, while making the manual's screenshots. Where: Service quote, its Lines and its Release page ("Tracked(value=Decimal(...").
+- Fixed: 2026-12-29, B169. The number and its marker in words. No number was wrong.
+
+### BS-101 – Pages wider than the window, and one database message shown to the user (Low)
+- Found: 2026-12-29, full interface check of v1.0.10. Where: Build a ROM (2,114 px too wide at any width), 33 kinds of page at 1024 px; Document register, Bid file.
+- Fixed: 2026-12-29, B169. No page is wider than the window at 1440, 1024, 800 or 572 px (187 kinds of page).
+
 ### BS-098 – The Excel estimate could differ from BidSuite by a cent on a line (Low)
 - Found: 2026-12-28, 120-item bid X1. Seen: 17 of 120 lines differed by 0.01 in T5 Total Direct Cost.
 - Fixed: 2026-12-28, B168. Owner's decision: BidSuite's rounding wins. The file adds the unrounded costs and rounds once.

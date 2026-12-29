@@ -20,8 +20,8 @@
     <td>{% if r.quantity.value is None %}Unknown{% else %}{{ r.quantity.value.normalize }}{% if r.quantity.marker.value == "Not verified" %} <small>Not verified</small>{% endif %}{% endif %}</td>
     <td>{{ r.disposition }}{% if r.reason %} <small>{{ r.reason }}</small>{% endif %}
       <form method="post" class="disposition">{% csrf_token %}<input type="hidden" name="action" value="disposition"><input type="hidden" name="row" value="{{ r.pk }}">
-        <select name="disposition">{% for d in dispositions %}<option{% if d == r.disposition %} selected{% endif %}>{{ d }}</option>{% endfor %}</select>
-        <input name="reason" placeholder="Reason (needed unless In scope)"> <button type="submit">Save</button></form></td></tr>
+        <select name="disposition" aria-label="Scope of this symbol">{% for d in dispositions %}<option{% if d == r.disposition %} selected{% endif %}>{{ d }}</option>{% endfor %}</select>
+        <input name="reason" placeholder="Reason (needed unless In scope)" aria-label="Reason (needed unless In scope)"> <button type="submit">Save</button></form></td></tr>
   {% empty %}<tr><td colspan="5">No schedule rows yet.</td></tr>{% endfor %}
   </tbody></table>
   <h2>Legend, symbol-key and keynote rows</h2>

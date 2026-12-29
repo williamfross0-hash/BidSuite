@@ -48,7 +48,7 @@ class Hit:
 
 def bids_for(user: User) -> list[Bid]:
     """Every bid the person may open (4A), open or closed."""
-    mine = Q(created_by=user) | Q(team__user=user)
+    mine = Q(created_by=user) | Q(team__user=user, team__removed_at__isnull=True)
     return list(Bid.objects.filter(mine).distinct().order_by("bid_no"))
 
 

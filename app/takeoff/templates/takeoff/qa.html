@@ -38,13 +38,13 @@
     <td>{% if c.variance.value is None %}Unknown{% else %}{{ c.variance.value }}%{% endif %}</td>
     <td>{% if c.check.explanation %}{{ c.check.explanation }}{% else %}<form method="post">{% csrf_token %}
       <input type="hidden" name="action" value="explain"><input type="hidden" name="check" value="{{ c.check.pk }}">
-      <input name="explanation" placeholder="Why the difference is right"> <button type="submit">Save</button></form>{% endif %}</td></tr>
+      <input name="explanation" placeholder="Why the difference is right" aria-label="Why the difference is right"> <button type="submit">Save</button></form>{% endif %}</td></tr>
   {% endfor %}</tbody></table>
 {% else %}<p id="no-checks">No reasonableness check recorded yet.</p>{% endif %}
   <form method="post" id="reasonable-form">{% csrf_token %}<input type="hidden" name="action" value="reasonable">
-    <select name="kind">{% for k in kinds %}<option value="{{ k }}">{{ k }}</option>{% endfor %}</select>
-    <input name="item_ids" placeholder="Item IDs"> <input name="reference" placeholder="Reference figure">
-    <input name="basis" placeholder="How it was worked out, with unit"> <input name="explanation" placeholder="Explanation (optional)">
+    <select name="kind" aria-label="What to check">{% for k in kinds %}<option value="{{ k }}">{{ k }}</option>{% endfor %}</select>
+    <input name="item_ids" placeholder="Item IDs" aria-label="Item IDs"> <input name="reference" placeholder="Reference figure" aria-label="Reference figure">
+    <input name="basis" placeholder="How it was worked out, with unit" aria-label="How it was worked out, with unit"> <input name="explanation" placeholder="Explanation (optional)" aria-label="Explanation (optional)">
     <button type="submit">Record the check</button></form>
   <h2 id="easy">Easy-to-miss checklist <small>8.4a, EM-01 to EM-09</small></h2>
   <p>Answer every category for each package with a takeoff line. Taken off needs Item IDs; Not shown needs the sheets reviewed;
@@ -69,9 +69,9 @@
       <td>{% if r.answer.checked_by %}{{ r.answer.checked_by.username }} {{ r.answer.checked_at|date:"Y-m-d" }}{% endif %}</td>
       <td><form method="post">{% csrf_token %}<input type="hidden" name="action" value="answer">
         <input type="hidden" name="package" value="{{ p.package }}"><input type="hidden" name="code" value="{{ r.category.code }}">
-        <select name="answer">{% for key, label in answers.items %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select>
-        <input name="item_ids" placeholder="Item IDs"> <input name="sheets_reviewed" placeholder="Sheets reviewed">
-        <input name="reason" placeholder="Reason"> <input name="rfi_id" placeholder="RFI ID">
+        <select name="answer" aria-label="Answer">{% for key, label in answers.items %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select>
+        <input name="item_ids" placeholder="Item IDs" aria-label="Item IDs"> <input name="sheets_reviewed" placeholder="Sheets reviewed" aria-label="Sheets reviewed">
+        <input name="reason" placeholder="Reason" aria-label="Reason"> <input name="rfi_id" placeholder="RFI ID" aria-label="RFI ID">
         <button type="submit">Save</button></form></td></tr>
     {% endfor %}</tbody></table>
   </section>
@@ -85,9 +85,9 @@
     <td>{{ row.sheet }}</td><td>{{ row.kind }} {{ row.tag }}: {{ row.description }}</td>
     <td>{% if row.disposition %}{{ row.disposition.disposition }} {{ row.disposition.item_ids|join:", " }}{{ row.disposition.rfi_id }} {{ row.disposition.reason }}{% else %}None{% endif %}</td>
     <td><form method="post">{% csrf_token %}<input type="hidden" name="action" value="dispose"><input type="hidden" name="row" value="{{ row.pk }}">
-      <select name="disposition">{% for key, label in dispositions.items %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select>
-      <input name="item_ids" placeholder="Item IDs"> <input name="rfi_id" placeholder="RFI ID">
-      <input name="assumption" placeholder="Assumption"> <input name="reason" placeholder="Reason">
+      <select name="disposition" aria-label="What to do with this finding">{% for key, label in dispositions.items %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select>
+      <input name="item_ids" placeholder="Item IDs" aria-label="Item IDs"> <input name="rfi_id" placeholder="RFI ID" aria-label="RFI ID">
+      <input name="assumption" placeholder="Assumption" aria-label="Assumption"> <input name="reason" placeholder="Reason" aria-label="Reason">
       <button type="submit">Save</button></form></td></tr>
   {% endfor %}</tbody></table>
 {% else %}<p>No legends-table rows on current sheets.</p>{% endif %}

@@ -7,6 +7,7 @@ from django.urls import URLPattern, path
 from app.estimating import (
     awardpages,
     bidfacts,
+    bidteampages,
     billingpages,
     bulkpages,
     changepages,
@@ -127,6 +128,7 @@ urlpatterns: list[URLPattern] = [
     ),
     path("bids/<uuid:bid_id>/award-setup/", awardpages.award_setup_page, name="bid_award_setup"),
     path("bids/<uuid:bid_id>/items/<str:item_id>/", itempage.item_page, name="bid_item"),
+    path("bids/<uuid:bid_id>/team/", bidteampages.team_page, name="bid_team"),  # B170
     path("bids/<uuid:bid_id>/facts/", bidfacts.facts_page, name="bid_facts"),  # B129
     path("bids/<uuid:bid_id>/due-date/", duedate.due_date_page, name="bid_due_date"),  # B122
     path("bids/<uuid:bid_id>/refresh/", changepages.refresh_page, name="bid_refresh"),

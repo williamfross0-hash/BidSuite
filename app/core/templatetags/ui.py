@@ -21,6 +21,7 @@ from django.utils.html import format_html
 from django.utils.safestring import SafeString
 
 from app.core.models import User
+from app.rules.tracked import Tracked
 
 register = template.Library()
 
@@ -67,6 +68,17 @@ def money(value: object) -> str:
 def number(value: object) -> str:
     """{{ quantity|number }}: 1234.5000 as 1,234.5; every digit that counts is kept."""
     return f"{value.normalize():,f}" if isinstance(value, Decimal) else UNKNOWN
+
+
+@register.filter
+def tracked(value: object) -> str:
+    """{{ line.quantity|tracked }}: a Tracked value in words (BS-102): the number, its marker,
+    or both; "" when nothing is recorded."""
+    if not isinstance(value, Tracked):
+        return "" if value is None else str(value)
+    shown = "" if value.value is None else f"{value.value.normalize():,f}"
+    words = value.marker.value
+    return f"{shown} ({words})" if shown and words else shown or words
 
 
 def tone(official: str) -> str:
