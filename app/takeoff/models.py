@@ -99,6 +99,11 @@ class ScaleCheck(Stamped):
     # B167: "" = the whole sheet (decides the 8.1 step 4 lock); a name = one detail view drawn
     # at its own scale on the sheet. TODO(design): 8.1 step 4 names one scale a sheet.
     view = models.TextField(blank=True, default="")
+    # 8.9.1: this row was applied from a passing check made on another sheet of the bid; it
+    # was not checked on this sheet, so its measurements are capped at Medium confidence.
+    applied_from = models.ForeignKey(
+        "self", on_delete=models.PROTECT, null=True, blank=True, related_name="applied_to"
+    )
 
     class Meta:
         db_table = "takeoff_scale_check"
@@ -116,6 +121,25 @@ class ScaleCheck(Stamped):
         if self.pk is not None and ScaleCheck.objects.filter(pk=self.pk).exists():
             raise ScaleCheckChangeRefused("a recorded scale check is never changed")
         super().save(*args, **kwargs)
+
+
+class ScalePreset(models.Model):
+    """8.9.1: one of the company's scale presets, offered in the Stated scale list in this
+    order. A preset is never deleted: one no longer wanted is made inactive."""
+
+    text = models.TextField(unique=True)
+    position = models.PositiveIntegerField()
+    active = models.BooleanField(default=True)
+
+    class Meta:
+        db_table = "takeoff_scale_preset"
+        ordering = ("position", "pk")
+
+    def __str__(self) -> str:
+        return self.text
+
+    def delete(self, *args: object, **kwargs: object) -> NoReturn:
+        raise ScaleCheckChangeRefused("a scale preset is never deleted: make it inactive")
 
 
 class MeasurementChangeRefused(Exception):

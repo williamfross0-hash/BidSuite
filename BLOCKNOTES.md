@@ -3346,3 +3346,15 @@ TODO(design): 7.4b T5 / 7.6 "when one applies" names no record that none applies
 - Viewer: four tools under Look (Angle, Diameter, Radius, 3-point radius = tool "Radius3"), the value in the readout "(not saved)", Keep as a note button; kept checks are drawn with the markups and listed under Markups, where Remove works as for any markup.
 - A check never makes a Measurement, Item ID or Takeoff Detail line.
 - Tests: tests/test_t6_checks.py (AT-T35). Checked in a real browser on the SAMPLE stack (validation/manual/s19.py).
+
+## T1 – Scale presets and a scale check applied to other sheets (design 8.9.1), 2026-12-29
+- Records (migration takeoff 0022): scale_preset (text, position, active; seeded with the 18 scales of 8.9.1; never deleted) and scale check applied_from.
+- scaleapply.choices(): the Stated scale list = the sheet's own scales, then the active presets. offers(): each other current sheet with "" or why it is refused. apply(): all chosen sheets or none.
+- A sheet is offered only when its page size is within 0.5 pt of the source's and, where its text holds scales, the stated scale is among them. Refused: not to scale; already checked on the sheet; already applied; a check that was itself applied (no chains).
+- An applied row is a Pass row with the same scale and written value; it opens Length, Area and Volume. detail._confidence caps a line measured under it at Medium (also when the line is edited). Counts are not capped.
+- A check made on the sheet later is newer, so it decides; lines measured after it are not capped. An applied check is refused for a sheet that has its own check.
+- POST takeoff_scale_check {apply_to: [sheet ids]}. Viewer: scale list on Stated scale, "Use this check on other sheets" box, and "Applied from <sheet>, not checked on this sheet".
+- BS-104 fixed here: scale.py reads 1-1/2" (hyphen) as well as 1 1/2".
+- Tests: tests/test_t1_scale_presets_applied.py (AT-T30). Checked in a real browser on the SAMPLE stack (validation/manual/s20.py).
+- Not in this block: Display precision (8.9.1; next block T1b) and a page to edit the presets (TODO(design): 8.9.1 calls them a company setting but names no page or who edits them).
+- Changes the scale gate: needs a second reviewer.

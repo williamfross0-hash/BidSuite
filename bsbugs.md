@@ -217,6 +217,10 @@ one main action per page) and checked with the AT-UI tests.
 
 ## Fixed
 
+### BS-104 – A scale or written value with a hyphenated fraction could not be read (Low)
+- **Found:** 2026-12-29, building the scale presets (T1). `1-1/2" = 1'-0"` and `2'-1-1/2"` were refused as unreadable; only `1 1/2` with a space was read.
+- **Fixed:** 2026-12-29, block T1 (PR pending). The scale check reads both forms. Test: tests/test_t1_scale_presets_applied.py.
+
 ### BS-103 – A person could not be added to a bid's team after the bid started (Medium)
 - Found: 2026-12-29, while writing the user manual. Someone left out at bid start could never open the bid, and a person who left could not be replaced.
 - Decided by the owner, 2026-12-29: the Bid Manager changes the team, with a reason.

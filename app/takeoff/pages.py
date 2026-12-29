@@ -38,7 +38,7 @@ from django.views.decorators.http import require_GET
 
 from app.estimating.models import Bid
 from app.estimating.pages import _open_bid, _signed_in_user
-from app.takeoff import intake, markups, measure
+from app.takeoff import intake, markups, measure, scaleapply
 from app.takeoff.aids import register_sheets
 from app.takeoff.contracts import ScaleResult
 from app.takeoff.legends import symbol_options
@@ -229,6 +229,9 @@ def viewer(request: HttpRequest, bid_id: uuid.UUID, sheet_id: int) -> HttpRespon
         "scales_found": sheet.scales_found,
         "last_check": latest_check(sheet),
         "detail_checks": detail_checks(sheet),
+        "scale_choices": scaleapply.choices(sheet),
+        "apply_offers": scaleapply.offers(sheet),
+        "applied_note": scaleapply.applied_note(sheet),
         "earlier": config["earlier"],
         "previous_sheet": before,
         "next_sheet": after,

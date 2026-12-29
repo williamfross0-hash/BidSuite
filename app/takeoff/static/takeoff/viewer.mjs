@@ -612,6 +612,16 @@ async function saveScale() {
   window.location.reload();  // the lock and the scale readout change
 }
 
+async function applyScale() {
+  // 8.9.1: this sheet's passing check on other sheets of the same page size and scale.
+  const ids = [...document.querySelectorAll(".apply-to:checked")].map((b) => b.value);
+  if (!ids.length) { say("Tick the sheets to use this scale check on first."); return; }
+  const [status, data] = await post(cfg.scale_check_url, { apply_to: ids });
+  if (status !== 201) { say(`Not applied: ${data.error}`); return; }
+  say(`Scale check applied to ${data.applied.join(", ")}. Each shows "not checked on this sheet" and is capped at Medium confidence. Reloading…`);
+  window.location.reload();
+}
+
 function listed(data, confidence) {
   // A saved measurement joins the two lists under the drawing.
   cfg.measurements.push(data);
@@ -871,6 +881,7 @@ $("lists-link").addEventListener("click", async () => {
 });
 $("overlay-earlier")?.addEventListener("change", () => zoomTo(state.zoom));
 $("keep-check").addEventListener("click", keepCheck);
+$("apply-scale-save")?.addEventListener("click", applyScale);
 document.querySelectorAll(".cutout").forEach((b) => b.addEventListener("click", () => measureAgain(b.dataset.item, true)));
 ["mark-shape", "mark-colour"].forEach((id) => $(id).addEventListener("change", redraw));
 $("deduction-shape").addEventListener("change", () => {

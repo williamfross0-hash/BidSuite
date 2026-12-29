@@ -147,16 +147,22 @@
   </div>
 
   <aside id="panel" aria-label="Details and other tools">
-  {% if not sheet.not_to_scale %}<details id="scale-check"{% if locked_because or not last_check %} open{% endif %}>
-    <summary>Check the scale <small>8.1 step 4</small>{% if last_check %}<span class="state">{{ last_check.result }}</span>{% else %}<span class="state">Not done</span>{% endif %}</summary>
+  {% if not sheet.not_to_scale %}<details id="scale-check"{% if locked_because or not last_check or applied_note %} open{% endif %}>
+    <summary>Check the scale <small>8.1 step 4</small>{% if applied_note %}<span class="state">Applied</span>{% elif last_check %}<span class="state">{{ last_check.result }}</span>{% else %}<span class="state">Not done</span>{% endif %}</summary>
     <p><small>Needed once per sheet before Length, Area and Volume open.</small></p>
     <p><button type="button" id="scale-pick" aria-pressed="false">Pick the two ends of a written dimension</button> <small>then enter what the drawing says</small></p>
-    <label>Stated scale <input id="stated-scale" size="14" placeholder="1/4&quot; = 1'-0&quot;"></label>
+    <label>Stated scale <input id="stated-scale" size="14" list="scale-choices" placeholder="1/4&quot; = 1'-0&quot;"></label>
+    <datalist id="scale-choices">{% for s in scale_choices %}<option value="{{ s }}"></option>{% endfor %}</datalist>
     <label>Written value <input id="written-value" size="10" placeholder="12'-6&quot;"></label>
     <label>Only for a detail drawn at another scale: its name <input id="scale-view" size="14" maxlength="60" placeholder="blank = the whole sheet"{% if not last_check %} disabled title="Check the whole sheet's scale first"{% endif %}></label>
     <button type="button" id="scale-save">Record the scale check</button>
     <p id="last-check">{% if last_check %}Latest scale check: <strong>{{ last_check.result }}</strong> at {{ last_check.stated_scale }}
       (written {{ last_check.written_text }}) by {{ last_check.created_by.username }} on {{ last_check.created_at|date:"Y-m-d" }}{% else %}No scale check recorded yet.{% endif %}</p>
+    {% if applied_note %}<p id="applied-note" class="warn"><strong>{{ applied_note }}.</strong> Measurements here are capped at Medium confidence until the scale is checked on this sheet.</p>{% endif %}
+    {% if apply_offers %}<details id="apply-scale"><summary>Use this check on other sheets <small>8.9.1</small></summary>
+      <p><small>Only for sheets of the same page size drawn at {{ last_check.stated_scale }}. Each is marked "not checked on this sheet" and its measurements are capped at Medium confidence.</small></p>
+      <ul>{% for o in apply_offers %}<li>{% if o.reason %}<span class="refused">{{ o.sheet }}: cannot be used, {{ o.reason }}</span>{% else %}<label><input type="checkbox" class="apply-to" value="{{ o.sheet.pk }}"> {{ o.sheet }}</label>{% endif %}</li>{% endfor %}</ul>
+      <button type="button" id="apply-scale-save">Apply to the ticked sheets</button></details>{% endif %}
     {% if detail_checks %}<ul id="detail-checks">{% for c in detail_checks %}<li>Detail {{ c.view }}: <strong>{{ c.result }}</strong> at {{ c.stated_scale }}</li>{% endfor %}</ul>{% endif %}
     {% if scales_found %}<small>Scales written on this sheet: {{ scales_found|join:", " }}</small>{% endif %}
   </details>{% endif %}

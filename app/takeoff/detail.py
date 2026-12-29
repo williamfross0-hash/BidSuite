@@ -43,17 +43,23 @@ from app.takeoff.waste import lookup
 
 TRACKED_COLUMNS = ("raw_quantity", "waste", "units_per_purchase")
 RASTER_CAP = "Medium"
+APPLIED_CAP = "Medium"
 
 
 class LineRefused(ValueError):
     """A Takeoff Detail line cannot be saved; the message says why."""
 
 
-def _confidence(confidence: str, sheet: Sheet | None) -> str:
+def _confidence(
+    confidence: str, sheet: Sheet | None, measurement: Measurement | None = None
+) -> str:
     if confidence not in CONFIDENCE:
         raise LineRefused(f"confidence must be one of: {', '.join(CONFIDENCE)}")
     if sheet is not None and sheet.kind == SheetKind.RASTER and confidence == "High":
         return RASTER_CAP  # 8.2 "forced to at most Medium on raster sheets" (Q18)
+    check = measurement.scale_check if measurement is not None else None
+    if check is not None and check.applied_from_id is not None and confidence == "High":
+        return APPLIED_CAP  # 8.9.1: measured under a check applied from another sheet
     return confidence
 
 
@@ -106,7 +112,7 @@ def save_line(
         description=description.strip(),
         method=method,
         unit=unit,
-        confidence=_confidence(confidence, sheet),
+        confidence=_confidence(confidence, sheet, measurement),
         sheet=sheet,
         measurement=measurement,
         template=template,
@@ -192,7 +198,7 @@ def change_line(line: DetailLine, *, by: User, values: dict[str, Any]) -> Detail
         elif name in (*TEXT_COLUMNS, "method", "unit", "description"):
             setattr(line, name, str(value))
         elif name == "confidence":
-            line.confidence = _confidence(str(value), line.sheet)
+            line.confidence = _confidence(str(value), line.sheet, line.measurement)
         else:
             raise LineRefused(f"{name} cannot be changed")
     _check(line)
