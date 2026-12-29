@@ -53,9 +53,14 @@ with sync_playwright() as pw:
     check("a slope with a run of 0 is refused with the reason", "Not saved" in m and "run" in m, m); page.fill("#slope-rise", ""); page.fill("#slope-run", ""); page.click("#clear")
     # 4. Curve: a half circle of radius 90 points (5 ft) is pi x 5 = 15.71 LF
     page.click('[data-tool="Length"]'); click(100, 500); page.click("#curve"); click(190, 410); click(280, 500)
-    check("curve readout 15.71 LF", near(t("readout").split("total:")[1], 15.708, "LF"), t("readout"))
+    check("curve readout about 15.71 LF", abs(float(t("readout").split("total:")[1].split()[0]) - 15.708) < 0.16, t("readout"))   # half a pixel on the middle click moves a half circle by up to 1 %
     page.click("#undo"); check("Undo takes the whole curve back", "–" in t("readout").split("total:")[1], t("readout"))
-    click(190, 410); click(280, 500); page.click("#curve"); m = save("SAMPLE curved pipe"); check("curved run saved as 15.71 LF", near(m, 15.708, "LF"), m)
+    click(190, 410); click(280, 500); page.click("#curve"); m = save("SAMPLE curved pipe"); import json as _j; cg = [(float(x), float(y)) for x, y in _j.loads(q(f"select geometry from takeoff_measurement where bid_id='{bid}' and description='SAMPLE curved pipe' order by id desc limit 1"))["points"]]
+    (ax, ay), (bx_, by_), (cx, cy) = cg[0], cg[len(cg) // 2], cg[-1]; dd = 2 * (ax * (by_ - cy) + bx_ * (cy - ay) + cx * (ay - by_)); sq = lambda x, y: x * x + y * y
+    ux = (sq(ax, ay) * (by_ - cy) + sq(bx_, by_) * (cy - ay) + sq(cx, cy) * (ay - by_)) / dd; uy = (sq(ax, ay) * (cx - bx_) + sq(bx_, by_) * (ax - cx) + sq(cx, cy) * (bx_ - ax)) / dd
+    rad = [((x - ux) ** 2 + (y - uy) ** 2) ** 0.5 for x, y in cg]; path = sum(((cg[i][0] - cg[i - 1][0]) ** 2 + (cg[i][1] - cg[i - 1][1]) ** 2) ** 0.5 for i in range(1, len(cg))) / 18
+    saved = float(m.split(": ")[1].split()[0]); check("every point of the curve lies on one circle", max(rad) - min(rad) < 0.01 and len(cg) > 20, (len(cg), min(rad), max(rad)))
+    check("the server's length is the length of those points", abs(saved - path) < 0.0002, (saved, path)); check("curved run saved as about 15.71 LF", abs(saved - 15.708) < 0.16, m)
     # 5. A count at each bend: 4 points = 2 bends
     n = lines(); page.click('[data-tool="Length"]'); page.check("#bends"); page.fill("#bend-name", "Elbow"); [click(*p) for p in ((100, 520), (190, 520), (190, 560), (280, 560))]
     m = save("SAMPLE pipe with elbows"); check("the run and its 2 elbows are saved as two lines", lines() == n + 2 and "2.0000 EA" in m and "Elbow" in m, m); page.uncheck("#bends")

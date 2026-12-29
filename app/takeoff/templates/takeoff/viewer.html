@@ -8,11 +8,12 @@
   #work { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: var(--space-2, .5rem); align-items: start; }
   #main-action { display: contents; }
   #bar { grid-column: 1 / -1; position: sticky; top: var(--bar, 3.25rem); z-index: 3; background: var(--bg, #fff); padding: var(--space-1, .25rem) 0; border-bottom: 1px solid var(--border, #888); }
-  #bar .row { display: flex; flex-wrap: wrap; gap: var(--space-2, .5rem); align-items: center; margin: 0 0 var(--space-1, .25rem); }
+  #bar .row { display: flex; flex-wrap: wrap; gap: var(--space-1, .25rem) var(--space-2, .5rem); align-items: center; margin: 0 0 var(--space-1, .25rem); }
   #bar .sep { border-left: 1px solid var(--border, #888); align-self: stretch; }
-  #palette button { padding-block: .2rem; }
-  #palette { position: sticky; top: calc(var(--bar, 3.25rem) + 7.5rem); display: flex; flex-direction: column; gap: 3px; }
-  #palette strong { font-size: .8rem; margin-top: var(--space-2, .5rem); }
+  #palette button { padding-block: .12rem; }
+  #palette { display: flex; flex-direction: column; gap: 2px; }
+  #sheet-nav { margin: 0 0 var(--space-2, .5rem); }
+  #palette strong { font-size: .8rem; margin-top: var(--space-1, .25rem); }
   #palette strong:first-child { margin-top: 0; }
   #tools { display: contents; }
   #tools legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -44,6 +45,8 @@
   #panel .state { font-weight: 400; font-size: .85em; border: 1px solid currentColor; border-radius: 1em; padding: 0 .5em; margin-left: .25em; }
   #panel fieldset { border: 0; padding: 0; margin: 0 0 var(--space-2, .5rem); display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--space-2, .5rem); }
   #panel fieldset legend { font-weight: 600; padding: 0; }
+  #panel fieldset > small, #panel #fittings > label { grid-column: 1 / -1; }
+  #panel #fittings input[type="checkbox"] { margin-right: .35em; }
   @media print {
     @page { size: landscape; margin: 10mm; }
     body > *:not(main), main > *:not(h1):not(#workspace), #panel, #bar, #palette, #work > p { display: none !important; }
@@ -56,8 +59,8 @@
 <body>
 <main>
   <h1>Take off sheet {{ sheet }} <small>8.1 step 6 · {{ sheet.label }} · page {{ sheet.page }}</small></h1>
-  <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small></p>
-  <nav id="sheet-nav" aria-label="Other sheets">{% if previous_sheet %}<a id="previous-sheet" href="{% url 'takeoff_sheet_viewer' bid.bid_id previous_sheet.pk %}">Previous sheet: {{ previous_sheet }}</a>{% endif %}
+  <nav id="sheet-nav" aria-label="This bid and its other sheets"><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small> ·
+    {% if previous_sheet %}<a id="previous-sheet" href="{% url 'takeoff_sheet_viewer' bid.bid_id previous_sheet.pk %}">Previous sheet: {{ previous_sheet }}</a>{% endif %}
     {% if next_sheet %}<a id="next-sheet" href="{% url 'takeoff_sheet_viewer' bid.bid_id next_sheet.pk %}">Next sheet: {{ next_sheet }}</a>{% endif %}
     <a href="{% url 'takeoff_register' bid.bid_id %}">Sheet register</a></nav>
   {% if locked_because %}<section id="hold-reasons" aria-label="Hold reasons"><h2>Length, Area and Volume are locked · 1 <small>scale lock · 8.1 step 4</small></h2>
@@ -83,12 +86,12 @@
         <button type="button" id="zoom-out" aria-label="Zoom out" title="Zoom out">−</button>
         <span id="zoom-level" aria-live="polite">100%</span>
         <button type="button" id="zoom-in" aria-label="Zoom in" title="Zoom in (or Ctrl + wheel)">+</button>
-        <button type="button" id="zoom-fit" title="Show the whole width of the sheet">Fit width</button>
+        <button type="button" id="zoom-fit" title="Show the whole width of the sheet">Fit</button>
         <button type="button" id="rotate" title="Turn the sheet a quarter turn; measurements stay in place">Rotate</button>
         <span class="sep"></span>
         <label title="A click lands on the nearest drawn line or point"><input type="checkbox" id="snap"> Snap</label>
         <span class="sep"></span>
-        <span>Show</span>
+        <span>Show:</span>
         <label title="Show taken off"><input type="checkbox" id="show-taken" checked> taken off</label>
         <label title="Show markups"><input type="checkbox" id="show-markups" checked> markups</label>
         {% if earlier %}<label title="Red: only on the earlier revision. Blue: only on this sheet. Dark: on both."><input type="checkbox" id="overlay-earlier"> earlier revision</label>{% endif %}
@@ -144,7 +147,7 @@
       <small>feet, or m on a metric sheet; added to the length</small></fieldset>
     <fieldset id="fittings" data-for="Length" hidden><legend>Fittings</legend>
       <label title="After the length is saved, one count line is made with a mark at every bend"><input type="checkbox" id="bends"> Count one at each bend</label>
-      <label>called <input id="bend-name" size="8" value="Elbow"></label></fieldset>
+      <label>Name of the fitting <input id="bend-name" size="8" value="Elbow"></label></fieldset>
     <fieldset id="slope" data-for="Length Area" hidden><legend>Slope <small>if it is not flat</small></legend>
       <label>Rise <input id="slope-rise" size="4" inputmode="decimal" placeholder="6"></label>
       <label>in a run of <input id="slope-run" size="4" inputmode="decimal" placeholder="12"></label></fieldset>

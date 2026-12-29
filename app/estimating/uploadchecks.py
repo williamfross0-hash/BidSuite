@@ -142,10 +142,25 @@ def _revision(bid: Bid, file: BidFile, text: str) -> Finding | None:
     return None
 
 
+ACKNOWLEDGES = re.compile(r"acknowledg|\breceipt\s+of\b", re.IGNORECASE)
+FORM_30 = re.compile(r"SF[\s_-]*30(?![0-9])|standard\s+form\s+30(?![0-9])", re.IGNORECASE)
+
+
+def _own_lines(text: str) -> list[str]:
+    """BS-097: the first-page lines that can name the file itself as an addendum. A line that
+    only acknowledges one ("Addendum 1 acknowledged", as on a supplier's quote) does not; an
+    addendum's own title line and any SF 30 line still do.
+    TODO(design): 7.8a does not say how an acknowledgement is told from an addendum."""
+    return [
+        line for line in text.splitlines()
+        if FORM_30.search(line) or not ACKNOWLEDGES.search(line)
+    ]  # fmt: skip
+
+
 def _addendum(file: BidFile, text: str) -> Finding | None:
     if ADDENDUM_WORDS.search(file.name):
         return Finding(ADDENDUM, "", "the file name names an addendum, amendment or SF 30")
-    if ADDENDUM_WORDS.search(text):
+    if any(ADDENDUM_WORDS.search(line) for line in _own_lines(text)):
         return Finding(ADDENDUM, "", "the first page names an addendum, amendment or SF 30")
     return None
 

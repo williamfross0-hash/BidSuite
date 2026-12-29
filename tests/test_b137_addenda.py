@@ -86,7 +86,18 @@ def test_b137_a_supplier_quote_is_never_an_addendum(
     bid = _bid(team, "SAMPLE-B137-3")
     data = _pdf(["SAMPLE quote. Acknowledges Amendment 0001."])
     quote = _stored(bid, "SAMPLE-Q1.pdf", data, team.estimator)
-    found = uploadchecks.check(bid, quote)
-    assert found is not None and found.kind == uploadchecks.ADDENDUM
+    # BS-097 (owner, 2026-12-28): a line that only acknowledges an addendum does not make the
+    # file one, whatever its category.
+    assert uploadchecks.check(bid, quote) is None
     quote.categories = ["Proprietary quotes"]
     assert uploadchecks.check(bid, quote) is None
+    # an addendum that asks bidders to acknowledge it is still proposed, by its own title line
+    real = _pdf(["SAMPLE ADDENDUM NO. 2\nBidders shall acknowledge receipt of this addendum."])
+    found = uploadchecks.check(bid, _stored(bid, "SAMPLE-notice.pdf", real, team.estimator))
+    assert found is not None and found.kind == uploadchecks.ADDENDUM
+    form = _pdf(["STANDARD FORM 30 - acknowledge receipt of this amendment"])
+    found = uploadchecks.check(bid, _stored(bid, "SAMPLE-form.pdf", form, team.estimator))
+    assert found is not None and found.kind == uploadchecks.ADDENDUM
+    named = _pdf(["SAMPLE quote. Addendum 1 acknowledged."])
+    found = uploadchecks.check(bid, _stored(bid, "SAMPLE Addendum 3.pdf", named, team.estimator))
+    assert found is not None and found.kind == uploadchecks.ADDENDUM  # the file name still counts
