@@ -200,7 +200,7 @@ def scale_check(request: HttpRequest, bid_id: uuid.UUID, sheet_id: int) -> HttpR
             bid, ends, stated_scale=str(body.get("stated_scale", "")).strip(),
             written_value=str(body.get("written_value", "")).strip(),
         )  # fmt: skip
-        row = register.record_scale_check(sheet, entry, user)
+        row = register.record_scale_check(sheet, entry, user, view=str(body.get("view", "")))
     except (Refused, intake.IntakeRefused, ValueError) as e:
         return JsonResponse({"error": str(e)}, status=400)
     reason = register.lock_reason(sheet)

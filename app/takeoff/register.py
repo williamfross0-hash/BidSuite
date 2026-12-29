@@ -92,7 +92,11 @@ def register_file(
 
 
 def record_scale_check(
-    sheet: Sheet, entry: ScaleCheckInput, by: User, checker: ScaleChecker | None = None
+    sheet: Sheet,
+    entry: ScaleCheckInput,
+    by: User,
+    checker: ScaleChecker | None = None,
+    view: str = "",
 ) -> ScaleCheck:
     """Work out and record a scale check (8.1 step 4). ValueError when it cannot be read."""
     outcome = (checker or Checker()).check(entry)
@@ -107,6 +111,7 @@ def record_scale_check(
         metric=entry.metric,
         result=outcome.result.value,
         created_by=by,
+        view=view.strip()[:60],
     )
     setattr(row, "tolerance", entry.tolerance)  # noqa: B010
     setattr(row, "measured_length", outcome.measured)  # noqa: B010
@@ -116,8 +121,18 @@ def record_scale_check(
     return row
 
 
-def latest_check(sheet: Sheet) -> ScaleCheck | None:
-    return sheet.scale_checks.order_by("-created_at", "-pk").first()
+def latest_check(sheet: Sheet, view: str = "") -> ScaleCheck | None:
+    """The newest scale check of the sheet (view ""), which decides the 8.1 step 4 lock, or
+    of one named detail view on it (B167)."""
+    return sheet.scale_checks.filter(view=view).order_by("-created_at", "-pk").first()
+
+
+def detail_checks(sheet: Sheet) -> list[ScaleCheck]:
+    """B167: the newest check of each detail view on the sheet, by name."""
+    newest: dict[str, ScaleCheck] = {}
+    for row in sheet.scale_checks.exclude(view="").order_by("created_at", "pk"):
+        newest[row.view] = row
+    return [newest[name] for name in sorted(newest)]
 
 
 def lock_reason(sheet: Sheet) -> str:

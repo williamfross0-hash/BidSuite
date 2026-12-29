@@ -2,68 +2,179 @@
 <html lang="en">
 <head><meta charset="utf-8"><title>Take off {{ sheet }} – {{ bid.name }} – BidSuite</title>
 <style nonce="{{ csp_nonce }}">
-  #stage { position: relative; overflow: auto; max-height: 80vh; border: 1px solid var(--border, #888); }
+  /* B165 to B167: the drawing is the work area; a tool strip at its left, one action bar above
+     it, details in a side panel (BS-099). Options show only for the tool they belong to. */
+  #workspace { display: grid; grid-template-columns: minmax(0, 1fr) 21rem; gap: var(--space-4, 1rem); align-items: start; }
+  #work { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: var(--space-2, .5rem); align-items: start; }
+  #main-action { display: contents; }
+  #bar { grid-column: 1 / -1; position: sticky; top: var(--bar, 3.25rem); z-index: 3; background: var(--bg, #fff); padding: var(--space-1, .25rem) 0; border-bottom: 1px solid var(--border, #888); }
+  #bar .row { display: flex; flex-wrap: wrap; gap: var(--space-2, .5rem); align-items: center; margin: 0 0 var(--space-1, .25rem); }
+  #bar .sep { border-left: 1px solid var(--border, #888); align-self: stretch; }
+  #palette button { padding-block: .2rem; }
+  #palette { position: sticky; top: calc(var(--bar, 3.25rem) + 7.5rem); display: flex; flex-direction: column; gap: 3px; }
+  #palette strong { font-size: .8rem; margin-top: var(--space-2, .5rem); }
+  #palette strong:first-child { margin-top: 0; }
+  #tools { display: contents; }
+  #tools legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  main #main-action button { background: var(--surface, #f3f3f3); color: var(--text, #111); border-color: var(--control, #777); font-weight: 600; text-align: left; }
+  main #main-action button[aria-pressed="true"], main #scale-pick[aria-pressed="true"] { background: var(--accent, #1f4e79); color: var(--on-accent, #fff); border-color: var(--accent, #1f4e79); outline: 3px solid var(--focus, #1a5fb4); outline-offset: 1px; }
+  main #main-action button#finish { background: var(--accent, #1f4e79); color: var(--on-accent, #fff); border-color: var(--accent, #1f4e79); }
+  main #main-action button:disabled { opacity: .65; font-weight: 400; }
+  #palette button small { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #palette button:disabled::after { content: " (locked)"; font-size: .8em; }
+  #bar kbd { font: inherit; font-size: .8em; font-weight: 400; opacity: .8; border: 1px solid currentColor; border-radius: 3px; padding: 0 .25em; margin-left: .25em; }
+  #readout, #message { margin: 0; }
+  #message:not(:empty) { padding: var(--space-1, .25rem) var(--space-2, .5rem); border-left: 4px solid var(--accent, #1f4e79); background: var(--surface, #f3f3f3); }
+  #stage { position: relative; overflow: auto; max-height: calc(100vh - var(--bar, 3.25rem) - 9.5rem); min-height: 18rem; border: 1px solid var(--border, #888); background: var(--surface, #f3f3f3); }
   #stage canvas, #stage svg { position: absolute; left: 0; top: 0; }
+  #stage #earlier { mix-blend-mode: multiply; pointer-events: none; }
   #stage svg { cursor: crosshair; }
+  #stage svg.moving { cursor: grab; }
   .taken-hidden .saved { display: none; }
-  button[aria-pressed="true"] { outline: 3px solid var(--focus, #1a5fb4); }
+  #work > p { grid-column: 1 / -1; margin: 0; }
+  #sheet-lines, #markup-list, #taken-off { overflow-x: auto; }
+  [hidden] { display: none !important; }
+  #panel { position: sticky; top: calc(var(--bar, 3.25rem) + var(--space-2, .5rem)); max-height: calc(100vh - var(--bar, 3.25rem) - 2rem); overflow: auto; }
+  #panel > details, #panel > section { border: 1px solid var(--border, #888); border-radius: var(--radius, .375rem); padding: var(--space-2, .5rem) var(--space-3, .75rem); margin: 0 0 var(--space-3, .75rem); }
+  #panel h2, #panel summary { font-size: 1rem; font-weight: 700; margin: 0 0 var(--space-2, .5rem); }
+  #panel details:not([open]) > summary { margin: 0; }
+  #panel label { display: block; margin: 0 0 var(--space-2, .5rem); }
+  #panel label > input:not([type="checkbox"]), #panel label > select { display: block; width: 100%; box-sizing: border-box; }
+  #panel form > button, #panel button { margin-top: 0; }
+  #panel .state { font-weight: 400; font-size: .85em; border: 1px solid currentColor; border-radius: 1em; padding: 0 .5em; margin-left: .25em; }
+  #panel fieldset { border: 0; padding: 0; margin: 0 0 var(--space-2, .5rem); display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--space-2, .5rem); }
+  #panel fieldset legend { font-weight: 600; padding: 0; }
+  @media print {
+    @page { size: landscape; margin: 10mm; }
+    body > *:not(main), main > *:not(h1):not(#workspace), #panel, #bar, #palette, #work > p { display: none !important; }
+    #workspace, #work { display: block; } #stage { max-height: none; overflow: visible; border: 0; }
+  }
+  @media (max-width: 75rem) { #workspace { grid-template-columns: minmax(0, 1fr); } #panel { position: static; max-height: none; } }
+  @media (max-width: 48rem) { #work { grid-template-columns: minmax(0, 1fr); } #bar { position: static; } #palette { position: static; flex-direction: row; flex-wrap: wrap; align-items: center; } #palette strong { margin: 0; } #stage { max-height: 70vh; } }
 </style>
 </head>
 <body>
 <main>
   <h1>Take off sheet {{ sheet }} <small>8.1 step 6 · {{ sheet.label }} · page {{ sheet.page }}</small></h1>
-  <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small>{% if sheet.kind == "Vector" %} · <a href="{% url 'takeoff_tag_count' bid.bid_id sheet.pk %}" id="tag-count-link">Count a tag in the sheet's text</a>{% endif %}</p>
+  <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small></p>
   <nav id="sheet-nav" aria-label="Other sheets">{% if previous_sheet %}<a id="previous-sheet" href="{% url 'takeoff_sheet_viewer' bid.bid_id previous_sheet.pk %}">Previous sheet: {{ previous_sheet }}</a>{% endif %}
     {% if next_sheet %}<a id="next-sheet" href="{% url 'takeoff_sheet_viewer' bid.bid_id next_sheet.pk %}">Next sheet: {{ next_sheet }}</a>{% endif %}
     <a href="{% url 'takeoff_register' bid.bid_id %}">Sheet register</a></nav>
   {% if locked_because %}<section id="hold-reasons" aria-label="Hold reasons"><h2>Length, Area and Volume are locked · 1 <small>scale lock · 8.1 step 4</small></h2>
-    <ul><li>{{ locked_because }}. Only written dimensions are allowed on this sheet; a passing scale check clears it.</li></ul></section>{% endif %}
-  <p id="message" role="status">{% if saved %}{{ saved }}{% endif %}</p>
+    <ul><li>{{ locked_because }}. Only written dimensions are allowed on this sheet; a passing scale check clears it. <a href="#scale-check">Check the scale</a></li></ul></section>{% endif %}
   {% if error %}<p role="alert" id="error">Not saved: {{ error }}</p>{% endif %}
-  <form method="post" action="{% url 'takeoff_register' bid.bid_id %}" id="progress">{% csrf_token %}<input type="hidden" name="action" value="progress"><input type="hidden" name="sheet" value="{{ sheet.pk }}"><input type="hidden" name="back" value="viewer">
-    <label>Sheet progress <small>8.3a</small> <select name="progress">{% for p in progress %}<option{% if p == sheet.progress %} selected{% endif %}>{{ p }}</option>{% endfor %}</select></label>
-    <label>Reason if Not used <input name="reason" value="{{ sheet.not_used_reason }}"></label>
-    <button type="submit">Save progress</button></form>
-  {% if not sheet.not_to_scale %}<section id="scale-check" aria-label="Scale check">
-    <h2>Check the scale <small>8.1 step 4</small></h2>
+  <div id="workspace">
+  <div id="work">
+  <section id="main-action" aria-label="Main action">
+    {% csrf_token %}
+    <div id="bar">
+      <div class="row">
+        <button type="button" id="undo" title="Take back the last point">Undo point <kbd>Backspace</kbd></button>
+        <button type="button" id="clear" title="Start this measurement again">Clear <kbd>Esc</kbd></button>
+        <span class="sep"></span>
+        <span data-for="Length Wall" hidden><button type="button" id="close-loop" disabled title="Join the last point to the first, for a perimeter">Close the loop</button></span>
+        <span data-for="Length Wall Area Volume" hidden><button type="button" id="curve" aria-pressed="false" title="A curved run: click a point on the curve, then its end">Curve</button></span>
+        <span data-for="Area Volume" hidden><label title="Click two opposite corners"><input type="checkbox" id="rect"> Rectangle <small>2 clicks</small></label>
+          <button type="button" id="deduct" disabled title="Trace an opening to take it out">Add deduction</button></span>
+        <span data-for="Note Arrow Cloud Highlight Dimension" hidden><label>Text <input id="markup-text" size="22" maxlength="500" placeholder="for a note or an arrow"></label></span>
+        <button type="button" id="finish">Save the measurement <kbd>Enter</kbd></button>
+      </div>
+      <div class="row" role="group" aria-label="View of the drawing">
+        <button type="button" id="zoom-out" aria-label="Zoom out" title="Zoom out">−</button>
+        <span id="zoom-level" aria-live="polite">100%</span>
+        <button type="button" id="zoom-in" aria-label="Zoom in" title="Zoom in (or Ctrl + wheel)">+</button>
+        <button type="button" id="zoom-fit" title="Show the whole width of the sheet">Fit width</button>
+        <button type="button" id="rotate" title="Turn the sheet a quarter turn; measurements stay in place">Rotate</button>
+        <span class="sep"></span>
+        <label title="A click lands on the nearest drawn line or point"><input type="checkbox" id="snap"> Snap</label>
+        <span class="sep"></span>
+        <span>Show</span>
+        <label title="Show taken off"><input type="checkbox" id="show-taken" checked> taken off</label>
+        <label title="Show markups"><input type="checkbox" id="show-markups" checked> markups</label>
+        {% if earlier %}<label title="Red: only on the earlier revision. Blue: only on this sheet. Dark: on both."><input type="checkbox" id="overlay-earlier"> earlier revision</label>{% endif %}
+        <button type="button" id="print" title="Print this sheet with its takeoff and markups">Print</button>
+      </div>
+      <p id="readout" aria-live="polite">Last segment: – · Running total: –</p>
+      <p id="message" role="status">{% if saved %}{{ saved }}{% endif %}</p>
+    </div>
+    <div id="palette">
+      <strong>Measure</strong>
+      <fieldset id="tools"><legend>What are you measuring?</legend>
+      {% for t in tools %}<button type="button" data-tool="{{ t.name }}" aria-pressed="false"{% if t.locked %} disabled title="Locked: {{ t.locked }}"{% endif %}>{{ t.name }}{% if t.locked %} <small>locked: {{ t.locked }}</small>{% endif %}</button>
+      {% endfor %}<button type="button" data-tool="Wall" aria-pressed="false"{% if locked_because %} disabled title="Locked: {{ locked_because }}"{% else %} title="A run drawn in plan times a height: wrap, insulation, wall finishes"{% endif %}>Wall area</button>
+      </fieldset>
+      <strong>Mark up</strong>
+      {% for kind, tip in markup_tools %}<button type="button" data-tool="{{ kind }}" aria-pressed="false" title="{{ tip }}. A markup never changes a quantity.">{{ kind }}</button>
+      {% endfor %}<strong>Look</strong>
+      <button type="button" data-tool="Ruler" aria-pressed="false" title="Click two points to read a distance; nothing is saved">Ruler</button>
+      <button type="button" data-tool="Move" aria-pressed="false" title="Drag the sheet to move around it">Move sheet</button>
+    </div>
+  </section>
+  <div id="stage"><canvas id="sheet"></canvas>{% if earlier %}<canvas id="earlier" hidden></canvas>{% endif %}<svg id="overlay" role="img" aria-label="Measurements on the sheet"></svg></div>
+  <p><small>Shift draws straight lines. Scroll, or use Move sheet, to move around. Markups never change a quantity.</small></p>
+  </div>
+
+  <aside id="panel" aria-label="Details and other tools">
+  {% if not sheet.not_to_scale %}<details id="scale-check"{% if locked_because or not last_check %} open{% endif %}>
+    <summary>Check the scale <small>8.1 step 4</small>{% if last_check %}<span class="state">{{ last_check.result }}</span>{% else %}<span class="state">Not done</span>{% endif %}</summary>
+    <p><small>Needed once per sheet before Length, Area and Volume open.</small></p>
     <p><button type="button" id="scale-pick" aria-pressed="false">Pick the two ends of a written dimension</button> <small>then enter what the drawing says</small></p>
     <label>Stated scale <input id="stated-scale" size="14" placeholder="1/4&quot; = 1'-0&quot;"></label>
     <label>Written value <input id="written-value" size="10" placeholder="12'-6&quot;"></label>
+    <label>Only for a detail drawn at another scale: its name <input id="scale-view" size="14" maxlength="60" placeholder="blank = the whole sheet"{% if not last_check %} disabled title="Check the whole sheet's scale first"{% endif %}></label>
     <button type="button" id="scale-save">Record the scale check</button>
     <p id="last-check">{% if last_check %}Latest scale check: <strong>{{ last_check.result }}</strong> at {{ last_check.stated_scale }}
       (written {{ last_check.written_text }}) by {{ last_check.created_by.username }} on {{ last_check.created_at|date:"Y-m-d" }}{% else %}No scale check recorded yet.{% endif %}</p>
+    {% if detail_checks %}<ul id="detail-checks">{% for c in detail_checks %}<li>Detail {{ c.view }}: <strong>{{ c.result }}</strong> at {{ c.stated_scale }}</li>{% endfor %}</ul>{% endif %}
     {% if scales_found %}<small>Scales written on this sheet: {{ scales_found|join:", " }}</small>{% endif %}
-  </section>{% endif %}
+  </details>{% endif %}
 
-  <section id="main-action" aria-label="Main action">
-    {% csrf_token %}
-    <fieldset id="tools"><legend>What are you measuring?</legend>
-      {% for t in tools %}<button type="button" data-tool="{{ t.name }}" aria-pressed="false"{% if t.locked %} disabled title="Locked: {{ t.locked }}"{% endif %}>{{ t.name }}{% if t.locked %} <small>locked: {{ t.locked }}</small>{% endif %}</button>
-      {% endfor %}<button type="button" id="deduct" disabled>Add deduction</button>
-    </fieldset>
+  <section id="this-line" aria-label="What this measurement is">
+    <h2>What you are measuring</h2>
     <label>Package <select id="package"><option value="">{{ choose }}</option>{% for id, title in packages %}<option value="{{ id }}"{% if id == chosen %} selected{% endif %}>{{ title }} ({{ id }})</option>{% endfor %}</select></label>
     {% if not packages %}<small id="no-packages">This bid has no quote packages yet; add them on the <a href="{% url 'takeoff_intake' bid.bid_id %}">takeoff intake page</a> first.</small>{% endif %}
     <label>Description <input id="description"></label>
     <label>Tag <input id="tag" size="8" list="symbols"> <small>legend tag, colours count marks</small></label>
     <datalist id="symbols">{% for o in symbols %}<option value="{{ o.tag }}">{{ o.text }}</option>{% endfor %}</datalist>
-    <label>Depth <input id="depth" size="6"> <small>Volume only; feet, or m on a metric sheet; blank is Unknown</small></label>
+    <label data-for="Volume" hidden>Depth <input id="depth" size="6"> <small>Volume only; feet, or m on a metric sheet; blank is Unknown</small></label>
+    <label data-for="Wall" hidden>Height <input id="wall-height" size="6" inputmode="decimal"> <small>feet, or m on a metric sheet; the area is the run times this height</small></label>
+    <fieldset id="vertical" data-for="Length" hidden><legend>Drops and risers</legend>
+      <label>How many <input id="vertical-count" size="4" inputmode="numeric"></label>
+      <label>Height of each <input id="vertical-each" size="6" inputmode="decimal"></label>
+      <small>feet, or m on a metric sheet; added to the length</small></fieldset>
+    <fieldset id="fittings" data-for="Length" hidden><legend>Fittings</legend>
+      <label title="After the length is saved, one count line is made with a mark at every bend"><input type="checkbox" id="bends"> Count one at each bend</label>
+      <label>called <input id="bend-name" size="8" value="Elbow"></label></fieldset>
+    <fieldset id="slope" data-for="Length Area" hidden><legend>Slope <small>if it is not flat</small></legend>
+      <label>Rise <input id="slope-rise" size="4" inputmode="decimal" placeholder="6"></label>
+      <label>in a run of <input id="slope-run" size="4" inputmode="decimal" placeholder="12"></label></fieldset>
+    {% if detail_checks %}<label data-for="Length Wall Area Volume Ruler Dimension" hidden>Scale used <select id="scale-used"><option value="">The sheet's scale</option>{% for c in detail_checks %}{% if c.result == "Pass" %}<option value="{{ c.view }}">Detail {{ c.view }} ({{ c.stated_scale }})</option>{% endif %}{% endfor %}</select></label>{% endif %}
     <label>Confidence <select id="confidence">{% for c in confidence %}<option{% if c == "Medium" %} selected{% endif %}>{{ c }}</option>{% endfor %}</select> <small>at most Medium on a raster sheet (8.2)</small></label>
     <details id="line-fields"><summary>More takeoff line columns <small>8.2; remembered between measurements</small></summary>
       {% for name, label in field_labels.items %}<label>{{ label }} <input data-field="{{ name }}"{% if name == "linked_rfi_id" %} size="10"{% endif %}></label>
       {% endfor %}</details>
-    <button type="button" id="finish">Save the measurement</button> <small>Enter</small>
-    <p><small>Enter finishes, Esc clears, Backspace undoes a point, Shift draws straight lines, Ctrl + wheel zooms.</small></p>
-    <p id="readout" aria-live="polite">Last segment: – · Running total: –</p>
-    <label><input type="checkbox" id="show-taken" checked> Show taken off</label>
+    <small>These stay filled in for the next measurement.</small>
   </section>
 
-  <form method="post" action="{% url 'bid_ai' bid.bid_id %}">{% csrf_token %}<input type="hidden" name="action" value="run"><input type="hidden" name="task" value="TKO-02"><input type="hidden" name="sheet" value="{{ sheet.pk }}">
-    <button type="submit">Read notes, legends and schedules with AI</button> <small>TKO-02; proposals land on the AI page, Not verified, for you to accept row by row</small></form>
-  <form method="post" action="{% url 'bid_ai' bid.bid_id %}">{% csrf_token %}<input type="hidden" name="action" value="run"><input type="hidden" name="task" value="TKO-03"><input type="hidden" name="sheet" value="{{ sheet.pk }}">
-    <label>Symbol <input name="tag" size="8" list="symbols" required></label>
-    <button type="submit"{% if not symbols %} disabled title="Read the legends first"{% endif %}>Count this symbol with AI</button> <small>TKO-03; new work only, one box per item; you choose the package when you accept the count on the AI page</small></form>
+  <details id="count-help">
+    <summary>Count for me</summary>
+    {% if sheet.kind == "Vector" %}<p><a href="{% url 'takeoff_tag_count' bid.bid_id sheet.pk %}" id="tag-count-link">Count a tag in the sheet's text</a> <small>no AI; you untick legend and note mentions</small></p>{% endif %}
+    <form method="post" action="{% url 'bid_ai' bid.bid_id %}">{% csrf_token %}<input type="hidden" name="action" value="run"><input type="hidden" name="task" value="TKO-03"><input type="hidden" name="sheet" value="{{ sheet.pk }}">
+      <label>Symbol <input name="tag" size="8" list="symbols" required></label>
+      <button type="submit"{% if not symbols %} disabled title="Read the legends first"{% endif %}>Count this symbol with AI</button> <small>TKO-03; new work only, one box per item; you choose the package when you accept the count on the AI page</small></form>
+    <form method="post" action="{% url 'bid_ai' bid.bid_id %}">{% csrf_token %}<input type="hidden" name="action" value="run"><input type="hidden" name="task" value="TKO-02"><input type="hidden" name="sheet" value="{{ sheet.pk }}">
+      <button type="submit">Read notes, legends and schedules with AI</button> <small>TKO-02; proposals land on the AI page, Not verified, for you to accept row by row</small></form>
+  </details>
 
-  <div id="stage"><canvas id="sheet"></canvas><svg id="overlay" role="img" aria-label="Measurements on the sheet"></svg></div>
+  <details id="sheet-progress"{% if sheet.progress != "Not started" %} open{% endif %}>
+    <summary>Sheet progress <small>8.3a</small><span class="state">{{ sheet.progress }}</span></summary>
+    <form method="post" action="{% url 'takeoff_register' bid.bid_id %}" id="progress">{% csrf_token %}<input type="hidden" name="action" value="progress"><input type="hidden" name="sheet" value="{{ sheet.pk }}"><input type="hidden" name="back" value="viewer">
+      <label>Sheet progress <select name="progress">{% for p in progress %}<option{% if p == sheet.progress %} selected{% endif %}>{{ p }}</option>{% endfor %}</select></label>
+      <label>Reason if Not used <input name="reason" value="{{ sheet.not_used_reason }}"></label>
+      <button type="submit">Save progress</button></form>
+  </details>
+  </aside>
+  </div>
 
   <section id="sheet-lines" aria-label="Takeoff lines on this sheet">
     <h2>Takeoff lines on this sheet · <span id="line-count">{{ lines|length }}</span> <small>8.2 Takeoff Detail</small></h2>
@@ -71,8 +182,15 @@
     <table><thead><tr><th>Item ID</th><th>Description</th><th>Package</th><th>Quantity</th><th>Confidence</th><th>Re-measure</th><th></th></tr></thead>
       <tbody id="line-rows">{% for ln in lines %}<tr data-item="{{ ln.item_id }}"><td>{{ ln.item_id }}</td><td>{{ ln.description }}</td><td>{{ ln.package }}</td><td>{% if ln.raw_quantity.value is None %}{{ ln.raw_quantity.marker }}{% else %}{{ ln.raw_quantity.value.normalize }}{% endif %} {{ ln.unit }}</td><td>{{ ln.confidence }}</td>
         <td>{% if ln.remeasure %}<form method="post" action="{% url 'takeoff_register' bid.bid_id %}">{% csrf_token %}<input type="hidden" name="action" value="remeasure"><input type="hidden" name="sheet" value="{{ sheet.pk }}"><input type="hidden" name="item" value="{{ ln.item_id }}"><input type="hidden" name="back" value="viewer"><strong>Flagged</strong> <button type="submit">Checked: clear the flag</button></form>{% else %}–{% endif %}</td>
-        <td>{% if ln.measurement and ln.measurement.sheet_id == sheet.pk %}<button type="button" class="highlight" data-item="{{ ln.item_id }}">Highlight</button>{% elif ln.measurement %}<small>measured on the earlier sheet</small>{% endif %} <a href="{% url 'takeoff_line' bid.bid_id ln.item_id %}">Open</a></td></tr>{% endfor %}</tbody></table>
-    {% if unlined %}<p id="unlined">Saved before measurements made lines: {% for m in unlined %}<button type="button" class="make-line" data-item="{{ m.item_id }}">Make the line for {{ m.item_id }}</button> {% endfor %}<small>uses the confidence and columns above</small></p>{% endif %}
+        <td>{% if ln.measurement and ln.measurement.sheet_id == sheet.pk %}<button type="button" class="highlight" data-item="{{ ln.item_id }}">Highlight</button> <button type="button" class="redo" data-item="{{ ln.item_id }}" title="Draw it again from its points; the old line is kept as superseded">Measure again</button>{% elif ln.measurement %}<small>measured on the earlier sheet</small>{% endif %} <a href="{% url 'takeoff_line' bid.bid_id ln.item_id %}">Open</a></td></tr>{% endfor %}</tbody></table>
+    {% if unlined %}<p id="unlined">Saved before measurements made lines: {% for m in unlined %}<button type="button" class="make-line" data-item="{{ m.item_id }}">Make the line for {{ m.item_id }}</button> {% endfor %}<small>uses the confidence and columns in the side panel</small></p>{% endif %}
+  </section>
+
+  <section id="markup-list" aria-label="Markups on this sheet">
+    <h2>Markups on this sheet · <span id="markup-count">{{ markups|length }}</span></h2>
+    {% if not markups %}<p id="no-markups">No markups yet. Choose Note, Arrow, Cloud, Highlight or Dimension at the left of the drawing, then click on the sheet.</p>{% endif %}
+    <table><thead><tr><th>Kind</th><th>Text</th><th>By</th><th>On</th><th></th></tr></thead>
+      <tbody id="markup-rows">{% for m in markups %}<tr data-markup="{{ m.id }}"><td>{{ m.kind }}</td><td>{{ m.text }}</td><td>{{ m.by }}</td><td>{{ m.on }}</td><td><button type="button" class="remove-markup" data-markup="{{ m.id }}">Remove</button></td></tr>{% endfor %}</tbody></table>
   </section>
 
   <section id="taken-off" aria-label="Taken off on this sheet">

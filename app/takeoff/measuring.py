@@ -24,9 +24,9 @@ from app.core.models import ItemOrigin, User
 from app.rules.contracts import Marker
 from app.rules.tracked import Tracked
 from app.takeoff import measure
-from app.takeoff.contracts import Point, ScaledTool
+from app.takeoff.contracts import Point, ScaledTool, ScaleResult
 from app.takeoff.measure import GeometryRefused, Quantity
-from app.takeoff.models import DetailLine, Measurement, Sheet
+from app.takeoff.models import DetailLine, Measurement, ScaleCheck, Sheet
 from app.takeoff.register import ScaledToolLocked, latest_check, require_scaled_tool
 
 
@@ -50,6 +50,23 @@ def _depth(raw: object) -> Tracked:
     return Tracked(value, Marker.NONE, source_ref="entered depth")
 
 
+def used_check(sheet: Sheet, geometry: dict[str, Any]) -> ScaleCheck:
+    """The scale check a scaled measurement goes through: the sheet's own (8.1 step 4), or,
+    when the geometry names a detail view (B167), that view's newest check, which must pass."""
+    check = latest_check(sheet)
+    if check is None:  # require_scaled_tool already refuses a sheet with no check
+        raise ScaledToolLocked(f"scaled tools are locked on {sheet}: no scale check yet")
+    view = str(geometry.get("scale_view") or "").strip()
+    if not view:
+        return check
+    detail = latest_check(sheet, view)
+    if detail is None:
+        raise ScaledToolLocked(f"{sheet} has no scale check for the detail {view!r}")
+    if detail.result != ScaleResult.PASS:
+        raise ScaledToolLocked(f"the scale check of the detail {view!r} failed")
+    return detail
+
+
 def _work_out(sheet: Sheet, tool: str, geometry: dict[str, Any], depth: object) -> tuple[
     Quantity, dict[str, Any], Tracked
 ]:  # fmt: skip
@@ -58,21 +75,36 @@ def _work_out(sheet: Sheet, tool: str, geometry: dict[str, Any], depth: object) 
         marks = measure.points(geometry.get("marks"), 1, "a count")
         return measure.count(marks), {"marks": _text_points(marks)}, na
     require_scaled_tool(sheet, ScaledTool(tool))
-    check = latest_check(sheet)
-    if check is None:  # require_scaled_tool already refuses a sheet with no check
-        raise ScaledToolLocked(f"{tool} is locked on {sheet}: no scale check yet")
+    check = used_check(sheet, geometry)
     scale, metric = check.stated_scale, check.metric
+    more: dict[str, Any] = {"scale_view": check.view} if check.view else {}
     if tool == "Length":
         pts = measure.points(geometry.get("points"), 2, "a length")
-        return measure.length(pts, scale, metric), {"points": _text_points(pts)}, na
+        run, kept = measure.length(pts, scale, metric), {"points": _text_points(pts), **more}
+        if geometry.get("slope"):  # B167: before the vertical runs, which are not sloped
+            run, kept["slope"] = measure.with_slope(run, geometry["slope"])
+        if geometry.get("vertical"):  # B166: drops and risers
+            run, kept["vertical"] = measure.with_vertical(run, geometry["vertical"])
+        return run, kept, na
+    if tool == "Area" and geometry.get("wall"):  # B167: length x height
+        if not isinstance(geometry["wall"], dict):
+            raise GeometryRefused("a wall area is a run and a height")
+        pts = measure.points(geometry.get("points"), 2, "a wall run")
+        found, height = measure.wall(pts, geometry["wall"].get("height", ""), scale, metric)
+        return found, {"points": _text_points(pts), "wall": {"height": height}, **more}, na
     outline = measure.points(geometry.get("outline"), 3, "an area outline")
     raw = geometry.get("deductions") or []
     if not isinstance(raw, list):
         raise GeometryRefused("deductions are a list of outlines")
     openings = [measure.points(d, 3, "a deduction") for d in raw]
-    stored = {"outline": _text_points(outline), "deductions": [_text_points(d) for d in openings]}
+    stored: dict[str, Any] = {
+        "outline": _text_points(outline), "deductions": [_text_points(d) for d in openings], **more
+    }  # fmt: skip
     if tool == "Area":
-        return measure.area(outline, openings, scale, metric), stored, na
+        flat = measure.area(outline, openings, scale, metric)
+        if geometry.get("slope"):  # B167
+            flat, stored["slope"] = measure.with_slope(flat, geometry["slope"])
+        return flat, stored, na
     d = _depth(depth)
     return measure.volume(outline, openings, d, scale, metric), stored, d
 
@@ -116,7 +148,7 @@ def save_measurement(
         bid_id=sheet.bid_id,
         item_id=item_id,
         sheet=sheet,
-        scale_check=None if tool == "Count" else latest_check(sheet),
+        scale_check=None if tool == "Count" else used_check(sheet, stored),
         tool=tool,
         package=package,
         description=text,

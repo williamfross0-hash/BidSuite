@@ -28,7 +28,8 @@ from app.core.audit import audit_context
 from app.core.models import User
 from app.rules.contracts import Marker
 from app.rules.tracked import Tracked
-from app.takeoff.detail import LineRefused, line_from_measurement
+from app.takeoff.detail import LineRefused, current_lines, line_from_measurement
+from app.takeoff.lineedit import mark_superseded
 from app.takeoff.measuring import MeasurementRefused, save_measurement
 from app.takeoff.models import DetailLine, Measurement, Sheet
 
@@ -56,12 +57,27 @@ def formula_text(m: Measurement) -> str:
     if m.tool == "Count":
         return f"{len(geo.get('marks', []))} counted on {m.sheet}"
     scale = m.scale_check.stated_scale if m.scale_check is not None else "Unknown scale"
+    if geo.get("scale_view"):  # B167: measured at a detail's own scale
+        scale += f" (detail {geo['scale_view']})"
+    gross = _shown(_tracked(m, "gross"))
     if m.tool == "Length":
-        return f"Scaled polyline, {len(geo.get('points', []))} points at {scale}"
-    text = (
-        f"Scaled polygon, {len(geo.get('outline', []))} points at {scale}, "
-        f"gross {_shown(_tracked(m, 'gross'))} - deductions {_shown(_tracked(m, 'deducted'))}"
-    )
+        text = f"Scaled polyline, {len(geo.get('points', []))} points at {scale}"
+        if geo.get("slope") or geo.get("vertical"):
+            text += f", plan {gross}"
+    elif geo.get("wall"):  # B167: a run drawn in plan x a height
+        return (
+            f"Scaled polyline, {len(geo.get('points', []))} points at {scale}, "
+            f"run x height {geo['wall']['height']}"
+        )
+    else:
+        text = (
+            f"Scaled polygon, {len(geo.get('outline', []))} points at {scale}, "
+            f"gross {gross} - deductions {_shown(_tracked(m, 'deducted'))}"
+        )
+    if geo.get("slope"):  # B167
+        text += f", x slope {geo['slope']['rise']} in {geo['slope']['run']}"
+    if geo.get("vertical"):  # B166: drops and risers added to the run
+        text += f", + {geo['vertical']['count']} drops or risers x {geo['vertical']['each']}"
     if m.tool == "Volume":
         text += f", x depth {_shown(_tracked(m, 'depth'))}"
     return text
@@ -121,10 +137,25 @@ def save_measured_line(
     tag: str = "",
     depth: object = None,
     fields: dict[str, Any] | None = None,
+    replaces: str = "",
 ) -> tuple[Measurement, DetailLine]:
-    """Save the measurement and its line together; nothing is kept when either is refused."""
+    """Save the measurement and its line together; nothing is kept when either is refused.
+    B167: replaces = the Item ID of a line on this sheet that this measurement was drawn to
+    replace. A saved measurement is never changed (8.1 step 6), so the old line is marked
+    superseded and the new one takes a new Item ID."""
     if sheet.replaced_by_id is not None:
         raise MeasurementRefused(f"{sheet} has been replaced by a revision; measure the new sheet")
+    old = None
+    if replaces:
+        old = current_lines(sheet.bid).filter(sheet=sheet, item_id=replaces).first()
+        if old is None:
+            raise MeasurementRefused(f"{replaces} is not a current line on this sheet")
     m = save_measurement(sheet, tool=tool, geometry=geometry, package=package,
                          description=description, by=by, tag=tag, depth=depth)  # fmt: skip
-    return m, line_for(m, confidence=confidence, by=by, fields=fields)
+    line = line_for(m, confidence=confidence, by=by, fields=fields)
+    if old is not None:
+        try:
+            mark_superseded(old, reason=f"Measured again as {m.item_id}", by=by)
+        except LineRefused as e:
+            raise MeasurementRefused(f"{replaces} cannot be replaced: {e}") from e
+    return m, line

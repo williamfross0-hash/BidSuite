@@ -38,13 +38,14 @@ from django.views.decorators.http import require_GET
 
 from app.estimating.models import Bid
 from app.estimating.pages import _open_bid, _signed_in_user
-from app.takeoff import intake, measure
+from app.takeoff import intake, markups, measure
 from app.takeoff.aids import register_sheets
+from app.takeoff.contracts import ScaleResult
 from app.takeoff.legends import symbol_options
 from app.takeoff.measuredline import LINE_FIELDS
 from app.takeoff.measuring import as_json
-from app.takeoff.models import CONFIDENCE, SHEET_PROGRESS, DetailLine, Sheet
-from app.takeoff.register import latest_check, lock_reason
+from app.takeoff.models import CONFIDENCE, MARKUP_KINDS, SHEET_PROGRESS, DetailLine, Sheet
+from app.takeoff.register import detail_checks, latest_check, lock_reason
 
 STATIC = Path(__file__).resolve().parent / "static" / "takeoff"
 ASSETS: dict[str, str] = {
@@ -72,6 +73,17 @@ FIELD_LABELS = {
 }  # fmt: skip  (8.2 / 7.4b T4 names)
 if set(FIELD_LABELS) != {*LINE_FIELDS, "units_per_purchase"}:  # kept in step with measuredline
     raise ImportError("FIELD_LABELS must name every viewer line field")
+
+
+MARKUP_TOOLS = (  # B166: the button and what it says when pointed at
+    ("Note", "Type the text, then click where the note goes"),
+    ("Arrow", "Click the tail, then the tip; the text sits at the tail"),
+    ("Cloud", "Click two opposite corners around what changed or needs a question"),
+    ("Highlight", "Click two opposite corners of the part to highlight"),
+    ("Dimension", "Click two points; the distance is shown and kept as a markup"),
+)
+if tuple(k for k, _ in MARKUP_TOOLS) != MARKUP_KINDS:
+    raise ImportError("MARKUP_TOOLS must name every markup kind")
 
 
 def sheet_lines(sheet: Sheet) -> list[DetailLine]:
@@ -104,6 +116,33 @@ def readout_scale(sheet: Sheet, reason: str) -> dict[str, str]:
     return {"per_point": str(per_point), "unit": "M" if check.metric else "LF"}
 
 
+def detail_views(sheet: Sheet, reason: str) -> list[dict[str, str]]:
+    """B167: the sheet's detail views with a passing scale check, for the "Scale used" list and
+    the readout (a display aid, as readout_scale)."""
+    if reason:
+        return []
+    out = []
+    for check in detail_checks(sheet):
+        if check.result == ScaleResult.PASS:
+            per_point = measure._real_per_point(check.stated_scale, check.metric)  # noqa: SLF001
+            unit = "M" if check.metric else "LF"
+            out.append({"name": check.view, "scale": check.stated_scale,
+                        "per_point": str(per_point), "unit": unit})  # fmt: skip
+    return out
+
+
+def earlier_revision(sheet: Sheet) -> dict[str, object] | None:
+    """B167: the sheet this one replaced (8.3 Revisions), to lay under it for comparison."""
+    old = Sheet.objects.filter(replaced_by=sheet).select_related("bid_file").order_by("-pk").first()
+    if old is None:
+        return None
+    pdf = reverse(
+        "bid_file_download",
+        kwargs={"bid_ref": old.bid_file.bid_ref, "file_id": old.bid_file.file_id},
+    )
+    return {"pdf": pdf, "page": old.page, "label": f"{old} revision {old.revision or 'Unknown'}"}
+
+
 def neighbours(sheet: Sheet) -> tuple[Sheet | None, Sheet | None]:
     """B109h: the sheets before and after this one in the register order (8.3; Linux port).
     TODO(design): 8.1 names no sheet-to-sheet links on the viewer; register order is used."""
@@ -126,7 +165,12 @@ def viewer(request: HttpRequest, bid_id: uuid.UUID, sheet_id: int) -> HttpRespon
     tools = [
         {"name": t, "locked": reason if t in SCALED else ""} for t in TOOLS
     ]  # fmt: skip
-    measurements = [as_json(r) for r in sheet.measurements.order_by("created_at", "pk")]
+    # B167: a measurement whose line was superseded (for example measured again) is not drawn.
+    gone = DetailLine.objects.filter(bid=bid, superseded__isnull=False).values("item_id")
+    measurements = [
+        as_json(r)
+        for r in sheet.measurements.exclude(item_id__in=gone).order_by("created_at", "pk")
+    ]
     lines = sheet_lines(sheet)
     before, after = neighbours(sheet)
     pdf_url = reverse(
@@ -143,6 +187,10 @@ def viewer(request: HttpRequest, bid_id: uuid.UUID, sheet_id: int) -> HttpRespon
         "locked_because": reason,
         "scale": readout_scale(sheet, reason),
         "measurements": measurements,
+        "views": detail_views(sheet, reason),
+        "earlier": earlier_revision(sheet),
+        "markups_url": reverse("takeoff_sheet_markups", args=[bid.bid_id, sheet.pk]),
+        "markups": [markups.as_json(m) for m in markups.shown(sheet)],
         "lines": [
             {"item_id": ln.item_id,
              "drawn_here": ln.measurement is not None and ln.measurement.sheet_id == sheet.pk}
@@ -158,9 +206,13 @@ def viewer(request: HttpRequest, bid_id: uuid.UUID, sheet_id: int) -> HttpRespon
         "choose": CHOOSE,
         "locked_because": reason,
         "measurements": measurements,
+        "markups": config["markups"],
+        "markup_tools": MARKUP_TOOLS,
         "symbols": symbol_options(sheet),
         "scales_found": sheet.scales_found,
         "last_check": latest_check(sheet),
+        "detail_checks": detail_checks(sheet),
+        "earlier": config["earlier"],
         "previous_sheet": before,
         "next_sheet": after,
         "config": config,

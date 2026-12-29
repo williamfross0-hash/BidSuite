@@ -229,6 +229,19 @@ one main action per page) and checked with the AT-UI tests.
 
 ## Fixed
 
+### BS-100 – The measuring page lacked common takeoff tools (Medium)
+- Found: 2026-12-28, tool review asked for by the owner. Where: Take off sheet (the viewer).
+- Seen: only Count, Length, Area and Volume. No markups, ruler, rectangle, perimeter, drops and risers, wall area, slope, curves, fitting counts, detail scales, snap, rotate, revision underlay, print, or a way to redraw a saved measurement.
+- Expected: an estimator can do the whole takeoff on the page.
+- Fixed: 2026-12-28, B166 and B167 (PR to follow). 74 browser checks and 9 server tests.
+
+### BS-099 – On the measuring page the tools were a full screen above the drawing (Medium)
+- Found: 2026-12-28, layout review asked for by the owner. Where: Take off sheet (the viewer).
+- Seen: on a 1440 x 900 screen the drawing began about 1,170 pixels down a 2,330-pixel page. A person scrolled up to pick a tool and down to click. Zoom, undo and clear had keys only. Every tool button looked selected.
+- Expected: the drawing and its tools on one screen; every action has a visible control (recognition over recall); the selected tool stands out.
+- Fixed 2026-12-28, B165: tool bar that stays above the drawing (Pick a tool, Draw, Save), side panel (scale check, what you are measuring, Count for me, sheet progress), buttons for Undo point, Clear, Zoom and Fit width, the sheet opens at Fit width, a hint after choosing a tool. Layout only: no rule, record or saved value changed.
+- Left as they are after the same review: Takeoff, Sheet register, grid, QA checks, legends and intake pages.
+
 ### BS-059 – List exports write negative numbers as text (Low)
 - Found: 2026-12-27, validation harness run (`validation/`), SAMPLE bids on an isolated instance of `main` b3c7a27. Where: Any list export (CSV).
 - Seen: Difference exported as '-0.6547 with a leading apostrophe.

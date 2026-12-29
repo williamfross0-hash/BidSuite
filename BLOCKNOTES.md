@@ -3262,3 +3262,29 @@ TODO(design): 7.4b T5 / 7.6 "when one applies" names no record that none applies
 - dataapproval.add_categories and the form on Data handling; gateway names the uncovered category; packagetasks._offered_upload feeds EST-13 from an upload offer.
 - TODO(design): 5.5 names no page to change the category. Data gate behaviour unchanged. Security: second reviewer.
 - Open: BS-097, BS-098. Tests: tests/test_b164_live_ai_findings.py, tests/test_b41b_tko03.py.
+
+## B165 – Measuring page layout (BS-099), 2026-12-28
+- takeoff/viewer.html: #workspace = #work (sticky #main-action tool bar, #stage) + #panel (scale check, this line, Count for me, sheet progress). Every id the script and tests use is kept.
+- viewer.mjs: buttons #undo, #clear, #zoom-in, #zoom-out, #zoom-fit; fitWidth() at open; zoomTo() keeps the middle; a hint per tool.
+- Basis: NN/g complex-application guidelines (reduce clutter without reducing capability; primary information salient), recognition over recall, visible controls (Kortum, ACM Interactions 2025).
+- No model, rule, URL or endpoint changed. Tried in Chromium at 1440, 1000 and 390 wide. Test: tests/test_b165_takeoff_workspace.py.
+- TODO(design): 8.1 and 11.2a do not lay out the viewer; 11.2a's order (title, hold reasons, main action, content) is kept.
+- Superseded the same day by B167: the tools moved to a strip at the left of the drawing, because the wider tool set made the bar too tall.
+
+## B166 – Markups, ruler, rectangle, perimeter, drops and risers, print, 2026-12-28
+- takeoff/markups.py (new): add, remove, shown, as_json. SheetMarkup (migration 0019, table takeoff_sheet_markup): Note, Arrow, Cloud, Highlight, Dimension. A markup is never a quantity; a removed one is kept.
+- URL takeoff_sheet_markups (…/sheets/<id>/markups/, POST, bid team): {kind, geometry, text} or {remove: id}.
+- measure.with_vertical: Length geometry may carry vertical {count, each}; quantity = plan + count x each, gross = plan.
+- viewer.mjs: Ruler (saves nothing), Move sheet (drag), Rectangle (2 clicks), Close the loop, Print (sheet only).
+- Tests: tests/test_b167_takeoff_tools.py (b166 names), validation/harness/browser_takeoff_tools_a.py (23 browser checks).
+- TODO(design): 8.1 step 6 and 8.3a name no markups, drops or perimeter; added at the owner's direction (2026-12-28).
+
+## B167 – Tool strip and the rest of the takeoff tools, 2026-12-28
+- Layout: #palette (Measure, Mark up, Look) left of #stage; #bar above (undo, clear, save, view); options carry data-for="<tools>" and show only for their tool.
+- measure.with_slope (rise and run; Length and Area), measure.wall (run x height, saved as tool Area with geometry {points, wall}); measuredline.formula_text says each.
+- Detail scales: ScaleCheck.view (migration 0020; "" = whole sheet). register.latest_check(sheet, view=""), detail_checks(sheet); measuring.used_check picks geometry.scale_view. The 8.1 step 4 lock still reads only the whole-sheet check.
+- Measure again: save_measured_line(replaces=<Item ID>) marks the old line superseded ("Measured again as …"); the new line has a new Item ID. The viewer no longer draws superseded shapes.
+- viewer.mjs only: Curve (arc as 5-degree straight pieces), a Count at each bend, drag a point before saving, Snap (drawn points, then dark pixels, 10 px), Rotate (remembered per sheet in the browser), earlier revision underlay (red old, blue new).
+- Tests: tests/test_b167_takeoff_tools.py (9), browser_takeoff_tools_b.py (37 checks) and _c.py (14 checks: underlay, 1000 and 390 px).
+- Known gaps: no snap to PDF vector geometry (pixels only); curves are arcs, not splines; markups are not in the Excel workbook; print uses the browser's page size.
+- TODO(design): 8.1 step 4 names one scale a sheet; 8.1 step 6 names no wall area, slope, curve or re-measure. Smallest option taken each time. Over the 400-line block size: built as one piece at the owner's direction; needs a second reviewer (touches measuring rules).

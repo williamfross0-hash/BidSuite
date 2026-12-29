@@ -112,6 +112,76 @@ def length(pts: Sequence[Point], stated_scale: str, metric: bool) -> Quantity:
     return Quantity(q, unit, q, Tracked.not_applicable("not an area"))
 
 
+MOST_VERTICAL_RUNS = 10_000
+
+
+def with_vertical(plan: Quantity, raw: object) -> tuple[Quantity, dict[str, str]]:
+    """B166: drops and risers on a length. The drawing shows a run in plan only, so each
+    vertical run is entered as a count and a height (feet, or m on a metric sheet):
+    quantity = plan length + count x height. Returns the quantity (gross = the plan length)
+    and the stored {"count", "each"} text.
+    TODO(design): 8.1 step 6 names no vertical runs; added at the owner's direction (2026-12-28)."""
+    if not isinstance(raw, dict):
+        raise GeometryRefused("drops and risers are a count and a height")
+    try:
+        number, each = Decimal(str(raw.get("count", ""))), Decimal(str(raw.get("each", "")))
+    except ArithmeticError:
+        raise GeometryRefused("drops and risers: enter a whole count and a height") from None
+    whole = number.is_finite() and number == number.to_integral_value()
+    if not whole or not 1 <= number <= MOST_VERTICAL_RUNS:
+        raise GeometryRefused("drops and risers: the count is a whole number, 1 or more")
+    if not each.is_finite() or each <= 0:
+        raise GeometryRefused("drops and risers: the height is a number above 0")
+    if plan.quantity.value is None:
+        raise GeometryRefused("drops and risers need a measured length")
+    with localcontext(CALC):
+        value = plan.quantity.value + number * each
+    stored = {"count": str(int(number)), "each": str(each)}
+    return Quantity(_plain(value), plan.unit, plan.quantity, plan.deducted), stored
+
+
+def _number(raw: object, what: str, *, zero_ok: bool = False) -> Decimal:
+    try:
+        value = Decimal(str(raw).strip())
+    except ArithmeticError:
+        raise GeometryRefused(f"{what} is a number") from None
+    if not value.is_finite() or value < 0 or (value == 0 and not zero_ok):
+        raise GeometryRefused(f"{what} is a number {'of 0 or more' if zero_ok else 'above 0'}")
+    return value
+
+
+def with_slope(flat: Quantity, raw: object) -> tuple[Quantity, dict[str, str]]:
+    """B167: a sloped run or surface drawn in plan. Rise and run (for example 6 in 12):
+    quantity = plan quantity x sqrt(rise^2 + run^2) / run. gross keeps the plan quantity.
+    TODO(design): 8.1 step 6 names no slope; added at the owner's direction (2026-12-28)."""
+    if not isinstance(raw, dict):
+        raise GeometryRefused("the slope is a rise and a run")
+    rise = _number(raw.get("rise", ""), "the slope's rise", zero_ok=True)
+    run = _number(raw.get("run", ""), "the slope's run")
+    if flat.quantity.value is None:
+        raise GeometryRefused("a slope needs a measured quantity")
+    with localcontext(CALC):
+        value = flat.quantity.value * (rise * rise + run * run).sqrt() / run
+    stored = {"rise": str(rise), "run": str(run)}
+    return Quantity(_plain(value), flat.unit, flat.gross, flat.deducted), stored
+
+
+def wall(
+    pts: Sequence[Point], raw_height: object, stated_scale: str, metric: bool
+) -> tuple[Quantity, str]:
+    """B167: wall area = the length drawn in plan x a height (feet, or m on a metric sheet),
+    in SF or M2. For duct wrap, insulation, wall finishes. gross = the area; no deductions.
+    TODO(design): 8.1 step 6 names no wall area; added at the owner's direction (2026-12-28)."""
+    height = _number(raw_height, "the wall height")
+    run = length(pts, stated_scale, metric).quantity.value
+    if run is None:
+        raise GeometryRefused("the wall has no length")
+    with localcontext(CALC):
+        q = _plain(run * height)
+    unit = (METRIC_UNITS if metric else IMPERIAL_UNITS)["Area"]
+    return Quantity(q, unit, q, _plain(Decimal(0))), str(height)
+
+
 def _area_values(
     outline: Sequence[Point], deductions: Sequence[Sequence[Point]], scale: str, metric: bool
 ) -> tuple[Decimal, Decimal, Decimal]:
