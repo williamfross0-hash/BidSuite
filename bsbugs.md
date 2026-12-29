@@ -217,6 +217,11 @@ one main action per page) and checked with the AT-UI tests.
 
 ## Fixed
 
+### BS-103 – A person cannot be added to a bid's team after the bid starts (Medium)
+- Found: 2026-12-29, while writing the user manual. Where: the bid page lists the team but no page changes it (app/estimating/bids.py is the only place that creates a team member).
+- Effect: someone left out at bid start can never open the bid, and a person who leaves cannot be replaced. Workaround: start a new bid from this one.
+- TODO(design): 4A says who may open a bid ("on the team of") but names no page or role that changes the team. Needs the owner's decision. Not fixed.
+
 ### BS-102 – Service quote pages showed raw program text for a number (Low)
 - Found: 2026-12-29, while making the manual's screenshots. Where: Service quote, its Lines and its Release page ("Tracked(value=Decimal(...").
 - Fixed: 2026-12-29, B169. The number and its marker in words. No number was wrong.
