@@ -49,6 +49,10 @@
       <fieldset><legend>Units</legend>
         {% for u in unit_systems %}<label><input type="radio" name="units" value="{{ u }}"{% if u == intake.units %} checked{% endif %}> {{ u }}</label>{% endfor %}
       </fieldset>
+      <fieldset><legend>Show lengths on the drawing as</legend>
+        {% for d in length_displays %}<label><input type="radio" name="length_display" value="{{ d }}"{% if d == intake.length_display %} checked{% endif %}> {{ d }}{% if d == "Decimals" %} <small>20.07 LF</small>{% else %} <small>20'-0 13/16", to the nearest 1/16 inch; Imperial sheets only</small>{% endif %}</label>{% endfor %}
+        <small>This changes only what is shown. The saved quantity is always in decimals.</small>
+      </fieldset>
       <label>Scope included <textarea name="scope_included">{{ intake.scope_included }}</textarea></label>
       <label>Scope excluded <textarea name="scope_excluded">{{ intake.scope_excluded }}</textarea></label>
       <label>Scale-check tolerance <input name="tolerance" value="{{ tolerance }}" size="6"> %

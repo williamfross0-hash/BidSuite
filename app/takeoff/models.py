@@ -341,6 +341,10 @@ UNIT_SYSTEMS = ("Imperial", "Metric")  # 8.1 step 1 "the units (Imperial or Metr
 ANSWER_SOURCES = ("Bid", "company default")  # 8.3b "source 'company default'"
 
 
+FEET_INCHES = "Feet and inches"
+LENGTH_DISPLAYS = ("Decimals", FEET_INCHES)  # 8.9.1 Display precision
+
+
 class TakeoffIntake(Stamped):
     """8.1 step 1: the bid's intake page fields other than the nine questions. tolerance is
     the bid's scale-check tolerance as a fraction of the written value (B34). cost_code_version
@@ -348,6 +352,10 @@ class TakeoffIntake(Stamped):
 
     bid = models.OneToOneField(Bid, on_delete=models.PROTECT, related_name="takeoff_intake")
     units = models.CharField(max_length=8, choices=[(u, u) for u in UNIT_SYSTEMS])
+    # 8.9.1: how lengths on Imperial sheets are shown on the drawing; never what is stored
+    length_display = models.CharField(
+        max_length=15, choices=[(d, d) for d in LENGTH_DISPLAYS], default="Decimals"
+    )
     scope_included = models.TextField(blank=True, default="")
     scope_excluded = models.TextField(blank=True, default="")
     tolerance = TrackedField()
@@ -364,6 +372,10 @@ class TakeoffIntake(Stamped):
         constraints = [
             models.CheckConstraint(
                 condition=Q(units__in=sorted(UNIT_SYSTEMS)), name="takeoff_intake_units"
+            ),
+            models.CheckConstraint(
+                condition=Q(length_display__in=sorted(LENGTH_DISPLAYS)),
+                name="takeoff_intake_length_display",
             ),
             models.CheckConstraint(
                 condition=Q(tolerance_value__isnull=True)

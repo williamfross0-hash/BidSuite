@@ -28,6 +28,7 @@ has one package (8.1 step 6).
 """
 
 import uuid
+from decimal import Decimal
 from pathlib import Path
 
 from django.http import FileResponse, Http404, HttpRequest, HttpResponse
@@ -180,13 +181,19 @@ def viewer(request: HttpRequest, bid_id: uuid.UUID, sheet_id: int) -> HttpRespon
         for r in sheet.measurements.exclude(item_id__in=gone).order_by("created_at", "pk")
     ]
     lines = sheet_lines(sheet)
+    feet = intake.in_feet_and_inches(bid)  # 8.9.1: shown only, never stored
     for ln in lines:  # 8.9.2 Split a run: where a measured Length on this sheet can be split
         m = ln.measurement
         parts = segments(m) if m is not None and m.sheet_id == sheet.pk else []
         unit = m.unit if m is not None else ""
-        split_at = [
-            (n, f"after segment {n} ({sum(parts[:n])} {unit})") for n in range(1, len(parts))
-        ]
+        split_at = []
+        for n in range(1, len(parts)):
+            size = sum(parts[:n], Decimal(0))
+            said = measure.feet_inches(size) if feet and unit == "LF" else f"{size} {unit}"
+            split_at.append((n, f"after segment {n} ({said})"))
+        quantity = getattr(ln, "raw_quantity").value  # noqa: B009
+        in_feet = feet and ln.unit == "LF" and quantity is not None
+        setattr(ln, "in_feet", measure.feet_inches(quantity) if in_feet else "")  # noqa: B010
         setattr(ln, "split_choices", split_at)  # noqa: B010 (a page-only value, not a field)
     before, after = neighbours(sheet)
     pdf_url = reverse(
@@ -204,6 +211,7 @@ def viewer(request: HttpRequest, bid_id: uuid.UUID, sheet_id: int) -> HttpRespon
         "scale": readout_scale(sheet, reason),
         "measurements": measurements,
         "views": detail_views(sheet, reason),
+        "feet_inches": feet,
         "earlier": earlier_revision(sheet),
         "markups_url": reverse("takeoff_sheet_markups", args=[bid.bid_id, sheet.pk]),
         "markups": [markups.as_json(m) for m in markups.shown(sheet)],

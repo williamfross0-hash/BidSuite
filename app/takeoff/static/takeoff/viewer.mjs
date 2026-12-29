@@ -29,6 +29,15 @@ function scaleNow(name) {
   if (view) return { per: Number(view.per_point), unit: view.unit };
   return { per: cfg.scale.per_point ? Number(cfg.scale.per_point) : null, unit: cfg.scale.unit };
 }
+function feetInches(feet) {
+  // 8.9.1 Display precision: 20'-0 13/16", to the nearest 1/16 inch; the same as the server's.
+  const total = Math.round(feet * 192), rest = total % 192, whole = Math.floor(rest / 16);
+  let part = rest % 16, of = 16;
+  while (part && part % 2 === 0) { part /= 2; of /= 2; }
+  return `${Math.floor(total / 192)}'-${whole}${part ? ` ${part}/${of}` : ""}"`;
+}
+const inFeet = (unit) => cfg.feet_inches && unit === "LF";
+const lengthText = (v, unit) => (inFeet(unit) ? feetInches(v) : `${v.toFixed(2)} ${unit}`);
 const HINTS = {
   Count: "Count: click each item on the drawing, then press Save the measurement.",
   Length: "Length: click along the run, point by point, then press Save the measurement.",
@@ -66,7 +75,7 @@ function checkValue(kind, p, per, unit) {
     size = sides / (2 * twice);
   }
   if (per === null) return "scale not checked";
-  return `${kind === "Diameter" ? "Diameter" : "Radius"} ${(size * per).toFixed(2)} ${unit}${kind === "3-point radius" ? " (3 points)" : ""}`;
+  return `${kind === "Diameter" ? "Diameter" : "Radius"} ${lengthText(size * per, unit)}${kind === "3-point radius" ? " (3 points)" : ""}`;
 }
 const CHECKS_BY_NAME = Object.fromEntries(Object.values(CHECKS));
 function drawCheck(kind, points, text, parent, id) {
@@ -249,7 +258,7 @@ function drawMarkup(m, parent = svg) {
     pts.slice(0, 2).forEach((p) => el("circle", { cx: p[0], cy: p[1], r: 3.5, fill: INK }, g));
     const at = scaleNow(m.geometry.scale_view ?? (m.id === undefined ? undefined : ""));
     const real_ = at.per === null ? null : dist(m.geometry.points[0].map(Number), m.geometry.points[1].map(Number)) * at.per;
-    const said = real_ === null ? "scale not checked" : `${real_.toFixed(2)} ${at.unit}`;
+    const said = real_ === null ? "scale not checked" : lengthText(real_, at.unit);
     label((a[0] + b[0]) / 2 + 6, (a[1] + b[1]) / 2 - 6, m.text ? `${said} – ${m.text}` : said, g);
   }
 }
@@ -281,13 +290,14 @@ function slopeKind(kind) {
   $("slope-rise-label").textContent = { ratio: "Rise", degrees: "Degrees", percent: "Percent" }[kind];
   $("slope-run-box").hidden = kind !== "ratio";
 }
+const segmentText = (v) => (inFeet(scaleNow().unit) ? feetInches(v) : v.toFixed(2));
 function segmentLabels(points, parent) {
   // 8.9.2 Segment values: each segment's real length beside its middle (a display aid).
   if (!$("show-segments").checked || scaleNow().per === null) return;
   for (let i = 1; i < points.length; i++) {
     const a = toView(points[i - 1]), b = toView(points[i]);
     if (dist(a, b) < 28) continue;  // too short to label (a curve's small pieces)
-    label((a[0] + b[0]) / 2 + 4, (a[1] + b[1]) / 2 - 4, real(dist(points[i - 1], points[i])).toFixed(2), parent);
+    label((a[0] + b[0]) / 2 + 4, (a[1] + b[1]) / 2 - 4, segmentText(real(dist(points[i - 1], points[i]))), parent);
   }
 }
 function alsoEntered() {
@@ -297,7 +307,7 @@ function alsoEntered() {
   if ($("also-volume").checked) also.volume = { depth: $("also-depth").value.trim() };
   return Object.keys(also).length ? also : null;
 }
-const shown = (v, unit) => (v === null ? "– (scale locked)" : `${v.toFixed(2)} ${unit}`);
+const shown = (v, unit) => (v === null ? "– (scale locked)" : lengthText(v, unit));
 
 function readout() {
   const pts = state.current, unit = scaleNow().unit, k = slopeFactor();
@@ -312,7 +322,7 @@ function readout() {
   }
   if (state.tool === "Wall" && pts.length > 1) {
     const run = real(pathLen(pts)), h = num("wall-height");
-    total = run === null ? shown(null, unit) : h ? `${(run * h).toFixed(2)} ${unit === "M" ? "M2" : "SF"} (run ${run.toFixed(2)} ${unit} × height ${h})` : `run ${run.toFixed(2)} ${unit}; enter the Height`;
+    total = run === null ? shown(null, unit) : h ? `${(run * h).toFixed(2)} ${unit === "M" ? "M2" : "SF"} (run ${lengthText(run, unit)} × height ${h})` : `run ${lengthText(run, unit)}; enter the Height`;
   }
   if (state.tool === "Ruler") total = pts.length > 1 ? `${last} (not saved)` : "–";
   if (CHECKS[state.tool]) {
@@ -634,7 +644,7 @@ function listed(data, asked) {
   const confidence = data.confidence || asked;  // BS-105: as saved, which may be capped
   // A saved measurement joins the two lists under the drawing.
   cfg.measurements.push(data);
-  const q = `${data.quantity.value ?? data.quantity.marker} ${data.unit}`;
+  const q = `${data.quantity.value ?? data.quantity.marker} ${data.unit}${inFeet(data.unit) && data.quantity.value ? ` = ${feetInches(Number(data.quantity.value))}` : ""}`;
   const lineRows = $("line-rows");
   if (lineRows) {
     const tr = lineRows.insertRow();

@@ -3366,3 +3366,10 @@ TODO(design): 7.4b T5 / 7.6 "when one applies" names no record that none applies
 - BS-108: a not-to-scale sheet points to New takeoff line, not to a scale check it does not have.
 - A default count mark is drawn with cx and cy again (T5 had moved it to a transform), which the harness reads.
 - Tests: tests/test_bs105_108_viewer.py; validation/manual/s21.py (14 of 14); harness browser_takeoff_tools a, b, c (83 of 83).
+
+## T1b – Display precision: lengths in feet and inches (design 8.9.1), 2026-12-29
+- Takeoff intake "Show lengths on the drawing as": Decimals (default) or Feet and inches (takeoff_intake.length_display, migration takeoff 0023). Imperial bids only; intake.in_feet_and_inches().
+- measure.feet_inches(): 20'-0 13/16", nearest 1/16 inch, halves up. viewer.mjs feetInches() does the same for the readout, segment lengths, Dimension markups and look-only checks.
+- The line list and the saved message show the stored decimals with feet and inches beside them. Areas, volumes, exports, the workbook and stored values do not change.
+- A kept Check note stays in decimals (its text is a record).
+- Tests: tests/test_t1b_display_precision.py; validation/manual/s22.py in a real browser (9 of 9).

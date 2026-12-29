@@ -13,7 +13,8 @@ Imperial sheet, m on a metric one (the units of the sheet's scale check).
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from decimal import Decimal, localcontext
+from decimal import ROUND_HALF_UP, Decimal, localcontext
+from math import gcd
 
 from app.rules.contracts import CALC, Marker
 from app.rules.tracked import Tracked
@@ -94,6 +95,17 @@ real_per_point = _real_per_point  # for the look-only checks (8.9.2)
 
 def _plain(value: Decimal) -> Tracked:
     return Tracked(value, Marker.NONE, source_ref=SOURCE).rounded()
+
+
+def feet_inches(feet: Decimal) -> str:
+    """A length in feet as 20'-0 13/16", to the nearest 1/16 inch (8.9.1; shown only)."""
+    total = int((feet * 192).to_integral_value(rounding=ROUND_HALF_UP))
+    sixteenths, over = total % 192, total // 192
+    inches, part = divmod(sixteenths, 16)
+    if not part:
+        return f"{over}'-{inches}\""
+    step = gcd(part, 16)
+    return f"{over}'-{inches} {part // step}/{16 // step}\""
 
 
 def count(marks: Sequence[Point]) -> Quantity:
