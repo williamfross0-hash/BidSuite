@@ -42,6 +42,7 @@ from app.takeoff import intake, markups, measure
 from app.takeoff.aids import register_sheets
 from app.takeoff.contracts import ScaleResult
 from app.takeoff.legends import symbol_options
+from app.takeoff.linetools import segments
 from app.takeoff.measuredline import LINE_FIELDS
 from app.takeoff.measuring import as_json
 from app.takeoff.models import CONFIDENCE, MARKUP_KINDS, SHEET_PROGRESS, DetailLine, Sheet
@@ -172,6 +173,14 @@ def viewer(request: HttpRequest, bid_id: uuid.UUID, sheet_id: int) -> HttpRespon
         for r in sheet.measurements.exclude(item_id__in=gone).order_by("created_at", "pk")
     ]
     lines = sheet_lines(sheet)
+    for ln in lines:  # 8.9.2 Split a run: where a measured Length on this sheet can be split
+        m = ln.measurement
+        parts = segments(m) if m is not None and m.sheet_id == sheet.pk else []
+        unit = m.unit if m is not None else ""
+        split_at = [
+            (n, f"after segment {n} ({sum(parts[:n])} {unit})") for n in range(1, len(parts))
+        ]
+        setattr(ln, "split_choices", split_at)  # noqa: B010 (a page-only value, not a field)
     before, after = neighbours(sheet)
     pdf_url = reverse(
         "bid_file_download",

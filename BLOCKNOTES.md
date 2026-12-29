@@ -3315,3 +3315,15 @@ TODO(design): 7.4b T5 / 7.6 "when one applies" names no record that none applies
 - Approvals already given stay on record. Tests: tests/test_b170_bid_team.py.
 - TODO(design): 4A gives no way back when no Bid Manager is on the team; only a new bid start.
 - Access change: needs a second reviewer.
+
+## T4 – Segment lengths, slope three ways, split a run, also save (design 8.9.2), 2026-12-29
+- measure.slope_ratio(): slope as rise in a run, degrees (above 0, below 90) or percent; kept as entered; slope_words() for the formula text.
+- linetools.also_save(): with an Area, its Perimeter (LF), Wall area (SF) and Volume, each a new measurement and line with the area as Parent Item ID. A blank height or depth is saved as Unknown, never zero. All saved together or not at all.
+- linetools.split(): a saved Length split after segment n into two new lines; the old line is superseded with "Split into A and B", never changed. Slope, package, tag, confidence and line columns carry over; drops and risers do not (8.9.2).
+- linetools.segments(): each segment's real length, used for the Split choices on the viewer page.
+- POST sheet measurements: "also" (on Area) and "split" + "at"; the answer adds "also" or "split" lists.
+- Viewer: Slope "Entered as" choice; Also save box on Area; "segment lengths" tick (labels while drawing and on a highlighted line); Split choice and button per Length line in Lists.
+- No model or contract change, no migration. The stand-alone Wall area tool still needs its height.
+- Tests: tests/test_t4_segments_slope_split.py (AT-T32, AT-T33). Checked in a real browser on the SAMPLE stack (validation/manual/s17.py).
+- Known gap: segment labels are a display aid in the browser (2 places); the saved quantity is always worked out by the server.
+- Size: 7 source files changed, 1 new (one over the usual 6; the split would cut the viewer from its endpoint).

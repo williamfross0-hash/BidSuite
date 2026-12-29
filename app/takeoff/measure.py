@@ -150,35 +150,86 @@ def _number(raw: object, what: str, *, zero_ok: bool = False) -> Decimal:
     return value
 
 
-def with_slope(flat: Quantity, raw: object) -> tuple[Quantity, dict[str, str]]:
-    """B167: a sloped run or surface drawn in plan. Rise and run (for example 6 in 12):
-    quantity = plan quantity x sqrt(rise^2 + run^2) / run. gross keeps the plan quantity.
-    TODO(design): 8.1 step 6 names no slope; added at the owner's direction (2026-12-28)."""
+PI = Decimal("3.14159265358979323846264338327950288")
+
+
+def _tangent(degrees: Decimal) -> Decimal:
+    """tan of an angle in degrees, in Decimal (no binary floats, 5.1): Taylor series of sine
+    and cosine, which converge quickly below 90 degrees."""
+    with localcontext(CALC) as ctx:
+        ctx.prec += 6
+        x = degrees * PI / Decimal(180)
+        sine, cosine, term, n = Decimal(0), Decimal(0), Decimal(1), 0
+        while abs(term) > Decimal(10) ** -(ctx.prec - 2):
+            if n % 2 == 0:
+                cosine += term if n % 4 == 0 else -term
+            else:
+                sine += term if n % 4 == 1 else -term
+            n += 1
+            term = term * x / n
+        return sine / cosine
+
+
+def slope_ratio(raw: object) -> tuple[Decimal, dict[str, str]]:
+    """8.9.2 Slope: rise over run from one of the three ways to enter it, with the text kept
+    on the measurement: {"rise", "run"}, {"degrees"} (0 < d < 90) or {"percent"} (g > 0)."""
     if not isinstance(raw, dict):
-        raise GeometryRefused("the slope is a rise and a run")
+        raise GeometryRefused("the slope is a rise and a run, degrees or a percent grade")
+    if str(raw.get("degrees", "")).strip():
+        d = _number(raw["degrees"], "the slope in degrees")
+        if d >= 90:
+            raise GeometryRefused("the slope in degrees is below 90")
+        return _tangent(d), {"degrees": str(d)}
+    if str(raw.get("percent", "")).strip():
+        g = _number(raw["percent"], "the slope in percent")
+        return g / Decimal(100), {"percent": str(g)}
     rise = _number(raw.get("rise", ""), "the slope's rise", zero_ok=True)
     run = _number(raw.get("run", ""), "the slope's run")
+    with localcontext(CALC):
+        return rise / run, {"rise": str(rise), "run": str(run)}
+
+
+def slope_words(stored: dict[str, str]) -> str:
+    """The stored slope as the Estimator entered it."""
+    if "degrees" in stored:
+        return f"{stored['degrees']} degrees"
+    if "percent" in stored:
+        return f"{stored['percent']} percent"
+    return f"{stored['rise']} in {stored['run']}"
+
+
+def with_slope(flat: Quantity, raw: object) -> tuple[Quantity, dict[str, str]]:
+    """B167, 8.9.2: a sloped run or surface drawn in plan:
+    quantity = plan quantity x sqrt(1 + (rise/run)^2). gross keeps the plan quantity."""
+    ratio, stored = slope_ratio(raw)
     if flat.quantity.value is None:
         raise GeometryRefused("a slope needs a measured quantity")
     with localcontext(CALC):
-        value = flat.quantity.value * (rise * rise + run * run).sqrt() / run
-    stored = {"rise": str(rise), "run": str(run)}
+        value = flat.quantity.value * (Decimal(1) + ratio * ratio).sqrt()
     return Quantity(_plain(value), flat.unit, flat.gross, flat.deducted), stored
 
 
 def wall(
-    pts: Sequence[Point], raw_height: object, stated_scale: str, metric: bool
+    pts: Sequence[Point],
+    raw_height: object,
+    stated_scale: str,
+    metric: bool,
+    *,
+    blank_unknown: bool = False,
 ) -> tuple[Quantity, str]:
     """B167: wall area = the length drawn in plan x a height (feet, or m on a metric sheet),
     in SF or M2. For duct wrap, insulation, wall finishes. gross = the area; no deductions.
     TODO(design): 8.1 step 6 names no wall area; added at the owner's direction (2026-12-28)."""
-    height = _number(raw_height, "the wall height")
     run = length(pts, stated_scale, metric).quantity.value
     if run is None:
         raise GeometryRefused("the wall has no length")
+    unit = (METRIC_UNITS if metric else IMPERIAL_UNITS)["Area"]
+    if blank_unknown and not str(raw_height or "").strip():  # 8.9.2 Also save: never zero
+        unknown = Tracked.unknown("wall height not entered")
+        return Quantity(unknown, unit, unknown, _plain(Decimal(0))), ""
+    height = _number(raw_height, "the wall height")
     with localcontext(CALC):
         q = _plain(run * height)
-    unit = (METRIC_UNITS if metric else IMPERIAL_UNITS)["Area"]
     return Quantity(q, unit, q, _plain(Decimal(0))), str(height)
 
 

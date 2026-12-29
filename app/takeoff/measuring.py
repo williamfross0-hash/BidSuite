@@ -90,7 +90,12 @@ def _work_out(sheet: Sheet, tool: str, geometry: dict[str, Any], depth: object) 
         if not isinstance(geometry["wall"], dict):
             raise GeometryRefused("a wall area is a run and a height")
         pts = measure.points(geometry.get("points"), 2, "a wall run")
-        found, height = measure.wall(pts, geometry["wall"].get("height", ""), scale, metric)
+        also_of = str(geometry.get("also_of") or "")  # 8.9.2 Also save: blank height = Unknown
+        found, height = measure.wall(
+            pts, geometry["wall"].get("height", ""), scale, metric, blank_unknown=bool(also_of)
+        )
+        if also_of:
+            more["also_of"] = also_of
         return found, {"points": _text_points(pts), "wall": {"height": height}, **more}, na
     outline = measure.points(geometry.get("outline"), 3, "an area outline")
     raw = geometry.get("deductions") or []

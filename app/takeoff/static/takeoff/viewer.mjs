@@ -118,8 +118,8 @@ function drawMeasurement(m) {
   if (m.item_id === lit) {
     const geo = m.geometry, red = { stroke: "#c01c28", "stroke-width": 4 };
     if (m.tool === "Count") geo.marks.forEach((p) => { const [x, y] = toView(p); el("circle", { cx: x, cy: y, r: 10, fill: "none", ...red }, g); });
-    else if (geo.points) shape(geo.points, false, red, g);
-    else shape(geo.outline, true, red, g);
+    else if (geo.points) { shape(geo.points, false, red, g); segmentLabels(geo.points.map((p) => [Number(p[0]), Number(p[1])]), g); }
+    else { shape(geo.outline, true, red, g); segmentLabels([...geo.outline, geo.outline[0]].map((p) => [Number(p[0]), Number(p[1])]), g); }
     return;
   }
   el("title", {}, g).textContent = `${m.item_id} ${m.tool} ${m.tag || ""}`;
@@ -187,8 +187,38 @@ function areaOf(pts) {
 const real = (v, power = 1) => (scaleNow().per === null ? null : v * scaleNow().per ** power);
 const num = (id) => { const v = Number($(id).value.trim()); return $(id).value.trim() && Number.isFinite(v) ? v : null; };
 function slopeFactor() {
-  const rise = num("slope-rise"), run = num("slope-run");
-  return rise === null || !run || rise < 0 || run < 0 ? 1 : Math.hypot(rise, run) / run;
+  // 8.9.2: a rise in a run, degrees or a percent grade; all become rise over run.
+  const kind = $("slope-kind").value, v = num("slope-rise"), run = num("slope-run");
+  if (v === null || v < 0) return 1;
+  if (kind === "degrees") return v >= 90 ? 1 : 1 / Math.cos((v * Math.PI) / 180);
+  if (kind === "percent") return Math.hypot(v, 100) / 100;
+  return !run || run < 0 ? 1 : Math.hypot(v, run) / run;
+}
+function slopeEntered() {
+  const kind = $("slope-kind").value, v = $("slope-rise").value.trim(), run = $("slope-run").value.trim();
+  if (kind === "ratio") return v || run ? { rise: v, run } : null;
+  return v ? { [kind]: v } : null;
+}
+function slopeKind(kind) {
+  $("slope-kind").value = kind;
+  $("slope-rise-label").textContent = { ratio: "Rise", degrees: "Degrees", percent: "Percent" }[kind];
+  $("slope-run-box").hidden = kind !== "ratio";
+}
+function segmentLabels(points, parent) {
+  // 8.9.2 Segment values: each segment's real length beside its middle (a display aid).
+  if (!$("show-segments").checked || scaleNow().per === null) return;
+  for (let i = 1; i < points.length; i++) {
+    const a = toView(points[i - 1]), b = toView(points[i]);
+    if (dist(a, b) < 28) continue;  // too short to label (a curve's small pieces)
+    label((a[0] + b[0]) / 2 + 4, (a[1] + b[1]) / 2 - 4, real(dist(points[i - 1], points[i])).toFixed(2), parent);
+  }
+}
+function alsoEntered() {
+  const also = {};
+  if ($("also-perimeter").checked) also.perimeter = true;
+  if ($("also-wall").checked) also.wall = { height: $("also-height").value.trim() };
+  if ($("also-volume").checked) also.volume = { depth: $("also-depth").value.trim() };
+  return Object.keys(also).length ? also : null;
 }
 const shown = (v, unit) => (v === null ? "– (scale locked)" : `${v.toFixed(2)} ${unit}`);
 
@@ -239,6 +269,7 @@ function redraw() {
     if (state.outline) shape(state.outline, true, { stroke: "#26a269" });
     state.deductions.forEach((d) => shape(d, true, { stroke: "#c01c28" }));
     if (state.current.length) shape(state.current, false, { stroke: state.outline ? "#c01c28" : "#e66100" });
+    segmentLabels(state.current);
     state.current.filter((p) => !p.soft).forEach((p) => { const [x, y] = toView(p); el("circle", { cx: x, cy: y, r: 3.5, fill: "#fff", stroke: "#e66100", "stroke-width": 1.5, class: "handle" }); });
   }
   if (state.arc) { const [x, y] = toView(state.arc); el("circle", { cx: x, cy: y, r: 4, fill: "#e66100" }); }
@@ -450,8 +481,7 @@ function geometry() {
   const fix = (list) => list.map((p) => [p[0].toFixed(3), p[1].toFixed(3)]);
   if (state.tool === "Count") return { marks: pts };
   const more = $("scale-used")?.value ? { scale_view: $("scale-used").value } : {};
-  const rise = $("slope-rise").value.trim(), run = $("slope-run").value.trim();
-  if ((rise || run) && ["Length", "Area"].includes(state.tool)) more.slope = { rise, run };
+  if (slopeEntered() && ["Length", "Area"].includes(state.tool)) more.slope = slopeEntered();
   if (state.tool === "Wall") return { points: pts, wall: { height: $("wall-height").value.trim() }, ...more, slope: undefined };
   if (state.tool === "Length") return vertical() ? { points: pts, vertical: vertical(), ...more } : { points: pts, ...more };
   const deductions = state.deductions.map(fix);
@@ -517,11 +547,13 @@ async function finish() {
   const body = { tool: state.tool === "Wall" ? "Area" : state.tool, geometry: geometry(), description: $("description").value, ...common };
   if (state.tool === "Volume" && $("depth").value.trim()) body.depth = $("depth").value.trim();
   if (state.replaces) body.replaces = state.replaces;
+  if (state.tool === "Area" && alsoEntered()) body.also = alsoEntered();
   const corners = state.tool === "Length" && $("bends").checked ? state.current.slice(1, -1).filter((p) => !p.soft).map((p) => [p[0].toFixed(3), p[1].toFixed(3)]) : [];
   const [status, data] = await post(cfg.measurements_url, body);
   if (status !== 201) { say(`Not saved: ${data.error}`); return; }
   remember();  // the panel stays filled (8.3a)
   let said = `Saved ${data.item_id}: ${listed(data, common.confidence)}`;
+  (data.also || []).forEach((m) => { said += `, and ${m.item_id}: ${listed(m, common.confidence)}`; });
   if (corners.length) {  // B167: one count line with a mark at every bend of the run
     const name = $("bend-name").value.trim() || "Fitting";
     const [s2, d2] = await post(cfg.measurements_url, { tool: "Count", geometry: { marks: corners }, description: `${name} on ${data.item_id}`, ...common });
@@ -558,13 +590,23 @@ function measureAgain(itemId) {
   $("description").value = m.description || ""; $("tag").value = m.tag || "";
   if ([...$("package").options].some((o) => o.value === m.package)) $("package").value = m.package;
   $("vertical-count").value = geo.vertical?.count ?? ""; $("vertical-each").value = geo.vertical?.each ?? "";
-  $("slope-rise").value = geo.slope?.rise ?? ""; $("slope-run").value = geo.slope?.run ?? "";
+  slopeKind(geo.slope?.degrees ? "degrees" : geo.slope?.percent ? "percent" : "ratio");
+  $("slope-rise").value = geo.slope?.degrees ?? geo.slope?.percent ?? geo.slope?.rise ?? ""; $("slope-run").value = geo.slope?.run ?? "";
   $("wall-height").value = geo.wall?.height ?? "";
   if ($("scale-used")) $("scale-used").value = geo.scale_view || "";
   if (page) zoomTo(fitWidth());
   say(`Measuring ${itemId} again: drag a point, press Undo point and click new ones, or Clear and redraw. Then press Save the measurement. ${itemId} is kept as superseded and the new line gets a new Item ID.${m.tool === "Volume" ? " Check the Depth." : ""}`);
   redraw();
   stage.scrollIntoView({ block: "nearest" });
+}
+
+async function splitLine(itemId) {
+  // 8.9.2 Split a run: two new lines; the old one is kept as superseded (never changed).
+  const where = document.querySelector(`.split-at[data-item="${itemId}"]`);
+  const [status, data] = await post(cfg.measurements_url, { split: itemId, at: where.value });
+  if (status !== 201) { say(`Not split: ${data.error}`); return; }
+  say(`${itemId} split into ${data.split.map((m) => m.item_id).join(" and ")}. Reloading the sheet…`);
+  window.location.reload();
 }
 
 async function makeLine(itemId) {
@@ -699,6 +741,9 @@ $("lists-link").addEventListener("click", async () => {
   $("sheet-lines").scrollIntoView();
 });
 $("overlay-earlier")?.addEventListener("change", () => zoomTo(state.zoom));
+document.querySelectorAll(".split").forEach((b) => b.addEventListener("click", () => splitLine(b.dataset.item)));
+$("slope-kind").addEventListener("change", () => { slopeKind($("slope-kind").value); readout(); });
+$("show-segments").addEventListener("change", redraw);
 document.querySelectorAll(".redo").forEach((b) => b.addEventListener("click", () => measureAgain(b.dataset.item)));
 document.querySelectorAll(".remove-markup").forEach((b) => b.addEventListener("click", () => removeMarkup(b.dataset.markup)));
 $("undo").addEventListener("click", undo);
