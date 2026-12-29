@@ -3373,3 +3373,12 @@ TODO(design): 7.4b T5 / 7.6 "when one applies" names no record that none applies
 - The line list and the saved message show the stored decimals with feet and inches beside them. Areas, volumes, exports, the workbook and stored values do not change.
 - A kept Check note stays in decimals (its text is a record).
 - Tests: tests/test_t1b_display_precision.py; validation/manual/s22.py in a real browser (9 of 9).
+
+## T2 – Scale regions (design 8.9.1), 2026-12-29
+- ScaleCheck region_x0, y0, x1, y1 (PDF points; all or none; named details only; migration takeoff 0024). register.record_scale_check(region=); a new check of a detail that sends no rectangle keeps the one it has.
+- app/takeoff/regions.py: region_for(sheet, geometry): the smallest rectangle holding the first point; any point under another scale refuses "This shape crosses two scales. Measure each part on its own." Round deductions count by the ends of their axes.
+- measuring.used_check(): region, else the detail named, else the sheet. A region whose newest check failed refuses; it is never read at the sheet's scale. A detail with a rectangle is not in "Scale used".
+- Viewer: "Draw the detail's rectangle", "scale regions" outline choice, the scale in the readout, Dimension and look-only checks follow the region. BS-109 fixed.
+- Tests: tests/test_t2_scale_regions.py (AT-T31); validation/manual/s23.py; harness a, b, c 83 of 83.
+- TODO(design): a line passing over a region with no point in it uses the sheet's scale; a region does not open the tools on a sheet whose own check is missing or failed (8.9.0 rule 3 could be read either way).
+- Changes the scale gate. Merged on the owner's approval alone (his decision, 2026-12-29); nobody else reviewed it.

@@ -15,6 +15,7 @@ revision stay blank and the date Unknown until then.
 """
 
 import hashlib
+from decimal import Decimal
 from pathlib import Path
 
 from django.db import transaction
@@ -97,8 +98,17 @@ def record_scale_check(
     by: User,
     checker: ScaleChecker | None = None,
     view: str = "",
+    region: tuple[Decimal, Decimal, Decimal, Decimal] | None = None,
 ) -> ScaleCheck:
-    """Work out and record a scale check (8.1 step 4). ValueError when it cannot be read."""
+    """Work out and record a scale check (8.1 step 4). ValueError when it cannot be read.
+    region is a named detail's rectangle (8.9.1); a new check of a detail that sends none
+    keeps the rectangle the detail has."""
+    view = view.strip()[:60]
+    if region is not None and not view:
+        raise ValueError("a rectangle belongs to a detail: enter the detail's name")
+    if region is None and view and (before := latest_check(sheet, view)) is not None:
+        region = before.region
+    x0, y0, x1, y1 = region or (None, None, None, None)
     outcome = (checker or Checker()).check(entry)
     row = ScaleCheck(
         sheet=sheet,
@@ -111,7 +121,11 @@ def record_scale_check(
         metric=entry.metric,
         result=outcome.result.value,
         created_by=by,
-        view=view.strip()[:60],
+        view=view,
+        region_x0=x0,
+        region_y0=y0,
+        region_x1=x1,
+        region_y1=y1,
     )
     setattr(row, "tolerance", entry.tolerance)  # noqa: B010
     setattr(row, "measured_length", outcome.measured)  # noqa: B010

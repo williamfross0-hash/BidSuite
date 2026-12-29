@@ -20,13 +20,22 @@ const $ = (id) => document.getElementById(id);
 const SVG = "http://www.w3.org/2000/svg";
 const stage = $("stage"), canvas = $("sheet"), svg = $("overlay");
 const TURN = `bidsuite-takeoff-turn-${cfg.measurements_url}`;
-const state = { tool: "", current: [], outline: null, deductions: [], zoom: 1.5, viewport: null, steps: [], arc: null, curve: false, replaces: "", turn: 0 };
+const state = { tool: "", current: [], outline: null, deductions: [], zoom: 1.5, viewport: null, steps: [], arc: null, curve: false, replaces: "", turn: 0, region: null };
 try { state.turn = [0, 90, 180, 270].includes(Number(localStorage.getItem(TURN))) ? Number(localStorage.getItem(TURN)) : 0; } catch { state.turn = 0; }
 let page = null, task = null, lit = "", pdfjs = null, oldPage = null;
+// 8.9.1 Scale regions: the smallest rectangle holding a point; its scale is used by itself.
+const spread = (r) => (r[2] - r[0]) * (r[3] - r[1]);
+function regionAt(p) {
+  return cfg.views.filter((v) => v.region && p[0] >= +v.region[0] && p[1] >= +v.region[1] && p[0] <= +v.region[2] && p[1] <= +v.region[3])
+    .sort((a, b) => spread(a.region) - spread(b.region))[0] || null;
+}
+const drawnPoints = () => [...(state.outline || []), ...state.deductions.flatMap((d) => (Array.isArray(d) ? d : [])), ...state.current];
+const regionNow = () => { const p = drawnPoints()[0]; return p ? regionAt(p) : null; };
+const crossesScales = () => new Set(drawnPoints().map((p) => regionAt(p)?.name ?? "")).size > 1;
 function scaleNow(name) {
   // The scale a measurement is read at: the sheet's, or a detail's own (B167). A display aid.
-  const view = cfg.views.find((v) => v.name === (name ?? $("scale-used")?.value ?? ""));
-  if (view) return { per: Number(view.per_point), unit: view.unit };
+  const view = name === undefined && regionNow() || cfg.views.find((v) => v.name === (name ?? $("scale-used")?.value ?? ""));
+  if (view) return { per: view.per_point ? Number(view.per_point) : null, unit: view.unit };
   return { per: cfg.scale.per_point ? Number(cfg.scale.per_point) : null, unit: cfg.scale.unit };
 }
 function feetInches(feet) {
@@ -86,7 +95,7 @@ function drawCheck(kind, points, text, parent, id) {
   const at = pts[kind === "Angle" && pts.length > 1 ? 1 : 0];
   if (text) label(at[0] + 8, at[1] - 8, text, g);
 }
-const TWO_CLICKS = ["Scale", "Ruler", "Arrow", "Cloud", "Highlight", "Dimension"];
+const TWO_CLICKS = ["Scale", "Region", "Ruler", "Arrow", "Cloud", "Highlight", "Dimension"];
 const INK = "#813d9c";  // markups: one colour that no takeoff shape uses
 const isArea = () => ["Area", "Volume"].includes(state.tool);
 const isLine = () => ["Length", "Wall"].includes(state.tool);
@@ -203,8 +212,8 @@ function drawMeasurement(m) {
   if (m.item_id === lit) {
     const geo = m.geometry, red = { stroke: "#c01c28", "stroke-width": 4 };
     if (m.tool === "Count") geo.marks.forEach((p) => { const [x, y] = toView(p); el("circle", { cx: x, cy: y, r: 10, fill: "none", ...red }, g); });
-    else if (geo.points) { shape(geo.points, false, red, g); segmentLabels(geo.points.map((p) => [Number(p[0]), Number(p[1])]), g); }
-    else { shape(geo.outline, true, red, g); segmentLabels([...geo.outline, geo.outline[0]].map((p) => [Number(p[0]), Number(p[1])]), g); }
+    else if (geo.points) { shape(geo.points, false, red, g); segmentLabels(geo.points.map((p) => [Number(p[0]), Number(p[1])]), g, geo.scale_view ?? ""); }
+    else { shape(geo.outline, true, red, g); segmentLabels([...geo.outline, geo.outline[0]].map((p) => [Number(p[0]), Number(p[1])]), g, geo.scale_view ?? ""); }
     return;
   }
   el("title", {}, g).textContent = `${m.item_id} ${m.tool} ${m.tag || ""}`;
@@ -290,14 +299,15 @@ function slopeKind(kind) {
   $("slope-rise-label").textContent = { ratio: "Rise", degrees: "Degrees", percent: "Percent" }[kind];
   $("slope-run-box").hidden = kind !== "ratio";
 }
-const segmentText = (v) => (inFeet(scaleNow().unit) ? feetInches(v) : v.toFixed(2));
-function segmentLabels(points, parent) {
-  // 8.9.2 Segment values: each segment's real length beside its middle (a display aid).
-  if (!$("show-segments").checked || scaleNow().per === null) return;
+function segmentLabels(points, parent, view) {
+  // 8.9.2 Segment values: each segment's real length beside its middle (a display aid). A
+  // saved line is labelled at the scale it was measured at (BS-109).
+  const at = scaleNow(view);
+  if (!$("show-segments").checked || at.per === null) return;
   for (let i = 1; i < points.length; i++) {
     const a = toView(points[i - 1]), b = toView(points[i]);
     if (dist(a, b) < 28) continue;  // too short to label (a curve's small pieces)
-    label((a[0] + b[0]) / 2 + 4, (a[1] + b[1]) / 2 - 4, segmentText(real(dist(points[i - 1], points[i]))), parent);
+    label((a[0] + b[0]) / 2 + 4, (a[1] + b[1]) / 2 - 4, inFeet(at.unit) ? feetInches(dist(points[i - 1], points[i]) * at.per) : (dist(points[i - 1], points[i]) * at.per).toFixed(2), parent);
   }
 }
 function alsoEntered() {
@@ -308,6 +318,18 @@ function alsoEntered() {
   return Object.keys(also).length ? also : null;
 }
 const shown = (v, unit) => (v === null ? "– (scale locked)" : lengthText(v, unit));
+
+const CROSSES = "This shape crosses two scales. Measure each part on its own.";
+function drawRegions() {
+  const box = (r, attrs, text) => {
+    const [a, b] = [toView([+r[0], +r[1]]), toView([+r[2], +r[3]])];
+    const g = el("g", { class: "region" });
+    el("rect", { x: Math.min(a[0], b[0]), y: Math.min(a[1], b[1]), width: Math.abs(b[0] - a[0]), height: Math.abs(b[1] - a[1]), fill: "none", stroke: "#0b7285", "stroke-width": 2, "stroke-dasharray": "10 4 2 4", ...attrs }, g);
+    label(Math.min(a[0], b[0]) + 4, Math.min(a[1], b[1]) + 14, text, g);
+  };
+  if ($("show-regions")?.checked) cfg.views.filter((v) => v.region).forEach((v) => box(v.region, {}, `Detail ${v.name}: ${v.per_point ? v.scale : "scale check failed"}`));
+  if (state.region) box([...state.region[0], ...state.region[1]], { "stroke-width": 3 }, "Detail's rectangle, not saved yet");
+}
 
 function readout() {
   const pts = state.current, unit = scaleNow().unit, k = slopeFactor();
@@ -340,7 +362,10 @@ function readout() {
       total = `${shown(flat === null || state.tool !== "Area" ? flat : flat * k, unit === "M" ? "M2" : "SF")} net${k !== 1 && state.tool === "Area" ? " (on the slope)" : ""}`;
     }
   }
-  $("readout").textContent = `Last segment: ${last} · Running total: ${total}`;
+  const inside = state.tool && state.tool !== "Count" && cfg.views.some((v) => v.region) ? regionNow() : null;
+  let note = inside ? ` · Scale: detail ${inside.name} (${inside.per_point ? inside.scale : "its check failed"})` : "";
+  if (["Ruler", "Dimension", "Diameter", "Radius", "Radius3", ...SCALED].includes(state.tool) && crossesScales()) { total = "–"; note = ` · ${CROSSES}`; }
+  $("readout").textContent = `Last segment: ${last} · Running total: ${total}${note}`;
 }
 
 function redraw() {
@@ -349,6 +374,7 @@ function redraw() {
   svg.classList.toggle("taken-hidden", !$("show-taken").checked);
   const defs = el("defs", {});
   el("path", { d: "M 0 0 L 10 5 L 0 10 z", fill: INK }, el("marker", { id: "arrow-head", viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto-start-reverse" }, defs));
+  drawRegions();
   cfg.measurements.forEach(drawMeasurement);
   if ($("show-markups").checked) cfg.markups.forEach((m) => drawMarkup(m));
   svg.classList.toggle("moving", state.tool === "Move");
@@ -506,7 +532,9 @@ function choose(tool) {
   document.querySelectorAll("[data-tool]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.tool === tool)));
   $("scale-pick")?.setAttribute("aria-pressed", String(tool === "Scale"));
   if (tool === "Scale") say("Click the two ends of a written dimension, then enter the stated scale and the written value.");
+  else if (tool === "Region") say("Click two opposite corners around the detail.");
   else if (HINTS[tool]) say(HINTS[tool]);
+  $("region-pick")?.setAttribute("aria-pressed", String(tool === "Region"));
   clear();
 }
 
@@ -566,7 +594,7 @@ async function keepCheck() {
   // 8.9.2 "Keep as a note": the server works the value out again and keeps it as a Check markup.
   const [name] = CHECKS[state.tool];
   const geo = { points: state.current.map((p) => [p[0].toFixed(3), p[1].toFixed(3)]), check: name };
-  if (name !== "Angle" && $("scale-used")?.value) geo.scale_view = $("scale-used").value;
+  if (name !== "Angle" && viewUsed()) geo.scale_view = viewUsed();
   const [status, data] = await post(cfg.markups_url, { kind: "Check", geometry: geo, text: $("markup-text").value });
   if (status !== 201) { say(`Not kept: ${data.error}`); return; }
   state.current = [];
@@ -576,9 +604,11 @@ async function keepCheck() {
   redraw();
 }
 
+const viewUsed = () => regionNow()?.name ?? ($("scale-used")?.value || "");
 async function saveMarkup(kind) {
+  if (kind === "Dimension" && crossesScales()) { state.current = []; say(`Markup not saved: ${CROSSES}`); redraw(); return; }
   const points = state.current.map((p) => [p[0].toFixed(3), p[1].toFixed(3)]);
-  const geo = kind === "Dimension" && $("scale-used")?.value ? { points, scale_view: $("scale-used").value } : { points };
+  const geo = kind === "Dimension" && viewUsed() ? { points, scale_view: viewUsed() } : { points };
   const [status, data] = await post(cfg.markups_url, { kind, geometry: geo, text: $("markup-text").value });
   state.current = [];
   if (status !== 201) { say(`Markup not saved: ${data.error}`); redraw(); return; }
@@ -603,7 +633,7 @@ function geometry() {
   const pts = state.current.map((p) => [p[0].toFixed(3), p[1].toFixed(3)]);
   const fix = (list) => list.map((p) => [p[0].toFixed(3), p[1].toFixed(3)]);
   if (state.tool === "Count") return { marks: pts, mark: markEntered() };
-  const more = $("scale-used")?.value ? { scale_view: $("scale-used").value } : {};
+  const more = viewUsed() ? { scale_view: viewUsed() } : {};
   if (slopeEntered() && ["Length", "Area"].includes(state.tool)) more.slope = slopeEntered();
   if (state.tool === "Wall") return { points: pts, wall: { height: $("wall-height").value.trim() }, ...more, slope: undefined };
   if (state.tool === "Length") return vertical() ? { points: pts, vertical: vertical(), ...more } : { points: pts, ...more };
@@ -618,6 +648,10 @@ async function saveScale() {
   const [a, b] = state.current.map((p) => [p[0].toFixed(3), p[1].toFixed(3)]);
   const view = $("scale-view").value.trim();
   const body = { first: a, second: b, stated_scale: $("stated-scale").value.trim(), written_value: $("written-value").value.trim(), view };
+  if (state.region) {
+    if (!view) { say("Enter the detail's name: its rectangle belongs to it."); $("scale-view").focus(); return; }
+    body.region = state.region.map((p) => [p[0].toFixed(3), p[1].toFixed(3)]);
+  }
   const csrf = document.querySelector("[name=csrfmiddlewaretoken]").value;
   const answer = await fetch(cfg.scale_check_url, {
     method: "POST", credentials: "same-origin",
@@ -734,7 +768,7 @@ function measureAgain(itemId, cutout = false) {
   slopeKind(geo.slope?.degrees ? "degrees" : geo.slope?.percent ? "percent" : "ratio");
   $("slope-rise").value = geo.slope?.degrees ?? geo.slope?.percent ?? geo.slope?.rise ?? ""; $("slope-run").value = geo.slope?.run ?? "";
   $("wall-height").value = geo.wall?.height ?? "";
-  if ($("scale-used")) $("scale-used").value = geo.scale_view || "";
+  if ($("scale-used")) $("scale-used").value = [...$("scale-used").options].some((o) => o.value === geo.scale_view) ? geo.scale_view : "";
   if (page) zoomTo(fitWidth());
   if (cutout) say(`Adding a cutout to ${itemId}: trace the opening (or choose Ellipse or Circle), then press Save the measurement. ${itemId} is kept as superseded and the new line gets a new Item ID.${m.tool === "Volume" ? " Check the Depth." : ""}`);
   else if (m.tool === "Count") say(`Changing the count ${itemId}: click to add marks, or tick "Remove a mark" and click one. Then press Save the measurement. ${itemId} is kept as superseded and the new line gets a new Item ID.`);
@@ -840,6 +874,12 @@ svg.addEventListener("click", (e) => {
     state.current = [a, [b[0], a[1]], b, [a[0], b[1]]]; state.steps = [4];
     say("Rectangle drawn. Press Save the measurement, or Add deduction to take an opening out.");
   }
+  if (state.tool === "Region" && state.current.length === 2) {  // 8.9.1: kept until the check is recorded
+    state.region = state.current;
+    choose("Scale");
+    say("Rectangle drawn. Now click the two ends of a written dimension inside the detail, enter its scale, the written value and its name, then Record the scale check.");
+    return;
+  }
   if (state.tool === "Note" || (MARKUPS.includes(state.tool) && state.current.length === 2)) { saveMarkup(state.tool); return; }
   redraw();
 });
@@ -923,6 +963,8 @@ $("zoom-fit").addEventListener("click", () => zoomTo(fitWidth()));
 document.querySelector('a[href="#scale-check"]')?.addEventListener("click", () => { const d = $("scale-check"); if (d) d.open = true; });
 $("finish").addEventListener("click", finish);
 $("scale-pick")?.addEventListener("click", () => choose("Scale"));
+$("region-pick")?.addEventListener("click", () => { state.region = null; choose("Region"); });
+$("show-regions")?.addEventListener("change", redraw);
 $("scale-save")?.addEventListener("click", saveScale);
 $("show-taken").addEventListener("change", redraw);  // 8.3a "Show taken off"
 $("tag").addEventListener("input", redraw);

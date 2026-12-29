@@ -116,7 +116,8 @@
         <span class="sep"></span>
         <span>Show:</span>
         <label title="Show taken off"><input type="checkbox" id="show-taken" checked> taken off</label>
-        <label title="Show the length of each segment while drawing and on a highlighted line"><input type="checkbox" id="show-segments"> segment lengths</label>
+        {% if has_regions %}<label title="Outline each detail that has its own scale"><input type="checkbox" id="show-regions" checked> scale regions</label>
+        {% endif %}<label title="Show the length of each segment while drawing and on a highlighted line"><input type="checkbox" id="show-segments"> segment lengths</label>
         <label title="Show markups"><input type="checkbox" id="show-markups" checked> markups</label>
         {% if earlier %}<label title="Red: only on the earlier revision. Blue: only on this sheet. Dark: on both."><input type="checkbox" id="overlay-earlier"> earlier revision</label>{% endif %}
         <button type="button" id="print" title="Print this sheet with its takeoff and markups">Print</button>
@@ -156,6 +157,7 @@
     <datalist id="scale-choices">{% for s in scale_choices %}<option value="{{ s }}"></option>{% endfor %}</datalist>
     <label>Written value <input id="written-value" size="10" placeholder="12'-6&quot;"></label>
     <label>Only for a detail drawn at another scale: its name <input id="scale-view" size="14" maxlength="60" placeholder="blank = the whole sheet"{% if not last_check %} disabled title="Check the whole sheet's scale first"{% endif %}></label>
+    <p><button type="button" id="region-pick" aria-pressed="false"{% if not last_check %} disabled title="Check the whole sheet's scale first"{% endif %}>Draw the detail's rectangle</button> <small>optional: what you measure inside it then uses the detail's scale by itself</small></p>
     <button type="button" id="scale-save">Record the scale check</button>
     <p id="last-check">{% if last_check %}Latest scale check: <strong>{{ last_check.result }}</strong> at {{ last_check.stated_scale }}
       (written {{ last_check.written_text }}) by {{ last_check.created_by.username }} on {{ last_check.created_at|date:"Y-m-d" }}{% else %}No scale check recorded yet.{% endif %}</p>
@@ -164,7 +166,7 @@
       <p><small>Only for sheets of the same page size drawn at {{ last_check.stated_scale }}. Each is marked "not checked on this sheet" and its measurements are capped at Medium confidence.</small></p>
       <ul>{% for o in apply_offers %}<li>{% if o.reason %}<span class="refused">{{ o.sheet }}: cannot be used, {{ o.reason }}</span>{% else %}<label><input type="checkbox" class="apply-to" value="{{ o.sheet.pk }}"> {{ o.sheet }}</label>{% endif %}</li>{% endfor %}</ul>
       <button type="button" id="apply-scale-save">Apply to the ticked sheets</button></details>{% endif %}
-    {% if detail_checks %}<ul id="detail-checks">{% for c in detail_checks %}<li>Detail {{ c.view }}: <strong>{{ c.result }}</strong> at {{ c.stated_scale }}</li>{% endfor %}</ul>{% endif %}
+    {% if detail_checks %}<ul id="detail-checks">{% for c in detail_checks %}<li>Detail {{ c.view }}: <strong>{{ c.result }}</strong> at {{ c.stated_scale }}{% if c.region %}, used inside its rectangle{% endif %}</li>{% endfor %}</ul>{% endif %}
     {% if scales_found %}<small>Scales written on this sheet: {{ scales_found|join:", " }}</small>{% endif %}
   </details>{% endif %}
 
@@ -199,7 +201,7 @@
       <label><input type="checkbox" id="also-volume"> Volume</label>
       <label>Depth <input id="also-depth" size="4" inputmode="decimal" aria-describedby="also-note"></label>
       <small id="also-note">feet, or m on a metric sheet; a blank height or depth is saved as Unknown, never zero</small></fieldset>
-    {% if detail_checks %}<label data-for="Length Wall Area Volume Ruler Dimension Diameter Radius Radius3" hidden>Scale used <select id="scale-used"><option value="">The sheet's scale</option>{% for c in detail_checks %}{% if c.result == "Pass" %}<option value="{{ c.view }}">Detail {{ c.view }} ({{ c.stated_scale }})</option>{% endif %}{% endfor %}</select></label>{% endif %}
+    {% if detail_checks %}<label data-for="Length Wall Area Volume Ruler Dimension Diameter Radius Radius3" hidden>Scale used <select id="scale-used"><option value="">The sheet's scale</option>{% for c in detail_checks %}{% if c.result == "Pass" and not c.region %}<option value="{{ c.view }}">Detail {{ c.view }} ({{ c.stated_scale }})</option>{% endif %}{% endfor %}</select></label>{% endif %}
     <label>Confidence <select id="confidence">{% for c in confidence %}<option{% if c == "Medium" %} selected{% endif %}>{{ c }}</option>{% endfor %}</select> <small>at most Medium on a raster sheet (8.2)</small></label>
     <details id="line-fields"><summary>More takeoff line columns <small>8.2; remembered between measurements</small></summary>
       {% for name, label in field_labels.items %}<label>{{ label }} <input data-field="{{ name }}"{% if name == "linked_rfi_id" %} size="10"{% endif %}></label>

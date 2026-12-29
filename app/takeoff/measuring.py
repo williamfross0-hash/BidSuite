@@ -27,6 +27,7 @@ from app.takeoff import measure
 from app.takeoff.contracts import Point, ScaledTool, ScaleResult
 from app.takeoff.measure import GeometryRefused, Quantity
 from app.takeoff.models import DetailLine, Measurement, ScaleCheck, Sheet
+from app.takeoff.regions import region_for
 from app.takeoff.register import ScaledToolLocked, latest_check, require_scaled_tool
 
 
@@ -58,19 +59,30 @@ def _depth(raw: object) -> Tracked:
 
 
 def used_check(sheet: Sheet, geometry: dict[str, Any]) -> ScaleCheck:
-    """The scale check a scaled measurement goes through: the sheet's own (8.1 step 4), or,
-    when the geometry names a detail view (B167), that view's newest check, which must pass."""
+    """The scale check a scaled measurement goes through: the scale region its points lie in
+    (8.9.1), else the detail view it names (B167), else the sheet's own (8.1 step 4). A
+    detail's newest check must pass."""
     check = latest_check(sheet)
     if check is None:  # require_scaled_tool already refuses a sheet with no check
         raise ScaledToolLocked(f"scaled tools are locked on {sheet}: no scale check yet")
     view = str(geometry.get("scale_view") or "").strip()
-    if not view:
-        return check
-    detail = latest_check(sheet, view)
+    detail = region_for(sheet, geometry)
+    if view and (detail is None or detail.view != view):
+        named = latest_check(sheet, view)
+        if named is None:
+            raise ScaledToolLocked(f"{sheet} has no scale check for the detail {view!r}")
+        if detail is not None:
+            raise GeometryRefused(
+                f"this shape lies in the detail {detail.view!r}, not {view!r}: "
+                "set Scale used to the sheet's scale and save again"
+            )
+        if named.region is not None:
+            raise GeometryRefused(f"this shape lies outside the rectangle of the detail {view!r}")
+        detail = named
     if detail is None:
-        raise ScaledToolLocked(f"{sheet} has no scale check for the detail {view!r}")
+        return check
     if detail.result != ScaleResult.PASS:
-        raise ScaledToolLocked(f"the scale check of the detail {view!r} failed")
+        raise ScaledToolLocked(f"the scale check of the detail {detail.view!r} failed")
     return detail
 
 

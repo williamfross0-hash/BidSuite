@@ -5581,7 +5581,12 @@ takeoff formula never works out a cost or price; (5) the takeoff data
 feed is allowed, off by default on the Enclave profile; (6) a scale
 applied to a sheet without its own check is marked and caps confidence;
 (7) this section is the specification for the work; (8) BidSuite names
-only.
+only. Decided further by the design owner on 2026-12-29: Administrators
+edit the company's scale presets; the count mark colours are blue,
+orange, green, red, purple, brown, pink and grey; the linked total
+(8.9.4) is built, and the owner reviews it before it is released; the
+owner's approval alone is enough where a second reviewer is named, and
+each pull request says that nobody else reviewed it.
 
 #### 8.9.0 Rules every tool in 8.9 keeps
 
