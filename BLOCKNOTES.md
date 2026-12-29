@@ -3305,3 +3305,13 @@ TODO(design): 7.4b T5 / 7.6 "when one applies" names no record that none applies
 - templatetags/ui.py: filter tracked (a Tracked value in words), used on the service quote pages (BS-102).
 - validation/harness/browser_page_check.py: opens every kind of page (187 on the SAMPLE bid) at 1440, 1024, 800 and 572 px.
 - Known gap: checked as an Estimator only; administrator and approver pages are covered by the local harness, not on the server.
+
+## B170 – Change a bid's team after it starts, 2026-12-29
+- Owner's decision (2026-12-29): the Bid Manager on the bid adds or takes off a person, with a reason. Design 4A/4B name the team but no page.
+- app/estimating/bidteam.py: add(), remove(), candidates(); bidteampages.team_page at /bids/<uuid>/team/ (bid_team), in the Set up the bid menu and on the bid page.
+- bid_team_member (migration 0073): added_reason, removed_at, removed_by, removed_reason; a CHECK needs all three on a removal; the unique rule covers current rows only. Rows are never deleted.
+- BidTeamMember.objects and bid.team give current rows only, so every existing check closes for a removed person; .everyone gives all. Joins through Bid (home, search) filter removed_at.
+- Bid-start rules still hold: active User accounts, role only with its designation, Second Reviewer is not the starter. The starter cannot be taken off; nobody takes themselves off.
+- Approvals already given stay on record. Tests: tests/test_b170_bid_team.py.
+- TODO(design): 4A gives no way back when no Bid Manager is on the team; only a new bid start.
+- Access change: needs a second reviewer.

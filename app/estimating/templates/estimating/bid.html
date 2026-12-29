@@ -184,6 +184,7 @@
     exclusive {{ a.exclusive }}{% if a.exclusivity_scope %} ({{ a.exclusivity_scope }}){% endif %};
     signatory {{ a.signatory|default:"Unknown" }}</li>{% endfor %}</ul>{% endif %}
   <h2>Bid team</h2>
+  <p><a href="{% url 'bid_team' bid.bid_id %}">Add or take off a person</a> <small>Bid Manager</small></p>
   <ul>{% for m in team %}<li>{{ m.user.get_username }}{% if m.designation %} – {{ m.designation }}{% endif %}</li>{% endfor %}</ul>
   <details id="bid-settings" class="fold"><summary>Company settings, tiers, rates and size standard at bid start</summary>
   <h2>Company settings at bid start</h2>

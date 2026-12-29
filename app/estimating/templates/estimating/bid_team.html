@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Bid team – {{ bid.name }} – BidSuite</title></head>
+<body>
+<main>
+  <h1>Bid team <small>4B</small></h1>
+  <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small></p>
+  {% if messages %}<ul role="status">{% for m in messages %}<li>{{ m }}</li>{% endfor %}</ul>{% endif %}
+  {% if error %}<p id="error" role="alert"><strong>Not saved:</strong> {{ error }}</p>{% endif %}
+  <p>Only the person who started the bid and the people listed here can open it.</p>
+  <table id="current"><thead><tr><th>Person</th><th>Role on this bid</th><th>Added</th><th>Reason</th></tr></thead>
+    <tbody>{% for m in current %}<tr><td>{{ m.user.get_full_name|default:m.user.username }} <small>{{ m.user.username }}</small></td><td>{{ m.designation|default:"Team member" }}{% if m.user_id == bid.created_by_id %} <small>started the bid</small>{% endif %}</td><td>{{ m.created_at|date:"Y-m-d" }} by {{ m.created_by.username }}</td><td>{{ m.added_reason|default:"Bid start" }}</td></tr>{% endfor %}</tbody></table>
+
+  <section id="main-action" aria-label="Main action">
+    <form method="post" id="add">{% csrf_token %}<input type="hidden" name="action" value="add">
+      <fieldset{% if why_not %} disabled{% endif %}><legend>Add a person</legend>
+        <label>Person <select name="person" required><option value="">Choose a person</option>
+          {% for p in people %}<option value="{{ p.pk }}"{% if entered.person == p.pk|stringformat:"d" %} selected{% endif %}>{{ p.get_full_name|default:p.username }}</option>{% endfor %}</select></label>
+        <label>Role on this bid <select name="role"><option value="">Team member</option>
+          {% for r in roles %}<option{% if entered.role == r %} selected{% endif %}>{{ r }}</option>{% endfor %}</select></label>
+        <label>Reason <input name="reason" value="{{ entered.reason }}" required></label>
+        <button type="submit">Add to the team</button>
+        <p><small>A Bid Manager, Contracts Lead or Compliance Officer joins as a Team member; the designation comes from the account.</small></p>
+      </fieldset>
+    </form>
+    {% if why_not %}<p><small>{{ why_not }}</small></p>{% endif %}
+  </section>
+  <form method="post" id="remove">{% csrf_token %}<input type="hidden" name="action" value="remove">
+    <fieldset{% if why_not %} disabled{% endif %}><legend>Take a person off</legend>
+      <label>Person <select name="person" required><option value="">Choose a person</option>
+        {% for name, p in removable %}<option value="{{ p.pk }}">{{ p.get_full_name|default:name }}</option>{% endfor %}</select></label>
+      <label>Reason <input name="reason" required></label>
+      <button type="submit">Take off the team</button>
+      <p><small>They can no longer open the bid. Approvals they gave stay on record.</small></p>
+    </fieldset>
+  </form>
+  {% if removed %}<h2>Taken off</h2>
+  <table id="removed"><thead><tr><th>Person</th><th>Role</th><th>Removed</th><th>Reason</th></tr></thead>
+    <tbody>{% for m in removed %}<tr><td>{{ m.user.username }}</td><td>{{ m.designation|default:"Team member" }}</td><td>{{ m.removed_at|date:"Y-m-d" }} by {{ m.removed_by.username }}</td><td>{{ m.removed_reason }}</td></tr>{% endfor %}</tbody></table>{% endif %}
+</main>
+</body>
+</html>

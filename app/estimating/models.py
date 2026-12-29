@@ -187,22 +187,48 @@ class BidRouting(Stamped):
         return str(self.bid_id)
 
 
+class CurrentTeam(models.Manager["BidTeamMember"]):
+    """Team rows still in force: a removed person no longer opens the bid (4A, B170)."""
+
+    def get_queryset(self) -> models.QuerySet[BidTeamMember]:
+        return super().get_queryset().filter(removed_at__isnull=True)
+
+
 class BidTeamMember(Stamped):
-    """4B "Bid team and designations for this bid". designation "" = team member only."""
+    """4B "Bid team and designations for this bid". designation "" = team member only.
+
+    A removed row is kept with who, when and why (B170). objects and bid.team give current
+    rows only; everyone gives all. A join through Bid (team__...) must filter removed_at."""
 
     bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="team")
     user = models.ForeignKey("core.User", on_delete=models.PROTECT, related_name="bid_teams")
     designation = models.TextField(blank=True, default="")
+    added_reason = models.TextField(blank=True, default="")
+    removed_at = models.DateTimeField(null=True, blank=True)
+    removed_by = models.ForeignKey(
+        "core.User", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    removed_reason = models.TextField(blank=True, default="")
+
+    objects = CurrentTeam()
+    everyone = models.Manager["BidTeamMember"]()
 
     class Meta:
         db_table = "bid_team_member"
         constraints = [
             models.CheckConstraint(
+                condition=Q(removed_at__isnull=True, removed_by__isnull=True, removed_reason="")
+                | (Q(removed_at__isnull=False, removed_by__isnull=False) & ~Q(removed_reason="")),
+                name="bid_team_removed_filled",
+            ),
+            models.CheckConstraint(
                 condition=Q(designation__in=["", *[d.value for d in Designation]]),
                 name="bid_team_designation_valid",
             ),
             models.UniqueConstraint(
-                fields=["bid", "user", "designation"], name="bid_team_member_unique"
+                fields=["bid", "user", "designation"],
+                condition=Q(removed_at__isnull=True),
+                name="bid_team_member_unique",
             ),
         ]
 

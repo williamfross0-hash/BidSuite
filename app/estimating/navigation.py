@@ -109,6 +109,7 @@ BID: tuple[Group, ...] = (
             Page("Data handling", "bid_data_handling", "step 0"),
             Page("Confirm the bid type", "bid_type"),
             Page("Bid facts", "bid_facts", "G-17"),
+            Page("Bid team", "bid_team"),
             Page("Move the due date", "bid_due_date"),
             Page("Record a change", "bid_record_change"),
             Page("Refresh from company settings", "bid_refresh", "G-10"),
