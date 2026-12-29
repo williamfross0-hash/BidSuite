@@ -6,13 +6,49 @@
 // columns of the save panel); Highlight draws one line's geometry in red; the panel's fields
 // are remembered in this browser between measurements and reloads (8.3a). Geometry is sent in PDF points; the
 // server recomputes every quantity in Decimal (the readout here is a display aid only).
+// B165 (BS-099): every key has a button (Undo point, Clear, Save, Zoom in, Zoom out, Fit width),
+// the sheet opens at Fit width, and choosing a tool says what to do next.
+// B166: markups (Note, Arrow, Cloud, Highlight, Dimension: never a quantity), a Ruler that saves
+// nothing, Move the sheet by dragging, Rectangle (two clicks) for Area and Volume, Close the loop
+// for a perimeter, and drops and risers added to a Length.
+// B167: tools sit in a strip left of the drawing and each tool shows only its own options; Wall
+// area (run x height), slope, curves (drawn as short straight pieces), a count at each bend, a
+// detail's own scale, snap, rotate, the earlier revision laid under the sheet, dragging a point
+// before saving, and Measure again (the old line is superseded, never changed).
 const cfg = JSON.parse(document.getElementById("viewer-config").textContent);
 const $ = (id) => document.getElementById(id);
 const SVG = "http://www.w3.org/2000/svg";
 const stage = $("stage"), canvas = $("sheet"), svg = $("overlay");
-const perPoint = cfg.scale.per_point ? Number(cfg.scale.per_point) : null;
-const state = { tool: "", current: [], outline: null, deductions: [], zoom: 1.5, viewport: null };
-let page = null, task = null, lit = "";
+const TURN = `bidsuite-takeoff-turn-${cfg.measurements_url}`;
+const state = { tool: "", current: [], outline: null, deductions: [], zoom: 1.5, viewport: null, steps: [], arc: null, curve: false, replaces: "", turn: 0 };
+try { state.turn = [0, 90, 180, 270].includes(Number(localStorage.getItem(TURN))) ? Number(localStorage.getItem(TURN)) : 0; } catch { state.turn = 0; }
+let page = null, task = null, lit = "", pdfjs = null, oldPage = null;
+function scaleNow(name) {
+  // The scale a measurement is read at: the sheet's, or a detail's own (B167). A display aid.
+  const view = cfg.views.find((v) => v.name === (name ?? $("scale-used")?.value ?? ""));
+  if (view) return { per: Number(view.per_point), unit: view.unit };
+  return { per: cfg.scale.per_point ? Number(cfg.scale.per_point) : null, unit: cfg.scale.unit };
+}
+const HINTS = {
+  Count: "Count: click each item on the drawing, then press Save the measurement.",
+  Length: "Length: click along the run, point by point, then press Save the measurement.",
+  Area: "Area: click each corner of the outline, then press Save the measurement. Add deduction takes an opening out.",
+  Wall: "Wall area: click along the wall or run, enter the Height in the side panel, then press Save the measurement.",
+  Volume: "Volume: click each corner of the outline, enter the Depth in the side panel, then press Save the measurement.",
+  Note: "Note: type the text in the bar above, then click where the note goes.",
+  Arrow: "Arrow: click the tail, then the tip. Text is optional.",
+  Cloud: "Cloud: click two opposite corners.",
+  Highlight: "Highlight: click two opposite corners.",
+  Dimension: "Dimension: click two points. It is kept as a markup, not as a takeoff line.",
+  Ruler: "Ruler: click two points to read the distance. Nothing is saved.",
+  Move: "Move the sheet: hold the mouse button down on the drawing and drag.",
+};
+const MARKUPS = ["Note", "Arrow", "Cloud", "Highlight", "Dimension"];
+const TWO_CLICKS = ["Scale", "Ruler", "Arrow", "Cloud", "Highlight", "Dimension"];
+const INK = "#813d9c";  // markups: one colour that no takeoff shape uses
+const isArea = () => ["Area", "Volume"].includes(state.tool);
+const isLine = () => ["Length", "Wall"].includes(state.tool);
+const SCALED = ["Length", "Wall", "Area", "Volume"];
 const MEMORY = `bidsuite-takeoff-fields-${cfg.measurements_url}`;
 // The package is not restored after a reload: it starts blank unless the bid has one (8.1 step 6).
 const remembered = ["description", "tag", "depth", "confidence"];
@@ -82,7 +118,7 @@ function drawMeasurement(m) {
   if (m.item_id === lit) {
     const geo = m.geometry, red = { stroke: "#c01c28", "stroke-width": 4 };
     if (m.tool === "Count") geo.marks.forEach((p) => { const [x, y] = toView(p); el("circle", { cx: x, cy: y, r: 10, fill: "none", ...red }, g); });
-    else if (m.tool === "Length") shape(geo.points, false, red, g);
+    else if (geo.points) shape(geo.points, false, red, g);
     else shape(geo.outline, true, red, g);
     return;
   }
@@ -90,9 +126,54 @@ function drawMeasurement(m) {
   const geo = m.geometry;
   if (m.tool === "Count") geo.marks.forEach((p) => mark(p, m.tag, "", g));
   else if (m.tool === "Length") shape(geo.points, false, { stroke: "#1a5fb4" }, g);
+  else if (geo.points) shape(geo.points, false, { stroke: "#26a269", "stroke-width": 5, "stroke-opacity": 0.6 }, g);  // wall area
   else {
     shape(geo.outline, true, { stroke: "#26a269", fill: "#26a269", "fill-opacity": 0.15 }, g);
     geo.deductions.forEach((d) => shape(d, true, { stroke: "#c01c28", "stroke-dasharray": "4 3" }, g));
+  }
+}
+
+function cloudPath(a, b) {
+  // A box drawn with small arcs along each side.
+  const [x1, y1] = [Math.min(a[0], b[0]), Math.min(a[1], b[1])], [x2, y2] = [Math.max(a[0], b[0]), Math.max(a[1], b[1])];
+  const side = (xa, ya, xb, yb) => {
+    const n = Math.max(1, Math.round(Math.hypot(xb - xa, yb - ya) / 16));
+    let d = "";
+    for (let i = 1; i <= n; i++) d += ` A 8 8 0 0 1 ${xa + ((xb - xa) * i) / n} ${ya + ((yb - ya) * i) / n}`;
+    return d;
+  };
+  return `M ${x1} ${y1}${side(x1, y1, x2, y1)}${side(x2, y1, x2, y2)}${side(x2, y2, x1, y2)}${side(x1, y2, x1, y1)} Z`;
+}
+
+function label(x, y, text, parent) {
+  if (!text) return;
+  const t = el("text", { x, y, fill: INK, "font-size": 13, "font-weight": 600, stroke: "#fff", "stroke-width": 3, "paint-order": "stroke" }, parent);
+  t.textContent = text;
+}
+
+function drawMarkup(m, parent = svg) {
+  // B166: a markup is drawn from its PDF points, like a measurement, and is never a quantity.
+  const pts = m.geometry.points.map(toView), g = el("g", { class: "markup", "data-markup": m.id ?? "" }, parent);
+  const [a, b] = [pts[0], pts[1] || pts[0]];
+  if (m.kind === "Note") {
+    el("rect", { x: a[0] - 5, y: a[1] - 5, width: 10, height: 10, fill: INK }, g);
+    label(a[0] + 9, a[1] + 4, m.text, g);
+  } else if (m.kind === "Arrow") {
+    el("line", { x1: a[0], y1: a[1], x2: b[0], y2: b[1], stroke: INK, "stroke-width": 2.5, "marker-end": "url(#arrow-head)" }, g);
+    label(a[0] + 6, a[1] - 6, m.text, g);
+  } else if (m.kind === "Cloud") {
+    el("path", { d: cloudPath(a, b), fill: "none", stroke: INK, "stroke-width": 2 }, g);
+    label(Math.min(a[0], b[0]), Math.min(a[1], b[1]) - 12, m.text, g);
+  } else if (m.kind === "Highlight") {
+    el("rect", { x: Math.min(a[0], b[0]), y: Math.min(a[1], b[1]), width: Math.abs(b[0] - a[0]), height: Math.abs(b[1] - a[1]), fill: "#f6d32d", "fill-opacity": 0.4, stroke: "#e5a50a" }, g);
+    label(Math.min(a[0], b[0]), Math.min(a[1], b[1]) - 5, m.text, g);
+  } else {
+    el("line", { x1: a[0], y1: a[1], x2: b[0], y2: b[1], stroke: INK, "stroke-width": 1.5, "stroke-dasharray": "6 3" }, g);
+    pts.slice(0, 2).forEach((p) => el("circle", { cx: p[0], cy: p[1], r: 3.5, fill: INK }, g));
+    const at = scaleNow(m.geometry.scale_view ?? (m.id === undefined ? undefined : ""));
+    const real_ = at.per === null ? null : dist(m.geometry.points[0].map(Number), m.geometry.points[1].map(Number)) * at.per;
+    const said = real_ === null ? "scale not checked" : `${real_.toFixed(2)} ${at.unit}`;
+    label((a[0] + b[0]) / 2 + 6, (a[1] + b[1]) / 2 - 6, m.text ? `${said} – ${m.text}` : said, g);
   }
 }
 
@@ -103,22 +184,38 @@ function areaOf(pts) {
   for (let i = 0; i < pts.length; i++) { const [a, b] = [pts[i], pts[(i + 1) % pts.length]]; t += a[0] * b[1] - b[0] * a[1]; }
   return Math.abs(t) / 2;
 }
-const real = (v, power = 1) => (perPoint === null ? null : v * perPoint ** power);
+const real = (v, power = 1) => (scaleNow().per === null ? null : v * scaleNow().per ** power);
+const num = (id) => { const v = Number($(id).value.trim()); return $(id).value.trim() && Number.isFinite(v) ? v : null; };
+function slopeFactor() {
+  const rise = num("slope-rise"), run = num("slope-run");
+  return rise === null || !run || rise < 0 || run < 0 ? 1 : Math.hypot(rise, run) / run;
+}
 const shown = (v, unit) => (v === null ? "– (scale locked)" : `${v.toFixed(2)} ${unit}`);
 
 function readout() {
-  const pts = state.current, unit = cfg.scale.unit;
+  const pts = state.current, unit = scaleNow().unit, k = slopeFactor();
   let last = "–", total = "–";
   if (state.tool === "Count") total = `${pts.length} EA`;
   else if (pts.length > 1) last = shown(real(dist(pts.at(-2), pts.at(-1))), unit);
-  if (state.tool === "Length" && pts.length > 1) total = shown(real(pathLen(pts)), unit);
+  if (state.tool === "Length" && pts.length > 1) {
+    const flat = real(pathLen(pts)), plan = flat === null ? null : flat * k, extra = vertical();
+    total = shown(plan === null || !extra ? plan : plan + Number(extra.count) * Number(extra.each), unit);
+    if (k !== 1) total += " (on the slope)";
+    if (extra) total += ` (with ${extra.count} × ${extra.each} drops and risers)`;
+  }
+  if (state.tool === "Wall" && pts.length > 1) {
+    const run = real(pathLen(pts)), h = num("wall-height");
+    total = run === null ? shown(null, unit) : h ? `${(run * h).toFixed(2)} ${unit === "M" ? "M2" : "SF"} (run ${run.toFixed(2)} ${unit} × height ${h})` : `run ${run.toFixed(2)} ${unit}; enter the Height`;
+  }
+  if (state.tool === "Ruler") total = pts.length > 1 ? `${last} (not saved)` : "–";
   if (state.tool === "Area" || state.tool === "Volume") {
     const outline = state.outline || pts;
     if (outline.length > 2) {
       let net = areaOf(outline);
       state.deductions.forEach((d) => { net -= areaOf(d); });
       if (state.outline && pts.length > 2) net -= areaOf(pts);
-      total = `${shown(real(net, 2), unit === "M" ? "M2" : "SF")} net`;
+      const flat = real(net, 2);
+      total = `${shown(flat === null || state.tool !== "Area" ? flat : flat * k, unit === "M" ? "M2" : "SF")} net${k !== 1 && state.tool === "Area" ? " (on the slope)" : ""}`;
     }
   }
   $("readout").textContent = `Last segment: ${last} · Running total: ${total}`;
@@ -128,37 +225,148 @@ function redraw() {
   if (!state.viewport) return;  // the sheet is not shown yet
   svg.replaceChildren();
   svg.classList.toggle("taken-hidden", !$("show-taken").checked);
+  const defs = el("defs", {});
+  el("path", { d: "M 0 0 L 10 5 L 0 10 z", fill: INK }, el("marker", { id: "arrow-head", viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto-start-reverse" }, defs));
   cfg.measurements.forEach(drawMeasurement);
+  if ($("show-markups").checked) cfg.markups.forEach((m) => drawMarkup(m));
+  svg.classList.toggle("moving", state.tool === "Move");
   const tag = $("tag").value.trim();
   if (state.tool === "Count") state.current.forEach((p) => mark(p, tag, "drawing"));
-  else {
+  else if (state.tool === "Ruler" || MARKUPS.includes(state.tool)) {
+    if (state.tool === "Ruler" && state.current.length === 2) drawMarkup({ kind: "Dimension", text: "not saved", geometry: { points: state.current } });
+    else state.current.forEach((p) => { const [x, y] = toView(p); el("circle", { cx: x, cy: y, r: 4, fill: INK }); });
+  } else {
     if (state.outline) shape(state.outline, true, { stroke: "#26a269" });
     state.deductions.forEach((d) => shape(d, true, { stroke: "#c01c28" }));
     if (state.current.length) shape(state.current, false, { stroke: state.outline ? "#c01c28" : "#e66100" });
+    state.current.filter((p) => !p.soft).forEach((p) => { const [x, y] = toView(p); el("circle", { cx: x, cy: y, r: 3.5, fill: "#fff", stroke: "#e66100", "stroke-width": 1.5, class: "handle" }); });
   }
-  $("deduct").disabled = !["Area", "Volume"].includes(state.tool) || state.current.length < 3;
+  if (state.arc) { const [x, y] = toView(state.arc); el("circle", { cx: x, cy: y, r: 4, fill: "#e66100" }); }
+  $("deduct").disabled = !isArea() || state.current.length < 3;
+  $("close-loop").disabled = !isLine() || state.current.length < 3;
   readout();
 }
 
-async function render() {
-  task?.cancel();  // Ctrl + wheel can ask again before the last render finished
-  state.viewport = page.getViewport({ scale: state.zoom });
+const turned = (pg) => (pg.rotate + state.turn) % 360;
+
+function fitWidth() {
+  const width = page.getViewport({ scale: 1, rotation: turned(page) }).width;
+  return Math.min(8, Math.max(0.25, (stage.clientWidth - 4) / width));
+}
+
+async function zoomTo(value) {
+  // Keeps the middle of what is shown in the middle.
+  const old = state.viewport, cx = old ? (stage.scrollLeft + stage.clientWidth / 2) / old.width : 0.5;
+  const cy = old ? (stage.scrollTop + stage.clientHeight / 2) / old.height : 0;
+  state.zoom = Math.min(8, Math.max(0.25, value));
+  size();
+  stage.scrollLeft = cx * state.viewport.width - stage.clientWidth / 2;
+  stage.scrollTop = cy * state.viewport.height - stage.clientHeight / 2;
+  await paint();  // the place is set before the slow part, so moving meanwhile is kept
+}
+
+async function render() { size(); await paint(); }
+
+function size() {
+  task?.cancel();  // a zoom can ask again before the last render finished
+  if ($("earlier")) { $("earlier").hidden = true; svg.dataset.earlier = ""; }  // redrawn at the new size
+  state.viewport = page.getViewport({ scale: state.zoom, rotation: turned(page) });
+  svg.dataset.zoom = String(state.zoom); svg.dataset.turn = String(state.turn);
   canvas.width = state.viewport.width; canvas.height = state.viewport.height;
   svg.setAttribute("width", state.viewport.width); svg.setAttribute("height", state.viewport.height);
   stage.style.height = `${state.viewport.height}px`;
+  $("zoom-level").textContent = `${Math.round(state.zoom * 100)}%`;
   redraw();
-  task = page.render({ canvas, canvasContext: canvas.getContext("2d"), viewport: state.viewport });
-  try { await task.promise; } catch (err) { if (err.name !== "RenderingCancelledException") throw err; }
 }
 
-function clear() { state.current = []; state.outline = null; state.deductions = []; redraw(); }
+async function paint() {
+  const mine = task = page.render({ canvas, canvasContext: canvas.getContext("2d", { willReadFrequently: true }), viewport: state.viewport });
+  try { await mine.promise; } catch (err) { if (err.name !== "RenderingCancelledException") throw err; return; }
+  svg.dataset.drawn = String(state.zoom);
+  await drawEarlier(mine);
+}
+
+function tint(c, ink) {
+  // Every dark line takes the ink's colour; white stays white.
+  const x = c.getContext("2d");
+  x.save(); x.globalCompositeOperation = "lighten"; x.fillStyle = ink; x.fillRect(0, 0, c.width, c.height); x.restore();
+}
+
+async function drawEarlier(mine) {
+  // B167: the sheet this one replaced, in red under this one in blue; what is on both goes dark.
+  const c = $("earlier");
+  if (!c) return;
+  const on = $("overlay-earlier").checked;
+  c.hidden = !on;
+  svg.dataset.earlier = "";
+  if (!on) return;
+  if (!oldPage) oldPage = await (await pdfjs.getDocument({ url: cfg.earlier.pdf, withCredentials: true }).promise).getPage(cfg.earlier.page);
+  if (mine !== task) return;  // a newer render started
+  const vp = oldPage.getViewport({ scale: state.zoom, rotation: turned(oldPage) });
+  c.width = vp.width; c.height = vp.height;
+  await oldPage.render({ canvas: c, canvasContext: c.getContext("2d"), viewport: vp }).promise;
+  if (mine !== task) return;
+  tint(c, "#e01b24"); tint(canvas, "#1c71d8");
+  svg.dataset.earlier = "shown";
+}
+
+function clear() { state.current = []; state.outline = null; state.deductions = []; state.steps = []; state.arc = null; redraw(); }
+
+function undo() {
+  if (state.arc) { state.arc = null; redraw(); return; }
+  state.current.splice(Math.max(0, state.current.length - (state.steps.pop() || 1)));
+  redraw();
+}
+
+function arc(a, b, c) {
+  // The points of the circle arc from a through b to c (a left out), as short straight pieces.
+  const d = 2 * (a[0] * (b[1] - c[1]) + b[0] * (c[1] - a[1]) + c[0] * (a[1] - b[1]));
+  if (Math.abs(d) < 1e-6) return [c];  // in a straight line
+  const sq = (p) => p[0] * p[0] + p[1] * p[1];
+  const ux = (sq(a) * (b[1] - c[1]) + sq(b) * (c[1] - a[1]) + sq(c) * (a[1] - b[1])) / d;
+  const uy = (sq(a) * (c[0] - b[0]) + sq(b) * (a[0] - c[0]) + sq(c) * (b[0] - a[0])) / d;
+  const r = Math.hypot(a[0] - ux, a[1] - uy), ang = (p) => Math.atan2(p[1] - uy, p[0] - ux), full = 2 * Math.PI;
+  const from = ang(a), turn = (p) => (((ang(p) - from) % full) + full) % full;
+  let sweep = turn(c);
+  if (turn(b) > sweep) sweep -= full;  // the way round that passes b
+  const n = Math.max(8, Math.ceil(Math.abs(sweep) / (Math.PI / 36)));
+  const out = [];
+  for (let i = 1; i < n; i++) { const p = [ux + r * Math.cos(from + (sweep * i) / n), uy + r * Math.sin(from + (sweep * i) / n)]; p.soft = true; out.push(p); }
+  out.push(c);
+  return out;
+}
+
+function snapped(vx, vy) {
+  // B167 Snap: the nearest point already drawn, else the nearest dark pixel of the drawing,
+  // within 10 pixels. Returns PDF points.
+  const R = 10;
+  let best = null, gap = R + 1;
+  const try_ = (p) => { const [x, y] = toView(p), d = Math.hypot(x - vx, y - vy); if (d < gap) { gap = d; best = [Number(p[0]), Number(p[1])]; } };
+  state.current.forEach(try_); (state.outline || []).forEach(try_);
+  if ($("show-taken").checked) cfg.measurements.forEach((m) => [...(m.geometry.points || []), ...(m.geometry.outline || []), ...(m.geometry.marks || [])].forEach(try_));
+  if (best) return best;
+  const x0 = Math.max(0, Math.round(vx) - R), y0 = Math.max(0, Math.round(vy) - R);
+  const w = Math.min(canvas.width - x0, 2 * R + 1), h = Math.min(canvas.height - y0, 2 * R + 1);
+  if (w <= 0 || h <= 0) return toPdf(vx, vy);
+  const px = canvas.getContext("2d", { willReadFrequently: true }).getImageData(x0, y0, w, h).data;
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const o = 4 * (j * w + i);
+    if (px[o + 3] > 0 && (px[o] + px[o + 1] + px[o + 2]) / 3 < 150) {
+      const d = Math.hypot(x0 + i + 0.5 - vx, y0 + j + 0.5 - vy);
+      if (d < gap) { gap = d; best = [x0 + i + 0.5, y0 + j + 0.5]; }
+    }
+  }
+  return best ? toPdf(best[0], best[1]) : toPdf(vx, vy);
+}
 
 function choose(tool) {
-  if (cfg.locked_because && !["Count", "Scale"].includes(tool)) { say(`Locked: ${cfg.locked_because}`); return; }
-  state.tool = tool;
+  if (cfg.locked_because && SCALED.includes(tool)) { say(`Locked: ${cfg.locked_because}`); return; }
+  state.tool = tool; state.replaces = "";
+  document.querySelectorAll("[data-for]").forEach((n) => { n.hidden = !n.dataset.for.split(" ").includes(tool); });
   document.querySelectorAll("[data-tool]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.tool === tool)));
   $("scale-pick")?.setAttribute("aria-pressed", String(tool === "Scale"));
   if (tool === "Scale") say("Click the two ends of a written dimension, then enter the stated scale and the written value.");
+  else if (HINTS[tool]) say(HINTS[tool]);
   clear();
 }
 
@@ -166,8 +374,58 @@ function addDeduction() {
   // 8.3a "Draw an area, choose Add deduction and trace each opening".
   if (state.current.length < 3) return;
   if (state.outline) state.deductions.push(state.current); else state.outline = state.current;
-  state.current = [];
+  state.current = []; state.steps = [];
   say("Trace the opening, then press Enter to save or Add deduction for another.");
+  redraw();
+}
+
+function vertical() {
+  // B166: drops and risers; the server checks them and adds count × height to the length.
+  const count = $("vertical-count").value.trim(), each = $("vertical-each").value.trim();
+  return count || each ? { count, each } : null;
+}
+
+async function post(url, body) {
+  const csrf = document.querySelector("[name=csrfmiddlewaretoken]").value;
+  const answer = await fetch(url, {
+    method: "POST", credentials: "same-origin",
+    headers: { "Content-Type": "application/json", "X-CSRFToken": csrf }, body: JSON.stringify(body),
+  });
+  return [answer.status, await answer.json()];
+}
+
+function markupRow(m) {
+  const tr = $("markup-rows").insertRow();
+  tr.dataset.markup = m.id;
+  [m.kind, m.text, m.by, m.on].forEach((t) => { tr.insertCell().textContent = t; });
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "remove-markup"; b.dataset.markup = m.id; b.textContent = "Remove";
+  b.addEventListener("click", () => removeMarkup(m.id));
+  tr.insertCell().appendChild(b);
+  $("markup-count").textContent = String($("markup-rows").rows.length);
+  $("no-markups")?.remove();
+}
+
+async function saveMarkup(kind) {
+  const points = state.current.map((p) => [p[0].toFixed(3), p[1].toFixed(3)]);
+  const geo = kind === "Dimension" && $("scale-used")?.value ? { points, scale_view: $("scale-used").value } : { points };
+  const [status, data] = await post(cfg.markups_url, { kind, geometry: geo, text: $("markup-text").value });
+  state.current = [];
+  if (status !== 201) { say(`Markup not saved: ${data.error}`); redraw(); return; }
+  cfg.markups.push(data);
+  markupRow(data);
+  if (kind === "Note") $("markup-text").value = "";
+  say(`${kind} saved. It is a markup only: no quantity changed.`);
+  redraw();
+}
+
+async function removeMarkup(id) {
+  const [status, data] = await post(cfg.markups_url, { remove: id });
+  if (status !== 200) { say(`Not removed: ${data.error}`); return; }
+  cfg.markups = cfg.markups.filter((m) => String(m.id) !== String(id));
+  document.querySelector(`#markup-rows tr[data-markup="${id}"]`)?.remove();
+  $("markup-count").textContent = String($("markup-rows").rows.length);
+  say("Markup removed.");
   redraw();
 }
 
@@ -175,17 +433,22 @@ function geometry() {
   const pts = state.current.map((p) => [p[0].toFixed(3), p[1].toFixed(3)]);
   const fix = (list) => list.map((p) => [p[0].toFixed(3), p[1].toFixed(3)]);
   if (state.tool === "Count") return { marks: pts };
-  if (state.tool === "Length") return { points: pts };
+  const more = $("scale-used")?.value ? { scale_view: $("scale-used").value } : {};
+  const rise = $("slope-rise").value.trim(), run = $("slope-run").value.trim();
+  if ((rise || run) && ["Length", "Area"].includes(state.tool)) more.slope = { rise, run };
+  if (state.tool === "Wall") return { points: pts, wall: { height: $("wall-height").value.trim() }, ...more, slope: undefined };
+  if (state.tool === "Length") return vertical() ? { points: pts, vertical: vertical(), ...more } : { points: pts, ...more };
   const deductions = state.deductions.map(fix);
   if (state.outline && state.current.length > 2) deductions.push(pts);
-  return { outline: fix(state.outline || state.current), deductions };
+  return { outline: fix(state.outline || state.current), deductions, ...more };
 }
 
 async function saveScale() {
   // 8.1 step 4: the server works out pass or fail against the bid's tolerance.
   if (state.current.length !== 2) { say("Pick the two ends of a written dimension first."); return; }
   const [a, b] = state.current.map((p) => [p[0].toFixed(3), p[1].toFixed(3)]);
-  const body = { first: a, second: b, stated_scale: $("stated-scale").value.trim(), written_value: $("written-value").value.trim() };
+  const view = $("scale-view").value.trim();
+  const body = { first: a, second: b, stated_scale: $("stated-scale").value.trim(), written_value: $("written-value").value.trim(), view };
   const csrf = document.querySelector("[name=csrfmiddlewaretoken]").value;
   const answer = await fetch(cfg.scale_check_url, {
     method: "POST", credentials: "same-origin",
@@ -193,48 +456,95 @@ async function saveScale() {
   });
   const data = await answer.json();
   if (answer.status !== 201) { say(`Scale check not recorded: ${data.error}`); return; }
-  say(`Scale check ${data.result}.${data.scaled_tools_open ? " Length, Area and Volume are open." : ` Still locked: ${data.locked_because}.`} Reloading the sheet…`);
+  if (view) say(`Scale check of the detail ${view}: ${data.result}. Reloading the sheet…`);
+  else say(`Scale check ${data.result}.${data.scaled_tools_open ? " Length, Area and Volume are open." : ` Still locked: ${data.locked_because}.`} Reloading the sheet…`);
   window.location.reload();  // the lock and the scale readout change
 }
 
-async function finish() {
-  if (!state.tool) { say("Choose a tool first."); return; }
-  if (state.tool === "Scale") { saveScale(); return; }
-  const body = {
-    tool: state.tool, geometry: geometry(), package: $("package").value,
-    description: $("description").value, tag: $("tag").value.trim(),
-    confidence: $("confidence").value, fields: fields(),
-  };
-  if (state.tool === "Volume" && $("depth").value.trim()) body.depth = $("depth").value.trim();
-  const csrf = document.querySelector("[name=csrfmiddlewaretoken]").value;
-  const answer = await fetch(cfg.measurements_url, {
-    method: "POST", credentials: "same-origin",
-    headers: { "Content-Type": "application/json", "X-CSRFToken": csrf }, body: JSON.stringify(body),
-  });
-  const data = await answer.json();
-  if (answer.status !== 201) { say(`Not saved: ${data.error}`); return; }
-  cfg.measurements.push(data);  // the panel stays filled (8.3a)
-  remember();
+function listed(data, confidence) {
+  // A saved measurement joins the two lists under the drawing.
+  cfg.measurements.push(data);
+  const q = `${data.quantity.value ?? data.quantity.marker} ${data.unit}`;
   const lineRows = $("line-rows");
   if (lineRows) {
     const tr = lineRows.insertRow();
     tr.dataset.item = data.item_id;
-    [data.item_id, data.description, data.package, `${data.quantity.value ?? data.quantity.marker} ${data.unit}`, $("confidence").value, "–"]
-      .forEach((t) => { tr.insertCell().textContent = t; });
+    [data.item_id, data.description, data.package, q, confidence, "–"].forEach((t) => { tr.insertCell().textContent = t; });
+    const cell = tr.insertCell();
+    [["highlight", "Highlight", () => light(data.item_id)], ["redo", "Measure again", () => measureAgain(data.item_id)]].forEach(([cls, text, act]) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = cls; b.dataset.item = data.item_id; b.textContent = text;
+      b.addEventListener("click", act);
+      cell.append(b, " ");
+    });
     $("line-count").textContent = String(lineRows.rows.length);
     $("no-lines")?.remove();
   }
   const rows = $("taken-rows");
   if (rows) {
     const tr = rows.insertRow();
-    const q = `${data.quantity.value ?? data.quantity.marker} ${data.unit}`;
     tr.dataset.item = data.item_id;
     [data.item_id, data.tool, data.package, data.tag, data.description, q].forEach((t) => { tr.insertCell().textContent = t; });
     $("taken-count").textContent = String(rows.rows.length);
     $("empty")?.remove();
   }
-  say(`Saved ${data.item_id}: ${data.quantity.value ?? data.quantity.marker} ${data.unit}`);
+  return q;
+}
+
+async function finish() {
+  if (!state.tool) { say("Choose a tool first."); return; }
+  if (state.tool === "Scale") { saveScale(); return; }
+  if (!["Count", ...SCALED].includes(state.tool)) { say(`${HINTS[state.tool]} There is nothing to save as a takeoff line.`); return; }
+  if (state.tool === "Wall" && !$("wall-height").value.trim()) { say("Enter the wall Height in the side panel first."); $("wall-height").focus(); return; }
+  const common = { package: $("package").value, tag: $("tag").value.trim(), confidence: $("confidence").value, fields: fields() };
+  const body = { tool: state.tool === "Wall" ? "Area" : state.tool, geometry: geometry(), description: $("description").value, ...common };
+  if (state.tool === "Volume" && $("depth").value.trim()) body.depth = $("depth").value.trim();
+  if (state.replaces) body.replaces = state.replaces;
+  const corners = state.tool === "Length" && $("bends").checked ? state.current.slice(1, -1).filter((p) => !p.soft).map((p) => [p[0].toFixed(3), p[1].toFixed(3)]) : [];
+  const [status, data] = await post(cfg.measurements_url, body);
+  if (status !== 201) { say(`Not saved: ${data.error}`); return; }
+  remember();  // the panel stays filled (8.3a)
+  let said = `Saved ${data.item_id}: ${listed(data, common.confidence)}`;
+  if (corners.length) {  // B167: one count line with a mark at every bend of the run
+    const name = $("bend-name").value.trim() || "Fitting";
+    const [s2, d2] = await post(cfg.measurements_url, { tool: "Count", geometry: { marks: corners }, description: `${name} on ${data.item_id}`, ...common });
+    said += s2 === 201 ? `, and ${d2.item_id}: ${listed(d2, common.confidence)} (${name}, one at each bend)` : `. The bends were not counted: ${d2.error}`;
+  }
+  if (state.replaces) { say(`${said}. ${state.replaces} is kept as superseded. Reloading the sheet…`); window.location.reload(); return; }
+  say(said);
   clear();
+}
+
+function light(itemId) {
+  // Highlight one line's shape in red on the sheet; press again to put it back.
+  lit = lit === itemId ? "" : itemId;
+  document.querySelectorAll(".highlight").forEach((b) => b.setAttribute("aria-pressed", String(lit === b.dataset.item)));
+  redraw();
+  if (lit) stage.scrollIntoView({ block: "nearest" });
+}
+
+function measureAgain(itemId) {
+  // B167: a saved measurement is never changed. Its points are loaded to adjust or redraw;
+  // saving makes a new line with a new Item ID and marks the old one superseded.
+  const m = cfg.measurements.find((x) => x.item_id === itemId);
+  if (!m) { say(`${itemId} has no measurement on this sheet to draw again.`); return; }
+  const geo = m.geometry, pts = (list) => list.map((p) => [Number(p[0]), Number(p[1])]);
+  choose(geo.wall ? "Wall" : m.tool);
+  if (state.tool !== (geo.wall ? "Wall" : m.tool)) return;  // locked
+  state.replaces = itemId;
+  if (m.tool === "Count") state.current = pts(geo.marks);
+  else if (geo.points) state.current = pts(geo.points);
+  else if (geo.deductions.length) { state.outline = pts(geo.outline); state.deductions = geo.deductions.slice(0, -1).map(pts); state.current = pts(geo.deductions.at(-1)); }
+  else state.current = pts(geo.outline);
+  $("description").value = m.description || ""; $("tag").value = m.tag || "";
+  if ([...$("package").options].some((o) => o.value === m.package)) $("package").value = m.package;
+  $("vertical-count").value = geo.vertical?.count ?? ""; $("vertical-each").value = geo.vertical?.each ?? "";
+  $("slope-rise").value = geo.slope?.rise ?? ""; $("slope-run").value = geo.slope?.run ?? "";
+  $("wall-height").value = geo.wall?.height ?? "";
+  if ($("scale-used")) $("scale-used").value = geo.scale_view || "";
+  say(`Measuring ${itemId} again: drag a point, press Undo point and click new ones, or Clear and redraw. Then press Save the measurement. ${itemId} is kept as superseded and the new line gets a new Item ID.${m.tool === "Volume" ? " Check the Depth." : ""}`);
+  redraw();
+  stage.scrollIntoView({ block: "nearest" });
 }
 
 async function makeLine(itemId) {
@@ -251,17 +561,66 @@ async function makeLine(itemId) {
   window.location.reload();
 }
 
+let drag = null, grip = null, skipClick = false;
+const at = (e) => { const box = svg.getBoundingClientRect(); return [e.clientX - box.left, e.clientY - box.top]; };
+svg.addEventListener("pointerdown", (e) => {
+  // Move the sheet: drag with the Move tool, or with the middle button under any tool.
+  if (state.tool === "Move" || e.button === 1) {
+    e.preventDefault();
+    drag = { x: e.clientX, y: e.clientY, left: stage.scrollLeft, top: stage.scrollTop };
+    svg.setPointerCapture(e.pointerId);
+    return;
+  }
+  // B167: drag a point of the shape being drawn to adjust it before saving.
+  if (e.button !== 0 || !state.viewport || !["Count", ...SCALED].includes(state.tool)) return;
+  const [vx, vy] = at(e);
+  const i = state.current.findIndex((p) => { const [x, y] = toView(p); return !p.soft && Math.hypot(x - vx, y - vy) <= 7; });
+  if (i >= 0) { grip = { i, moved: false }; svg.setPointerCapture(e.pointerId); }
+});
+svg.addEventListener("pointermove", (e) => {
+  if (drag) {
+    stage.scrollLeft = drag.left - (e.clientX - drag.x);
+    stage.scrollTop = drag.top - (e.clientY - drag.y);
+  } else if (grip) {
+    const [vx, vy] = at(e), [ox, oy] = toView(state.current[grip.i]);
+    if (!grip.moved && Math.hypot(ox - vx, oy - vy) < 3) return;
+    grip.moved = true;
+    state.current[grip.i] = toPdf(vx, vy);
+    redraw();
+  }
+});
+svg.addEventListener("pointerup", () => { drag = null; if (grip?.moved) { skipClick = true; setTimeout(() => { skipClick = false; }, 0); } grip = null; });
+svg.addEventListener("pointercancel", () => { drag = null; grip = null; });
+
 svg.addEventListener("click", (e) => {
+  if (skipClick) { skipClick = false; return; }
   if (!state.viewport) return;
-  if (!state.tool) { say("Choose a tool first."); return; }
-  const box = svg.getBoundingClientRect();
-  let [x, y] = toPdf(e.clientX - box.left, e.clientY - box.top);
+  if (!state.tool) { say("Choose a tool at the left of the drawing first."); return; }
+  if (state.tool === "Move") return;
+  if (state.tool === "Note" && !$("markup-text").value.trim()) { say("Type the note's text in the bar above first, then click where it goes."); $("markup-text").focus(); return; }
+  const [vx, vy] = at(e);
+  let [x, y] = $("snap").checked ? snapped(vx, vy) : toPdf(vx, vy);
   const prev = state.current.at(-1);
   if (e.shiftKey && prev) {  // Shift draws straight lines
     if (Math.abs(x - prev[0]) >= Math.abs(y - prev[1])) y = prev[1]; else x = prev[0];
   }
-  if (state.tool === "Scale" && state.current.length >= 2) state.current = [];  // start again
-  state.current.push([x, y]);
+  if (TWO_CLICKS.includes(state.tool) && state.current.length >= 2) state.current = [];  // start again
+  if (state.curve && prev && (isLine() || isArea())) {  // Curve: a point on the curve, then its end
+    if (!state.arc) { state.arc = [x, y]; say("Curve: now click where the curve ends."); redraw(); return; }
+    const added = arc(prev, state.arc, [x, y]);
+    state.arc = null;
+    state.current.push(...added); state.steps.push(added.length);
+    say("Curve added. Click on for a straight piece, or a point on the next curve.");
+    redraw();
+    return;
+  }
+  state.current.push([x, y]); state.steps.push(1);
+  if (isArea() && $("rect").checked && state.current.length === 2) {  // Rectangle: two opposite corners
+    const [a, b] = state.current;
+    state.current = [a, [b[0], a[1]], b, [a[0], b[1]]]; state.steps = [4];
+    say("Rectangle drawn. Press Save the measurement, or Add deduction to take an opening out.");
+  }
+  if (state.tool === "Note" || (MARKUPS.includes(state.tool) && state.current.length === 2)) { saveMarkup(state.tool); return; }
   redraw();
 });
 
@@ -269,36 +628,64 @@ document.addEventListener("keydown", (e) => {
   if (e.target.closest("input, select, textarea")) return;
   if (e.key === "Enter") { e.preventDefault(); finish(); }
   else if (e.key === "Escape") clear();
-  else if (e.key === "Backspace") { e.preventDefault(); state.current.pop(); redraw(); }
+  else if (e.key === "Backspace") { e.preventDefault(); undo(); }
 });
 
 stage.addEventListener("wheel", (e) => {
   if (!e.ctrlKey) return;  // Ctrl + wheel zooms
   e.preventDefault();
-  state.zoom = Math.min(8, Math.max(0.25, state.zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1)));
-  render();
+  zoomTo(state.zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1));
 }, { passive: false });
 
 document.querySelectorAll("[data-tool]").forEach((b) => b.addEventListener("click", () => choose(b.dataset.tool)));
 $("deduct").addEventListener("click", addDeduction);
+$("close-loop").addEventListener("click", () => {
+  // Perimeter: the length returns to its first point.
+  if (!isLine() || state.current.length < 3) return;
+  state.current.push([...state.current[0]]); state.steps.push(1);
+  say("Loop closed: this is the whole way round. Press Save the measurement.");
+  redraw();
+});
+$("show-markups").addEventListener("change", redraw);
+$("print").addEventListener("click", () => window.print());
+["vertical-count", "vertical-each", "slope-rise", "slope-run", "wall-height"].forEach((id) => $(id).addEventListener("input", readout));
+$("scale-used")?.addEventListener("change", redraw);
+$("curve").addEventListener("click", () => {
+  state.curve = !state.curve; state.arc = null;
+  $("curve").setAttribute("aria-pressed", String(state.curve));
+  say(state.curve ? "Curve is on: click the start, then a point on the curve, then its end. Press Curve again for straight pieces." : "Curve is off: clicks draw straight pieces.");
+  redraw();
+});
+$("rotate").addEventListener("click", async () => {
+  state.turn = (state.turn + 90) % 360;
+  try { localStorage.setItem(TURN, String(state.turn)); } catch { /* storage off */ }
+  await zoomTo(fitWidth());
+});
+$("overlay-earlier")?.addEventListener("change", () => zoomTo(state.zoom));
+document.querySelectorAll(".redo").forEach((b) => b.addEventListener("click", () => measureAgain(b.dataset.item)));
+document.querySelectorAll(".remove-markup").forEach((b) => b.addEventListener("click", () => removeMarkup(b.dataset.markup)));
+$("undo").addEventListener("click", undo);
+$("clear").addEventListener("click", clear);
+$("zoom-in").addEventListener("click", () => zoomTo(state.zoom * 1.25));
+$("zoom-out").addEventListener("click", () => zoomTo(state.zoom / 1.25));
+$("zoom-fit").addEventListener("click", () => zoomTo(fitWidth()));
+// The hold reason's link opens the scale check in the side panel.
+document.querySelector('a[href="#scale-check"]')?.addEventListener("click", () => { const d = $("scale-check"); if (d) d.open = true; });
 $("finish").addEventListener("click", finish);
 $("scale-pick")?.addEventListener("click", () => choose("Scale"));
 $("scale-save")?.addEventListener("click", saveScale);
 $("show-taken").addEventListener("change", redraw);  // 8.3a "Show taken off"
 $("tag").addEventListener("input", redraw);
-document.querySelectorAll(".highlight").forEach((b) => b.addEventListener("click", () => {
-  lit = lit === b.dataset.item ? "" : b.dataset.item;
-  b.setAttribute("aria-pressed", String(lit === b.dataset.item));
-  redraw();
-}));
+document.querySelectorAll(".highlight").forEach((b) => b.addEventListener("click", () => light(b.dataset.item)));
 document.querySelectorAll(".make-line").forEach((b) => b.addEventListener("click", () => makeLine(b.dataset.item)));
 restore();
 
-const pdfjs = await import(cfg.pdfjs);
+pdfjs = await import(cfg.pdfjs);
 pdfjs.GlobalWorkerOptions.workerSrc = cfg.worker;
 try {
   const doc = await pdfjs.getDocument({ url: cfg.pdf, withCredentials: true }).promise;
   page = await doc.getPage(cfg.page);
+  state.zoom = fitWidth();  // the whole width first; zoom in for detail
   await render();
 } catch (err) {
   say(`The sheet could not be shown: ${err.message}`);

@@ -17,10 +17,38 @@ from django.shortcuts import get_object_or_404
 from django.views.decorators.http import require_http_methods
 
 from app.estimating.pages import _open_bid
+from app.takeoff import markups
 from app.takeoff.measuredline import line_for, save_measured_line
 from app.takeoff.measuring import MeasurementRefused, as_json
 from app.takeoff.models import Measurement, Sheet
 from app.takeoff.register import lock_reason
+
+
+@require_http_methods(["POST"])
+def sheet_markups(request: HttpRequest, bid_id: uuid.UUID, sheet_id: int) -> HttpResponse:
+    """B166: add a markup ({kind, geometry, text}) or remove one ({remove: id}). Bid team only."""
+    opened = _open_bid(request, bid_id)
+    if isinstance(opened, HttpResponse):
+        return opened
+    user, bid = opened
+    sheet = get_object_or_404(Sheet, pk=sheet_id, bid=bid)
+    try:
+        body = json.loads(request.body or b"{}")
+    except ValueError:
+        return JsonResponse({"error": "the request is not JSON"}, status=400)
+    if not isinstance(body, dict):
+        return JsonResponse({"error": "the request is not a JSON object"}, status=400)
+    try:
+        if "remove" in body:
+            row = markups.remove(sheet, body["remove"], user)
+            return JsonResponse({"removed": row.pk})
+        row = markups.add(
+            sheet, kind=str(body.get("kind", "")), geometry=body.get("geometry"),
+            text=str(body.get("text", "")), by=user,
+        )  # fmt: skip
+    except markups.MarkupRefused as e:
+        return JsonResponse({"error": str(e)}, status=400)
+    return JsonResponse(markups.as_json(row), status=201)
 
 
 @require_http_methods(["GET", "POST"])
@@ -59,6 +87,7 @@ def sheet_measurements(request: HttpRequest, bid_id: uuid.UUID, sheet_id: int) -
                     confidence=confidence,
                     fields=fields,
                     by=user,
+                    replaces=str(body.get("replaces", "")),
                 )
         except MeasurementRefused as e:
             return JsonResponse({"error": str(e)}, status=400)

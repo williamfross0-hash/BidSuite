@@ -39,6 +39,11 @@ urlpatterns: list[URLPattern] = [
         views.sheet_measurements,
         name="takeoff_sheet_measurements",
     ),
+    path(  # B166
+        "bids/<uuid:bid_id>/takeoff/sheets/<int:sheet_id>/markups/",
+        views.sheet_markups,
+        name="takeoff_sheet_markups",
+    ),
     path(
         "bids/<uuid:bid_id>/takeoff/sheets/<int:sheet_id>/",
         pages.viewer,

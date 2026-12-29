@@ -96,6 +96,9 @@ class ScaleCheck(Stamped):
     written_length = TrackedField()
     difference = TrackedField()
     result = models.CharField(max_length=4, choices=[(r.value, r.value) for r in ScaleResult])
+    # B167: "" = the whole sheet (decides the 8.1 step 4 lock); a name = one detail view drawn
+    # at its own scale on the sheet. TODO(design): 8.1 step 4 names one scale a sheet.
+    view = models.TextField(blank=True, default="")
 
     class Meta:
         db_table = "takeoff_scale_check"
@@ -627,6 +630,42 @@ class WorkbookImport(Stamped):
 
     def __str__(self) -> str:
         return f"{self.bid_id}: file {self.file_id}"
+
+
+MARKUP_KINDS = ("Note", "Arrow", "Cloud", "Highlight", "Dimension")
+
+
+class SheetMarkup(Stamped):
+    """B166: a markup drawn on a sheet (a note, an arrow, a cloud, a highlighted box or a
+    dimension), in PDF points like a measurement. A markup is never a quantity and makes no
+    takeoff line. It is never deleted: Remove marks it removed.
+    TODO(design): Section 8 names no markups; added at the owner's direction (2026-12-28)."""
+
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="sheet_markups")
+    sheet = models.ForeignKey(Sheet, on_delete=models.PROTECT, related_name="markups")
+    kind = models.CharField(max_length=9, choices=[(k, k) for k in MARKUP_KINDS])
+    geometry = models.JSONField()  # {"points": [[x, y], ...]}: 1 for a Note, 2 for the others
+    text = models.TextField(blank=True, default="")
+    removed_by = models.ForeignKey(
+        "core.User", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    removed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "takeoff_sheet_markup"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(kind__in=sorted(MARKUP_KINDS)), name="takeoff_sheet_markup_kind"
+            ),
+            models.CheckConstraint(
+                condition=Q(removed_at__isnull=True, removed_by__isnull=True)
+                | Q(removed_at__isnull=False, removed_by__isnull=False),
+                name="takeoff_sheet_markup_removed_pair",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.kind} on sheet {self.sheet_id}"
 
 
 class SupersededLine(Stamped):

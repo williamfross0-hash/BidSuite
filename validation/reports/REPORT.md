@@ -40,6 +40,16 @@ Saves before Submit: federal 93, state 69.
 
 Takeoff page 0.77 s (was 4.60), QA page 0.69 s (was 2.48), target 2 s. 8 people at once: slowest page 5.5 s.
 
+## Takeoff measuring page, added after the run above (PR #229, B165 to B167)
+
+Not part of the scored run. Checked on its own: 9 server tests, and 74 browser checks in Chromium, all Pass
+(`reports/takeoff_tools_browser.txt`; rerun with `harness/browser_takeoff_tools_a.py`, `_b.py`, `_c.py`).
+
+- Layout: tools in a strip left of the drawing; each tool shows only its own options.
+- Tools: count, length, area, volume, wall area, slope, drops and risers, rectangle, perimeter, curves, a count at each bend,
+  detail scales, ruler, snap, rotate, move, earlier-revision underlay, five markups, print, drag a point, measure again.
+- Not tested: Firefox, Safari, Edge, a touch screen, real customer drawings, a printed page on paper.
+
 ## Open
 
 | No. | Severity | Problem |
@@ -59,10 +69,11 @@ multiple-award ordering rules.
 4. Empty files and programs are refused as bid documents.
 5. An information category can be added to a bid but not taken off.
 6. The same symbol cannot be counted twice on one sheet by AI unless the first line is superseded.
+7. Takeoff tools the design does not name (markups, wall area, slope, drops and risers, curves, detail scales, measure again).
 
 ## A second person should review before merge
 
-Status and release rules (B151, B152 follow-up, B155, B163), data handling (B164), settings (B147, B162).
+Status and release rules (B151, B152 follow-up, B155, B163), data handling (B164), settings (B147, B162), measuring rules (B166, B167).
 
 ## Not tested
 
