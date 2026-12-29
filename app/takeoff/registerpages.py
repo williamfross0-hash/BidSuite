@@ -49,7 +49,7 @@ from app.estimating.models import Bid
 from app.estimating.pages import _open_bid
 from app.rules.contracts import Marker
 from app.rules.tracked import TrackedDate
-from app.takeoff import aids, intake, register
+from app.takeoff import aids, intake, register, scaleapply
 from app.takeoff.contracts import Point
 from app.takeoff.models import SHEET_PROGRESS, DetailLine, Sheet, SupersededLine
 
@@ -185,7 +185,8 @@ def _point(raw: object) -> Point:
 @require_POST
 def scale_check(request: HttpRequest, bid_id: uuid.UUID, sheet_id: int) -> HttpResponse:
     """Record one scale check (8.1 step 4): JSON {first: [x, y], second: [x, y],
-    stated_scale, written_value}; answers the result and whether the tools are open."""
+    stated_scale, written_value}; answers the result and whether the tools are open.
+    {apply_to: [sheet ids]} applies this sheet's passing check to those sheets (8.9.1)."""
     opened = _open_bid(request, bid_id)
     if isinstance(opened, HttpResponse):
         return opened
@@ -195,13 +196,16 @@ def scale_check(request: HttpRequest, bid_id: uuid.UUID, sheet_id: int) -> HttpR
         body = json.loads(request.body or b"{}")
         if not isinstance(body, dict):
             raise Refused("the request is not a JSON object")
+        if "apply_to" in body:  # 8.9.1: this sheet's passing check, applied to other sheets
+            rows = scaleapply.apply(sheet, body["apply_to"], user)
+            return JsonResponse({"applied": [str(row.sheet) for row in rows]}, status=201)
         ends = [_point(body.get("first")), _point(body.get("second"))]
         entry = intake.scale_check_input(
             bid, ends, stated_scale=str(body.get("stated_scale", "")).strip(),
             written_value=str(body.get("written_value", "")).strip(),
         )  # fmt: skip
         row = register.record_scale_check(sheet, entry, user, view=str(body.get("view", "")))
-    except (Refused, intake.IntakeRefused, ValueError) as e:
+    except (Refused, intake.IntakeRefused, ValueError) as e:  # ApplyRefused is a ValueError
         return JsonResponse({"error": str(e)}, status=400)
     reason = register.lock_reason(sheet)
     return JsonResponse(

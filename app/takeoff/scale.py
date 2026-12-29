@@ -24,7 +24,8 @@ from app.takeoff.contracts import (
     ScaleResult,
 )
 
-_NUMBER = r"(\d+(?:\.\d+)?|\d+\s+\d+/\d+|\d+/\d+)"
+# 12, 12.5, 1/2, 1 1/2 or 1-1/2 (8.9.1: drawings and the presets write 1-1/2" = 1'-0")
+_NUMBER = r"(\d+(?:\.\d+)?|\d+(?:\s+|\s*-\s*)\d+/\d+|\d+/\d+)"
 _ARCH = re.compile(rf"^{_NUMBER}\s*\"\s*=\s*1\s*'\s*-?\s*0\s*\"$")
 _ENG = re.compile(r"^1\s*\"\s*=\s*(\d+(?:\.\d+)?)\s*'$")
 _RATIO = re.compile(r"^1\s*:\s*(\d+(?:\.\d+)?)$")
@@ -34,8 +35,8 @@ _INCHES_PER_METRE = Decimal("39.37007874015748031496062992")  # 1 / 0.0254, 28 d
 
 
 def _number(text: str) -> Decimal:
-    """12, 12.5, 1/2 or 1 1/2 as a Decimal."""
-    parts = text.split()
+    """12, 12.5, 1/2, 1 1/2 or 1-1/2 as a Decimal."""
+    parts = re.split(r"[\s-]+", text.strip())
     whole = Decimal(parts[0]) if len(parts) == 2 else Decimal(0)
     frac = parts[-1]
     if "/" in frac:

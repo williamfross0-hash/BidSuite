@@ -29,7 +29,7 @@
   #stage { position: relative; overflow: auto; max-height: calc(100vh - var(--bar, 3.25rem) - 9.5rem); min-height: 18rem; border: 1px solid var(--border, #888); background: var(--surface, #f3f3f3); }
   #stage canvas, #stage svg { position: absolute; left: 0; top: 0; }
   #stage #earlier { mix-blend-mode: multiply; pointer-events: none; }
-  #stage svg { cursor: crosshair; }
+  #stage svg { cursor: crosshair; user-select: none; }
   #stage svg.moving { cursor: grab; }
   .taken-hidden .saved { display: none; }
   #work > p { grid-column: 1 / -1; margin: 0; }
@@ -72,6 +72,7 @@
     #workspace, #work { display: block; } #stage { max-height: none; overflow: visible; border: 0; }
   }
   @media (max-width: 75rem) { #workspace { grid-template-columns: minmax(0, 1fr); } #panel { position: static; max-height: none; } }
+  @media screen and (max-width: 899px) { body.takeoff-full #work { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); } body.takeoff-full #palette { position: static; flex-direction: row; flex-wrap: wrap; align-items: center; overflow: visible; } }
   @media (max-width: 48rem) { #work { grid-template-columns: minmax(0, 1fr); } #bar { position: static; } #palette { position: static; flex-direction: row; flex-wrap: wrap; align-items: center; } #palette strong { margin: 0; } #stage { max-height: 70vh; } }
 </style>
 </head>
@@ -83,7 +84,7 @@
     {% if next_sheet %}<a id="next-sheet" href="{% url 'takeoff_sheet_viewer' bid.bid_id next_sheet.pk %}">Next sheet: {{ next_sheet }}</a>{% endif %}
     <a href="{% url 'takeoff_register' bid.bid_id %}">Sheet register</a></nav>
   {% if locked_because %}<section id="hold-reasons" aria-label="Hold reasons"><h2>Length, Area and Volume are locked · 1 <small>scale lock · 8.1 step 4</small></h2>
-    <ul><li>{{ locked_because }}. Only written dimensions are allowed on this sheet; a passing scale check clears it. <a href="#scale-check">Check the scale</a></li></ul></section>{% endif %}
+    <ul><li>{{ locked_because }}. Only written dimensions are allowed on this sheet{% if sheet.not_to_scale %}: count items here, and <a href="{% url 'takeoff_line_new' bid.bid_id %}">enter a line by hand</a> from the dimensions written on it.{% else %}; a passing scale check clears it. <a href="#scale-check">Check the scale</a>{% endif %}</li></ul></section>{% endif %}
   {% if error %}<p role="alert" id="error">Not saved: {{ error }}</p>{% endif %}
   <div id="workspace">
   <div id="work">
@@ -98,8 +99,10 @@
         <span data-for="Length Wall" hidden><button type="button" id="close-loop" disabled title="Join the last point to the first, for a perimeter">Close the loop</button></span>
         <span data-for="Length Wall Area Volume" hidden><button type="button" id="curve" aria-pressed="false" title="A curved run: click a point on the curve, then its end">Curve</button></span>
         <span data-for="Area Volume" hidden><label title="Click two opposite corners"><input type="checkbox" id="rect"> Rectangle <small>2 clicks</small></label>
-          <button type="button" id="deduct" disabled title="Trace an opening to take it out">Add deduction</button></span>
-        <span data-for="Note Arrow Cloud Highlight Dimension" hidden><label>Text <input id="markup-text" size="22" maxlength="500" placeholder="for a note or an arrow"></label></span>
+          <button type="button" id="deduct" disabled title="Trace an opening to take it out">Add deduction</button>
+          <select id="deduction-shape" aria-label="Shape of the next deduction" title="The shape of the next opening taken out"><option value="">Deduction: traced</option><option value="ellipse">Deduction: ellipse</option><option value="circle">Deduction: circle</option></select></span>
+        <span data-for="Angle Diameter Radius Radius3" hidden><button type="button" id="keep-check" disabled title="Saves the value as a markup of kind Check; it is never a quantity">Keep as a note</button></span>
+        <span data-for="Note Arrow Cloud Highlight Dimension Angle Diameter Radius Radius3" hidden><label>Text <input id="markup-text" size="22" maxlength="500" placeholder="for a note or an arrow"></label></span>
         <button type="button" id="finish">Save the measurement <kbd>Enter</kbd></button>
       </div>
       <div class="row" role="group" aria-label="View of the drawing">
@@ -113,6 +116,7 @@
         <span class="sep"></span>
         <span>Show:</span>
         <label title="Show taken off"><input type="checkbox" id="show-taken" checked> taken off</label>
+        <label title="Show the length of each segment while drawing and on a highlighted line"><input type="checkbox" id="show-segments"> segment lengths</label>
         <label title="Show markups"><input type="checkbox" id="show-markups" checked> markups</label>
         {% if earlier %}<label title="Red: only on the earlier revision. Blue: only on this sheet. Dark: on both."><input type="checkbox" id="overlay-earlier"> earlier revision</label>{% endif %}
         <button type="button" id="print" title="Print this sheet with its takeoff and markups">Print</button>
@@ -134,6 +138,8 @@
       {% for kind, tip in markup_tools %}<button type="button" data-tool="{{ kind }}" aria-pressed="false" title="{{ tip }}. A markup never changes a quantity.">{{ kind }}</button>
       {% endfor %}<strong>Look</strong>
       <button type="button" data-tool="Ruler" aria-pressed="false" title="Click two points to read a distance; nothing is saved">Ruler</button>
+      {% for tool, name, tip in check_tools %}<button type="button" data-tool="{{ tool }}" aria-pressed="false" title="{{ tip }}. Nothing is saved unless you press Keep as a note.">{{ name }}</button>
+      {% endfor %}
       <button type="button" data-tool="Move" aria-pressed="false" title="Drag the sheet to move around it">Move</button>
     </div>
   </section>
@@ -142,16 +148,22 @@
   </div>
 
   <aside id="panel" aria-label="Details and other tools">
-  {% if not sheet.not_to_scale %}<details id="scale-check"{% if locked_because or not last_check %} open{% endif %}>
-    <summary>Check the scale <small>8.1 step 4</small>{% if last_check %}<span class="state">{{ last_check.result }}</span>{% else %}<span class="state">Not done</span>{% endif %}</summary>
+  {% if not sheet.not_to_scale %}<details id="scale-check"{% if locked_because or not last_check or applied_note %} open{% endif %}>
+    <summary>Check the scale <small>8.1 step 4</small>{% if applied_note %}<span class="state">Applied</span>{% elif last_check %}<span class="state">{{ last_check.result }}</span>{% else %}<span class="state">Not done</span>{% endif %}</summary>
     <p><small>Needed once per sheet before Length, Area and Volume open.</small></p>
     <p><button type="button" id="scale-pick" aria-pressed="false">Pick the two ends of a written dimension</button> <small>then enter what the drawing says</small></p>
-    <label>Stated scale <input id="stated-scale" size="14" placeholder="1/4&quot; = 1'-0&quot;"></label>
+    <label>Stated scale <input id="stated-scale" size="14" list="scale-choices" placeholder="1/4&quot; = 1'-0&quot;"></label>
+    <datalist id="scale-choices">{% for s in scale_choices %}<option value="{{ s }}"></option>{% endfor %}</datalist>
     <label>Written value <input id="written-value" size="10" placeholder="12'-6&quot;"></label>
     <label>Only for a detail drawn at another scale: its name <input id="scale-view" size="14" maxlength="60" placeholder="blank = the whole sheet"{% if not last_check %} disabled title="Check the whole sheet's scale first"{% endif %}></label>
     <button type="button" id="scale-save">Record the scale check</button>
     <p id="last-check">{% if last_check %}Latest scale check: <strong>{{ last_check.result }}</strong> at {{ last_check.stated_scale }}
       (written {{ last_check.written_text }}) by {{ last_check.created_by.username }} on {{ last_check.created_at|date:"Y-m-d" }}{% else %}No scale check recorded yet.{% endif %}</p>
+    {% if applied_note %}<p id="applied-note" class="warn"><strong>{{ applied_note }}.</strong> Measurements here are capped at Medium confidence until the scale is checked on this sheet.</p>{% endif %}
+    {% if apply_offers %}<details id="apply-scale"><summary>Use this check on other sheets <small>8.9.1</small></summary>
+      <p><small>Only for sheets of the same page size drawn at {{ last_check.stated_scale }}. Each is marked "not checked on this sheet" and its measurements are capped at Medium confidence.</small></p>
+      <ul>{% for o in apply_offers %}<li>{% if o.reason %}<span class="refused">{{ o.sheet }}: cannot be used, {{ o.reason }}</span>{% else %}<label><input type="checkbox" class="apply-to" value="{{ o.sheet.pk }}"> {{ o.sheet }}</label>{% endif %}</li>{% endfor %}</ul>
+      <button type="button" id="apply-scale-save">Apply to the ticked sheets</button></details>{% endif %}
     {% if detail_checks %}<ul id="detail-checks">{% for c in detail_checks %}<li>Detail {{ c.view }}: <strong>{{ c.result }}</strong> at {{ c.stated_scale }}</li>{% endfor %}</ul>{% endif %}
     {% if scales_found %}<small>Scales written on this sheet: {{ scales_found|join:", " }}</small>{% endif %}
   </details>{% endif %}
@@ -163,6 +175,10 @@
     <label>Description <input id="description"></label>
     <label>Tag <input id="tag" size="8" list="symbols"> <small>legend tag, colours count marks</small></label>
     <datalist id="symbols">{% for o in symbols %}<option value="{{ o.tag }}">{{ o.text }}</option>{% endfor %}</datalist>
+    <fieldset id="mark" data-for="Count" hidden><legend>Mark</legend>
+      <label>Shape <select id="mark-shape">{% for s in mark_shapes %}<option value="{{ s }}">{{ s|capfirst }}</option>{% endfor %}</select></label>
+      <label>Colour <select id="mark-colour"><option value="">By tag</option>{% for c in mark_colours %}<option value="{{ c }}">{{ c|capfirst }}</option>{% endfor %}</select></label>
+      <label title="Then click a mark of this count to take it off"><input type="checkbox" id="remove-mark"> Remove a mark</label></fieldset>
     <label data-for="Volume" hidden>Depth <input id="depth" size="6"> <small>Volume only; feet, or m on a metric sheet; blank is Unknown</small></label>
     <label data-for="Wall" hidden>Height <input id="wall-height" size="6" inputmode="decimal"> <small>feet, or m on a metric sheet; the area is the run times this height</small></label>
     <fieldset id="vertical" data-for="Length" hidden><legend>Drops and risers</legend>
@@ -173,9 +189,17 @@
       <label title="After the length is saved, one count line is made with a mark at every bend"><input type="checkbox" id="bends"> Count one at each bend</label>
       <label>Name of the fitting <input id="bend-name" size="8" value="Elbow"></label></fieldset>
     <fieldset id="slope" data-for="Length Area" hidden><legend>Slope <small>if it is not flat</small></legend>
-      <label>Rise <input id="slope-rise" size="4" inputmode="decimal" placeholder="6"></label>
-      <label>in a run of <input id="slope-run" size="4" inputmode="decimal" placeholder="12"></label></fieldset>
-    {% if detail_checks %}<label data-for="Length Wall Area Volume Ruler Dimension" hidden>Scale used <select id="scale-used"><option value="">The sheet's scale</option>{% for c in detail_checks %}{% if c.result == "Pass" %}<option value="{{ c.view }}">Detail {{ c.view }} ({{ c.stated_scale }})</option>{% endif %}{% endfor %}</select></label>{% endif %}
+      <label>Entered as <select id="slope-kind"><option value="ratio">Rise in a run</option><option value="degrees">Degrees</option><option value="percent">Percent grade</option></select></label>
+      <label><span id="slope-rise-label">Rise</span> <input id="slope-rise" size="4" inputmode="decimal" placeholder="6"></label>
+      <label id="slope-run-box">in a run of <input id="slope-run" size="4" inputmode="decimal" placeholder="12"></label></fieldset>
+    <fieldset id="also" data-for="Area" hidden><legend>Also save <small>each as its own line</small></legend>
+      <label><input type="checkbox" id="also-perimeter"> Perimeter</label>
+      <label><input type="checkbox" id="also-wall"> Wall area</label>
+      <label>Wall height <input id="also-height" size="4" inputmode="decimal" aria-describedby="also-note"></label>
+      <label><input type="checkbox" id="also-volume"> Volume</label>
+      <label>Depth <input id="also-depth" size="4" inputmode="decimal" aria-describedby="also-note"></label>
+      <small id="also-note">feet, or m on a metric sheet; a blank height or depth is saved as Unknown, never zero</small></fieldset>
+    {% if detail_checks %}<label data-for="Length Wall Area Volume Ruler Dimension Diameter Radius Radius3" hidden>Scale used <select id="scale-used"><option value="">The sheet's scale</option>{% for c in detail_checks %}{% if c.result == "Pass" %}<option value="{{ c.view }}">Detail {{ c.view }} ({{ c.stated_scale }})</option>{% endif %}{% endfor %}</select></label>{% endif %}
     <label>Confidence <select id="confidence">{% for c in confidence %}<option{% if c == "Medium" %} selected{% endif %}>{{ c }}</option>{% endfor %}</select> <small>at most Medium on a raster sheet (8.2)</small></label>
     <details id="line-fields"><summary>More takeoff line columns <small>8.2; remembered between measurements</small></summary>
       {% for name, label in field_labels.items %}<label>{{ label }} <input data-field="{{ name }}"{% if name == "linked_rfi_id" %} size="10"{% endif %}></label>
@@ -209,7 +233,7 @@
     <table><thead><tr><th>Item ID</th><th>Description</th><th>Package</th><th>Quantity</th><th>Confidence</th><th>Re-measure</th><th></th></tr></thead>
       <tbody id="line-rows">{% for ln in lines %}<tr data-item="{{ ln.item_id }}"><td>{{ ln.item_id }}</td><td>{{ ln.description }}</td><td>{{ ln.package }}</td><td>{% if ln.raw_quantity.value is None %}{{ ln.raw_quantity.marker }}{% else %}{{ ln.raw_quantity.value.normalize }}{% endif %} {{ ln.unit }}</td><td>{{ ln.confidence }}</td>
         <td>{% if ln.remeasure %}<form method="post" action="{% url 'takeoff_register' bid.bid_id %}">{% csrf_token %}<input type="hidden" name="action" value="remeasure"><input type="hidden" name="sheet" value="{{ sheet.pk }}"><input type="hidden" name="item" value="{{ ln.item_id }}"><input type="hidden" name="back" value="viewer"><strong>Flagged</strong> <button type="submit">Checked: clear the flag</button></form>{% else %}–{% endif %}</td>
-        <td>{% if ln.measurement and ln.measurement.sheet_id == sheet.pk %}<button type="button" class="highlight" data-item="{{ ln.item_id }}">Highlight</button> <button type="button" class="redo" data-item="{{ ln.item_id }}" title="Draw it again from its points; the old line is kept as superseded">Measure again</button>{% elif ln.measurement %}<small>measured on the earlier sheet</small>{% endif %} <a href="{% url 'takeoff_line' bid.bid_id ln.item_id %}">Open</a></td></tr>{% endfor %}</tbody></table>
+        <td>{% if ln.measurement and ln.measurement.sheet_id == sheet.pk %}<button type="button" class="highlight" data-item="{{ ln.item_id }}">Highlight</button> <button type="button" class="redo" data-item="{{ ln.item_id }}" title="{% if ln.measurement.tool == 'Count' %}Add to this count or remove a mark{% else %}Draw it again from its points{% endif %}; the old line is kept as superseded">{% if ln.measurement.tool == 'Count' %}Add or remove marks{% else %}Measure again{% endif %}</button>{% if ln.measurement.geometry.outline %} <button type="button" class="cutout" data-item="{{ ln.item_id }}" title="Take an opening out; the old line is kept as superseded">Add a cutout</button>{% endif %}{% if ln.split_choices %} <select class="split-at" data-item="{{ ln.item_id }}" aria-label="Where to split {{ ln.item_id }}">{% for n, text in ln.split_choices %}<option value="{{ n }}">{{ text }}</option>{% endfor %}</select> <button type="button" class="split" data-item="{{ ln.item_id }}" title="Makes two new lines; this line is kept as superseded">Split</button>{% endif %}{% elif ln.measurement %}<small>measured on the earlier sheet</small>{% endif %} <a href="{% url 'takeoff_line' bid.bid_id ln.item_id %}">Open</a></td></tr>{% endfor %}</tbody></table>
     {% if unlined %}<p id="unlined">Saved before measurements made lines: {% for m in unlined %}<button type="button" class="make-line" data-item="{{ m.item_id }}">Make the line for {{ m.item_id }}</button> {% endfor %}<small>uses the confidence and columns in the side panel</small></p>{% endif %}
   </section>
 

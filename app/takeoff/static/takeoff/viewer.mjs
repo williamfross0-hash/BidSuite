@@ -41,9 +41,42 @@ const HINTS = {
   Highlight: "Highlight: click two opposite corners.",
   Dimension: "Dimension: click two points. It is kept as a markup, not as a takeoff line.",
   Ruler: "Ruler: click two points to read the distance. Nothing is saved.",
+  Angle: "Angle: click a point on one line, the corner, then a point on the other line. Nothing is saved unless you press Keep as a note.",
+  Diameter: "Diameter: click two points across the circle. Nothing is saved unless you press Keep as a note.",
+  Radius: "Radius: click the centre, then a point on the edge. Nothing is saved unless you press Keep as a note.",
+  Radius3: "3-point radius: click three points on the edge of the curve. Nothing is saved unless you press Keep as a note.",
   Move: "Move the sheet: hold the mouse button down on the drawing and drag.",
 };
 const MARKUPS = ["Note", "Arrow", "Cloud", "Highlight", "Dimension"];
+// 8.9.2 look-only checks: the tool, its name on the server and how many clicks it takes.
+const CHECKS = { Angle: ["Angle", 3], Diameter: ["Diameter", 2], Radius: ["Radius", 2], Radius3: ["3-point radius", 3] };
+function checkValue(kind, p, per, unit) {
+  // The value of a check from its points (PDF points); null while it is not complete.
+  if (p.length < CHECKS_BY_NAME[kind]) return null;
+  if (kind === "Angle") {
+    const u = [p[0][0] - p[1][0], p[0][1] - p[1][1]], v = [p[2][0] - p[1][0], p[2][1] - p[1][1]];
+    if (!Math.hypot(...u) || !Math.hypot(...v)) return null;
+    return `Angle ${((Math.atan2(Math.abs(u[0] * v[1] - u[1] * v[0]), u[0] * v[0] + u[1] * v[1]) * 180) / Math.PI).toFixed(2)}°`;
+  }
+  let size = dist(p[0], p[1]);
+  if (kind === "3-point radius") {
+    const twice = Math.abs((p[1][0] - p[0][0]) * (p[2][1] - p[0][1]) - (p[2][0] - p[0][0]) * (p[1][1] - p[0][1]));
+    const sides = dist(p[0], p[1]) * dist(p[1], p[2]) * dist(p[2], p[0]);
+    if (!sides || twice / sides < 1e-9) return "the three points lie on a line";
+    size = sides / (2 * twice);
+  }
+  if (per === null) return "scale not checked";
+  return `${kind === "Diameter" ? "Diameter" : "Radius"} ${(size * per).toFixed(2)} ${unit}${kind === "3-point radius" ? " (3 points)" : ""}`;
+}
+const CHECKS_BY_NAME = Object.fromEntries(Object.values(CHECKS));
+function drawCheck(kind, points, text, parent, id) {
+  const pts = points.map(toView), g = el("g", { class: "markup check", "data-markup": id ?? "", "data-check": kind }, parent);
+  if (pts.length > 1) el("polyline", { points: pts.map((p) => p.join(",")).join(" "), fill: "none", stroke: INK, "stroke-width": 1.5, "stroke-dasharray": kind === "3-point radius" ? "2 3" : "6 3" }, g);
+  if (kind === "Radius" && pts.length === 2) el("circle", { cx: pts[0][0], cy: pts[0][1], r: dist(pts[0], pts[1]), fill: "none", stroke: INK, "stroke-width": 1, "stroke-opacity": 0.5 }, g);
+  pts.forEach((p) => el("circle", { cx: p[0], cy: p[1], r: 3.5, fill: INK }, g));
+  const at = pts[kind === "Angle" && pts.length > 1 ? 1 : 0];
+  if (text) label(at[0] + 8, at[1] - 8, text, g);
+}
 const TWO_CLICKS = ["Scale", "Ruler", "Arrow", "Cloud", "Highlight", "Dimension"];
 const INK = "#813d9c";  // markups: one colour that no takeoff shape uses
 const isArea = () => ["Area", "Volume"].includes(state.tool);
@@ -79,7 +112,14 @@ function restore() {
   document.querySelectorAll("[data-field]").forEach((i) => { i.value = kept.fields?.[i.dataset.field] || ""; });
 }
 
-function say(text) { $("message").textContent = text; }
+function steady(change) {
+  // BS-106: a hint or a tool's options must not move the drawing under the mouse.
+  const before = stage.getBoundingClientRect().top;
+  change();
+  const moved = stage.getBoundingClientRect().top - before;
+  if (moved && !document.body.classList.contains("takeoff-full")) window.scrollBy(0, moved);
+}
+function say(text) { steady(() => { $("message").textContent = text; }); }
 
 function colour(tag) {
   // 8.3a "Count marks are coloured by legend tag" (also labelled, so never colour alone).
@@ -104,11 +144,47 @@ function shape(points, closed, attrs, parent) {
   return el(closed ? "polygon" : "polyline", { points: pts, fill: "none", "stroke-width": 2, ...attrs }, parent);
 }
 
-function mark(p, tag, cls, parent) {
+// 8.9.2 Count marks: eight shapes and eight colours (also labelled by tag, so never colour alone).
+const PALETTE = { blue: "#1a5fb4", orange: "#c64600", green: "#26a269", red: "#c01c28", purple: "#813d9c", brown: "#865e3c", pink: "#c2477f", grey: "#5e5c64" };
+const ring = (n, r, turn = 0, inner = 0) => Array.from({ length: inner ? n * 2 : n }, (_, i) => {
+  const a = turn + (i * Math.PI * 2) / (inner ? n * 2 : n), k = inner && i % 2 ? inner : r;
+  return `${(k * Math.sin(a)).toFixed(2)},${(-k * Math.cos(a)).toFixed(2)}`;
+}).join(" ");
+const MARKS = {
+  square: () => ["polygon", { points: ring(4, 8.5, Math.PI / 4) }],
+  triangle: () => ["polygon", { points: ring(3, 8) }],
+  diamond: () => ["polygon", { points: ring(4, 8) }],
+  hexagon: () => ["polygon", { points: ring(6, 7.5, Math.PI / 6) }],
+  star: () => ["polygon", { points: ring(5, 9, 0, 4) }],
+  cross: () => ["path", { d: "M-6,-6 L6,6 M-6,6 L6,-6", "stroke-width": 3, fill: "none" }],
+  tick: () => ["path", { d: "M-7,0 L-2,6 L7,-6", "stroke-width": 3, fill: "none" }],
+};
+function mark(p, tag, cls, parent, style) {
   const [x, y] = toView(p);
   const g = el("g", { class: cls }, parent);
-  el("circle", { cx: x, cy: y, r: 6, fill: colour(tag), "fill-opacity": 0.5, stroke: colour(tag) }, g);
-  if (tag) el("text", { x: x + 8, y: y - 8, fill: colour(tag), "font-size": 12 }, g).textContent = tag;
+  const ink = PALETTE[style?.colour] || colour(tag);
+  const drawn = MARKS[style?.shape]?.();  // the default circle keeps its cx and cy
+  const [name, attrs] = drawn ? [drawn[0], { ...drawn[1], transform: `translate(${x} ${y})` }] : ["circle", { cx: x, cy: y, r: 6 }];
+  el(name, { fill: ink, "fill-opacity": 0.5, stroke: ink, ...attrs, "data-shape": style?.shape || "circle" }, g);
+  if (tag) el("text", { x: x + 9, y: y - 9, fill: ink, "font-size": 12 }, g).textContent = tag;
+}
+const markEntered = () => ({ shape: $("mark-shape").value, colour: $("mark-colour").value });
+
+// 8.9.2 Ellipse and circle deductions: {ellipse: [corner, corner]} or {circle: [centre, edge]}.
+const roundKind = (d) => (Array.isArray(d) ? "" : Object.keys(d)[0]);
+const nums = (list) => list.map((p) => [Number(p[0]), Number(p[1])]);
+function openingArea(d) {
+  const kind = roundKind(d);
+  if (!kind) return areaOf(d);
+  const [a, b] = nums(d[kind]);
+  return kind === "circle" ? Math.PI * ((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2) : (Math.PI * Math.abs(b[0] - a[0]) * Math.abs(b[1] - a[1])) / 4;
+}
+function drawOpening(d, attrs, parent) {
+  const kind = roundKind(d);
+  if (!kind) return shape(d, true, attrs, parent);
+  const [a, b] = nums(d[kind]), va = toView(a), vb = toView(b);
+  if (kind === "circle") return el("circle", { cx: va[0], cy: va[1], r: dist(va, vb), fill: "none", "stroke-width": 2, ...attrs, "data-opening": kind }, parent);
+  return el("ellipse", { cx: (va[0] + vb[0]) / 2, cy: (va[1] + vb[1]) / 2, rx: Math.abs(vb[0] - va[0]) / 2, ry: Math.abs(vb[1] - va[1]) / 2, fill: "none", "stroke-width": 2, ...attrs, "data-opening": kind }, parent);
 }
 
 function drawMeasurement(m) {
@@ -118,18 +194,18 @@ function drawMeasurement(m) {
   if (m.item_id === lit) {
     const geo = m.geometry, red = { stroke: "#c01c28", "stroke-width": 4 };
     if (m.tool === "Count") geo.marks.forEach((p) => { const [x, y] = toView(p); el("circle", { cx: x, cy: y, r: 10, fill: "none", ...red }, g); });
-    else if (geo.points) shape(geo.points, false, red, g);
-    else shape(geo.outline, true, red, g);
+    else if (geo.points) { shape(geo.points, false, red, g); segmentLabels(geo.points.map((p) => [Number(p[0]), Number(p[1])]), g); }
+    else { shape(geo.outline, true, red, g); segmentLabels([...geo.outline, geo.outline[0]].map((p) => [Number(p[0]), Number(p[1])]), g); }
     return;
   }
   el("title", {}, g).textContent = `${m.item_id} ${m.tool} ${m.tag || ""}`;
   const geo = m.geometry;
-  if (m.tool === "Count") geo.marks.forEach((p) => mark(p, m.tag, "", g));
+  if (m.tool === "Count") geo.marks.forEach((p) => mark(p, m.tag, "", g, geo.mark));
   else if (m.tool === "Length") shape(geo.points, false, { stroke: "#1a5fb4" }, g);
   else if (geo.points) shape(geo.points, false, { stroke: "#26a269", "stroke-width": 5, "stroke-opacity": 0.6 }, g);  // wall area
   else {
     shape(geo.outline, true, { stroke: "#26a269", fill: "#26a269", "fill-opacity": 0.15 }, g);
-    geo.deductions.forEach((d) => shape(d, true, { stroke: "#c01c28", "stroke-dasharray": "4 3" }, g));
+    geo.deductions.forEach((d) => drawOpening(d, { stroke: "#c01c28", "stroke-dasharray": "4 3" }, g));
   }
 }
 
@@ -153,6 +229,7 @@ function label(x, y, text, parent) {
 
 function drawMarkup(m, parent = svg) {
   // B166: a markup is drawn from its PDF points, like a measurement, and is never a quantity.
+  if (m.kind === "Check") { drawCheck(m.geometry.check, m.geometry.points.map((p) => [Number(p[0]), Number(p[1])]), m.text, parent, m.id); return; }
   const pts = m.geometry.points.map(toView), g = el("g", { class: "markup", "data-markup": m.id ?? "" }, parent);
   const [a, b] = [pts[0], pts[1] || pts[0]];
   if (m.kind === "Note") {
@@ -187,8 +264,38 @@ function areaOf(pts) {
 const real = (v, power = 1) => (scaleNow().per === null ? null : v * scaleNow().per ** power);
 const num = (id) => { const v = Number($(id).value.trim()); return $(id).value.trim() && Number.isFinite(v) ? v : null; };
 function slopeFactor() {
-  const rise = num("slope-rise"), run = num("slope-run");
-  return rise === null || !run || rise < 0 || run < 0 ? 1 : Math.hypot(rise, run) / run;
+  // 8.9.2: a rise in a run, degrees or a percent grade; all become rise over run.
+  const kind = $("slope-kind").value, v = num("slope-rise"), run = num("slope-run");
+  if (v === null || v < 0) return 1;
+  if (kind === "degrees") return v >= 90 ? 1 : 1 / Math.cos((v * Math.PI) / 180);
+  if (kind === "percent") return Math.hypot(v, 100) / 100;
+  return !run || run < 0 ? 1 : Math.hypot(v, run) / run;
+}
+function slopeEntered() {
+  const kind = $("slope-kind").value, v = $("slope-rise").value.trim(), run = $("slope-run").value.trim();
+  if (kind === "ratio") return v || run ? { rise: v, run } : null;
+  return v ? { [kind]: v } : null;
+}
+function slopeKind(kind) {
+  $("slope-kind").value = kind;
+  $("slope-rise-label").textContent = { ratio: "Rise", degrees: "Degrees", percent: "Percent" }[kind];
+  $("slope-run-box").hidden = kind !== "ratio";
+}
+function segmentLabels(points, parent) {
+  // 8.9.2 Segment values: each segment's real length beside its middle (a display aid).
+  if (!$("show-segments").checked || scaleNow().per === null) return;
+  for (let i = 1; i < points.length; i++) {
+    const a = toView(points[i - 1]), b = toView(points[i]);
+    if (dist(a, b) < 28) continue;  // too short to label (a curve's small pieces)
+    label((a[0] + b[0]) / 2 + 4, (a[1] + b[1]) / 2 - 4, real(dist(points[i - 1], points[i])).toFixed(2), parent);
+  }
+}
+function alsoEntered() {
+  const also = {};
+  if ($("also-perimeter").checked) also.perimeter = true;
+  if ($("also-wall").checked) also.wall = { height: $("also-height").value.trim() };
+  if ($("also-volume").checked) also.volume = { depth: $("also-depth").value.trim() };
+  return Object.keys(also).length ? also : null;
 }
 const shown = (v, unit) => (v === null ? "– (scale locked)" : `${v.toFixed(2)} ${unit}`);
 
@@ -208,11 +315,16 @@ function readout() {
     total = run === null ? shown(null, unit) : h ? `${(run * h).toFixed(2)} ${unit === "M" ? "M2" : "SF"} (run ${run.toFixed(2)} ${unit} × height ${h})` : `run ${run.toFixed(2)} ${unit}; enter the Height`;
   }
   if (state.tool === "Ruler") total = pts.length > 1 ? `${last} (not saved)` : "–";
+  if (CHECKS[state.tool]) {
+    const found = checkValue(CHECKS[state.tool][0], pts, scaleNow().per, unit);
+    last = "–"; total = found ? `${found} (not saved)` : `– (click ${CHECKS[state.tool][1]} points)`;
+    $("keep-check").disabled = !found || !/\d/.test(found);
+  }
   if (state.tool === "Area" || state.tool === "Volume") {
     const outline = state.outline || pts;
     if (outline.length > 2) {
       let net = areaOf(outline);
-      state.deductions.forEach((d) => { net -= areaOf(d); });
+      state.deductions.forEach((d) => { net -= openingArea(d); });
       if (state.outline && pts.length > 2) net -= areaOf(pts);
       const flat = real(net, 2);
       total = `${shown(flat === null || state.tool !== "Area" ? flat : flat * k, unit === "M" ? "M2" : "SF")} net${k !== 1 && state.tool === "Area" ? " (on the slope)" : ""}`;
@@ -231,14 +343,16 @@ function redraw() {
   if ($("show-markups").checked) cfg.markups.forEach((m) => drawMarkup(m));
   svg.classList.toggle("moving", state.tool === "Move");
   const tag = $("tag").value.trim();
-  if (state.tool === "Count") state.current.forEach((p) => mark(p, tag, "drawing"));
+  if (state.tool === "Count") state.current.forEach((p) => mark(p, tag, "drawing", svg, markEntered()));
+  else if (CHECKS[state.tool]) drawCheck(CHECKS[state.tool][0], state.current, checkValue(CHECKS[state.tool][0], state.current, scaleNow().per, scaleNow().unit) || "", svg);
   else if (state.tool === "Ruler" || MARKUPS.includes(state.tool)) {
     if (state.tool === "Ruler" && state.current.length === 2) drawMarkup({ kind: "Dimension", text: "not saved", geometry: { points: state.current } });
     else state.current.forEach((p) => { const [x, y] = toView(p); el("circle", { cx: x, cy: y, r: 4, fill: INK }); });
   } else {
     if (state.outline) shape(state.outline, true, { stroke: "#26a269" });
-    state.deductions.forEach((d) => shape(d, true, { stroke: "#c01c28" }));
+    state.deductions.forEach((d) => drawOpening(d, { stroke: "#c01c28" }));
     if (state.current.length) shape(state.current, false, { stroke: state.outline ? "#c01c28" : "#e66100" });
+    segmentLabels(state.current);
     state.current.filter((p) => !p.soft).forEach((p) => { const [x, y] = toView(p); el("circle", { cx: x, cy: y, r: 3.5, fill: "#fff", stroke: "#e66100", "stroke-width": 1.5, class: "handle" }); });
   }
   if (state.arc) { const [x, y] = toView(state.arc); el("circle", { cx: x, cy: y, r: 4, fill: "#e66100" }); }
@@ -378,7 +492,7 @@ function snapped(vx, vy) {
 function choose(tool) {
   if (cfg.locked_because && SCALED.includes(tool)) { say(`Locked: ${cfg.locked_because}`); return; }
   state.tool = tool; state.replaces = "";
-  document.querySelectorAll("[data-for]").forEach((n) => { n.hidden = !n.dataset.for.split(" ").includes(tool); });
+  steady(() => document.querySelectorAll("[data-for]").forEach((n) => { n.hidden = !n.dataset.for.split(" ").includes(tool); }));
   document.querySelectorAll("[data-tool]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.tool === tool)));
   $("scale-pick")?.setAttribute("aria-pressed", String(tool === "Scale"));
   if (tool === "Scale") say("Click the two ends of a written dimension, then enter the stated scale and the written value.");
@@ -386,12 +500,28 @@ function choose(tool) {
   clear();
 }
 
+const ROUND_HINT = {
+  ellipse: "Ellipse deduction: click two opposite corners of the box around it.",
+  circle: "Circle deduction: click its centre, then a point on its edge.",
+};
+function roundClick(x, y) {
+  // An ellipse or circle deduction is two clicks; it joins the deductions at the second.
+  const kind = $("deduction-shape").value;
+  state.current.push([x, y]); state.steps.push(1);
+  if (state.current.length === 2) {
+    state.deductions.push({ [kind]: state.current });
+    state.current = []; state.steps = [];
+    say(`${kind === "circle" ? "Circle" : "Ellipse"} deduction added. Click two more points for another, or press Save the measurement.`);
+  }
+  redraw();
+}
+
 function addDeduction() {
   // 8.3a "Draw an area, choose Add deduction and trace each opening".
   if (state.current.length < 3) return;
   if (state.outline) state.deductions.push(state.current); else state.outline = state.current;
   state.current = []; state.steps = [];
-  say("Trace the opening, then press Enter to save or Add deduction for another.");
+  say(ROUND_HINT[$("deduction-shape").value] || "Trace the opening, then press Enter to save or Add deduction for another.");
   redraw();
 }
 
@@ -422,6 +552,20 @@ function markupRow(m) {
   $("no-markups")?.remove();
 }
 
+async function keepCheck() {
+  // 8.9.2 "Keep as a note": the server works the value out again and keeps it as a Check markup.
+  const [name] = CHECKS[state.tool];
+  const geo = { points: state.current.map((p) => [p[0].toFixed(3), p[1].toFixed(3)]), check: name };
+  if (name !== "Angle" && $("scale-used")?.value) geo.scale_view = $("scale-used").value;
+  const [status, data] = await post(cfg.markups_url, { kind: "Check", geometry: geo, text: $("markup-text").value });
+  if (status !== 201) { say(`Not kept: ${data.error}`); return; }
+  state.current = [];
+  cfg.markups.push(data);
+  markupRow(data);
+  say(`Kept as a note: ${data.text}. It is a markup only: no quantity changed.`);
+  redraw();
+}
+
 async function saveMarkup(kind) {
   const points = state.current.map((p) => [p[0].toFixed(3), p[1].toFixed(3)]);
   const geo = kind === "Dimension" && $("scale-used")?.value ? { points, scale_view: $("scale-used").value } : { points };
@@ -448,13 +592,12 @@ async function removeMarkup(id) {
 function geometry() {
   const pts = state.current.map((p) => [p[0].toFixed(3), p[1].toFixed(3)]);
   const fix = (list) => list.map((p) => [p[0].toFixed(3), p[1].toFixed(3)]);
-  if (state.tool === "Count") return { marks: pts };
+  if (state.tool === "Count") return { marks: pts, mark: markEntered() };
   const more = $("scale-used")?.value ? { scale_view: $("scale-used").value } : {};
-  const rise = $("slope-rise").value.trim(), run = $("slope-run").value.trim();
-  if ((rise || run) && ["Length", "Area"].includes(state.tool)) more.slope = { rise, run };
+  if (slopeEntered() && ["Length", "Area"].includes(state.tool)) more.slope = slopeEntered();
   if (state.tool === "Wall") return { points: pts, wall: { height: $("wall-height").value.trim() }, ...more, slope: undefined };
   if (state.tool === "Length") return vertical() ? { points: pts, vertical: vertical(), ...more } : { points: pts, ...more };
-  const deductions = state.deductions.map(fix);
+  const deductions = state.deductions.map((d) => (roundKind(d) ? { [roundKind(d)]: fix(d[roundKind(d)]) } : fix(d)));
   if (state.outline && state.current.length > 2) deductions.push(pts);
   return { outline: fix(state.outline || state.current), deductions, ...more };
 }
@@ -477,7 +620,18 @@ async function saveScale() {
   window.location.reload();  // the lock and the scale readout change
 }
 
-function listed(data, confidence) {
+async function applyScale() {
+  // 8.9.1: this sheet's passing check on other sheets of the same page size and scale.
+  const ids = [...document.querySelectorAll(".apply-to:checked")].map((b) => b.value);
+  if (!ids.length) { say("Tick the sheets to use this scale check on first."); return; }
+  const [status, data] = await post(cfg.scale_check_url, { apply_to: ids });
+  if (status !== 201) { say(`Not applied: ${data.error}`); return; }
+  say(`Scale check applied to ${data.applied.join(", ")}. Each shows "not checked on this sheet" and is capped at Medium confidence. Reloading…`);
+  window.location.reload();
+}
+
+function listed(data, asked) {
+  const confidence = data.confidence || asked;  // BS-105: as saved, which may be capped
   // A saved measurement joins the two lists under the drawing.
   cfg.measurements.push(data);
   const q = `${data.quantity.value ?? data.quantity.marker} ${data.unit}`;
@@ -487,7 +641,9 @@ function listed(data, confidence) {
     tr.dataset.item = data.item_id;
     [data.item_id, data.description, data.package, q, confidence, "–"].forEach((t) => { tr.insertCell().textContent = t; });
     const cell = tr.insertCell();
-    [["highlight", "Highlight", () => light(data.item_id)], ["redo", "Measure again", () => measureAgain(data.item_id)]].forEach(([cls, text, act]) => {
+    const acts = [["highlight", "Highlight", () => light(data.item_id)], ["redo", data.tool === "Count" ? "Add or remove marks" : "Measure again", () => measureAgain(data.item_id)]];
+    if (data.geometry.outline) acts.push(["cutout", "Add a cutout", () => measureAgain(data.item_id, true)]);
+    acts.forEach(([cls, text, act]) => {
       const b = document.createElement("button");
       b.type = "button"; b.className = cls; b.dataset.item = data.item_id; b.textContent = text;
       b.addEventListener("click", act);
@@ -517,11 +673,13 @@ async function finish() {
   const body = { tool: state.tool === "Wall" ? "Area" : state.tool, geometry: geometry(), description: $("description").value, ...common };
   if (state.tool === "Volume" && $("depth").value.trim()) body.depth = $("depth").value.trim();
   if (state.replaces) body.replaces = state.replaces;
+  if (state.tool === "Area" && alsoEntered()) body.also = alsoEntered();
   const corners = state.tool === "Length" && $("bends").checked ? state.current.slice(1, -1).filter((p) => !p.soft).map((p) => [p[0].toFixed(3), p[1].toFixed(3)]) : [];
   const [status, data] = await post(cfg.measurements_url, body);
   if (status !== 201) { say(`Not saved: ${data.error}`); return; }
   remember();  // the panel stays filled (8.3a)
   let said = `Saved ${data.item_id}: ${listed(data, common.confidence)}`;
+  (data.also || []).forEach((m) => { said += `, and ${m.item_id}: ${listed(m, common.confidence)}`; });
   if (corners.length) {  // B167: one count line with a mark at every bend of the run
     const name = $("bend-name").value.trim() || "Fitting";
     const [s2, d2] = await post(cfg.measurements_url, { tool: "Count", geometry: { marks: corners }, description: `${name} on ${data.item_id}`, ...common });
@@ -541,30 +699,47 @@ function light(itemId) {
   if (lit) stage.scrollIntoView({ block: "nearest" });
 }
 
-function measureAgain(itemId) {
+function measureAgain(itemId, cutout = false) {
   // B167: a saved measurement is never changed. Its points are loaded to adjust or redraw;
   // saving makes a new line with a new Item ID and marks the old one superseded.
   const m = cfg.measurements.find((x) => x.item_id === itemId);
   if (!m) { say(`${itemId} has no measurement on this sheet to draw again.`); return; }
   const geo = m.geometry, pts = (list) => list.map((p) => [Number(p[0]), Number(p[1])]);
+  const keep = (d) => (roundKind(d) ? { [roundKind(d)]: pts(d[roundKind(d)]) } : pts(d));
   fullView(kept(FULL) !== "off" && window.innerWidth >= 900);  // back from the lists
   choose(geo.wall ? "Wall" : m.tool);
   if (state.tool !== (geo.wall ? "Wall" : m.tool)) return;  // locked
   state.replaces = itemId;
   if (m.tool === "Count") state.current = pts(geo.marks);
   else if (geo.points) state.current = pts(geo.points);
-  else if (geo.deductions.length) { state.outline = pts(geo.outline); state.deductions = geo.deductions.slice(0, -1).map(pts); state.current = pts(geo.deductions.at(-1)); }
+  else if (cutout || (geo.deductions.length && roundKind(geo.deductions.at(-1)))) { state.outline = pts(geo.outline); state.deductions = geo.deductions.map(keep); }
+  else if (geo.deductions.length) { state.outline = pts(geo.outline); state.deductions = geo.deductions.slice(0, -1).map(keep); state.current = pts(geo.deductions.at(-1)); }
   else state.current = pts(geo.outline);
   $("description").value = m.description || ""; $("tag").value = m.tag || "";
+  $("mark-shape").value = geo.mark?.shape || "circle"; $("mark-colour").value = geo.mark?.colour || "";
+  $("remove-mark").checked = false; $("deduction-shape").value = "";
+  if (m.tool === "Volume") $("depth").value = m.depth?.value ? String(Number(m.depth.value)) : "";
   if ([...$("package").options].some((o) => o.value === m.package)) $("package").value = m.package;
   $("vertical-count").value = geo.vertical?.count ?? ""; $("vertical-each").value = geo.vertical?.each ?? "";
-  $("slope-rise").value = geo.slope?.rise ?? ""; $("slope-run").value = geo.slope?.run ?? "";
+  slopeKind(geo.slope?.degrees ? "degrees" : geo.slope?.percent ? "percent" : "ratio");
+  $("slope-rise").value = geo.slope?.degrees ?? geo.slope?.percent ?? geo.slope?.rise ?? ""; $("slope-run").value = geo.slope?.run ?? "";
   $("wall-height").value = geo.wall?.height ?? "";
   if ($("scale-used")) $("scale-used").value = geo.scale_view || "";
   if (page) zoomTo(fitWidth());
-  say(`Measuring ${itemId} again: drag a point, press Undo point and click new ones, or Clear and redraw. Then press Save the measurement. ${itemId} is kept as superseded and the new line gets a new Item ID.${m.tool === "Volume" ? " Check the Depth." : ""}`);
+  if (cutout) say(`Adding a cutout to ${itemId}: trace the opening (or choose Ellipse or Circle), then press Save the measurement. ${itemId} is kept as superseded and the new line gets a new Item ID.${m.tool === "Volume" ? " Check the Depth." : ""}`);
+  else if (m.tool === "Count") say(`Changing the count ${itemId}: click to add marks, or tick "Remove a mark" and click one. Then press Save the measurement. ${itemId} is kept as superseded and the new line gets a new Item ID.`);
+  else say(`Measuring ${itemId} again: drag a point, press Undo point and click new ones, or Clear and redraw. Then press Save the measurement. ${itemId} is kept as superseded and the new line gets a new Item ID.${m.tool === "Volume" ? " Check the Depth." : ""}`);
   redraw();
   stage.scrollIntoView({ block: "nearest" });
+}
+
+async function splitLine(itemId) {
+  // 8.9.2 Split a run: two new lines; the old one is kept as superseded (never changed).
+  const where = document.querySelector(`.split-at[data-item="${itemId}"]`);
+  const [status, data] = await post(cfg.measurements_url, { split: itemId, at: where.value });
+  if (status !== 201) { say(`Not split: ${data.error}`); return; }
+  say(`${itemId} split into ${data.split.map((m) => m.item_id).join(" and ")}. Reloading the sheet…`);
+  window.location.reload();
 }
 
 async function makeLine(itemId) {
@@ -624,7 +799,22 @@ svg.addEventListener("click", (e) => {
   if (e.shiftKey && prev) {  // Shift draws straight lines
     if (Math.abs(x - prev[0]) >= Math.abs(y - prev[1])) y = prev[1]; else x = prev[0];
   }
+  if (state.tool === "Count" && $("remove-mark").checked) {  // 8.9.2 Remove one mark
+    const near = state.current.map((p, i) => [dist(toView(p), [vx, vy]), i]).sort((a, b) => a[0] - b[0])[0];
+    if (!near || near[0] > 14) { say("Click on one of the marks of this count to remove it."); return; }
+    state.current.splice(near[1], 1); state.steps = [];
+    say(`Mark removed: ${state.current.length} left. Untick "Remove a mark" to add marks again.`);
+    redraw();
+    return;
+  }
+  if (isArea() && ROUND_HINT[$("deduction-shape").value]) {
+    if (!state.outline && state.current.length > 2) addDeduction();
+    if (!state.outline) { say("Draw the outline first; then the ellipse or circle is taken out of it."); return; }
+    roundClick(x, y);
+    return;
+  }
   if (TWO_CLICKS.includes(state.tool) && state.current.length >= 2) state.current = [];  // start again
+  if (CHECKS[state.tool] && state.current.length >= CHECKS[state.tool][1]) state.current = [];
   if (state.curve && prev && (isLine() || isArea())) {  // Curve: a point on the curve, then its end
     if (!state.arc) { state.arc = [x, y]; say("Curve: now click where the curve ends."); redraw(); return; }
     const added = arc(prev, state.arc, [x, y]);
@@ -684,7 +874,8 @@ $("rotate").addEventListener("click", async () => {
 $("full-view").addEventListener("click", async () => {
   const on = !document.body.classList.contains("takeoff-full");
   keep(FULL, on ? "on" : "off");
-  fullView(on);
+  if (on && window.innerWidth < 900) fullView(true, false);  // BS-107: no room for the side panel beside it
+  else fullView(on);
   if (page) await zoomTo(fitWidth());
 });
 $("details-toggle").addEventListener("click", async () => {
@@ -699,6 +890,18 @@ $("lists-link").addEventListener("click", async () => {
   $("sheet-lines").scrollIntoView();
 });
 $("overlay-earlier")?.addEventListener("change", () => zoomTo(state.zoom));
+$("keep-check").addEventListener("click", keepCheck);
+$("apply-scale-save")?.addEventListener("click", applyScale);
+document.querySelectorAll(".cutout").forEach((b) => b.addEventListener("click", () => measureAgain(b.dataset.item, true)));
+["mark-shape", "mark-colour"].forEach((id) => $(id).addEventListener("change", redraw));
+$("deduction-shape").addEventListener("change", () => {
+  const hint = ROUND_HINT[$("deduction-shape").value];
+  if (hint && !state.outline && state.current.length > 2) addDeduction();
+  else if (hint) say(state.outline ? hint : "Draw the outline first; then the ellipse or circle is taken out of it.");
+});
+document.querySelectorAll(".split").forEach((b) => b.addEventListener("click", () => splitLine(b.dataset.item)));
+$("slope-kind").addEventListener("change", () => { slopeKind($("slope-kind").value); readout(); });
+$("show-segments").addEventListener("change", redraw);
 document.querySelectorAll(".redo").forEach((b) => b.addEventListener("click", () => measureAgain(b.dataset.item)));
 document.querySelectorAll(".remove-markup").forEach((b) => b.addEventListener("click", () => removeMarkup(b.dataset.markup)));
 $("undo").addEventListener("click", undo);

@@ -99,6 +99,11 @@ class ScaleCheck(Stamped):
     # B167: "" = the whole sheet (decides the 8.1 step 4 lock); a name = one detail view drawn
     # at its own scale on the sheet. TODO(design): 8.1 step 4 names one scale a sheet.
     view = models.TextField(blank=True, default="")
+    # 8.9.1: this row was applied from a passing check made on another sheet of the bid; it
+    # was not checked on this sheet, so its measurements are capped at Medium confidence.
+    applied_from = models.ForeignKey(
+        "self", on_delete=models.PROTECT, null=True, blank=True, related_name="applied_to"
+    )
 
     class Meta:
         db_table = "takeoff_scale_check"
@@ -118,6 +123,25 @@ class ScaleCheck(Stamped):
         super().save(*args, **kwargs)
 
 
+class ScalePreset(models.Model):
+    """8.9.1: one of the company's scale presets, offered in the Stated scale list in this
+    order. A preset is never deleted: one no longer wanted is made inactive."""
+
+    text = models.TextField(unique=True)
+    position = models.PositiveIntegerField()
+    active = models.BooleanField(default=True)
+
+    class Meta:
+        db_table = "takeoff_scale_preset"
+        ordering = ("position", "pk")
+
+    def __str__(self) -> str:
+        return self.text
+
+    def delete(self, *args: object, **kwargs: object) -> NoReturn:
+        raise ScaleCheckChangeRefused("a scale preset is never deleted: make it inactive")
+
+
 class MeasurementChangeRefused(Exception):
     """A saved measurement is never changed (a new measurement is a new row and Item ID)."""
 
@@ -131,8 +155,9 @@ class Measurement(Stamped):
     highlighted again (8.2). It takes its own Item ID (6.2, B16), which the Takeoff Detail
     line (8.2, B36) carries. geometry: {"marks": [[x, y], ...]} for Count, {"points": ...}
     for Length, {"outline": [[x, y], ...], "deductions": [[[x, y], ...], ...]} for Area and
-    Volume (8.3a "stores the gross outline and the openings"). Values are text, so Decimal
-    points survive JSON."""
+    Volume (8.3a "stores the gross outline and the openings"); a deduction may also be
+    {"ellipse": [corner, corner]} or {"circle": [centre, edge]} (8.9.2), and a Count may keep
+    {"mark": {"shape", "colour"}}. Values are text, so Decimal points survive JSON."""
 
     bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="measurements")
     item_id = models.TextField()
@@ -633,6 +658,8 @@ class WorkbookImport(Stamped):
 
 
 MARKUP_KINDS = ("Note", "Arrow", "Cloud", "Highlight", "Dimension")
+CHECK_KIND = "Check"  # 8.9.2: a kept Angle, Diameter, Radius or 3-point radius
+ALL_MARKUP_KINDS = (*MARKUP_KINDS, CHECK_KIND)
 
 
 class SheetMarkup(Stamped):
@@ -643,8 +670,10 @@ class SheetMarkup(Stamped):
 
     bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="sheet_markups")
     sheet = models.ForeignKey(Sheet, on_delete=models.PROTECT, related_name="markups")
-    kind = models.CharField(max_length=9, choices=[(k, k) for k in MARKUP_KINDS])
-    geometry = models.JSONField()  # {"points": [[x, y], ...]}: 1 for a Note, 2 for the others
+    kind = models.CharField(max_length=9, choices=[(k, k) for k in ALL_MARKUP_KINDS])
+    # {"points": [[x, y], ...]}: 1 for a Note, 2 for the others; a Check also keeps
+    # {"check": "Angle" | "Diameter" | "Radius" | "3-point radius"} with 2 or 3 points
+    geometry = models.JSONField()
     text = models.TextField(blank=True, default="")
     removed_by = models.ForeignKey(
         "core.User", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
@@ -655,7 +684,7 @@ class SheetMarkup(Stamped):
         db_table = "takeoff_sheet_markup"
         constraints = [
             models.CheckConstraint(
-                condition=Q(kind__in=sorted(MARKUP_KINDS)), name="takeoff_sheet_markup_kind"
+                condition=Q(kind__in=sorted(ALL_MARKUP_KINDS)), name="takeoff_sheet_markup_kind"
             ),
             models.CheckConstraint(
                 condition=Q(removed_at__isnull=True, removed_by__isnull=True)

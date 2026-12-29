@@ -89,6 +89,9 @@ def _real_per_point(stated_scale: str, metric: bool) -> Decimal:
         return real_inches * METRES_PER_INCH if metric else real_inches / 12
 
 
+real_per_point = _real_per_point  # for the look-only checks (8.9.2)
+
+
 def _plain(value: Decimal) -> Tracked:
     return Tracked(value, Marker.NONE, source_ref=SOURCE).rounded()
 
@@ -150,46 +153,153 @@ def _number(raw: object, what: str, *, zero_ok: bool = False) -> Decimal:
     return value
 
 
-def with_slope(flat: Quantity, raw: object) -> tuple[Quantity, dict[str, str]]:
-    """B167: a sloped run or surface drawn in plan. Rise and run (for example 6 in 12):
-    quantity = plan quantity x sqrt(rise^2 + run^2) / run. gross keeps the plan quantity.
-    TODO(design): 8.1 step 6 names no slope; added at the owner's direction (2026-12-28)."""
+PI = Decimal("3.14159265358979323846264338327950288")
+
+
+def _tangent(degrees: Decimal) -> Decimal:
+    """tan of an angle in degrees, in Decimal (no binary floats, 5.1): Taylor series of sine
+    and cosine, which converge quickly below 90 degrees."""
+    with localcontext(CALC) as ctx:
+        ctx.prec += 6
+        x = degrees * PI / Decimal(180)
+        sine, cosine, term, n = Decimal(0), Decimal(0), Decimal(1), 0
+        while abs(term) > Decimal(10) ** -(ctx.prec - 2):
+            if n % 2 == 0:
+                cosine += term if n % 4 == 0 else -term
+            else:
+                sine += term if n % 4 == 1 else -term
+            n += 1
+            term = term * x / n
+        return sine / cosine
+
+
+def slope_ratio(raw: object) -> tuple[Decimal, dict[str, str]]:
+    """8.9.2 Slope: rise over run from one of the three ways to enter it, with the text kept
+    on the measurement: {"rise", "run"}, {"degrees"} (0 < d < 90) or {"percent"} (g > 0)."""
     if not isinstance(raw, dict):
-        raise GeometryRefused("the slope is a rise and a run")
+        raise GeometryRefused("the slope is a rise and a run, degrees or a percent grade")
+    if str(raw.get("degrees", "")).strip():
+        d = _number(raw["degrees"], "the slope in degrees")
+        if d >= 90:
+            raise GeometryRefused("the slope in degrees is below 90")
+        return _tangent(d), {"degrees": str(d)}
+    if str(raw.get("percent", "")).strip():
+        g = _number(raw["percent"], "the slope in percent")
+        return g / Decimal(100), {"percent": str(g)}
     rise = _number(raw.get("rise", ""), "the slope's rise", zero_ok=True)
     run = _number(raw.get("run", ""), "the slope's run")
+    with localcontext(CALC):
+        return rise / run, {"rise": str(rise), "run": str(run)}
+
+
+def slope_words(stored: dict[str, str]) -> str:
+    """The stored slope as the Estimator entered it."""
+    if "degrees" in stored:
+        return f"{stored['degrees']} degrees"
+    if "percent" in stored:
+        return f"{stored['percent']} percent"
+    return f"{stored['rise']} in {stored['run']}"
+
+
+def with_slope(flat: Quantity, raw: object) -> tuple[Quantity, dict[str, str]]:
+    """B167, 8.9.2: a sloped run or surface drawn in plan:
+    quantity = plan quantity x sqrt(1 + (rise/run)^2). gross keeps the plan quantity."""
+    ratio, stored = slope_ratio(raw)
     if flat.quantity.value is None:
         raise GeometryRefused("a slope needs a measured quantity")
     with localcontext(CALC):
-        value = flat.quantity.value * (rise * rise + run * run).sqrt() / run
-    stored = {"rise": str(rise), "run": str(run)}
+        value = flat.quantity.value * (Decimal(1) + ratio * ratio).sqrt()
     return Quantity(_plain(value), flat.unit, flat.gross, flat.deducted), stored
 
 
 def wall(
-    pts: Sequence[Point], raw_height: object, stated_scale: str, metric: bool
+    pts: Sequence[Point],
+    raw_height: object,
+    stated_scale: str,
+    metric: bool,
+    *,
+    blank_unknown: bool = False,
 ) -> tuple[Quantity, str]:
     """B167: wall area = the length drawn in plan x a height (feet, or m on a metric sheet),
     in SF or M2. For duct wrap, insulation, wall finishes. gross = the area; no deductions.
     TODO(design): 8.1 step 6 names no wall area; added at the owner's direction (2026-12-28)."""
-    height = _number(raw_height, "the wall height")
     run = length(pts, stated_scale, metric).quantity.value
     if run is None:
         raise GeometryRefused("the wall has no length")
+    unit = (METRIC_UNITS if metric else IMPERIAL_UNITS)["Area"]
+    if blank_unknown and not str(raw_height or "").strip():  # 8.9.2 Also save: never zero
+        unknown = Tracked.unknown("wall height not entered")
+        return Quantity(unknown, unit, unknown, _plain(Decimal(0))), ""
+    height = _number(raw_height, "the wall height")
     with localcontext(CALC):
         q = _plain(run * height)
-    unit = (METRIC_UNITS if metric else IMPERIAL_UNITS)["Area"]
     return Quantity(q, unit, q, _plain(Decimal(0))), str(height)
 
 
+MARK_SHAPES = ("circle", "square", "triangle", "diamond", "cross", "star", "hexagon", "tick")
+# TODO(design): 8.9.2 says "one of the viewer's palette" and names no colours; these eight
+# are the smallest set that tells eight tags apart (also labelled, so never colour alone).
+MARK_COLOURS = ("blue", "orange", "green", "red", "purple", "brown", "pink", "grey")
+
+
+def mark_style(raw: object) -> dict[str, str]:
+    """A count's mark shape and colour (8.9.2), as entered; a blank colour is "by tag"."""
+    if not isinstance(raw, dict):
+        raise GeometryRefused("a mark is a shape and a colour")
+    shape, colour = str(raw.get("shape") or "circle"), str(raw.get("colour") or "")
+    if shape not in MARK_SHAPES:
+        raise GeometryRefused(f"mark shape: one of {', '.join(MARK_SHAPES)}")
+    if colour and colour not in MARK_COLOURS:
+        raise GeometryRefused(f"mark colour: one of {', '.join(MARK_COLOURS)}")
+    return {"shape": shape, "colour": colour}
+
+
+@dataclass(frozen=True)
+class Round:
+    """An ellipse (two opposite corners of its box) or a circle (centre, a point on the
+    edge) taken out of an area (8.9.2)."""
+
+    kind: str
+    a: Point
+    b: Point
+
+
+Opening = Sequence[Point] | Round
+
+
+def opening(raw: object) -> Opening:
+    """One deduction as sent: a list of points, {"ellipse": [p, p]} or {"circle": [p, p]}."""
+    if not isinstance(raw, dict):
+        return points(raw, 3, "a deduction")
+    kinds = [k for k in ("ellipse", "circle") if k in raw]
+    if len(kinds) != 1 or len(raw) != 1:
+        raise GeometryRefused("a round deduction is an ellipse or a circle")
+    two = points(raw[kinds[0]], 2, f"a {kinds[0]} deduction")
+    if len(two) != 2:
+        raise GeometryRefused(f"a {kinds[0]} deduction is two points")
+    return Round(kinds[0], two[0], two[1])
+
+
+def opening_points(d: Opening) -> Decimal:
+    """A deduction's area in square points: the polygon's, pi a b or pi r squared."""
+    if not isinstance(d, Round):
+        return area_points(d)
+    with localcontext(CALC):
+        dx, dy = d.b.x - d.a.x, d.b.y - d.a.y
+        found = PI * (dx * dx + dy * dy) if d.kind == "circle" else PI * abs(dx) * abs(dy) / 4
+    if found <= 0:
+        raise GeometryRefused(f"the {d.kind} deduction has no area")
+    return found
+
+
 def _area_values(
-    outline: Sequence[Point], deductions: Sequence[Sequence[Point]], scale: str, metric: bool
+    outline: Sequence[Point], deductions: Sequence[Opening], scale: str, metric: bool
 ) -> tuple[Decimal, Decimal, Decimal]:
     """Gross, deducted and net area in real units (unrounded)."""
     with localcontext(CALC):
         per = _real_per_point(scale, metric) ** 2
         gross = area_points(outline) * per
-        less = sum((area_points(d) * per for d in deductions), Decimal(0))
+        less = sum((opening_points(d) * per for d in deductions), Decimal(0))
         net = gross - less
     if gross <= 0:
         raise GeometryRefused("the outline has no area")
@@ -200,7 +310,7 @@ def _area_values(
 
 def area(
     outline: Sequence[Point],
-    deductions: Sequence[Sequence[Point]],
+    deductions: Sequence[Opening],
     stated_scale: str,
     metric: bool,
 ) -> Quantity:
@@ -212,7 +322,7 @@ def area(
 
 def volume(
     outline: Sequence[Point],
-    deductions: Sequence[Sequence[Point]],
+    deductions: Sequence[Opening],
     depth: Tracked,
     stated_scale: str,
     metric: bool,

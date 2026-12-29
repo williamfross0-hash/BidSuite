@@ -5,22 +5,26 @@ again) and whether the scaled tools are open; POST saves one measurement (JSON b
 geometry, package, description, tag, depth) together with its Takeoff Detail line (B109a:
 confidence and "fields", the T4 columns of the save panel; measuredline.save_measured_line).
 A POST with "line_for" (an Item ID) makes the line of a measurement saved before B109a.
+T4 (8.9.2): "also" on an Area saves its perimeter, wall area and volume as lines of their own;
+"split" (an Item ID) with "at" splits a saved Length into two new lines.
 Only the bid team opens them (4A, B17 _open_bid); Administrators are refused. Writes are
 change-logged by the B12 signals.
 """
 
 import json
 import uuid
+from typing import Any
 
+from django.db import transaction
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404
 from django.views.decorators.http import require_http_methods
 
 from app.estimating.pages import _open_bid
-from app.takeoff import markups
+from app.takeoff import linetools, markups
 from app.takeoff.measuredline import line_for, save_measured_line
 from app.takeoff.measuring import MeasurementRefused, as_json
-from app.takeoff.models import Measurement, Sheet
+from app.takeoff.models import DetailLine, Measurement, Sheet
 from app.takeoff.register import lock_reason
 
 
@@ -69,29 +73,47 @@ def sheet_measurements(request: HttpRequest, bid_id: uuid.UUID, sheet_id: int) -
         if not isinstance(fields, dict):
             return JsonResponse({"error": "fields is a JSON object"}, status=400)
         confidence = str(body.get("confidence", ""))
+        extras: list[dict[str, Any]] = []
         try:
+            if body.get("split"):  # 8.9.2 Split a run
+                old = DetailLine.objects.filter(
+                    sheet=sheet, superseded__isnull=True, item_id=str(body["split"])
+                ).first()
+                if old is None:
+                    return JsonResponse({"error": "no such line on this sheet"}, status=404)
+                parts = linetools.split(old, body.get("at"), by=user)
+                return JsonResponse({"split": [as_json(m) for m, _ in parts]}, status=201)
             if body.get("line_for"):
                 row = Measurement.objects.filter(sheet=sheet, item_id=str(body["line_for"])).first()
                 if row is None:
                     return JsonResponse({"error": "no such measurement on this sheet"}, status=404)
-                line_for(row, confidence=confidence, by=user, fields=fields)
+                line = line_for(row, confidence=confidence, by=user, fields=fields)
             else:
-                row, _line = save_measured_line(
-                    sheet,
-                    tool=str(body.get("tool", "")),
-                    geometry=body.get("geometry"),
-                    package=str(body.get("package", "")),
-                    description=str(body.get("description", "")),
-                    tag=str(body.get("tag", "")),
-                    depth=body.get("depth"),
-                    confidence=confidence,
-                    fields=fields,
-                    by=user,
-                    replaces=str(body.get("replaces", "")),
-                )
+                with transaction.atomic():  # the area and what is also saved, or nothing
+                    row, line = save_measured_line(
+                        sheet,
+                        tool=str(body.get("tool", "")),
+                        geometry=body.get("geometry"),
+                        package=str(body.get("package", "")),
+                        description=str(body.get("description", "")),
+                        tag=str(body.get("tag", "")),
+                        depth=body.get("depth"),
+                        confidence=confidence,
+                        fields=fields,
+                        by=user,
+                        replaces=str(body.get("replaces", "")),
+                    )
+                    if body.get("also"):  # 8.9.2 Also save, on Area
+                        extras = [
+                            as_json(m) | {"confidence": ln.confidence}
+                            for m, ln in linetools.also_save(
+                                row, body["also"], confidence=confidence, by=user, fields=fields
+                            )
+                        ]
         except MeasurementRefused as e:
             return JsonResponse({"error": str(e)}, status=400)
-        return JsonResponse(as_json(row), status=201)
+        saved = as_json(row) | {"confidence": line.confidence, "also": extras}  # BS-105
+        return JsonResponse(saved, status=201)
     rows = sheet.measurements.order_by("created_at", "pk")
     reason = lock_reason(sheet)
     return JsonResponse({

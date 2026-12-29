@@ -30,6 +30,7 @@ from app.rules.contracts import Marker
 from app.rules.tracked import Tracked
 from app.takeoff.detail import LineRefused, current_lines, line_from_measurement
 from app.takeoff.lineedit import mark_superseded
+from app.takeoff.measure import slope_words
 from app.takeoff.measuring import MeasurementRefused, save_measurement
 from app.takeoff.models import DetailLine, Measurement, Sheet
 
@@ -67,7 +68,7 @@ def formula_text(m: Measurement) -> str:
     elif geo.get("wall"):  # B167: a run drawn in plan x a height
         return (
             f"Scaled polyline, {len(geo.get('points', []))} points at {scale}, "
-            f"run x height {geo['wall']['height']}"
+            f"run x height {geo['wall']['height'] or 'Unknown'}"
         )
     else:
         text = (
@@ -75,7 +76,7 @@ def formula_text(m: Measurement) -> str:
             f"gross {gross} - deductions {_shown(_tracked(m, 'deducted'))}"
         )
     if geo.get("slope"):  # B167
-        text += f", x slope {geo['slope']['rise']} in {geo['slope']['run']}"
+        text += f", x slope {slope_words(geo['slope'])}"
     if geo.get("vertical"):  # B166: drops and risers added to the run
         text += f", + {geo['vertical']['count']} drops or risers x {geo['vertical']['each']}"
     if m.tool == "Volume":
@@ -105,14 +106,17 @@ def _texts(fields: dict[str, Any]) -> dict[str, str]:
     return {n: str(fields.get(n, "") or "").strip() for n in LINE_FIELDS if fields.get(n)}
 
 
-def line_for(m: Measurement, *, confidence: str, by: User, fields: dict[str, Any] | None = None
-             ) -> DetailLine:  # fmt: skip
-    """The Takeoff Detail line of a saved measurement (same Item ID)."""
+def line_for(m: Measurement, *, confidence: str, by: User, fields: dict[str, Any] | None = None,
+             parent: str = "") -> DetailLine:  # fmt: skip
+    """The Takeoff Detail line of a saved measurement (same Item ID). parent = the Item ID of
+    the line this one is derived from (8.9.0 rule 3)."""
     fields = dict(fields or {})
     if DetailLine.objects.filter(measurement=m).exists():
         raise MeasurementRefused(f"{m.item_id} already has its takeoff line")
     per = _per_purchase(fields.pop("units_per_purchase", ""))
     texts = _texts(fields) | {"formula": formula_text(m)}
+    if parent:
+        texts["parent_item_id"] = parent
     with audit_context(person=str(by.pk), source=SOURCE, reason=f"measured on {m.sheet}"):
         try:
             line = line_from_measurement(m, confidence=confidence, by=by, **texts)
@@ -138,6 +142,7 @@ def save_measured_line(
     depth: object = None,
     fields: dict[str, Any] | None = None,
     replaces: str = "",
+    parent: str = "",
 ) -> tuple[Measurement, DetailLine]:
     """Save the measurement and its line together; nothing is kept when either is refused.
     B167: replaces = the Item ID of a line on this sheet that this measurement was drawn to
@@ -152,7 +157,7 @@ def save_measured_line(
             raise MeasurementRefused(f"{replaces} is not a current line on this sheet")
     m = save_measurement(sheet, tool=tool, geometry=geometry, package=package,
                          description=description, by=by, tag=tag, depth=depth)  # fmt: skip
-    line = line_for(m, confidence=confidence, by=by, fields=fields)
+    line = line_for(m, confidence=confidence, by=by, fields=fields, parent=parent)
     if old is not None:
         try:
             mark_superseded(old, reason=f"Measured again as {m.item_id}", by=by)

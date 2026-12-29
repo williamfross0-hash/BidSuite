@@ -163,7 +163,14 @@ def _runs(geometry: Mapping[str, Any]) -> Iterable[tuple[list[Pt], bool]]:
     if geometry.get("points"):
         yield pts(geometry["points"]), False
     for ring in [geometry.get("outline") or [], *(geometry.get("deductions") or [])]:
-        if ring:
+        if isinstance(ring, dict):  # 8.9.2: an ellipse or circle deduction, by its box
+            for kind, two in ring.items():
+                (ax, ay), (bx, by) = pts(two)
+                if kind == "circle":  # centre and a point on the edge
+                    r = ((bx - ax) ** 2 + (by - ay) ** 2).sqrt()
+                    ax, ay, bx, by = ax - r, ay - r, ax + r, ay + r
+                yield [(ax, ay), (bx, ay), (bx, by), (ax, by)], True
+        elif ring:
             yield pts(ring), True
 
 

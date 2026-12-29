@@ -1,4 +1,5 @@
-"""Markups on a sheet (B166): Note, Arrow, Cloud, Highlight and Dimension.
+"""Markups on a sheet (B166): Note, Arrow, Cloud, Highlight and Dimension; and a kept
+Check (8.9.2, T6).
 
 A markup is a drawing aid for people: it is never a quantity, makes no takeoff line and no
 Item ID, and no check reads it. add() stores its points in PDF points (as measurements are,
@@ -14,9 +15,12 @@ from typing import Any
 from django.utils import timezone
 
 from app.core.models import User
-from app.takeoff import measure
+from app.takeoff import checks, measure
+from app.takeoff.contracts import ScaleResult
 from app.takeoff.measure import GeometryRefused
-from app.takeoff.models import MARKUP_KINDS, Sheet, SheetMarkup
+from app.takeoff.measuring import used_check
+from app.takeoff.models import CHECK_KIND, MARKUP_KINDS, Sheet, SheetMarkup
+from app.takeoff.register import ScaledToolLocked
 
 MOST_TEXT = 500
 POINTS = {"Note": 1, "Arrow": 2, "Cloud": 2, "Highlight": 2, "Dimension": 2}
@@ -26,11 +30,43 @@ class MarkupRefused(ValueError):
     """A markup cannot be saved or removed; the message says why."""
 
 
+def _keep_check(sheet: Sheet, geometry: object, text: str, by: User) -> SheetMarkup:
+    """8.9.2 "Keep as a note": a Check markup with the value, worked out here, in its text."""
+    if not isinstance(geometry, dict):
+        raise MarkupRefused("geometry is an object")
+    which = str(geometry.get("check") or "")
+    name = str(geometry.get("scale_view") or "").strip()[:60]
+    try:
+        pts = measure.points(geometry.get("points"), 2, "a check")
+        scale, metric = None, False
+        if which != "Angle":
+            try:
+                found = used_check(sheet, {"scale_view": name})
+            except ScaledToolLocked as e:
+                raise MarkupRefused(str(e)) from e
+            if found.result == ScaleResult.PASS:
+                scale, metric = found.stated_scale, found.metric
+        said = checks.value_text(which, pts, scale, metric)
+    except GeometryRefused as e:
+        raise MarkupRefused(str(e)) from e
+    note = text.strip()
+    if len(note) > MOST_TEXT:
+        raise MarkupRefused(f"keep the text to {MOST_TEXT} characters")
+    view = {"scale_view": name} if name and which != "Angle" else {}
+    return SheetMarkup.objects.create(
+        bid_id=sheet.bid_id, sheet=sheet, kind=CHECK_KIND, created_by=by,
+        text=f"{said} – {note}" if note else said,
+        geometry={"points": [[str(p.x), str(p.y)] for p in pts], "check": which, **view},
+    )  # fmt: skip
+
+
 def add(sheet: Sheet, *, kind: str, geometry: object, text: str, by: User) -> SheetMarkup:
-    if kind not in MARKUP_KINDS:
+    if kind not in (*MARKUP_KINDS, CHECK_KIND):
         raise MarkupRefused(f"{kind!r} is not a markup: choose {', '.join(MARKUP_KINDS)}")
     if sheet.replaced_by_id is not None:
         raise MarkupRefused(f"{sheet} was replaced by a revision: mark up the current sheet")
+    if kind == CHECK_KIND:
+        return _keep_check(sheet, geometry, text, by)
     if not isinstance(geometry, dict):
         raise MarkupRefused("geometry is an object")
     try:

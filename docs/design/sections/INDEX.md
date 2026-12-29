@@ -5,13 +5,13 @@ One file per section of `docs/design/SDD_v10.1.md`. Open only the files a block 
 | Section | Title | File | Size (KB) |
 |---|---|---|---|
 | 00_front | Title page and document control | 00_front.md | 1.3 |
-| 1 | 1. Purpose, scope and status | 1.md | 66.7 |
+| 1 | 1. Purpose, scope and status | 1.md | 67.1 |
 | 1A | 1A. Work types, company setup and example content (Generic Edition) | 1A.md | 7.9 |
 | 2 | 2. Source traceability | 2.md | 7.0 |
 | 2.1 | 2.1 Extensions register (R-15) | 2.1.md | 38.1 |
 | 3 | 3. Architecture | 3.md | 0.6 |
 | 4 | 4. Platform, one-command install and dependency currency | 4.md | 0.8 |
-| 4.1 | 4.1 Components and version lines | 4.1.md | 16.9 |
+| 4.1 | 4.1 Components and version lines | 4.1.md | 17.1 |
 | 4.2 | 4.2 The one command | 4.2.md | 3.5 |
 | 4.3 | 4.3 Keeping every dependency current | 4.3.md | 1.0 |
 | 4.4 | 4.4 Runtime layout | 4.4.md | 1.1 |
@@ -86,6 +86,7 @@ One file per section of `docs/design/SDD_v10.1.md`. Open only the files a block 
 | 8.7 | 8.7 Three ways to do a takeoff: measure on screen, enter by hand, or work in Excel | 8.7.md | 4.9 |
 | 8.7a | 8.7a Manual takeoff entry | 8.7a.md | 2.9 |
 | 8.8 | 8.8 The standalone BidSuite Takeoff V1 app | 8.8.md | 0.7 |
+| 8.9 | 8.9 More measuring tools, saved tools, spaces and takeoff data | 8.9.md | 13.3 |
 | 9 | 9. Purchasing module | 9.md | 0.4 |
 | 9.1 | 9.1 Modes | 9.1.md | 3.7 |
 | 9.2 | 9.2 Worksheets and tables | 9.2.md | 3.8 |
@@ -122,7 +123,7 @@ One file per section of `docs/design/SDD_v10.1.md`. Open only the files a block 
 | 11.3 AT-E | 11.3 Testing – AT-E tests | 11.3_AT-E.md | 22.8 |
 | 11.3 AT-F | 11.3 Testing – AT-F tests | 11.3_AT-F.md | 2.8 |
 | 11.3 AT-S | 11.3 Testing – AT-S tests | 11.3_AT-S.md | 2.3 |
-| 11.3 AT-T | 11.3 Testing – AT-T tests | 11.3_AT-T.md | 16.8 |
+| 11.3 AT-T | 11.3 Testing – AT-T tests | 11.3_AT-T.md | 20.2 |
 | 11.3 AT-P | 11.3 Testing – AT-P tests | 11.3_AT-P.md | 16.8 |
 | 11.3 AT-SC | 11.3 Testing – AT-SC tests | 11.3_AT-SC.md | 5.5 |
 | 11.3 AT-ROM | 11.3 Testing – AT-ROM tests | 11.3_AT-ROM.md | 6.6 |

@@ -3315,3 +3315,54 @@ TODO(design): 7.4b T5 / 7.6 "when one applies" names no record that none applies
 - Approvals already given stay on record. Tests: tests/test_b170_bid_team.py.
 - TODO(design): 4A gives no way back when no Bid Manager is on the team; only a new bid start.
 - Access change: needs a second reviewer.
+
+## T4 – Segment lengths, slope three ways, split a run, also save (design 8.9.2), 2026-12-29
+- measure.slope_ratio(): slope as rise in a run, degrees (above 0, below 90) or percent; kept as entered; slope_words() for the formula text.
+- linetools.also_save(): with an Area, its Perimeter (LF), Wall area (SF) and Volume, each a new measurement and line with the area as Parent Item ID. A blank height or depth is saved as Unknown, never zero. All saved together or not at all.
+- linetools.split(): a saved Length split after segment n into two new lines; the old line is superseded with "Split into A and B", never changed. Slope, package, tag, confidence and line columns carry over; drops and risers do not (8.9.2).
+- linetools.segments(): each segment's real length, used for the Split choices on the viewer page.
+- POST sheet measurements: "also" (on Area) and "split" + "at"; the answer adds "also" or "split" lists.
+- Viewer: Slope "Entered as" choice; Also save box on Area; "segment lengths" tick (labels while drawing and on a highlighted line); Split choice and button per Length line in Lists.
+- No model or contract change, no migration. The stand-alone Wall area tool still needs its height.
+- Tests: tests/test_t4_segments_slope_split.py (AT-T32, AT-T33). Checked in a real browser on the SAMPLE stack (validation/manual/s17.py).
+- Known gap: segment labels are a display aid in the browser (2 places); the saved quantity is always worked out by the server.
+- Size: 7 source files changed, 1 new (one over the usual 6; the split would cut the viewer from its endpoint).
+
+## T5 – Count mark shapes, ellipse and circle deductions, cutout on a saved area (design 8.9.2), 2026-12-29
+- measure.mark_style(): a Count keeps {"mark": {"shape", "colour"}}; eight shapes (MARK_SHAPES), eight colours (MARK_COLOURS), a blank colour is "by tag" as before.
+- measure.Round, opening(), opening_points(): a deduction may be {"ellipse": [corner, corner]} (pi a b) or {"circle": [centre, edge]} (pi r squared) beside a traced outline; Area and Volume both take them.
+- changes._runs(): a round deduction is found by its box when a revision changes the sheet.
+- Viewer: Mark box on Count (shape, colour, Remove a mark); Deduction choice on Area and Volume (traced, ellipse, circle; two clicks each); "Add or remove marks" on Count lines and "Add a cutout" on Area and Volume lines, both through Measure again, so the old line is superseded and never changed (8.9.0 rule 2).
+- No model or contract change, no migration (geometry is JSON).
+- Tests: tests/test_t5_count_shapes_cutouts.py (AT-T34): 20 x 10 ft less a 4 ft circle = 187.4336 SF. Checked in a real browser on the SAMPLE stack (validation/manual/s18.py).
+- TODO(design): 8.9.2 "one of the viewer's palette" names no colours; blue, orange, green, red, purple, brown, pink, grey are used.
+- Known gap: a round deduction cannot be dragged after it is placed; Clear and redraw it.
+
+## T6 – Look-only checks: Angle, Diameter, Radius, 3-point radius (design 8.9.2), 2026-12-29
+- app/takeoff/checks.py: angle() (degrees to 2 places at the second point), three_point_radius(), value_text(); all in Decimal (own arctan series, no floats).
+- markups.add(kind="Check"): "Keep as a note" keeps a markup whose text is the value worked out by the server from the points, plus the typed text. geometry keeps {"points", "check", "scale_view"?}.
+- models: CHECK_KIND, ALL_MARKUP_KINDS; migration takeoff 0021_check_markup (choices and the kind CHECK only). MARKUP_KINDS (the five drawn markups) is unchanged.
+- Diameter and both radii need a passing scale check (sheet or detail); an Angle needs none. Three points on a line are refused.
+- Viewer: four tools under Look (Angle, Diameter, Radius, 3-point radius = tool "Radius3"), the value in the readout "(not saved)", Keep as a note button; kept checks are drawn with the markups and listed under Markups, where Remove works as for any markup.
+- A check never makes a Measurement, Item ID or Takeoff Detail line.
+- Tests: tests/test_t6_checks.py (AT-T35). Checked in a real browser on the SAMPLE stack (validation/manual/s19.py).
+
+## T1 – Scale presets and a scale check applied to other sheets (design 8.9.1), 2026-12-29
+- Records (migration takeoff 0022): scale_preset (text, position, active; seeded with the 18 scales of 8.9.1; never deleted) and scale check applied_from.
+- scaleapply.choices(): the Stated scale list = the sheet's own scales, then the active presets. offers(): each other current sheet with "" or why it is refused. apply(): all chosen sheets or none.
+- A sheet is offered only when its page size is within 0.5 pt of the source's and, where its text holds scales, the stated scale is among them. Refused: not to scale; already checked on the sheet; already applied; a check that was itself applied (no chains).
+- An applied row is a Pass row with the same scale and written value; it opens Length, Area and Volume. detail._confidence caps a line measured under it at Medium (also when the line is edited). Counts are not capped.
+- A check made on the sheet later is newer, so it decides; lines measured after it are not capped. An applied check is refused for a sheet that has its own check.
+- POST takeoff_scale_check {apply_to: [sheet ids]}. Viewer: scale list on Stated scale, "Use this check on other sheets" box, and "Applied from <sheet>, not checked on this sheet".
+- BS-104 fixed here: scale.py reads 1-1/2" (hyphen) as well as 1 1/2".
+- Tests: tests/test_t1_scale_presets_applied.py (AT-T30). Checked in a real browser on the SAMPLE stack (validation/manual/s20.py).
+- Not in this block: Display precision (8.9.1; next block T1b) and a page to edit the presets (TODO(design): 8.9.1 calls them a company setting but names no page or who edits them).
+- Changes the scale gate: needs a second reviewer.
+
+## Fixes from the browser test of v1.0.11 (BS-105 to BS-108), 2026-12-29
+- BS-105: POST sheet measurements answers "confidence" as saved (also on each "also" line); the list shows that.
+- BS-106: viewer steady(): a hint or a tool's options scroll the page by what they moved, so the drawing stays under the mouse; drawing labels cannot be selected.
+- BS-107: under 900 px, Full view hides the details and lays the tools out in rows above the drawing.
+- BS-108: a not-to-scale sheet points to New takeoff line, not to a scale check it does not have.
+- A default count mark is drawn with cx and cy again (T5 had moved it to a transform), which the harness reads.
+- Tests: tests/test_bs105_108_viewer.py; validation/manual/s21.py (14 of 14); harness browser_takeoff_tools a, b, c (83 of 83).

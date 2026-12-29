@@ -38,10 +38,12 @@ from django.views.decorators.http import require_GET
 
 from app.estimating.models import Bid
 from app.estimating.pages import _open_bid, _signed_in_user
-from app.takeoff import intake, markups, measure
+from app.takeoff import intake, markups, measure, scaleapply
 from app.takeoff.aids import register_sheets
 from app.takeoff.contracts import ScaleResult
 from app.takeoff.legends import symbol_options
+from app.takeoff.linetools import segments
+from app.takeoff.measure import MARK_COLOURS, MARK_SHAPES
 from app.takeoff.measuredline import LINE_FIELDS
 from app.takeoff.measuring import as_json
 from app.takeoff.models import CONFIDENCE, MARKUP_KINDS, SHEET_PROGRESS, DetailLine, Sheet
@@ -81,6 +83,12 @@ MARKUP_TOOLS = (  # B166: the button and what it says when pointed at
     ("Cloud", "Click two opposite corners around what changed or needs a question"),
     ("Highlight", "Click two opposite corners of the part to highlight"),
     ("Dimension", "Click two points; the distance is shown and kept as a markup"),
+)
+CHECK_TOOLS = (  # 8.9.2: look-only; "Keep as a note" saves a Check markup
+    ("Angle", "Angle", "Click a point on one line, the corner, then a point on the other line"),
+    ("Diameter", "Diameter", "Click two points across the circle"),
+    ("Radius", "Radius", "Click the centre, then a point on the edge"),
+    ("Radius3", "3-point radius", "Click three points on the edge of a curve"),
 )
 if tuple(k for k, _ in MARKUP_TOOLS) != MARKUP_KINDS:
     raise ImportError("MARKUP_TOOLS must name every markup kind")
@@ -172,6 +180,14 @@ def viewer(request: HttpRequest, bid_id: uuid.UUID, sheet_id: int) -> HttpRespon
         for r in sheet.measurements.exclude(item_id__in=gone).order_by("created_at", "pk")
     ]
     lines = sheet_lines(sheet)
+    for ln in lines:  # 8.9.2 Split a run: where a measured Length on this sheet can be split
+        m = ln.measurement
+        parts = segments(m) if m is not None and m.sheet_id == sheet.pk else []
+        unit = m.unit if m is not None else ""
+        split_at = [
+            (n, f"after segment {n} ({sum(parts[:n])} {unit})") for n in range(1, len(parts))
+        ]
+        setattr(ln, "split_choices", split_at)  # noqa: B010 (a page-only value, not a field)
     before, after = neighbours(sheet)
     pdf_url = reverse(
         "bid_file_download",
@@ -208,10 +224,14 @@ def viewer(request: HttpRequest, bid_id: uuid.UUID, sheet_id: int) -> HttpRespon
         "measurements": measurements,
         "markups": config["markups"],
         "markup_tools": MARKUP_TOOLS,
+        "check_tools": CHECK_TOOLS,
         "symbols": symbol_options(sheet),
         "scales_found": sheet.scales_found,
         "last_check": latest_check(sheet),
         "detail_checks": detail_checks(sheet),
+        "scale_choices": scaleapply.choices(sheet),
+        "apply_offers": scaleapply.offers(sheet),
+        "applied_note": scaleapply.applied_note(sheet),
         "earlier": config["earlier"],
         "previous_sheet": before,
         "next_sheet": after,
@@ -219,6 +239,8 @@ def viewer(request: HttpRequest, bid_id: uuid.UUID, sheet_id: int) -> HttpRespon
         "viewer_js": reverse("takeoff_asset", args=["viewer.mjs"]),
         "licence": reverse("takeoff_asset", args=["pdfjs/LICENSE"]),
         "lines": lines,
+        "mark_shapes": MARK_SHAPES,
+        "mark_colours": MARK_COLOURS,
         "unlined": [m for m in measurements if not m["has_line"]],
         "confidence": CONFIDENCE,
         "field_labels": FIELD_LABELS,
