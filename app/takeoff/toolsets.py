@@ -9,8 +9,8 @@ Company tool sets are a Setting kept by Administrators: save_set() makes a new v
 time, with a reason. copy_to_bid() gives a bid its own copy when its intake is completed; a
 later company change does not alter it. to_json() and from_json() are the export file.
 
-TODO(design): 8.9.3 does not say what happens to a bid whose intake was completed before the
-company had tool sets; it has none until its team adds some (T9b).
+A bid whose intake was completed earlier gets the sets it lacks from a button (design owner,
+2026-12-30; app.takeoff.valuepages): missing() names them and copy_to_bid() adds them.
 """
 
 import json
@@ -215,6 +215,13 @@ def company_sets() -> list[ToolSetVersion]:
     rows = ToolSetVersion.objects.select_related("tool_set", "created_by").order_by("version")
     newest = {row.tool_set_id: row for row in rows}
     return sorted(newest.values(), key=lambda v: v.tool_set.name.casefold())
+
+
+def missing(bid: Bid) -> list[str]:
+    """The names of the company tool sets in use that the bid does not have."""
+    have = {n.casefold() for n in BidToolSet.objects.filter(bid=bid).values_list("name", flat=True)}
+    names = [v.tool_set.name for v in company_sets() if v.active]
+    return [n for n in names if n.casefold() not in have]
 
 
 def copy_to_bid(bid: Bid, *, by: User) -> list[BidToolSet]:

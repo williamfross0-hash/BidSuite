@@ -3482,6 +3482,22 @@ TODO(design): 8.9.4 "contains cost, price, rate" is taken as written, so Grate i
 TODO(design): 8.9.4 does not say what a bid whose intake was completed earlier gets; it has no custom columns.
 TODO(design): Waste in a formula is the stored fraction (5 % = 0.05), so Quantity * (1 + Waste) works.
 
+## T13b – Custom takeoff columns on the lines (design 8.9.4; completes AT-T42), 2026-12-30
+Built: app/takeoff/columnvalues.py (rows_for, save, carry, choices_for); model TakeoffValue (takeoff_value: a Number as Tracked, a Date as TrackedDate, other kinds as text). A Formula is never stored; it is worked out each time it is shown. Migration 0030.
+URL: GET/POST /bids/<id>/takeoff/columns/ (takeoff_values; valuepages), 50 lines a page, ?item= and ?package=. All typed cells are kept or none; a cell changed by someone else since the page was opened is refused.
+Shown on the Takeoff page's lines and on the line page; written to the workbook's Takeoff Detail after the fixed columns (locked, not fingerprinted, not read on upload), the XML (<column name="…">) and the summary PDF (own tables, six columns across).
+A line measured again, split, split by space, copied, changed, offset or copied as typical keeps the values; a choice the new package does not offer is left blank.
+The Takeoff page's list now scrolls inside its box when it is wide.
+Tests: tests/test_t13b_column_values.py (6), test_t13a_custom_columns.py; browser validation/manual/s35.py. KNOWN_OPEN no longer lists 42.
+Known gaps: no fill-down; the columns are not in the viewer's save panel or the entry grid; 8.9.4 Group by is not built.
+TODO(design): 8.9.4 names no page for typing the values; the smallest is one grid page of the bid's lines.
+
+## T13c – Money words whole, and older bids (design 8.9.4; owner's decisions of 2026-12-30), 2026-12-30
+- formulas.forbidden(): cost, price and rate (and plurals) are refused as whole words, UnitPrice and unit_cost included; Floor grate is allowed. A compound typed in one case (unitprice) is not caught.
+- customcolumns.missing(), add_missing(); toolsets.missing(); valuepages.lacks(): "Add them to this bid" on /bids/<id>/takeoff/columns/ (POST action "get") adds the company's columns and saved tool sets that a bid lacks once its intake is completed. Nothing the bid has changes; a formula that cannot work with the bid's own columns refuses the whole step. The Takeoff page links to it.
+- Design 8.9.4 and 8.9.5 record the decisions; 8.9.5 is approved to build after phase B, except the push channel.
+- Tests: tests/test_t13a_custom_columns.py (test_t13c_…); validation/manual/s37.py. No model change.
+
 ## Notices – The outside software in BidSuite (asked for by the design owner, 2026-12-30)
 - deploy/third_party_notices.py writes THIRD_PARTY_NOTICES.txt: the parts that are not Python packages (PARTS, each saying where its licence was read, or Not verified) and every Python package uv.lock gives the image, with its licence text. Run it after a change to uv.lock; --check and tests/test_third_party_notices.py fail when the file is out of date.
 - The Dockerfile copies the file into the image.

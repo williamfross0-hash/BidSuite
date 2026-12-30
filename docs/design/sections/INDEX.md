@@ -86,7 +86,7 @@ One file per section of `docs/design/SDD_v10.1.md`. Open only the files a block 
 | 8.7 | 8.7 Three ways to do a takeoff: measure on screen, enter by hand, or work in Excel | 8.7.md | 4.9 |
 | 8.7a | 8.7a Manual takeoff entry | 8.7a.md | 2.9 |
 | 8.8 | 8.8 The standalone BidSuite Takeoff V1 app | 8.8.md | 0.7 |
-| 8.9 | 8.9 More measuring tools, saved tools, spaces and takeoff data | 8.9.md | 13.7 |
+| 8.9 | 8.9 More measuring tools, saved tools, spaces and takeoff data | 8.9.md | 14.1 |
 | 9 | 9. Purchasing module | 9.md | 0.4 |
 | 9.1 | 9.1 Modes | 9.1.md | 3.7 |
 | 9.2 | 9.2 Worksheets and tables | 9.2.md | 3.8 |

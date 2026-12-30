@@ -31,5 +31,8 @@ thead { display: table-header-group; }
 <h2>Every line</h2>
 <table><thead><tr><th>Item ID</th><th>Package</th><th>Description</th><th>Location</th><th>Quantity</th><th>With waste</th><th>Unit</th><th>Confidence</th><th>Sheet</th></tr></thead>
 <tbody>{% for r in rows %}<tr><td>{{ r.line.item_id }}</td><td>{{ r.line.package }}</td><td>{{ r.line.description }}</td><td>{{ r.line.location }}</td><td class="num">{{ r.quantity }}</td><td class="num">{{ r.with_waste }}</td><td>{{ r.line.unit }}</td><td>{{ r.line.confidence }}</td><td>{{ r.sheet }}</td></tr>{% empty %}<tr><td colspan="9">No takeoff lines yet.</td></tr>{% endfor %}</tbody></table>
+{% for t in custom %}<h2>Your columns{% if custom|length > 1 %}, part {{ forloop.counter }}{% endif %}</h2>
+<table><thead><tr><th>Item ID</th><th>Description</th>{% for n in t.names %}<th>{{ n }}</th>{% endfor %}</tr></thead>
+<tbody>{% for line, cells in t.rows %}<tr><td>{{ line.item_id }}</td><td>{{ line.description }}</td>{% for c in cells %}<td>{{ c }}</td>{% endfor %}</tr>{% endfor %}</tbody></table>{% endfor %}
 </body>
 </html>

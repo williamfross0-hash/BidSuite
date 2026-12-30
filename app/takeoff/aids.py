@@ -34,7 +34,7 @@ from django.db.models import QuerySet
 
 from app.core.models import User
 from app.rules.tracked import Tracked
-from app.takeoff import changes, checklist
+from app.takeoff import changes, checklist, columnvalues
 from app.takeoff.detail import LineRefused, save_line
 from app.takeoff.models import NOT_USED, SHEET_PROGRESS, TEXT_COLUMNS, DetailLine, Sheet
 
@@ -88,6 +88,7 @@ def copy_typical(line: DetailLine, locations: Sequence[str], *, by: User) -> lis
         copy.typical_of = original
         copy.remeasure = line.remeasure
         copy.save(update_fields=["typical_of", "remeasure", "updated_at"])
+        columnvalues.carry(line, copy, by=by)
         copies.append(copy)
     return copies
 

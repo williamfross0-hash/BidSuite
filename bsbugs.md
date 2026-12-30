@@ -217,6 +217,10 @@ one main action per page) and checked with the AT-UI tests.
 
 ## Fixed
 
+### BS-111 – After an ellipse or circle deduction, the next area could not be traced (Medium)
+- Found: 2026-12-30, testing v1.0.13 on the test server. The deduction's shape stayed chosen after the area was saved, so every click on the next area answered "Draw the outline first" and added no point, until the person set the shape back to traced. No saved quantity was wrong.
+- Fixed: 2026-12-30, on branch bs111-deduction-choice. The shape goes back to traced after each save, Clear or change of tool; when it is chosen before there is an outline, the click starts the outline and the message says so. Checked in a browser: validation/manual/s36.py.
+
 ### BS-110 – A labor rate changed on a bid did not reach lines already priced, and nothing said so (High)
 - Found: 2026-12-30 (v1.0.11 and later), when the owner asked whether rates can be adjusted per bid.
 - Where: bid page, Bid labor rates, Change. An estimate line keeps the rate it was saved with; a bid could go out at the old rate.

@@ -3,13 +3,11 @@
 A company's extra Takeoff Detail columns, one ordered list kept as a Setting by
 Administrators: save_columns() makes a new version each time, with a reason. A bid copies
 the list when its takeoff intake is completed (copy_to_bid); a later company change does not
-alter the copy.
+alter the copy. missing() and add_missing() are the button for a bid whose intake was completed
+earlier (design owner, 2026-12-30): they add what the bid lacks and change nothing it has.
 
 A column is {"name", "kind"}, with "choices" for a Choice ({"item"} and, when given,
 "package" and "number") and "formula" for a Formula (app.takeoff.formulas).
-
-TODO(design): 8.9.4 does not say what a bid whose intake was completed before the company had
-custom columns gets; it has none.
 """
 
 import csv
@@ -40,7 +38,9 @@ TAKEN = {
     *(n.replace("_", " ") for n in TEXT_COLUMNS),
     *(n.casefold() for n in formulas.BUILT_IN),
     "item id", "package", "description", "location", "layer", "tag", "quantity with waste",
-    "raw quantity", "unit", "confidence", "sheet", "method", "waste %",
+    "raw quantity", "unit", "confidence", "sheet", "method", "parent item id",
+    "measurement method", "units per purchase unit", "rounded purchase quantity", "how entered",
+    "linked rfi id",
 }  # fmt: skip
 
 
@@ -236,3 +236,26 @@ def copy_to_bid(bid: Bid, *, by: User) -> BidTakeoffColumns | None:
 def of_bid(bid: Bid) -> list[dict[str, Any]]:
     held = BidTakeoffColumns.objects.filter(bid=bid).first()
     return list(held.columns) if held else []
+
+
+def missing(bid: Bid) -> list[dict[str, Any]]:
+    """The company's columns, by name, that the bid does not have."""
+    have, version = {c["name"].casefold() for c in of_bid(bid)}, latest()
+    held = version.columns if version else []
+    return [c for c in held if c["name"].casefold() not in have]
+
+
+@transaction.atomic
+def add_missing(bid: Bid, *, by: User) -> list[str]:
+    """Add the company's columns the bid lacks after its own; returns their names."""
+    version, new = latest(), missing(bid)
+    if version is None or not new:
+        return []
+    row = BidTakeoffColumns.objects.select_for_update().filter(bid=bid).first()
+    if row is None:
+        row = BidTakeoffColumns(bid=bid, company_version=version, created_by=by)
+    row.columns = clean_columns([*row.columns, *new])
+    row.updated_by = by
+    with audit_context(person=str(by.pk), reason="Company takeoff columns added to this bid"):
+        row.save()
+    return [c["name"] for c in new]

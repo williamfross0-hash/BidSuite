@@ -40,6 +40,7 @@ ROUND(Rounded Purchase Quantity x Unit Price, 2), the unit price being per purch
 """
 
 import hashlib
+from dataclasses import replace
 from decimal import Decimal
 
 from django.utils import timezone
@@ -54,7 +55,15 @@ from app.exports.live import LiveBook, LiveCell, LiveSheet
 from app.exports.xlsx import write_live_workbook
 from app.rules.contracts import Marker
 from app.rules.tracked import Tracked
-from app.takeoff import checklist, intake, qa, workbookguards, workbooksheets
+from app.takeoff import (
+    checklist,
+    columnvalues,
+    customcolumns,
+    intake,
+    qa,
+    workbookguards,
+    workbooksheets,
+)
 from app.takeoff.models import CONFIDENCE, METHODS, UNITS, DetailLine, QuotePackage
 
 KIND = "takeoff-workbook"
@@ -108,6 +117,33 @@ def _lines(bid: Bid) -> list[DetailLine]:
     # Lines marked superseded on an import (B40) are left out of the next download.
     lines = DetailLine.objects.filter(bid=bid, superseded__isnull=True)
     return list(lines.order_by("item_id"))
+
+
+def _custom(
+    bid: Bid, lines: list[DetailLine], sheet: Sheet, live: LiveSheet
+) -> tuple[Sheet, LiveSheet]:
+    """The bid's custom columns after the fixed ones (8.9.4): export only, so locked, left out
+    of the row fingerprints and not read on upload."""
+    names, first = tuple(c["name"] for c in customcolumns.of_bid(bid)), len(sheet.headers)
+    if not names:
+        return sheet, live
+    held, cells, rows = columnvalues.rows_for(bid, lines), dict(live.cells), []
+    for i, (line, row) in enumerate(zip(lines, sheet.rows, strict=True)):
+        texts = []
+        for j, cell in enumerate(held[line.pk], start=first):
+            text = cell.text
+            if cell.value is not None:
+                text, number = tracked_cell(cell.value)
+                if number is not None:
+                    cells[i, j] = number
+            texts.append(text)
+        rows.append((*row, *texts))
+    locked = frozenset(range(first, first + len(names)))
+    return (
+        replace(sheet, headers=(*sheet.headers, *names), rows=tuple(rows),
+                read_only=sheet.read_only | locked),
+        replace(live, cells=cells, locked=live.locked | locked),
+    )  # fmt: skip
 
 
 def _detail(lines: list[DetailLine]) -> tuple[Sheet, LiveSheet, tuple[tuple[str, str], ...]]:
@@ -188,6 +224,7 @@ def export_workbook(bid: Bid, username: str, report: qa.QaReport | None = None) 
     lines = _lines(bid)
     report = report or qa.run(bid)
     detail, detail_live, prints = _detail(lines)
+    detail, detail_live = _custom(bid, lines, detail, detail_live)
     packages, packages_live = _packages(bid, lines, len(lines) + 1 + BLANK_ROWS)
     sheets = workbooksheets.sheets(bid, report, detail, packages)
     meta = WorkbookMeta(kind=KIND, bid_ref=str(bid.bid_id), bid_no=bid.bid_no, version=None,
