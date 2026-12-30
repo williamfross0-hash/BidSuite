@@ -40,6 +40,11 @@
       <li><a id="download" href="{% url 'takeoff_workbook_download' bid.bid_id %}">Download takeoff workbook</a></li>
       <li><a id="upload" href="{% url 'takeoff_workbook_upload' bid.bid_id %}">Upload takeoff workbook</a></li>
     </ul>
+    <p>To read or pass on:</p>
+    <ul>
+      <li><a id="summary-pdf" href="{% url 'takeoff_export_summary' bid.bid_id %}">Takeoff summary (PDF)</a>: totals by package and by location, then every line</li>
+      <li><a id="export-xml" href="{% url 'takeoff_export_xml' bid.bid_id %}">Takeoff lines (XML)</a>, for another program</li>
+    </ul>
   </section>
 
   <section id="detail">

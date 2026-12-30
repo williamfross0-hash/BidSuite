@@ -3418,3 +3418,11 @@ TODO(design): 7.4b T5 / 7.6 "when one applies" names no record that none applies
 - A new text must be readable as a scale, and is refused when it is in the list already (spacing ignored).
 - Linked from the Administration page, the quick menu and the Configuration review.
 - Tests: tests/test_t1c_scale_preset_page.py; validation/manual/s27.py. No migration.
+
+## T15 – Takeoff exports: XML and summary PDF (design 8.9.4), 2026-12-30
+- app/takeoff/takeoffexports.py: to_xml(), to_pdf(), summary_context(), totals_by(); FIELDS holds the 8.9.4 feed's names for T14 to reuse. URLs takeoff_export_xml and takeoff_export_summary; links on the Takeoff page.
+- Current lines only. The marking banner and the CUI designation are carried; each download, allowed or refused, is logged with its SHA-256. download.file_name() takes a stem and an ending.
+- Totals per package and unit, and per location and unit, with total(): Quantity and With waste, "x known + n Unknown". Lines with an Unknown quantity are listed; lines with no waste % are named apart.
+- Tests: tests/test_t15_takeoff_exports.py (AT-T44); validation/manual/s28.py.
+- TODO(design): the custom columns join both exports with T13.
+- No migration.

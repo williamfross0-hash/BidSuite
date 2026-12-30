@@ -28,7 +28,8 @@ NOT_PAGES = {
     "bid_workbook_download", "bid_raw_data_download", "bid_cost_workbook",
     "bid_buyout_download", "bid_buyout_upload",
     "default_request_action", "threshold_action",
-    "rom_action", "takeoff_sheet_measurements", "takeoff_workbook_download", "takeoff_asset",
+    "rom_action", "takeoff_sheet_measurements", "takeoff_workbook_download",
+    "takeoff_export_xml", "takeoff_export_summary", "takeoff_asset",
     "bid_price_tools",
 }  # fmt: skip
 

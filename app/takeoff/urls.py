@@ -17,6 +17,7 @@ from app.takeoff import (
     qapages,
     registerpages,
     tagcountpages,
+    takeoffexports,
     takeoffpage,
     uploadpages,
     views,
@@ -71,6 +72,18 @@ urlpatterns: list[URLPattern] = [
         "bids/<uuid:bid_id>/takeoff/workbook/download/",
         download.download,
         name="takeoff_workbook_download",
+    ),
+    path(
+        "bids/<uuid:bid_id>/takeoff/export/xml/",
+        takeoffexports.export,
+        {"kind": "xml"},
+        name="takeoff_export_xml",
+    ),
+    path(
+        "bids/<uuid:bid_id>/takeoff/export/summary/",
+        takeoffexports.export,
+        {"kind": "summary"},
+        name="takeoff_export_summary",
     ),
     path(
         "bids/<uuid:bid_id>/takeoff/workbook/upload/",
