@@ -755,6 +755,7 @@ function listed(data, asked) {
     const cell = tr.insertCell();
     const acts = [["highlight", "Highlight", () => light(data.item_id)], ["redo", data.tool === "Count" ? "Add or remove marks" : "Measure again", () => measureAgain(data.item_id)]];
     if (data.geometry.outline) acts.push(["cutout", "Add a cutout", () => measureAgain(data.item_id, true)]);
+    acts.push(["reuse", "Copy, change or offset", () => openReuse(data.item_id)]);
     acts.forEach(([cls, text, act]) => {
       const b = document.createElement("button");
       b.type = "button"; b.className = cls; b.dataset.item = data.item_id; b.textContent = text;
@@ -857,6 +858,62 @@ async function splitLine(itemId) {
   window.location.reload();
 }
 
+// 8.9.2 Copy as, Change to, Offset: a new line from a saved line's points. The server works
+// out everything again; this box only asks.
+const KINDS = { same: "The same kind", area: "Area", perimeter: "Perimeter length", wall: "Wall area", volume: "Volume" };
+let reusing = null;
+const closedRun = (m) => m.tool === "Length" && m.geometry.points.length > 3 && String(m.geometry.points[0]) === String(m.geometry.points.at(-1));
+const kindsOf = (m) => (m.tool === "Area" && m.geometry.outline ? ["same", "perimeter", "wall", "volume"] : closedRun(m) ? ["same", "area"] : ["same"]);
+const options = (select, pairs) => select.replaceChildren(...pairs.map(([v, t]) => new Option(t, v)));
+const reuseAction = () => document.querySelector('[name="reuse-action"]:checked').value;
+function reuseForm() {
+  const act = reuseAction(), kind = $("reuse-kind").value, off = act === "offset", g = reusing.geometry;
+  const show = (id, on) => { $(id).hidden = !on; };
+  show("reuse-kind-box", !off); show("reuse-height-box", !off && kind === "wall"); show("reuse-depth-box", !off && kind === "volume");
+  show("reuse-distance-box", off); show("reuse-side-box", off);
+  const left = off ? (g.vertical ? "Drops and risers are not copied." : "")
+    : kind === "same" ? "Choose another package or description, so the same thing is not counted twice."
+      : [g.slope && "the slope", g.vertical && "drops and risers", g.deductions?.length && kind !== "volume" && "the openings"].filter(Boolean).join(", ").replace(/^(.)(.*)$/, (_, a, b) => `Not carried over: ${a}${b}.`);
+  $("reuse-note").firstElementChild.textContent = left || "";
+}
+function openReuse(itemId) {
+  const m = reusing = cfg.measurements.find((x) => x.item_id === itemId);
+  if (!m) { say(`${itemId} has no measurement on this sheet.`); return; }
+  $("reuse-item").textContent = itemId; $("reuse-error").textContent = "";
+  document.querySelector('[name="reuse-action"][value="copy_as"]').checked = true;
+  options($("reuse-kind"), kindsOf(m).map((k) => [k, KINDS[k]]).reverse());
+  $("reuse-can-offset").hidden = !(m.tool === "Length" || (m.tool === "Area" && m.geometry.outline));
+  const ring = m.tool === "Area" || closedRun(m);
+  options($("reuse-side"), ring ? [["outward", "Outward"], ["inward", "Inward"]] : [["left", "Left of the way it was drawn"], ["right", "Right of the way it was drawn"]]);
+  $("reuse-package").replaceChildren(...[...$("package").options].filter((o) => o.value).map((o) => o.cloneNode(true)));
+  $("reuse-package").value = m.package; $("reuse-description").value = "";
+  $("reuse-description").placeholder = `blank = from "${m.description}"`;
+  $("reuse-unit").textContent = ["M", "M2"].includes(m.unit) ? "m" : "feet";
+  ["reuse-height", "reuse-depth", "reuse-distance"].forEach((id) => { $(id).value = ""; });
+  reuseForm();
+  $("reuse").showModal();
+}
+async function saveReuse() {
+  const act = reuseAction(), v = (id) => $(id).value.trim();
+  const body = { [act]: reusing.item_id, package: v("reuse-package"), description: v("reuse-description") };
+  if (act === "offset") Object.assign(body, { distance: v("reuse-distance"), side: v("reuse-side") });
+  else Object.assign(body, { kind: v("reuse-kind"), height: v("reuse-kind") === "wall" ? v("reuse-height") : "", depth: v("reuse-kind") === "volume" ? v("reuse-depth") : "" });
+  $("reuse-save").disabled = true;
+  const [status, data] = await post(cfg.measurements_url, body);
+  $("reuse-save").disabled = false;
+  if (status !== 201) { $("reuse-error").textContent = `Not saved: ${data.error}`; return; }
+  $("reuse").close();
+  const from = reusing.item_id;
+  if (act === "change_to") {  // the old line leaves the page's lists, as after Measure again
+    say(`${from} changed to ${data.item_id}: ${data.quantity.value ?? data.quantity.marker} ${data.unit}. Reloading the sheet…`);
+    window.location.reload();
+    return;
+  }
+  if (hidden.has(data.layer)) { hidden.delete(data.layer); keepLayers(); }
+  say(`Saved ${data.item_id} from ${from}: ${listed(data, data.confidence)}`);
+  redraw();
+}
+
 async function makeLine(itemId) {
   // A measurement saved before B109a gets its line, with the panel's confidence and columns.
   const csrf = document.querySelector("[name=csrfmiddlewaretoken]").value;
@@ -956,7 +1013,7 @@ svg.addEventListener("click", (e) => {
 });
 
 document.addEventListener("keydown", (e) => {
-  if (e.target.closest("input, select, textarea")) return;
+  if (e.target.closest("input, select, textarea") || $("reuse").open) return;
   if (e.key === "Enter") { e.preventDefault(); finish(); }
   else if (e.key === "Escape") clear();
   else if (e.key === "Backspace") { e.preventDefault(); undo(); }
@@ -1022,6 +1079,12 @@ $("deduction-shape").addEventListener("change", () => {
   if (hint && !state.outline && state.current.length > 2) addDeduction();
   else if (hint) say(state.outline ? hint : "Draw the outline first; then the ellipse or circle is taken out of it.");
 });
+document.querySelectorAll(".reuse").forEach((b) => b.addEventListener("click", () => openReuse(b.dataset.item)));
+document.querySelectorAll('[name="reuse-action"], #reuse-kind').forEach((n) => n.addEventListener("change", reuseForm));
+$("reuse-save").addEventListener("click", saveReuse);
+$("reuse-form").addEventListener("input", () => { $("reuse-error").textContent = ""; });
+$("reuse-form").addEventListener("submit", (e) => { e.preventDefault(); saveReuse(); });
+$("reuse-cancel").addEventListener("click", () => $("reuse").close());
 document.querySelectorAll(".split").forEach((b) => b.addEventListener("click", () => splitLine(b.dataset.item)));
 $("slope-kind").addEventListener("change", () => { slopeKind($("slope-kind").value); readout(); });
 [["show-segments", "segments"], ["show-captions", "captions"], ["snap", "snap"]].forEach(([id, name]) => {

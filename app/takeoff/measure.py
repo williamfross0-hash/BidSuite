@@ -302,6 +302,17 @@ def opening(raw: object) -> Opening:
     return Round(kinds[0], two[0], two[1])
 
 
+def round_ends(d: Round) -> list[Point]:
+    """The four ends of an ellipse's or circle's axes."""
+    a, b = d.a, d.b
+    if d.kind == "circle":  # its centre and a point on the edge
+        with localcontext(CALC):
+            r = ((b.x - a.x) ** 2 + (b.y - a.y) ** 2).sqrt()
+        a, b = Point(a.x - r, a.y - r), Point(a.x + r, a.y + r)
+    x, y = (a.x + b.x) / 2, (a.y + b.y) / 2
+    return [Point(a.x, y), Point(b.x, y), Point(x, a.y), Point(x, b.y)]
+
+
 def opening_points(d: Opening) -> Decimal:
     """A deduction's area in square points: the polygon's, pi a b or pi r squared."""
     if not isinstance(d, Round):

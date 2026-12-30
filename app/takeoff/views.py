@@ -20,8 +20,9 @@ from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404
 from django.views.decorators.http import require_http_methods, require_POST
 
+from app.core.models import User
 from app.estimating.pages import _open_bid
-from app.takeoff import linetools, markups, viewerchoices
+from app.takeoff import copytools, linetools, markups, viewerchoices
 from app.takeoff.measuredline import line_for, save_measured_line
 from app.takeoff.measuring import MeasurementRefused, as_json
 from app.takeoff.models import DetailLine, Measurement, Sheet
@@ -71,6 +72,25 @@ def viewer_choices(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
         return JsonResponse({"error": "the request is not JSON"}, status=400)
 
 
+LINE_ACTIONS = ("split", "copy_as", "change_to", "offset")
+
+
+def _from_line(
+    old: DetailLine, action: str, body: dict[str, Any], user: User
+) -> tuple[Measurement, DetailLine]:
+    """8.9.2 Copy as, Change to and Offset. The body names the line under the action."""
+    said = {k: str(body.get(k) or "") for k in ("package", "description")}
+    if action == "offset":
+        return copytools.offset(
+            old, distance=str(body.get("distance") or ""), side=str(body.get("side") or ""),
+            by=user, **said,
+        )  # fmt: skip
+    return copytools.copy_as(
+        old, kind=str(body.get("kind") or ""), height=str(body.get("height") or ""),
+        depth=str(body.get("depth") or ""), change=action == "change_to", by=user, **said,
+    )  # fmt: skip
+
+
 @require_http_methods(["GET", "POST"])
 def sheet_measurements(request: HttpRequest, bid_id: uuid.UUID, sheet_id: int) -> HttpResponse:
     opened = _open_bid(request, bid_id)
@@ -91,14 +111,20 @@ def sheet_measurements(request: HttpRequest, bid_id: uuid.UUID, sheet_id: int) -
         confidence = str(body.get("confidence", ""))
         extras: list[dict[str, Any]] = []
         try:
-            if body.get("split"):  # 8.9.2 Split a run
+            action = next((k for k in LINE_ACTIONS if body.get(k)), "")
+            if action:  # 8.9.2: a new line, or two, from a saved line of this sheet
                 old = DetailLine.objects.filter(
-                    sheet=sheet, superseded__isnull=True, item_id=str(body["split"])
+                    sheet=sheet, superseded__isnull=True, item_id=str(body[action])
                 ).first()
                 if old is None:
                     return JsonResponse({"error": "no such line on this sheet"}, status=404)
-                parts = linetools.split(old, body.get("at"), by=user)
-                return JsonResponse({"split": [as_json(m) for m, _ in parts]}, status=201)
+                if action == "split":
+                    parts = linetools.split(old, body.get("at"), by=user)
+                    return JsonResponse({"split": [as_json(m) for m, _ in parts]}, status=201)
+                made, made_line = _from_line(old, action, body, user)
+                return JsonResponse(
+                    as_json(made) | {"confidence": made_line.confidence}, status=201
+                )
             if body.get("line_for"):
                 row = Measurement.objects.filter(sheet=sheet, item_id=str(body["line_for"])).first()
                 if row is None:

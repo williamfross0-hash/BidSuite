@@ -3390,3 +3390,13 @@ TODO(design): 7.4b T5 / 7.6 "when one applies" names no record that none applies
 - Full view and Details now follow the account, not only the browser. A check that expects a person's defaults must clear takeoff_viewer_choice first.
 - Tests: tests/test_t11_layers_captions.py (AT-T40); validation/manual/s24.py 13 of 13; s21, s22, s23 and harness a, b, c still pass.
 - Known gap: a caption shows the measured quantity; a line whose quantity was later edited by hand is not re-captioned.
+
+## T8 – Copy as, Change to and Offset (design 8.9.2), 2026-12-29
+- app/takeoff/copytools.py: kinds(), copy_as() (change=True supersedes the source with "Changed to X"), offset(). A closed Length to an Area; an Area to a perimeter, wall area or volume; any line to its own kind under another package or description (the same of both is refused as a double count). A blank height or depth is Unknown.
+- Another kind takes the points only: slope, drops, openings and hatch stay with the source; a volume keeps the openings. The new line takes the source's columns, tag, layer and confidence (capped as usual).
+- app/takeoff/offset.py: parallel() in Decimal: mitre limit 4, bevel beyond it. Refused: a side that would disappear or turn round, a result that would cross itself, an opening outside the new outline. An offset Length leaves out drops and risers.
+- POST sheet measurements: "copy_as", "change_to" or "offset" = the Item ID, with kind, height, depth, distance, side, package, description.
+- Viewer: "Copy, change or offset" on each measured line opens one box.
+- Tests: tests/test_t8_copy_change_offset.py (AT-T37); validation/manual/s25.py 13 of 13; harness 83 of 83.
+- TODO(design): an open run goes left or right of the way it was drawn (8.9.2 says only outward or inward). A Volume cannot be copied as another kind: 8.9.2 lists none.
+- No migration.

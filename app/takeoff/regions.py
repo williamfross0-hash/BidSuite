@@ -14,10 +14,9 @@ scaled tools on a sheet whose own check is missing or failed (8.1 step 4 stays a
 """
 
 from collections.abc import Iterator, Sequence
-from decimal import Decimal, localcontext
+from decimal import Decimal
 from typing import Any
 
-from app.rules.contracts import CALC
 from app.takeoff import measure
 from app.takeoff.contracts import Point
 from app.takeoff.measure import GeometryRefused
@@ -60,16 +59,7 @@ def _points(geometry: dict[str, Any]) -> Iterator[Point]:
     raw = geometry.get("deductions") or []
     for item in raw if isinstance(raw, list) else []:
         found = measure.opening(item)
-        if not isinstance(found, measure.Round):
-            yield from found
-            continue
-        a, b = found.a, found.b
-        if found.kind == "circle":  # its centre and a point on the edge
-            with localcontext(CALC):
-                r = ((b.x - a.x) ** 2 + (b.y - a.y) ** 2).sqrt()
-            a, b = Point(a.x - r, a.y - r), Point(a.x + r, a.y + r)
-        x, y = (a.x + b.x) / 2, (a.y + b.y) / 2
-        yield from (Point(a.x, y), Point(b.x, y), Point(x, a.y), Point(x, b.y))
+        yield from measure.round_ends(found) if isinstance(found, measure.Round) else found
 
 
 def region_for(sheet: Sheet, geometry: dict[str, Any]) -> ScaleCheck | None:
