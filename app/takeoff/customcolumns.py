@@ -40,7 +40,9 @@ TAKEN = {
     *(n.replace("_", " ") for n in TEXT_COLUMNS),
     *(n.casefold() for n in formulas.BUILT_IN),
     "item id", "package", "description", "location", "layer", "tag", "quantity with waste",
-    "raw quantity", "unit", "confidence", "sheet", "method", "waste %",
+    "raw quantity", "unit", "confidence", "sheet", "method", "parent item id",
+    "measurement method", "units per purchase unit", "rounded purchase quantity", "how entered",
+    "linked rfi id",
 }  # fmt: skip
 
 

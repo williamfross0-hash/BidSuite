@@ -3481,3 +3481,13 @@ Known gap: T13b adds the values on the lines (grid, workbook, XML, summary PDF);
 TODO(design): 8.9.4 "contains cost, price, rate" is taken as written, so Grate is refused too.
 TODO(design): 8.9.4 does not say what a bid whose intake was completed earlier gets; it has no custom columns.
 TODO(design): Waste in a formula is the stored fraction (5 % = 0.05), so Quantity * (1 + Waste) works.
+
+## T13b – Custom takeoff columns on the lines (design 8.9.4; completes AT-T42), 2026-12-30
+Built: app/takeoff/columnvalues.py (rows_for, save, carry, choices_for); model TakeoffValue (takeoff_value: a Number as Tracked, a Date as TrackedDate, other kinds as text). A Formula is never stored; it is worked out each time it is shown. Migration 0030.
+URL: GET/POST /bids/<id>/takeoff/columns/ (takeoff_values; valuepages), 50 lines a page, ?item= and ?package=. All typed cells are kept or none; a cell changed by someone else since the page was opened is refused.
+Shown on the Takeoff page's lines and on the line page; written to the workbook's Takeoff Detail after the fixed columns (locked, not fingerprinted, not read on upload), the XML (<column name="…">) and the summary PDF (own tables, six columns across).
+A line measured again, split, split by space, copied, changed, offset or copied as typical keeps the values; a choice the new package does not offer is left blank.
+The Takeoff page's list now scrolls inside its box when it is wide.
+Tests: tests/test_t13b_column_values.py (6), test_t13a_custom_columns.py; browser validation/manual/s35.py. KNOWN_OPEN no longer lists 42.
+Known gaps: no fill-down; the columns are not in the viewer's save panel or the entry grid; 8.9.4 Group by is not built.
+TODO(design): 8.9.4 names no page for typing the values; the smallest is one grid page of the bid's lines.

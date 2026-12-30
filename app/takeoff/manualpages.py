@@ -34,7 +34,16 @@ from app.estimating.models import Bid
 from app.estimating.pages import _open_bid
 from app.rules.contracts import Marker
 from app.rules.tracked import Tracked
-from app.takeoff import aids, assemblies, assemblypages, detail, intakepages, lineedit, specs
+from app.takeoff import (
+    aids,
+    assemblies,
+    assemblypages,
+    columnvalues,
+    detail,
+    intakepages,
+    lineedit,
+    specs,
+)
 from app.takeoff.manual import SOURCE as MANUAL
 from app.takeoff.manual import entry_of, save_manual
 from app.takeoff.models import CONFIDENCE, METHODS, TEXT_COLUMNS, UNITS, DetailLine, SupersededLine
@@ -188,6 +197,7 @@ def _context(
             "purchase_quantity": detail.purchase_quantity(line),
             "assembly_templates": assemblypages.expand_choices(line),  # B99 (8.6)
             "reminders": assemblies.reminders(line),  # B109d (8.3a)
+            "custom": columnvalues.rows_for(bid, [line])[line.pk],  # T13b (8.9.4)
         }
     return context | extra
 

@@ -17,7 +17,7 @@ from django.db import transaction
 
 from app.core.models import User
 from app.rules.contracts import CALC
-from app.takeoff import measure
+from app.takeoff import columnvalues, measure
 from app.takeoff.detail import LineRefused, current_lines
 from app.takeoff.lineedit import mark_superseded
 from app.takeoff.measuredline import carried_fields, save_measured_line, tool_of, typed_waste
@@ -115,6 +115,8 @@ def split(sheet_line: DetailLine, at: object, *, by: User) -> list[tuple[Measure
     }  # fmt: skip
     first = save_measured_line(m.sheet, geometry={"points": pts[: n + 1], **keep}, **common)
     second = save_measured_line(m.sheet, geometry={"points": pts[n:], **keep}, **common)
+    for _, line in (first, second):
+        columnvalues.carry(sheet_line, line, by=by)
     try:
         mark_superseded(
             sheet_line, reason=f"Split into {first[0].item_id} and {second[0].item_id}", by=by
