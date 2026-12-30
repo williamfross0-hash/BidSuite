@@ -28,6 +28,7 @@ from app.core.audit import audit_context
 from app.core.models import User
 from app.rules.contracts import Marker
 from app.rules.tracked import Tracked
+from app.takeoff import typedshape
 from app.takeoff.detail import LineRefused, current_lines, line_from_measurement
 from app.takeoff.lineedit import mark_superseded
 from app.takeoff.measure import slope_words
@@ -52,6 +53,12 @@ def _shown(t: Tracked) -> str:
     return t.marker.value if t.value is None else f"{t.value.normalize():f}"
 
 
+def _drawn(geo: dict[str, Any], what: str, points: list[Any]) -> str:
+    if geo.get("typed"):  # 8.9.2 Type the size
+        return typedshape.words(geo["typed"], points)
+    return f"Scaled {what}, {len(points)} points"
+
+
 def formula_text(m: Measurement) -> str:
     """Formula or Dimensions for a measured line (the standalone app's wording)."""
     geo = m.geometry
@@ -62,7 +69,7 @@ def formula_text(m: Measurement) -> str:
         scale += f" (detail {geo['scale_view']})"
     gross = _shown(_tracked(m, "gross"))
     if m.tool == "Length":
-        text = f"Scaled polyline, {len(geo.get('points', []))} points at {scale}"
+        text = f"{_drawn(geo, 'polyline', geo.get('points', []))} at {scale}"
         if geo.get("slope") or geo.get("vertical"):
             text += f", plan {gross}"
     elif geo.get("wall"):  # B167: a run drawn in plan x a height
@@ -72,7 +79,7 @@ def formula_text(m: Measurement) -> str:
         )
     else:
         text = (
-            f"Scaled polygon, {len(geo.get('outline', []))} points at {scale}, "
+            f"{_drawn(geo, 'polygon', geo.get('outline', []))} at {scale}, "
             f"gross {gross} - deductions {_shown(_tracked(m, 'deducted'))}"
         )
     if geo.get("slope"):  # B167

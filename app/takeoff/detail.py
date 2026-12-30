@@ -151,6 +151,13 @@ def save_line(
     return line
 
 
+def _method(m: Measurement) -> str:
+    """8.2 Method: Count is Counted, a typed size is Written Dimension (8.9.2), else Scaled."""
+    if m.tool == "Count":
+        return "Counted"
+    return "Written Dimension" if m.geometry.get("typed") else "Scaled"
+
+
 @transaction.atomic
 def line_from_measurement(m: Measurement, *, confidence: str, by: User, **texts: str) -> DetailLine:
     """8.2: the measurement's own line (same Item ID); Count is Counted, the scaled tools
@@ -172,7 +179,7 @@ def line_from_measurement(m: Measurement, *, confidence: str, by: User, **texts:
         m.bid,
         package=m.package,
         description=m.description,
-        method="Counted" if m.tool == "Count" else "Scaled",
+        method=_method(m),
         unit=m.unit,
         raw_quantity=getattr(m, "quantity"),  # noqa: B009
         confidence=confidence,

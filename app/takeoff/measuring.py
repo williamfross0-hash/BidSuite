@@ -23,7 +23,7 @@ from app.core.items import create_item, next_item_id
 from app.core.models import ItemOrigin, User
 from app.rules.contracts import Marker
 from app.rules.tracked import Tracked
-from app.takeoff import measure
+from app.takeoff import measure, typedshape
 from app.takeoff.contracts import Point, ScaledTool, ScaleResult
 from app.takeoff.measure import GeometryRefused, Quantity
 from app.takeoff.models import DetailLine, Measurement, ScaleCheck, Sheet
@@ -88,6 +88,32 @@ def used_check(sheet: Sheet, geometry: dict[str, Any]) -> ScaleCheck:
     return detail
 
 
+def with_typed_points(sheet: Sheet, tool: str, geometry: dict[str, Any]) -> dict[str, Any]:
+    """The geometry with its points worked out from the typed size (8.9.2, T7), at the scale
+    in use at the start point. A shape that then crosses into another scale is refused."""
+    typed, view = geometry["typed"], geometry.get("scale_view")
+    if geometry.get("wall"):
+        raise GeometryRefused("only a Length, an Area or a Volume can be typed")
+    check = used_check(sheet, {"points": typedshape.start_of(typed), "scale_view": view})
+    pts = _text_points(typedshape.corners(tool, typed, check.stated_scale, check.metric))
+    name, other = ("points", "outline") if tool == "Length" else ("outline", "points")
+    return {k: v for k, v in geometry.items() if k != other} | {name: pts}
+
+
+def draw_typed(sheet: Sheet, tool: str, geometry: dict[str, Any]) -> list[Any]:
+    """The points of a typed size, to draw before saving (8.9.2); nothing is saved.
+    An area may still be short of sides here: it is drawn side by side."""
+    try:
+        if tool not in typedshape.TOOLS:
+            raise GeometryRefused("only a Length, an Area or a Volume can be typed")
+        require_scaled_tool(sheet, ScaledTool(tool))
+        shape = with_typed_points(sheet, tool, geometry)
+    except (GeometryRefused, ScaledToolLocked) as e:
+        raise MeasurementRefused(str(e)) from e
+    points: list[Any] = shape["points"] if tool == "Length" else shape["outline"]
+    return points
+
+
 def _work_out(sheet: Sheet, tool: str, geometry: dict[str, Any], depth: object) -> tuple[
     Quantity, dict[str, Any], Tracked
 ]:  # fmt: skip
@@ -97,9 +123,16 @@ def _work_out(sheet: Sheet, tool: str, geometry: dict[str, Any], depth: object) 
         style = {"mark": measure.mark_style(geometry["mark"])} if geometry.get("mark") else {}
         return measure.count(marks), {"marks": _text_points(marks), **style}, na
     require_scaled_tool(sheet, ScaledTool(tool))
+    typed = geometry.get("typed")
+    if typed:  # 8.9.2 Type the size: the points come from the typed values, not the browser
+        geometry = with_typed_points(sheet, tool, geometry)
+        if tool != "Length" and len(geometry["outline"]) < 3:
+            raise GeometryRefused("an area needs at least two sides; the last is closed for you")
     check = used_check(sheet, geometry)
     scale, metric = check.stated_scale, check.metric
     more: dict[str, Any] = {"scale_view": check.view} if check.view else {}
+    if typed:
+        more["typed"] = typedshape.kept(typed)
     if tool == "Length":
         pts = measure.points(geometry.get("points"), 2, "a length")
         run, kept = measure.length(pts, scale, metric), {"points": _text_points(pts), **more}

@@ -24,7 +24,7 @@ from app.core.models import User
 from app.estimating.pages import _open_bid
 from app.takeoff import copytools, linetools, markups, viewerchoices
 from app.takeoff.measuredline import line_for, save_measured_line
-from app.takeoff.measuring import MeasurementRefused, as_json
+from app.takeoff.measuring import MeasurementRefused, as_json, draw_typed
 from app.takeoff.models import DetailLine, Measurement, Sheet
 from app.takeoff.register import lock_reason
 
@@ -111,6 +111,12 @@ def sheet_measurements(request: HttpRequest, bid_id: uuid.UUID, sheet_id: int) -
         confidence = str(body.get("confidence", ""))
         extras: list[dict[str, Any]] = []
         try:
+            if body.get("draw_typed"):  # 8.9.2 Type the size: the points to draw; nothing saved
+                asked = body.get("geometry")
+                if not isinstance(asked, dict) or not asked.get("typed"):
+                    return JsonResponse({"error": "type the size first"}, status=400)
+                points = draw_typed(sheet, str(body.get("tool", "")), asked)
+                return JsonResponse({"points": points})
             action = next((k for k in LINE_ACTIONS if body.get(k)), "")
             if action:  # 8.9.2: a new line, or two, from a saved line of this sheet
                 old = DetailLine.objects.filter(

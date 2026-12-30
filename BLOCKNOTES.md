@@ -3400,3 +3400,14 @@ TODO(design): 7.4b T5 / 7.6 "when one applies" names no record that none applies
 - Tests: tests/test_t8_copy_change_offset.py (AT-T37); validation/manual/s25.py 13 of 13; harness 83 of 83.
 - TODO(design): an open run goes left or right of the way it was drawn (8.9.2 says only outward or inward). A Volume cannot be copied as another kind: 8.9.2 lists none.
 - No migration.
+
+## T7 – Type the size (design 8.9.2), 2026-12-29
+- app/takeoff/typedshape.py: corners() works out a typed rectangle (from its lower left as viewed), circle (from its centre) or run of sides (length and angle) in Decimal; size() reads 12.5 or 12'-6"; kept() and words() for storage and Formula.
+- geometry "typed" {shape, start, turn, values}. measuring.with_typed_points() replaces whatever points the browser sent, at the scale in use at the start, on every save. A shape that then crosses scales is refused as before.
+- POST sheet measurements "draw_typed" returns the points to draw; nothing is saved.
+- The line's Method is Written Dimension and its Formula holds the typed values. Copies of another kind, offsets and splits are drawn from points, so they stay Scaled.
+- A circle is 72 sides set to the circle's own area (Area, Volume) or circumference (Length).
+- Viewer: "Type the size" for Length, Area and Volume; dragging a point moves the whole shape; Undo takes off the last side.
+- Tests: tests/test_t7_type_the_size.py (AT-T36); validation/manual/s26.py 18 of 18.
+- TODO(design): 8.9.2 does not say which corner a rectangle starts from; the lower left as viewed is used.
+- No migration.

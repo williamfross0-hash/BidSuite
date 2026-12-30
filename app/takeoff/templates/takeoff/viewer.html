@@ -203,6 +203,16 @@
       <label>Entered as <select id="slope-kind"><option value="ratio">Rise in a run</option><option value="degrees">Degrees</option><option value="percent">Percent grade</option></select></label>
       <label><span id="slope-rise-label">Rise</span> <input id="slope-rise" size="4" inputmode="decimal" placeholder="6"></label>
       <label id="slope-run-box">in a run of <input id="slope-run" size="4" inputmode="decimal" placeholder="12"></label></fieldset>
+    <details id="typed" data-for="Length Area Volume" hidden><summary>Type the size <small>instead of clicking every point</small></summary>
+      <p><small id="typed-help"></small></p>
+      <label>Shape <select id="typed-shape"><option value="rectangle">Rectangle</option><option value="circle">Circle</option><option value="sides">Side by side</option></select></label>
+      <label class="typed-rectangle">Width <input id="typed-width" size="7" placeholder="20 or 20'-6&quot;"></label>
+      <label class="typed-rectangle">Height <input id="typed-height" size="7" placeholder="10"></label>
+      <label class="typed-circle">Radius <input id="typed-radius" size="7" placeholder="5"></label>
+      <label class="typed-sides">Length <input id="typed-length" size="7" placeholder="12'-6&quot;"></label>
+      <label class="typed-sides">Angle <input id="typed-angle" size="5" inputmode="decimal" placeholder="0"> <small>degrees: 0 right, 90 up, 180 left, 270 down</small></label>
+      <p><button type="button" id="typed-draw">Draw it</button></p>
+      <p id="typed-list" class="typed-sides"></p></details>
     <fieldset id="also" data-for="Area" hidden><legend>Also save <small>each as its own line</small></legend>
       <label><input type="checkbox" id="also-perimeter"> Perimeter</label>
       <label><input type="checkbox" id="also-wall"> Wall area</label>
