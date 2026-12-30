@@ -20,7 +20,7 @@ from app.rules.contracts import CALC
 from app.takeoff import measure
 from app.takeoff.detail import LineRefused, current_lines
 from app.takeoff.lineedit import mark_superseded
-from app.takeoff.measuredline import LINE_FIELDS, save_measured_line, typed_waste
+from app.takeoff.measuredline import carried_fields, save_measured_line, typed_waste
 from app.takeoff.measuring import MeasurementRefused
 from app.takeoff.models import DetailLine, Measurement
 
@@ -106,7 +106,7 @@ def split(sheet_line: DetailLine, at: object, *, by: User) -> list[tuple[Measure
     if len(pts) < 3 or not 1 <= n <= len(pts) - 2:
         raise MeasurementRefused("choose a point between the ends of the run to split at")
     keep = {k: m.geometry[k] for k in ("scale_view", "slope") if m.geometry.get(k)}
-    fields = {f: getattr(sheet_line, f) for f in LINE_FIELDS if getattr(sheet_line, f, "")}
+    fields = carried_fields(sheet_line)
     fields["waste"] = typed_waste(sheet_line)
     common: dict[str, Any] = {
         "tool": "Length", "package": m.package, "description": m.description, "tag": m.tag,

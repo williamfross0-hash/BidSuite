@@ -29,6 +29,7 @@ from app.takeoff.measure import GeometryRefused, Quantity
 from app.takeoff.models import DetailLine, Measurement, ScaleCheck, Sheet
 from app.takeoff.regions import region_for
 from app.takeoff.register import ScaledToolLocked, latest_check, require_scaled_tool
+from app.takeoff.spaces import space_for
 
 MOST_LAYER = 60
 
@@ -221,6 +222,7 @@ def save_measurement(
         description=text,
         tag=tag.strip(),
         layer="" if layer == package else layer,
+        space=space_for(sheet, stored),
         geometry=stored,
         unit=quantity.unit,
         created_by=by,

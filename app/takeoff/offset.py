@@ -52,7 +52,7 @@ def _turn(a: Point, b: Point, c: Point) -> Decimal:
     return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)
 
 
-def _crosses_itself(ring: Sequence[Point]) -> bool:
+def crosses_itself(ring: Sequence[Point]) -> bool:
     n = len(ring)
     sides = [(ring[i], ring[(i + 1) % n]) for i in range(n)]
     for i, (a, b) in enumerate(sides):
@@ -122,7 +122,7 @@ def parallel(pts: Sequence[Point], distance: Decimal, *, closed: bool, side: str
             if (b.x - a.x) * u[0] + (b.y - a.y) * u[1] <= _PLACES:
                 raise GeometryRefused(COLLAPSES)
         out = [Point(p.x.quantize(_PLACES), p.y.quantize(_PLACES)) for c in moved for p in c]
-        if closed and _crosses_itself(out):
+        if closed and crosses_itself(out):
             raise GeometryRefused("the offset is too far for this shape: it would cross itself")
         return out
 

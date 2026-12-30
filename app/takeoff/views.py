@@ -22,7 +22,7 @@ from django.views.decorators.http import require_http_methods, require_POST
 
 from app.core.models import User
 from app.estimating.pages import _open_bid
-from app.takeoff import copytools, linetools, markups, viewerchoices
+from app.takeoff import copytools, linetools, markups, spacelines, spaces, viewerchoices
 from app.takeoff.measuredline import line_for, save_measured_line, typed_waste
 from app.takeoff.measuring import MeasurementRefused, as_json, draw_typed
 from app.takeoff.models import DetailLine, Measurement, Sheet
@@ -57,6 +57,37 @@ def sheet_markups(request: HttpRequest, bid_id: uuid.UUID, sheet_id: int) -> Htt
 
 
 @require_POST
+def sheet_spaces(request: HttpRequest, bid_id: uuid.UUID, sheet_id: int) -> HttpResponse:
+    """8.9.3 Spaces: {name, parent, outline} makes one; {retire: id} retires one; {fill: true}
+    fills the empty locations of this sheet's lines. Answers with the sheet's spaces."""
+    opened = _open_bid(request, bid_id)
+    if isinstance(opened, HttpResponse):
+        return opened
+    user, bid = opened
+    sheet = get_object_or_404(Sheet, pk=sheet_id, bid=bid)
+    try:
+        body = json.loads(request.body or b"{}")
+    except ValueError:
+        return JsonResponse({"error": "the request is not JSON"}, status=400)
+    if not isinstance(body, dict):
+        return JsonResponse({"error": "the request is not a JSON object"}, status=400)
+    status = 200
+    done: dict[str, Any]
+    try:
+        if "retire" in body:
+            done = {"retired": spaces.retire(sheet, body["retire"], by=user).full_name}
+        elif body.get("fill"):
+            done = {"filled": [ln.item_id for ln in spacelines.fill_locations(sheet, by=user)]}
+        else:
+            row = spaces.add(sheet, name=body.get("name"), outline=body.get("outline"),
+                             parent=body.get("parent"), by=user)  # fmt: skip
+            status, done = 201, {"space": row.pk}
+    except spaces.SpaceRefused as e:
+        return JsonResponse({"error": str(e)}, status=400)
+    return JsonResponse({**done, "spaces": spaces.for_viewer(sheet)}, status=status)
+
+
+@require_POST
 def viewer_choices(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
     """8.9.3: keep the signed-in person's own viewer choices ({"captions": true, ...})."""
     opened = _open_bid(request, bid_id)
@@ -72,7 +103,7 @@ def viewer_choices(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
         return JsonResponse({"error": "the request is not JSON"}, status=400)
 
 
-LINE_ACTIONS = ("split", "copy_as", "change_to", "offset")
+LINE_ACTIONS = ("split", "split_spaces", "copy_as", "change_to", "offset")
 
 
 def _from_line(
@@ -127,6 +158,9 @@ def sheet_measurements(request: HttpRequest, bid_id: uuid.UUID, sheet_id: int) -
                 if action == "split":
                     parts = linetools.split(old, body.get("at"), by=user)
                     return JsonResponse({"split": [as_json(m) for m, _ in parts]}, status=201)
+                if action == "split_spaces":  # 8.9.3
+                    parts = spacelines.split_by_space(old, by=user)
+                    return JsonResponse({"split": [as_json(m) for m, _ in parts]}, status=201)
                 made, made_line = _from_line(old, action, body, user)
                 return JsonResponse(
                     as_json(made) | {"confidence": made_line.confidence}, status=201
@@ -163,6 +197,7 @@ def sheet_measurements(request: HttpRequest, bid_id: uuid.UUID, sheet_id: int) -
             return JsonResponse({"error": str(e)}, status=400)
         saved = as_json(row) | {
             "confidence": line.confidence, "waste": typed_waste(line), "also": extras,
+            "location": line.location,
         }  # BS-105  # fmt: skip
         return JsonResponse(saved, status=201)
     rows = sheet.measurements.order_by("created_at", "pk")

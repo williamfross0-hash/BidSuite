@@ -10,6 +10,7 @@ def ftin(v):
     t=int((Decimal(v)*192).to_integral_value(rounding='ROUND_HALF_UP')); r,o=t%192,t//192; i,p=divmod(r,16); d=16
     while p and p%2==0: p//=2; d//=2
     return f"{o}'-{i}"+(f" {p}/{d}" if p else '')+'"'
+q("delete from takeoff_viewer_choice returning 1")  # start with no saved viewer choices
 s=S(1500,950); errs=[]
 def setting(v):
     p=s.go('two_a',U+'takeoff/intake/'); p.check(f'input[name=length_display][value="{v}"]'); p.locator('#settings button[type=submit]').click(); p.wait_for_load_state('networkidle'); return p
