@@ -4,6 +4,7 @@ from playwright.sync_api import sync_playwright
 from company import *
 ppl = refresh(); e = ppl["two_a"]
 q = lambda s: subprocess.run(["psql","-h","127.0.0.1","-p","5544","-U","postgres","bidsuite","-tAc",s],capture_output=True,text=True).stdout.strip()
+q("delete from takeoff_viewer_choice")  # start with no saved viewer choices (T11 keeps them per person)
 bid = q("select bid_id from bid where bid_no='SAMPLE-M2-2e'"); sheet = q(f"select id from takeoff_sheet where bid_id='{bid}' order by id limit 1")
 U = BASE + f"/bids/{bid}/takeoff/sheets/{sheet}/"; ok = []
 def check(name, cond, got=""): ok.append(bool(cond)); print(("PASS " if cond else "FAIL ") + name, "|", str(got)[:150])

@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Saved tools – Company settings – BidSuite</title></head>
+<body>
+<main>
+  <h1>Saved tools <small>Company settings · 8.9.3</small></h1>
+  <p>A saved tool fills in what an estimator would otherwise type before measuring, such as the package, description, tag and waste. Tools are kept in named sets. Each bid takes its own copy when its takeoff intake is completed, so a change here never alters a bid already started.</p>
+  {% if done %}<p role="status">{{ done }}</p>{% endif %}
+  {% if error %}<p role="alert" id="error">Not saved: {{ error }}</p>{% endif %}
+  {% if sets %}<table id="tool-sets">
+    <thead><tr><th scope="col">Tool set</th><th scope="col">Tools</th><th scope="col">Version</th><th scope="col">Given to new bids</th><th scope="col">Last saved</th></tr></thead>
+    <tbody>{% for v in sets %}<tr><th scope="row"><a href="{% url 'takeoff_tool_set' v.tool_set_id %}">{{ v.tool_set.name }}</a></th><td>{{ v.tools|length }}</td><td>{{ v.version }}</td><td>{% if v.active %}Yes{% else %}No{% endif %}</td><td>{{ v.created_at|date:"Y-m-d" }} by {{ v.created_by.username }}</td></tr>{% endfor %}</tbody>
+  </table>{% else %}<p id="none">No tool sets yet. Make one below, then add its tools.</p>{% endif %}
+  <h2>Make a tool set</h2>
+  <form method="post" id="new-set">{% csrf_token %}<input type="hidden" name="action" value="new">
+    <label>Name <input name="name" maxlength="60" value="{{ entered.name }}" placeholder="Ductwork" required></label>
+    <label>Reason <input name="reason" value="{{ entered.reason }}" required></label>
+    <button type="submit">Make it</button></form>
+  <details{% if entered.action == "import" %} open{% endif %}><summary>Import a tool set from a file</summary>
+    <p><small>A file exported from BidSuite. If a set with the same name is here, the file becomes its next version.</small></p>
+    <form method="post" enctype="multipart/form-data" id="import-set">{% csrf_token %}<input type="hidden" name="action" value="import">
+      <label>File <input type="file" name="file" accept=".json,application/json" required></label>
+      <label>Reason <input name="reason" value="{{ entered.reason }}" required></label>
+      <button type="submit">Import it</button></form></details>
+  <p><a href="{% url 'administration' %}">Back to Administration</a></p>
+</main>
+</body>
+</html>

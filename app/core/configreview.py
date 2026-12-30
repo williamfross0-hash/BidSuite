@@ -42,6 +42,7 @@ AREAS: tuple[tuple[str, str, str, tuple[str, ...]], ...] = (
     ("Cost-code system", "The cost codes bids use", "cost_codes", ()),
     ("Takeoff intake defaults", "Starting values for new takeoffs", "takeoff_intake_defaults", ()),
     ("Scale presets", "Scales offered in the scale check", "takeoff_scale_presets", ()),
+    ("Saved tools", "Tool sets given to each new bid's takeoff", "takeoff_tool_sets", ()),
     ("Role defaults", "Who holds each designation by default", "role_defaults", ()),
     ("Labor rate card", "Labor rates by unit and date", "rate_cards", ("labor",)),
     ("Service process rate card", "Service rates by unit and date", "rate_cards", ("service",)),

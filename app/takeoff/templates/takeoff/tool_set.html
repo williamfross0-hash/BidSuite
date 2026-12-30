@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>{{ set.name }} – Saved tools – BidSuite</title></head>
+<body>
+<main>
+  <h1>{{ set.name }} <small>Saved tools · version {{ version.version }} · 8.9.3</small></h1>
+  {% if done %}<p role="status">{{ done }}</p>{% endif %}
+  {% if error %}<p role="alert" id="error">Not saved: {{ error }}</p>{% endif %}
+  {% if not version.active %}<p id="retired"><strong>New bids do not get this set.</strong> Bids that have a copy keep it.</p>{% endif %}
+  {% if version.tools %}<form method="post" id="order">{% csrf_token %}<input type="hidden" name="base" value="{{ version.version }}">
+    <table id="tools"><thead><tr><th scope="col">Tool</th><th scope="col">Measures</th><th scope="col">Package</th><th scope="col">Description</th><th scope="col">Tag</th><th scope="col"></th></tr></thead>
+    <tbody>{% for t in version.tools %}<tr><th scope="row">{{ t.name }}</th><td>{% if t.tool == "Wall" %}Wall area{% else %}{{ t.tool }}{% endif %}</td><td>{{ t.package|default:"asks" }}</td><td>{{ t.description }}</td><td>{{ t.tag }}</td>
+      <td><a href="?edit={{ forloop.counter0 }}#tool-form" aria-label="Change {{ t.name }}">Change</a> <label><input type="radio" name="at" value="{{ forloop.counter0 }}" required aria-label="Choose {{ t.name }}"> choose</label></td></tr>{% endfor %}</tbody></table>
+    <label>With the chosen tool <select name="action"><option value="up">Move it up</option><option value="down">Move it down</option><option value="remove">Remove it from the set</option></select></label>
+    <label>Reason <input name="reason" required></label>
+    <button type="submit">Do it</button></form>{% else %}<p id="none">No tools in this set yet.</p>{% endif %}
+
+  <h2 id="tool-form">{% if at is not None %}Change {{ tool.name }}{% else %}Add a tool{% endif %}</h2>
+  <p><small>Only the name and what it measures are needed. Leave anything else blank and it stays blank on the line, for the estimator to fill in.</small></p>
+  <form method="post" action="{% url 'takeoff_tool_set' set.pk %}" id="tool">{% csrf_token %}<input type="hidden" name="base" value="{{ version.version }}">
+    <input type="hidden" name="action" value="{% if at is not None %}change{% else %}add{% endif %}">{% if at is not None %}<input type="hidden" name="at" value="{{ at }}">{% endif %}
+    <label>Name <input name="name" maxlength="60" value="{{ tool.name }}" required></label>
+    <label>Measures <select name="tool">{% for k in kinds %}<option value="{{ k }}"{% if k == tool.tool %} selected{% endif %}>{% if k == "Wall" %}Wall area{% else %}{{ k }}{% endif %}</option>{% endfor %}</select></label>
+    <label>Package prefix <input name="package" size="8" maxlength="9" value="{{ tool.package }}" placeholder="MECH"> <small>blank asks the estimator each time</small></label>
+    <label>Description <input name="description" value="{{ tool.description }}"></label>
+    <label>Tag <input name="tag" size="8" value="{{ tool.tag }}"></label>
+    <label>Layer <input name="layer" size="12" maxlength="60" value="{{ tool.layer }}"> <small>blank = the package</small></label>
+    <label>Waste % <input name="waste" size="6" inputmode="decimal" value="{{ tool.waste }}" placeholder="5"> <small>blank uses the bid's waste table</small></label>
+    <label>Confidence <select name="confidence"><option value="">Not set</option>{% for c in confidences %}<option{% if c == tool.confidence %} selected{% endif %}>{{ c }}</option>{% endfor %}</select></label>
+    <fieldset><legend>Count only</legend>
+      <label>Mark shape <select name="shape"><option value="">Not set</option>{% for s in shapes %}<option value="{{ s }}"{% if s == tool.shape %} selected{% endif %}>{{ s|capfirst }}</option>{% endfor %}</select></label>
+      <label>Mark colour <select name="colour"><option value="">By tag</option>{% for c in colours %}<option value="{{ c }}"{% if c == tool.colour %} selected{% endif %}>{{ c|capfirst }}</option>{% endfor %}</select></label></fieldset>
+    <fieldset><legend>Area, Volume and Wall area</legend>
+      <label>Hatch <small>Area</small> <select name="hatch"><option value="">Plain</option>{% for h in hatches %}<option value="{{ h }}"{% if h == tool.hatch %} selected{% endif %}>{{ h|capfirst }}</option>{% endfor %}</select></label>
+      <label>Depth <small>Volume; feet, or m on a metric sheet</small> <input name="depth" size="6" inputmode="decimal" value="{{ tool.depth }}"></label>
+      <label>Height <small>Wall area; feet, or m on a metric sheet</small> <input name="height" size="6" inputmode="decimal" value="{{ tool.height }}"></label></fieldset>
+    <fieldset><legend>Slope <small>Length or Area; fill in one way</small></legend>
+      <label>Rise <input name="slope_rise" size="4" inputmode="decimal" value="{{ tool.slope.rise }}"></label>
+      <label>in a run of <input name="slope_run" size="4" inputmode="decimal" value="{{ tool.slope.run }}"></label>
+      <label>or degrees <input name="slope_degrees" size="4" inputmode="decimal" value="{{ tool.slope.degrees }}"></label>
+      <label>or percent <input name="slope_percent" size="4" inputmode="decimal" value="{{ tool.slope.percent }}"></label></fieldset>
+    <details{% if tool.columns %} open{% endif %}><summary>More line columns</summary>
+      {% for name, label, value in columns %}<label>{{ label }} <input name="column_{{ name }}" value="{{ value }}"></label>
+      {% endfor %}</details>
+    <label>Reason <input name="reason" value="{{ reason }}" required></label>
+    <button type="submit">{% if at is not None %}Save the change{% else %}Add the tool{% endif %}</button>{% if at is not None %} <a href="{% url 'takeoff_tool_set' set.pk %}">Cancel</a>{% endif %}</form>
+
+  <h2>This set</h2>
+  <p><a id="export" href="{% url 'takeoff_tool_set_export' set.pk %}">Export it as a file</a></p>
+  <form method="post" id="use">{% csrf_token %}<input type="hidden" name="base" value="{{ version.version }}"><input type="hidden" name="action" value="{% if version.active %}retire{% else %}restore{% endif %}">
+    <label>Reason <input name="reason" required></label>
+    <button type="submit">{% if version.active %}Stop giving it to new bids{% else %}Give it to new bids again{% endif %}</button></form>
+  <details><summary>Versions</summary><ul id="history">{% for v in history %}<li>Version {{ v.version }}, {{ v.created_at|date:"Y-m-d" }}, {{ v.created_by.username }}: {{ v.tools|length }} tool{{ v.tools|length|pluralize }}. {{ v.reason }}</li>{% endfor %}</ul></details>
+  <p><a href="{% url 'takeoff_tool_sets' %}">All tool sets</a></p>
+</main>
+</body>
+</html>

@@ -19,6 +19,7 @@ from app.takeoff import (
     tagcountpages,
     takeoffexports,
     takeoffpage,
+    toolsetpages,
     uploadpages,
     views,
 )
@@ -121,6 +122,17 @@ urlpatterns: list[URLPattern] = [
         "administration/company/takeoff-intake-defaults/",
         intakepages.defaults_page,
         name="takeoff_intake_defaults",
+    ),
+    path("administration/company/tool-sets/", toolsetpages.sets_page, name="takeoff_tool_sets"),
+    path(
+        "administration/company/tool-sets/<int:pk>/",
+        toolsetpages.set_page,
+        name="takeoff_tool_set",
+    ),
+    path(
+        "administration/company/tool-sets/<int:pk>/export/",
+        toolsetpages.export_set,
+        name="takeoff_tool_set_export",
     ),
     path(
         "administration/company/scale-presets/",
