@@ -23,16 +23,20 @@ from typing import TYPE_CHECKING, Any
 from django.db.models.signals import post_save
 
 from app.rules.tracked import Tracked
-from app.takeoff import detail
+from app.takeoff import detail, linkedtotals
 from app.takeoff.checklist import ANSWERS
-from app.takeoff.models import DetailLine, EasyAnswer
+from app.takeoff.models import DetailLine, EasyAnswer, SupersededLine
 
 if TYPE_CHECKING:
     from app.estimating.models import Bid
 
 
 def quantity(bid: Bid, item_id: str) -> tuple[Tracked, str] | None:
-    """T4 Quantity with Waste and Unit for one Item ID, or None with no takeoff line."""
+    """T4 Quantity with Waste and Unit for one Item ID, or None with no takeoff line. A line
+    with a linked total (8.9.4) takes that sum instead."""
+    link = linkedtotals.active(bid, item_id)
+    if link is not None:
+        return linkedtotals.quantity(link)
     line = DetailLine.objects.filter(bid=bid, item_id=item_id, superseded__isnull=True).first()
     if line is None:  # no line, or superseded (8.7; B109a)
         return None
@@ -92,6 +96,7 @@ def on_line_saved(sender: type, instance: DetailLine, **kwargs: Any) -> None:
     from app.estimating import estimate  # noqa: PLC0415
     from app.estimating.models import EstimateLine  # noqa: PLC0415
 
+    linkedtotals.refresh(instance.bid, by=instance.updated_by or instance.created_by)
     if (
         kwargs.get("raw")
         or not EstimateLine.objects.filter(
@@ -103,9 +108,18 @@ def on_line_saved(sender: type, instance: DetailLine, **kwargs: Any) -> None:
     estimate.refresh_takeoff_quantity(instance.bid, instance.item_id, by=by)
 
 
+def on_line_superseded(sender: type, instance: SupersededLine, **kwargs: Any) -> None:
+    """8.9.4: a superseded line leaves the linked totals it was in."""
+    if not kwargs.get("raw"):
+        linkedtotals.refresh(instance.line.bid, by=instance.created_by)
+
+
 def load() -> None:
     from app.estimating import estimate, scope  # noqa: PLC0415
 
     estimate.register_quantity_lookup(quantity)
     scope.register_takeoff_check(scope_problems)
     post_save.connect(on_line_saved, sender=DetailLine, dispatch_uid="takeoff_t5_quantity")
+    post_save.connect(
+        on_line_superseded, sender=SupersededLine, dispatch_uid="takeoff_t5_linked_total"
+    )

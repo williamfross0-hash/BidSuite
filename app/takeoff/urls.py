@@ -14,6 +14,7 @@ from app.takeoff import (
     importpages,
     intakepages,
     legendpages,
+    linkedpages,
     manualpages,
     pages,
     presetpages,
@@ -38,6 +39,11 @@ urlpatterns: list[URLPattern] = [
     ),
     path(
         "administration/company/takeoff-feed/", feedpages.setting_page, name="takeoff_feed_setting"
+    ),
+    path(  # T14b (8.9.4)
+        "bids/<uuid:bid_id>/estimate/linked-totals/",
+        linkedpages.linked_page,
+        name="takeoff_linked_totals",
     ),
     path(  # T13b (8.9.4)
         "bids/<uuid:bid_id>/takeoff/columns/", valuepages.values_page, name="takeoff_values"

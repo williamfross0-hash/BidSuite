@@ -1442,3 +1442,38 @@ class FeedToken(Stamped):
 
     def __str__(self) -> str:
         return f"{self.label} (feed address {self.pk})"
+
+
+class LinkedTotal(Stamped):
+    """8.9.4 Linked total: the Estimate line (T5) of item_id takes the sum of the takeoff lines
+    that meet this filter, in place of one Item ID's quantity. "" in a part of the filter means
+    any; at least one part is set. Turned off, never deleted; every change is change-logged."""
+
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="linked_totals")
+    item_id = models.TextField()
+    item = models.ForeignObject(
+        "core.Item",
+        on_delete=models.PROTECT,
+        related_name="+",
+        from_fields=("bid", "item_id"),
+        to_fields=("bid", "item_id"),
+    )
+    package = models.TextField(blank=True, default="")
+    tag = models.TextField(blank=True, default="")
+    location = models.TextField(blank=True, default="")
+    layer = models.TextField(blank=True, default="")
+    unit = models.TextField(blank=True, default="")  # the line is priced per this unit
+    on = models.BooleanField(default=True)
+
+    class Meta:
+        db_table = "takeoff_linked_total"
+        constraints = [
+            models.UniqueConstraint(fields=["bid", "item_id"], name="takeoff_linked_total_one"),
+            models.CheckConstraint(
+                condition=~Q(package="", tag="", location="", layer=""),
+                name="takeoff_linked_total_filter",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"Linked total of {self.item_id}"

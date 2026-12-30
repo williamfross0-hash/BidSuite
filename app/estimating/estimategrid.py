@@ -178,6 +178,13 @@ def _old_rates(bid: Bid) -> list[str]:
     return [f"{n} estimate {lines} not use this bid's current labor rates: re-price them below"]
 
 
+def _linked(bid: Bid) -> list[str]:
+    """8.9.4: takeoff lines that a linked total counts and another estimate line uses too."""
+    from app.takeoff import linkedtotals  # noqa: PLC0415 (takeoff builds on estimating)
+
+    return linkedtotals.double_counted(bid)
+
+
 GRID = Grid(
     key="estimate",
     template="T5",
@@ -187,6 +194,7 @@ GRID = Grid(
     initial=wagedecisions.line_start,
     notices=lambda bid: [
         *_old_rates(bid),
+        *_linked(bid),
         *repricing.price_notes(bid),
         *repricing.other_item_quotes(bid),
     ],

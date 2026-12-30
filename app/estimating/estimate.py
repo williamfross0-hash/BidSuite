@@ -214,12 +214,13 @@ def cost_quantity(bid: Bid, item: Item, inputs: LineInputs) -> tuple[Tracked, st
     src = inputs.quantity_source
     if src not in QTY_SOURCES:
         raise GridInputError({"quantity_source": f"must be one of {', '.join(QTY_SOURCES)}"})
-    if item.origin == ItemOrigin.EST and src != "Calculated":
+    found = _lookup[0](bid, item.item_id) if _lookup and src == "Takeoff" else None
+    # 8.9.4: only a linked total gives an item that is not from the takeoff a takeoff quantity
+    if item.origin == ItemOrigin.EST and src != "Calculated" and found is None:
         raise GridInputError({"quantity_source": "an -EST item has no takeoff line: Calculated"})
     if src == "Takeoff":
-        if item.origin != ItemOrigin.TAKEOFF:
+        if item.origin != ItemOrigin.TAKEOFF and found is None:
             raise GridInputError({"quantity_source": "Takeoff needs a takeoff item"})
-        found = _lookup[0](bid, item.item_id) if _lookup else None
         return found if found is not None else (_unknown(NO_TAKEOFF), "")
     if src == "Owner":
         return _unknown(OWNER_QTY), ""
