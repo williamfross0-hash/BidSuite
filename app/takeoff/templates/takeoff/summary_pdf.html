@@ -1,0 +1,35 @@
+{% load ui %}<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Takeoff summary</title>
+<style>
+@page { size: A4 landscape; margin: 12mm;{% if marking %} @top-center { content: "{{ marking }}"; font-weight: bold; } @bottom-center { content: "{{ marking }}"; font-weight: bold; }{% endif %} @bottom-right { content: "Page " counter(page) " of " counter(pages); font-size: 8pt; } }
+body { font-family: "DejaVu Sans", sans-serif; font-size: 8pt; }
+h1 { font-size: 13pt; margin: 0 0 2mm; }
+h2 { font-size: 10pt; margin: 5mm 0 1mm; break-after: avoid; }
+table { border-collapse: collapse; width: 100%; }
+th, td { border: 0.5pt solid #999; padding: 1mm; text-align: left; vertical-align: top; }
+th { background: #eee; }
+td.num { text-align: right; }
+tr { break-inside: avoid; }
+thead { display: table-header-group; }
+{% print_rules %}
+</style></head>
+<body>
+{% if marking %}<p id="marking"><strong>{{ marking }}</strong></p>{% for label, value in designation %}<p>{{ label }}: {{ value }}</p>{% endfor %}{% endif %}
+<h1>Takeoff summary</h1>
+<p>{{ bid.bid_no }} – {{ bid.name }} · {{ at }} · {{ rows|length }} line{{ rows|length|pluralize }}</p>
+<p id="unknown"><strong>{% if no_quantity %}{{ no_quantity|length }} line{{ no_quantity|length|pluralize }} with an Unknown quantity: not in the totals.{% else %}No line has an Unknown quantity.{% endif %}</strong>{% if no_waste %} {{ no_waste|length }} line{{ no_waste|length|pluralize }} with a quantity but no waste %: not in the With waste totals.{% endif %}</p>
+<h2>Totals by package and unit</h2>
+{% include "takeoff/summary_totals.html" with heading="Package" totals=packages %}
+<h2>Totals by location</h2>
+{% include "takeoff/summary_totals.html" with heading="Location" totals=locations %}
+{% if no_quantity %}<h2>Lines with an Unknown quantity</h2>
+<table><thead><tr><th>Item ID</th><th>Package</th><th>Description</th><th>Unit</th><th>Sheet</th><th>RFI</th></tr></thead>
+<tbody>{% for r in no_quantity %}<tr><td>{{ r.line.item_id }}</td><td>{{ r.line.package }}</td><td>{{ r.line.description }}</td><td>{{ r.line.unit }}</td><td>{{ r.sheet }}</td><td>{{ r.line.linked_rfi_id }}</td></tr>{% endfor %}</tbody></table>{% endif %}
+{% if no_waste %}<h2>Lines with no waste % entered</h2>
+<p>{% for r in no_waste %}{{ r.line.item_id }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+<h2>Every line</h2>
+<table><thead><tr><th>Item ID</th><th>Package</th><th>Description</th><th>Location</th><th>Quantity</th><th>With waste</th><th>Unit</th><th>Confidence</th><th>Sheet</th></tr></thead>
+<tbody>{% for r in rows %}<tr><td>{{ r.line.item_id }}</td><td>{{ r.line.package }}</td><td>{{ r.line.description }}</td><td>{{ r.line.location }}</td><td class="num">{{ r.quantity }}</td><td class="num">{{ r.with_waste }}</td><td>{{ r.line.unit }}</td><td>{{ r.line.confidence }}</td><td>{{ r.sheet }}</td></tr>{% empty %}<tr><td colspan="9">No takeoff lines yet.</td></tr>{% endfor %}</tbody></table>
+</body>
+</html>

@@ -13,9 +13,11 @@ from app.takeoff import (
     legendpages,
     manualpages,
     pages,
+    presetpages,
     qapages,
     registerpages,
     tagcountpages,
+    takeoffexports,
     takeoffpage,
     uploadpages,
     views,
@@ -72,6 +74,18 @@ urlpatterns: list[URLPattern] = [
         name="takeoff_workbook_download",
     ),
     path(
+        "bids/<uuid:bid_id>/takeoff/export/xml/",
+        takeoffexports.export,
+        {"kind": "xml"},
+        name="takeoff_export_xml",
+    ),
+    path(
+        "bids/<uuid:bid_id>/takeoff/export/summary/",
+        takeoffexports.export,
+        {"kind": "summary"},
+        name="takeoff_export_summary",
+    ),
+    path(
         "bids/<uuid:bid_id>/takeoff/workbook/upload/",
         uploadpages.upload_page,
         name="takeoff_workbook_upload",
@@ -107,6 +121,11 @@ urlpatterns: list[URLPattern] = [
         "administration/company/takeoff-intake-defaults/",
         intakepages.defaults_page,
         name="takeoff_intake_defaults",
+    ),
+    path(
+        "administration/company/scale-presets/",
+        presetpages.presets_page,
+        name="takeoff_scale_presets",
     ),
     path("takeoff/assets/<path:name>", pages.asset, name="takeoff_asset"),
 ]

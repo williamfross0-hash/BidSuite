@@ -20,7 +20,7 @@ const $ = (id) => document.getElementById(id);
 const SVG = "http://www.w3.org/2000/svg";
 const stage = $("stage"), canvas = $("sheet"), svg = $("overlay");
 const TURN = `bidsuite-takeoff-turn-${cfg.measurements_url}`;
-const state = { tool: "", current: [], outline: null, deductions: [], zoom: 1.5, viewport: null, steps: [], arc: null, curve: false, replaces: "", turn: 0, region: null };
+const state = { tool: "", current: [], outline: null, deductions: [], zoom: 1.5, viewport: null, steps: [], arc: null, curve: false, replaces: "", turn: 0, region: null, typed: null };
 try { state.turn = [0, 90, 180, 270].includes(Number(localStorage.getItem(TURN))) ? Number(localStorage.getItem(TURN)) : 0; } catch { state.turn = 0; }
 let page = null, task = null, lit = "", pdfjs = null, oldPage = null;
 // 8.9.1 Scale regions: the smallest rectangle holding a point; its scale is used by itself.
@@ -542,10 +542,11 @@ async function drawEarlier(mine) {
   svg.dataset.earlier = "shown";
 }
 
-function clear() { state.current = []; state.outline = null; state.deductions = []; state.steps = []; state.arc = null; redraw(); }
+function clear() { state.current = []; state.outline = null; state.deductions = []; state.steps = []; state.arc = null; state.typed = null; typedList(); redraw(); }
 
 function undo() {
   if (state.arc) { state.arc = null; redraw(); return; }
+  if (state.typed && !state.outline) { undoTyped(); return; }
   state.current.splice(Math.max(0, state.current.length - (state.steps.pop() || 1)));
   redraw();
 }
@@ -629,6 +630,52 @@ function addDeduction() {
   redraw();
 }
 
+// 8.9.2 Type the size. The server works the points out from the typed values, here and again
+// when the measurement is saved; the browser only draws them.
+const TYPED_HELP = {
+  rectangle: "Click the lower left corner on the drawing, then type the width and height.",
+  circle: "Click the centre on the drawing, then type the radius.",
+  sides: "Click the start on the drawing, then add each side in turn. An area is closed for you.",
+};
+function typedForm() {
+  const kind = $("typed-shape").value;
+  document.querySelectorAll(".typed-rectangle, .typed-circle, .typed-sides").forEach((n) => { n.hidden = !n.classList.contains(`typed-${kind}`); });
+  $("typed-help").textContent = `${TYPED_HELP[kind]} Sizes are in feet, or metres on a metric sheet.`;
+  $("typed-draw").textContent = kind === "sides" ? "Add this side" : "Draw it";
+}
+function typedList() {
+  $("typed-list").textContent = (state.typed?.sides || []).map((s, i) => `${i + 1}: ${s.length} at ${s.angle}°`).join("; ");
+}
+function drawnTyped(points, shape) {  // a circle is grabbed at four of its many points
+  return points.map((p, i) => { const q = [Number(p[0]), Number(p[1])]; if (shape === "circle" && i % 18) q.soft = true; return q; });
+}
+async function drawTyped(typed) {
+  const geo = { typed: { ...typed, start: typed.start.map((v) => Number(v).toFixed(3)) } };
+  if (viewUsed()) geo.scale_view = viewUsed();
+  const [status, data] = await post(cfg.measurements_url, { draw_typed: true, tool: state.tool, geometry: geo });
+  if (status !== 200) { say(`Not drawn: ${data.error}`); return false; }
+  state.typed = typed; state.current = drawnTyped(data.points, typed.shape); state.steps = [];
+  typedList(); redraw();
+  return true;
+}
+async function typeSize() {
+  const kind = $("typed-shape").value, v = (id) => $(id).value.trim(), start = state.typed?.start || state.current[0];
+  if (state.outline) { say("The outline is finished. Press Clear to type another size."); return; }
+  if (!start) { say(TYPED_HELP[kind]); return; }
+  const typed = { shape: kind, start: [start[0], start[1]], turn: state.typed?.turn ?? state.viewport.rotation };
+  if (kind === "rectangle") Object.assign(typed, { width: v("typed-width"), height: v("typed-height") });
+  else if (kind === "circle") typed.radius = v("typed-radius");
+  else typed.sides = [...(state.typed?.sides || []), { length: v("typed-length"), angle: v("typed-angle") || "0" }];
+  if (!(await drawTyped(typed))) return;
+  if (kind === "sides") { $("typed-length").value = ""; $("typed-angle").value = ""; $("typed-length").focus(); }
+  say(kind === "sides" ? "Side added. Add the next one, or press Save the measurement." : "Drawn at the typed size. Drag a point to move it, then press Save the measurement.");
+}
+function undoTyped() {
+  const { typed } = state, sides = typed.sides?.slice(0, -1) || [];
+  if (sides.length) { drawTyped({ ...typed, sides }); return; }
+  state.current = [typed.start]; state.typed = null; typedList(); redraw();
+}
+
 function vertical() {
   // B166: drops and risers; the server checks them and adds count × height to the length.
   const count = $("vertical-count").value.trim(), each = $("vertical-each").value.trim();
@@ -701,6 +748,7 @@ function geometry() {
   if (state.tool === "Count") return { marks: pts, mark: markEntered() };
   const more = viewUsed() ? { scale_view: viewUsed() } : {};
   if (slopeEntered() && ["Length", "Area"].includes(state.tool)) more.slope = slopeEntered();
+  if (state.typed) more.typed = { ...state.typed, start: state.typed.start.map((v) => Number(v).toFixed(3)) };
   if (state.tool === "Wall") return { points: pts, wall: { height: $("wall-height").value.trim() }, ...more, slope: undefined };
   if (state.tool === "Length") return vertical() ? { points: pts, vertical: vertical(), ...more } : { points: pts, ...more };
   const deductions = state.deductions.map((d) => (roundKind(d) ? { [roundKind(d)]: fix(d[roundKind(d)]) } : fix(d)));
@@ -830,6 +878,11 @@ function measureAgain(itemId, cutout = false) {
   else if (cutout || (geo.deductions.length && roundKind(geo.deductions.at(-1)))) { state.outline = pts(geo.outline); state.deductions = geo.deductions.map(keep); }
   else if (geo.deductions.length) { state.outline = pts(geo.outline); state.deductions = geo.deductions.slice(0, -1).map(keep); state.current = pts(geo.deductions.at(-1)); }
   else state.current = pts(geo.outline);
+  if (geo.typed) {
+    state.typed = { ...geo.typed, start: geo.typed.start.map(Number) };
+    if (state.outline) state.outline = drawnTyped(state.outline, geo.typed.shape); else state.current = drawnTyped(state.current, geo.typed.shape);
+    $("typed-shape").value = geo.typed.shape; typedForm(); typedList();
+  }
   $("description").value = m.description || ""; $("tag").value = m.tag || "";
   $("layer").value = m.layer === m.package ? "" : m.layer; $("hatch").value = geo.hatch || "";
   $("mark-shape").value = geo.mark?.shape || "circle"; $("mark-colour").value = geo.mark?.colour || "";
@@ -952,7 +1005,12 @@ svg.addEventListener("pointermove", (e) => {
     const [vx, vy] = at(e), [ox, oy] = toView(state.current[grip.i]);
     if (!grip.moved && Math.hypot(ox - vx, oy - vy) < 3) return;
     grip.moved = true;
-    state.current[grip.i] = toPdf(vx, vy);
+    const to = toPdf(vx, vy), from = state.current[grip.i];
+    if (state.typed && !state.outline) {  // a typed size keeps its size: the whole shape moves
+      const by = [to[0] - from[0], to[1] - from[1]];
+      state.current.forEach((p) => { p[0] += by[0]; p[1] += by[1]; });
+      state.typed.start = [Number(state.typed.start[0]) + by[0], Number(state.typed.start[1]) + by[1]];
+    } else state.current[grip.i] = to;
     redraw();
   }
 });
@@ -965,6 +1023,7 @@ svg.addEventListener("click", (e) => {
   if (!state.tool) { say("Choose a tool at the left of the drawing first."); return; }
   if (state.tool === "Move") return;
   if (state.tool === "Note" && !$("markup-text").value.trim()) { say("Type the note's text in the bar above first, then click where it goes."); $("markup-text").focus(); return; }
+  if (state.typed && !state.outline) { say("This size is typed. Drag a point to move it, press Undo point or Clear to start again, or Add deduction to take an opening out."); return; }
   const [vx, vy] = at(e);
   let [x, y] = $("snap").checked ? snapped(vx, vy) : toPdf(vx, vy);
   const prev = state.current.at(-1);
@@ -1071,6 +1130,10 @@ $("lists-link").addEventListener("click", async () => {
 });
 $("overlay-earlier")?.addEventListener("change", () => zoomTo(state.zoom));
 $("keep-check").addEventListener("click", keepCheck);
+$("typed-shape").addEventListener("change", () => { if (state.typed && !state.outline) { state.current = [state.typed.start]; state.typed = null; typedList(); redraw(); } typedForm(); });
+$("typed-draw").addEventListener("click", typeSize);
+$("typed").addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches("input")) { e.preventDefault(); e.stopPropagation(); typeSize(); } });
+typedForm();
 $("apply-scale-save")?.addEventListener("click", applyScale);
 document.querySelectorAll(".cutout").forEach((b) => b.addEventListener("click", () => measureAgain(b.dataset.item, true)));
 ["mark-shape", "mark-colour"].forEach((id) => $(id).addEventListener("change", redraw));

@@ -47,13 +47,15 @@ def file_ref(bid_id: uuid.UUID | str) -> str:
     return f"workbook:takeoff:{bid_id}"
 
 
-def file_name(bid: Bid, today: date | None = None) -> str:
+def file_name(
+    bid: Bid, today: date | None = None, *, stem: str = "Takeoff", ending: str = "xlsx"
+) -> str:
     """8.5: Takeoff_<bid name>_<YYYY-MM-DD>.xlsx; the date only when the name lacks it.
     TODO(design): "it" is read as the download date (company local date)."""
     day = (today or timezone.localdate()).isoformat()
     name = bid.name.strip()
-    stem = name if day in name else f"{name}_{day}"
-    return "".join(c if c in SAFE else "_" for c in f"Takeoff_{stem}.xlsx")
+    dated = name if day in name else f"{name}_{day}"
+    return "".join(c if c in SAFE else "_" for c in f"{stem}_{dated}.{ending}")
 
 
 def stored_status(bid: Bid) -> TakeoffStatus:
