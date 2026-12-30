@@ -5769,8 +5769,12 @@ numbers, the names Quantity, QuantityWithWaste, Waste, Depth and Number
 or Choice columns, the operators + - * / ^ and brackets. It is worked
 out in Decimal; an Unknown operand or a division by zero gives Unknown
 (5.1). A formula never names or produces a price, rate or cost
-(decision 4): a column whose name or expression contains cost, price,
-rate or a currency sign is refused. Custom columns appear in the grid,
+(decision 4): a column whose name or expression contains the whole word
+cost, price or rate (or its plural), or a currency sign, is refused.
+(Whole words by decision of the design owner, 2026-12-30: "Floor grate"
+is allowed.) A bid whose intake was completed earlier may add the
+company's columns and saved tool sets it lacks from a button; what the
+bid already has does not change (design owner, 2026-12-30). Custom columns appear in the grid,
 the workbook's Takeoff Detail sheet (after the fixed columns, export
 only) and the exports below.
 
@@ -5797,7 +5801,7 @@ names of the feed) and as a Takeoff summary PDF: bid and date, totals
 by package and unit, totals by location, then every line with its
 sheet; Unknown lines are counted and listed.
 
-#### 8.9.5 Later phases (described, not approved to build)
+#### 8.9.5 Later phases (approved to build after phase B, design owner, 2026-12-30)
 
 Vector snapping to the drawing's own lines and a 45° lock; Fill (a
 flood fill from a click, with gap closing, temporary boundaries and
@@ -5805,8 +5809,9 @@ islands as deductions); symbol search (template matching on the server
 with OpenCV, each match accepted or left out by the Estimator);
 two-colour overlay, change clouds and replacing a revised set in one
 pass; near-live teamwork (others' saved lines appear within seconds;
-sheets assigned to people) and a push channel. The design owner decides
-on these after phases A and B.
+sheets assigned to people) and a push channel. The design owner approved
+these on 2026-12-30, to be built after the phase B release; the push
+channel still needs its own decision (decision 3).
 
 #### 8.9.6 Records
 

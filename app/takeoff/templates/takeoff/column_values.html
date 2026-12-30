@@ -9,8 +9,11 @@
   {% if done %}<p role="status">{{ done }}</p>{% endif %}
   {% if error %}<p role="alert" id="error">Not saved: {{ error }}</p>{% endif %}
   {% if refused %}<p role="alert" id="error">Nothing saved: fix the {{ refused }} marked cell{{ refused|pluralize }} and save again.</p>{% endif %}
+{% if lacks %}<form method="post" id="get-company">{% csrf_token %}<input type="hidden" name="action" value="get">
+    <p>Your company has things this bid does not:{% if lacks.columns %} columns <strong>{{ lacks.columns|join:", " }}</strong>{% endif %}{% if lacks.columns and lacks.sets %};{% endif %}{% if lacks.sets %} saved tools <strong>{{ lacks.sets|join:", " }}</strong>{% endif %}. Adding them changes nothing this bid already has.</p>
+    <p><button type="submit">Add them to this bid</button></p></form>{% endif %}
 {% if not columns %}
-  <p id="none">This bid has no columns of your own. An Administrator defines them under Administration, Takeoff columns; a bid gets a copy when its takeoff intake is completed.</p>
+  <p id="none">This bid has no columns of your own. An Administrator defines them under Administration, Takeoff columns.</p>
 {% else %}
   <form method="get" id="find-lines"><label>Package <select name="package"><option value="">Every package</option>{% for p in packages %}<option{% if p == package %} selected{% endif %}>{{ p }}</option>{% endfor %}</select></label>
     <button type="submit">Show</button>{% if item or package %} <a href="{% url 'takeoff_values' bid.bid_id %}">Show all</a>{% endif %}</form>

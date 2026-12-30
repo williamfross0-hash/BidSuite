@@ -40,7 +40,7 @@ from django.views.decorators.http import require_GET
 from app.core.templatetags.ui import number
 from app.estimating.pages import _open_bid
 from app.rules.tracked import Tracked
-from app.takeoff import aids, columnvalues, customcolumns, qa
+from app.takeoff import aids, columnvalues, customcolumns, qa, valuepages
 from app.takeoff.manual import SOURCE
 from app.takeoff.models import DetailLine, LineEntry, Sheet
 from app.takeoff.register import lock_reason
@@ -145,7 +145,7 @@ def takeoff_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
     shown = list(shown)
     custom = columnvalues.rows_for(bid, [r.line for r in shown])
     context = {"bid": bid, "report": qa.run(bid), "sheets": sheets, "main": main,
-               "columns": customcolumns.of_bid(bid),
+               "columns": customcolumns.of_bid(bid), "lacks": valuepages.lacks(bid),
                "lines": [(r, custom[r.line.pk]) for r in shown], "all_lines": count, "page": lines,
                "query": query, "package": package,
                "packages": packages, "revised": revised}  # fmt: skip

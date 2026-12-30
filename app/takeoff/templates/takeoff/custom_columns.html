@@ -4,7 +4,7 @@
 <body>
 <main>
   <h1>Takeoff columns <small>{% if version %}version {{ version.version }} · {% endif %}8.9.4</small></h1>
-  <p>Extra columns of your own for the takeoff list. Each new bid gets a copy when its takeoff intake is completed; a later change here does not alter bids that have one.</p>
+  <p>Extra columns of your own for the takeoff list. Each new bid gets a copy when its takeoff intake is completed; a later change here does not alter bids that have one. A bid started earlier can add them from its page Your takeoff columns.</p>
   {% if done %}<p role="status">{{ done }}</p>{% endif %}
   {% if error %}<p role="alert" id="error">Not saved: {{ error }}</p>{% endif %}
   {% if columns %}<form method="post" id="order">{% csrf_token %}<input type="hidden" name="base" value="{{ version.version }}">
