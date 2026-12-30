@@ -16,10 +16,15 @@ from app.core.companysettings import SettingRefused
 from app.core.models import ChangeLog
 from app.rules.contracts import Marker
 from app.rules.tracked import Tracked
-from app.takeoff import customcolumns, formulas, intake
+from app.takeoff import customcolumns, formulas, intake, toolsets
 from app.takeoff.customcolumns import ColumnRefused
 from app.takeoff.formulas import FormulaRefused
-from app.takeoff.models import BidTakeoffColumns, TakeoffColumnsVersion, ToolSetChangeRefused
+from app.takeoff.models import (
+    BidTakeoffColumns,
+    BidToolSet,
+    TakeoffColumnsVersion,
+    ToolSetChangeRefused,
+)
 
 PAGE = "/administration/company/takeoff-columns/"
 COVERAGE: dict[str, Any] = {"name": "Coverage", "kind": "Number"}
@@ -49,6 +54,12 @@ def test_t13a_a_formula_is_worked_out_in_decimal() -> None:
         ("4 ^ 0.5", "2"), ("8 / 4 / 2", "1"),
     ):  # fmt: skip
         assert _work(text).value == Decimal(answer), text
+    # money words are refused whole, so a grate is not a rate
+    assert _work("Floor grate * 2", floor_grate=_n("3")).value == Decimal(6)
+    for name in ("Unit price", "UnitPrice", "unit_cost", "Labor rates", "RATE", "$ each"):
+        assert formulas.forbidden(name), name
+    for name in ("Floor grate", "Separate", "Costa", "Operated"):
+        assert not formulas.forbidden(name), name
     # a name may be several words; a value that is Not verified keeps the result Not verified
     unsure = Tracked(Decimal(3), Marker.NOT_VERIFIED)
     assert (
@@ -179,3 +190,39 @@ def test_t13a_a_bid_keeps_its_copy_when_the_company_changes(team: Team) -> None:
     assert (copy.columns, copy.company_version) == ([COVERAGE, GALLONS], first)
     customcolumns.save_columns(team.admin, [PAINT], reason="SAMPLE", base=1)
     assert customcolumns.of_bid(bid) == [COVERAGE, GALLONS]
+
+
+@pytest.mark.django_db
+def test_t13c_a_bid_started_earlier_gets_them_from_a_button(team: Team) -> None:
+    bid = _bid(team, "SAMPLE-T13C-1")
+    page = f"/bids/{bid.bid_id}/takeoff/columns/"
+    client = _client(team.estimator, team.estimator_secret)
+    customcolumns.save_columns(team.admin, [COVERAGE], reason="SAMPLE", base=0)
+    assert "Add them to this bid" not in client.get(page).content.decode()  # intake not done yet
+    assert client.post(page, {"action": "get"}).status_code == 400
+    _answer_all(bid, team)
+    costcodes.choose_masterformat(team.admin, "SAMPLE choice")
+    intake.complete(bid, by=team.manager)
+    assert customcolumns.of_bid(bid) == [COVERAGE]
+    # later the company changes one column, adds two and makes a tool set
+    text = {"name": "Coverage", "kind": "Text"}
+    customcolumns.save_columns(team.admin, [text, PAINT], reason="SAMPLE", base=1)
+    toolsets.save_set(team.admin, "SAMPLE set", [], reason="SAMPLE")
+    shown = client.get(page).content.decode()
+    assert "columns <strong>Paint</strong>" in shown and "SAMPLE set" in shown
+    assert 'id="lacks"' not in shown  # that is the Takeoff page's own line
+    assert _client(team.admin, team.admin_secret).post(page, {"action": "get"}).status_code == 403
+    assert client.post(page, {"action": "get"}).status_code == 302
+    assert customcolumns.of_bid(bid) == [COVERAGE, PAINT]  # its own column is unchanged
+    assert BidToolSet.objects.get(bid=bid).name == "SAMPLE set"
+    assert "Add them to this bid" not in client.get(page).content.decode()
+    # a formula that cannot work with the bid's own column is refused in words, nothing added
+    number = {"name": "Coats", "kind": "Formula", "formula": "Quantity * Paint size"}
+    size = {"name": "Paint size", "kind": "Number"}
+    BidTakeoffColumns.objects.filter(bid=bid).update(
+        columns=[{"name": "Paint size", "kind": "Text"}]
+    )
+    customcolumns.save_columns(team.admin, [size, number], reason="SAMPLE", base=2)
+    refused = client.post(page, {"action": "get"})
+    assert refused.status_code == 400 and "its formula uses paint size" in refused.content.decode()
+    assert len(customcolumns.of_bid(bid)) == 1

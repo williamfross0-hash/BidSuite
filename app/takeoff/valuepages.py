@@ -4,6 +4,7 @@
 
 One row per current line, one input per custom column; a Formula column is worked out and
 shown, not typed. ?item= shows one line, ?package= one package. Only the bid team opens it.
+POST action "get" adds the company's columns and saved tool sets that the bid lacks.
 """
 
 import uuid
@@ -11,16 +12,21 @@ from typing import Any
 from urllib.parse import urlencode
 
 from django.core.paginator import Paginator
+from django.db import transaction
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_http_methods
 
+from app.core.audit import audit_context
+from app.core.models import User
 from app.estimating.models import Bid
 from app.estimating.pages import _open_bid
-from app.takeoff import columnvalues, customcolumns
+from app.takeoff import columnvalues, customcolumns, toolsets
 from app.takeoff.columnvalues import Typed, ValueRefused
-from app.takeoff.detail import current_lines
+from app.takeoff.customcolumns import ColumnRefused
+from app.takeoff.detail import LineRefused, current_lines
+from app.takeoff.models import TakeoffIntake
 from app.takeoff.takeoffexports import quantity_text
 
 PAGE_LINES = 50
@@ -65,6 +71,29 @@ def _table(bid: Bid, lines: list[Any], typed: list[Typed],
     return out
 
 
+def lacks(bid: Bid) -> dict[str, list[str]]:
+    """What the company has that this bid does not; empty until its intake is completed, which
+    copies them by itself."""
+    if not TakeoffIntake.objects.filter(bid=bid, completed_at__isnull=False).exists():
+        return {}
+    found = {
+        "columns": [c["name"] for c in customcolumns.missing(bid)],
+        "sets": toolsets.missing(bid),
+    }
+    return found if any(found.values()) else {}
+
+
+def _get_company(bid: Bid, user: User) -> HttpResponse:
+    if not lacks(bid):
+        raise LineRefused("this bid already has the company's columns and saved tools")
+    with transaction.atomic():
+        names = customcolumns.add_missing(bid, by=user)
+        with audit_context(person=str(user.pk), reason="Company tool sets added to this bid"):
+            names += [s.name for s in toolsets.copy_to_bid(bid, by=user)]
+    query = urlencode({"done": f"Added to this bid: {', '.join(names)}."})
+    return redirect(f"{reverse('takeoff_values', args=[bid.bid_id])}?{query}")
+
+
 @require_http_methods(["GET", "POST"])
 def values_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
     opened = _open_bid(request, bid_id)
@@ -76,7 +105,12 @@ def values_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
     typed: list[Typed] = []
     refused: dict[tuple[int, str], str] = {}
     error = ""
-    if request.method == "POST":
+    if request.method == "POST" and request.POST.get("action") == "get":
+        try:
+            return _get_company(bid, user)
+        except (ColumnRefused, LineRefused) as e:
+            error = str(e)
+    elif request.method == "POST":
         typed = _typed(request, columns)
         try:
             count, refused = columnvalues.save(bid, typed, by=user)
@@ -97,7 +131,7 @@ def values_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
     context = {
         "bid": bid, "columns": columns, "page": page, "item": item, "package": package,
         "packages": packages, "done": request.GET.get("done", ""), "error": error,
-        "refused": len(refused), "yes": columnvalues.YES,
+        "refused": len(refused), "lacks": lacks(bid), "yes": columnvalues.YES,
         "table": _table(bid, list(page.object_list), typed, refused) if columns else [],
     }  # fmt: skip
     status = 400 if refused or error else 200

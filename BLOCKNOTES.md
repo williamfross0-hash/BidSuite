@@ -3491,3 +3491,9 @@ The Takeoff page's list now scrolls inside its box when it is wide.
 Tests: tests/test_t13b_column_values.py (6), test_t13a_custom_columns.py; browser validation/manual/s35.py. KNOWN_OPEN no longer lists 42.
 Known gaps: no fill-down; the columns are not in the viewer's save panel or the entry grid; 8.9.4 Group by is not built.
 TODO(design): 8.9.4 names no page for typing the values; the smallest is one grid page of the bid's lines.
+
+## T13c – Money words whole, and older bids (design 8.9.4; owner's decisions of 2026-12-30), 2026-12-30
+- formulas.forbidden(): cost, price and rate (and plurals) are refused as whole words, UnitPrice and unit_cost included; Floor grate is allowed. A compound typed in one case (unitprice) is not caught.
+- customcolumns.missing(), add_missing(); toolsets.missing(); valuepages.lacks(): "Add them to this bid" on /bids/<id>/takeoff/columns/ (POST action "get") adds the company's columns and saved tool sets that a bid lacks once its intake is completed. Nothing the bid has changes; a formula that cannot work with the bid's own columns refuses the whole step. The Takeoff page links to it.
+- Design 8.9.4 and 8.9.5 record the decisions; 8.9.5 is approved to build after phase B, except the push channel.
+- Tests: tests/test_t13a_custom_columns.py (test_t13c_…); validation/manual/s37.py. No model change.

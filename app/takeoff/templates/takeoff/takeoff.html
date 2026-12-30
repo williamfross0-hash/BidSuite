@@ -50,6 +50,7 @@
   <section id="detail">
     <h2>Takeoff Detail <small>8.2</small></h2>
 {% if all_lines %}
+    {% if lacks %}<p id="lacks">Your company has columns or saved tools this bid does not: <a href="{% url 'takeoff_values' bid.bid_id %}">look and add them</a>.</p>{% endif %}
     <p id="list-said" role="status"></p>
     <form method="get" action="#detail" id="find-lines" role="search"><label>Find <input type="search" name="q" value="{{ query }}"> <small>Item ID, description, system, size, place or sheet</small></label>
       <label>Package <select name="package"><option value="">Every package</option>{% for p in packages %}<option{% if p == package %} selected{% endif %}>{{ p }}</option>{% endfor %}</select></label>

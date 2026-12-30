@@ -9,8 +9,8 @@ runs text as code.
 A power with no real answer (a root of a negative number, 0^0) or one too large to hold is
 Unknown.
 
-TODO(design): 8.9.4 refuses a name or expression that "contains cost, price, rate"; it is
-taken as written, so a name such as Grate is refused too.
+Money words are refused as whole words (design owner, 2026-12-30): Unit price, UnitPrice and
+Labor rates are refused, Floor grate is not.
 """
 
 import re
@@ -23,6 +23,7 @@ from app.rules.tracked import Tracked
 
 BUILT_IN = ("Quantity", "QuantityWithWaste", "Waste", "Depth")
 FORBIDDEN = ("cost", "price", "rate")
+_WORD = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+")  # UnitPrice is Unit, Price
 CURRENCY = re.compile(r"[$\u00a2-\u00a5\u20a0-\u20cf]")
 MOST_TEXT, MOST_DEPTH, MOST_POWER = 300, 40, 1000
 # A name is words of letters, digits and _ with single spaces between; the first starts with
@@ -42,8 +43,8 @@ class FormulaRefused(ValueError):
 
 def forbidden(text: str) -> str:
     """The money word or sign in a text (decision 4), or ""."""
-    low = text.casefold()
-    word = next((w for w in FORBIDDEN if w in low), "")
+    words = {w.casefold().removesuffix("s") for w in _WORD.findall(text)}
+    word = next((w for w in FORBIDDEN if w in words), "")
     return word or ("a currency sign" if CURRENCY.search(text) else "")
 
 
