@@ -3426,3 +3426,12 @@ TODO(design): 7.4b T5 / 7.6 "when one applies" names no record that none applies
 - Tests: tests/test_t15_takeoff_exports.py (AT-T44); validation/manual/s28.py.
 - TODO(design): the custom columns join both exports with T13.
 - No migration.
+
+## T9a – Saved tools: company tool sets and the bid's copy (design 8.9.3), 2026-12-30
+- Models ToolSet, ToolSetVersion (never changed; the whole ordered list as JSON) and BidToolSet; migration 0026.
+- app/takeoff/toolsets.py: clean_tool() is the one stored form (blanks are left out), save_set() makes a version with a reason and refuses a stale base, copy_to_bid() runs in intake.complete(), to_json() and from_json() are the export file "BidSuite tool set 1".
+- Pages (Administrators): takeoff_tool_sets, takeoff_tool_set, takeoff_tool_set_export (logged). A set is stopped for new bids, never deleted.
+- Tests: tests/test_t9a_tool_sets.py; validation/manual/s29.py. The three takeoff browser harness files now clear saved viewer choices first.
+- Known gap, for T9b: choosing a tool in the viewer, "Save as a tool", a typed waste on a measured line, real-size marks. AT-T38 stays open until then.
+- TODO(design): 8.9.3 does not say what a bid gets when its intake was completed before the company had tool sets; it has none.
+- TODO(design): 8.9.3 names no form for a tool set's version history; the latest version is used and every version is listed.

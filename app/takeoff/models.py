@@ -240,6 +240,77 @@ class Measurement(Stamped):
         super().save(*args, **kwargs)
 
 
+class ToolSetChangeRefused(Exception):
+    """A saved version of a company tool set is never changed."""
+
+
+class ToolSet(Stamped):
+    """8.9.3: a company tool set, a named list of saved tools. Its tools are in its versions."""
+
+    name = models.TextField(unique=True)
+
+    class Meta:
+        db_table = "takeoff_tool_set"
+        ordering = ("name",)
+        constraints = [
+            models.CheckConstraint(condition=~Q(name=""), name="takeoff_tool_set_named"),
+        ]
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class ToolSetVersion(Stamped):
+    """8.9.3 "every save is a new version": the whole ordered list of saved tools, each as
+    app.takeoff.toolsets.clean_tool writes it. active False = no longer given to new bids."""
+
+    tool_set = models.ForeignKey(ToolSet, on_delete=models.PROTECT, related_name="versions")
+    version = models.PositiveIntegerField()
+    tools = models.JSONField(default=list)
+    active = models.BooleanField(default=True)
+    reason = models.TextField()
+
+    class Meta:
+        db_table = "takeoff_tool_set_version"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["tool_set", "version"], name="takeoff_tool_set_version_no"
+            ),
+            models.CheckConstraint(condition=~Q(reason=""), name="takeoff_tool_set_version_why"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.tool_set} v{self.version}"
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if self.pk is not None and ToolSetVersion.objects.filter(pk=self.pk).exists():
+            raise ToolSetChangeRefused("a saved version of a tool set is never changed")
+        super().save(*args, **kwargs)
+
+
+class BidToolSet(Stamped):
+    """8.9.3: the bid's own copy of a tool set, taken when its intake is completed.
+    company_version is the version copied; blank for a set made on the bid."""
+
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="tool_sets")
+    name = models.TextField()
+    tools = models.JSONField(default=list)
+    company_version = models.ForeignKey(
+        ToolSetVersion, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+
+    class Meta:
+        db_table = "takeoff_bid_tool_set"
+        ordering = ("name",)
+        constraints = [
+            models.UniqueConstraint(fields=["bid", "name"], name="takeoff_bid_tool_set_name"),
+            models.CheckConstraint(condition=~Q(name=""), name="takeoff_bid_tool_set_named"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.name} on {self.bid}"
+
+
 class ViewerChoice(models.Model):
     """8.9.3: one person's choices in the takeoff viewer (app.takeoff.viewerchoices)."""
 

@@ -322,6 +322,7 @@ SETTINGS: tuple[Group, ...] = (
         (
             Page("Takeoff intake defaults", "takeoff_intake_defaults"),
             Page("Scale presets", "takeoff_scale_presets"),
+            Page("Saved tools", "takeoff_tool_sets"),
             Page("Assembly templates", "takeoff_assemblies"),
             Page("Publish to the Master Library", "library_publish"),
             Page("Form mapper", "form_mapper"),
@@ -370,6 +371,7 @@ PARENTS: dict[str, str] = {
     "takeoff_tag_count": "takeoff_page",
     "takeoff_sheet_changes": "takeoff_register",
     "takeoff_workbook_review": "takeoff_workbook_upload",
+    "takeoff_tool_set": "takeoff_tool_sets",
     "takeoff_workbook_upload_report": "takeoff_workbook_upload",
     "takeoff_line": "takeoff_grid",
     "takeoff_line_expand": "takeoff_grid",
