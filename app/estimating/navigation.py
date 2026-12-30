@@ -365,6 +365,7 @@ PARENTS: dict[str, str] = {
     "takeoff_scale_check": "takeoff_register",
     "takeoff_sheet_viewer": "takeoff_page",
     "takeoff_sheet_markups": "takeoff_page",
+    "takeoff_viewer_choices": "takeoff_page",
     "takeoff_tag_count": "takeoff_page",
     "takeoff_sheet_changes": "takeoff_register",
     "takeoff_workbook_review": "takeoff_workbook_upload",
