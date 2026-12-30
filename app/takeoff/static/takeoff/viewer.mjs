@@ -1439,6 +1439,9 @@ try {
   page = await doc.getPage(cfg.page);
   state.zoom = fitWidth();  // the whole width first; zoom in for detail
   await render();
+  // 8.9.4: a row of the takeoff list opens its sheet with the line highlighted (?line=).
+  const asked = new URLSearchParams(window.location.search).get("line");
+  if (asked && cfg.measurements.some((m) => m.item_id === asked)) { light(asked); say(`${asked} is shown in red.`); }
 } catch (err) {
   say(`The sheet could not be shown: ${err.message}`);
 }
