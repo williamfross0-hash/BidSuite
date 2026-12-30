@@ -254,6 +254,16 @@ MARK_SHAPES = ("circle", "square", "triangle", "diamond", "cross", "star", "hexa
 MARK_COLOURS = ("blue", "orange", "green", "red", "purple", "brown", "pink", "grey")
 
 
+HATCHES = ("solid", "diagonal", "cross", "dots", "horizontal", "vertical")
+
+
+def hatch(raw: object) -> str:
+    """An area's hatch (8.9.3); it is drawn only and changes no quantity."""
+    if raw not in HATCHES:
+        raise GeometryRefused(f"hatch: one of {', '.join(HATCHES)}")
+    return str(raw)
+
+
 def mark_style(raw: object) -> dict[str, str]:
     """A count's mark shape and colour (8.9.2), as entered; a blank colour is "by tag"."""
     if not isinstance(raw, dict):

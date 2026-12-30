@@ -143,6 +143,7 @@ def save_measured_line(
     fields: dict[str, Any] | None = None,
     replaces: str = "",
     parent: str = "",
+    layer: str = "",
 ) -> tuple[Measurement, DetailLine]:
     """Save the measurement and its line together; nothing is kept when either is refused.
     B167: replaces = the Item ID of a line on this sheet that this measurement was drawn to
@@ -156,7 +157,8 @@ def save_measured_line(
         if old is None:
             raise MeasurementRefused(f"{replaces} is not a current line on this sheet")
     m = save_measurement(sheet, tool=tool, geometry=geometry, package=package,
-                         description=description, by=by, tag=tag, depth=depth)  # fmt: skip
+                         description=description, by=by, tag=tag, depth=depth,
+                         layer=layer)  # fmt: skip
     line = line_for(m, confidence=confidence, by=by, fields=fields, parent=parent)
     if old is not None:
         try:

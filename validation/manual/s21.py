@@ -6,6 +6,7 @@ sid=q(f"select id from takeoff_sheet where bid_id='{B}' and replaced_by_id is nu
 ok=[]
 def check(n,c,g=''): ok.append(bool(c)); print('PASS' if c else 'FAIL',n,'|',g)
 for w,h in ((572,966),(1440,900)):
+    q("delete from takeoff_viewer_choice returning 1")  # a person with no choices yet (T11 keeps them)
     s=S(w,h); p=s.go('two_a',V); errs=[]; p.on('pageerror',lambda x:errs.append(str(x)[:150])); p.wait_for_timeout(700)
     if w<900:
         p.evaluate("document.getElementById('stage').scrollIntoView({block:'center'})")

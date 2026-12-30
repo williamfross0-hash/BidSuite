@@ -205,7 +205,64 @@ function drawOpening(d, attrs, parent) {
   return el("ellipse", { cx: (va[0] + vb[0]) / 2, cy: (va[1] + vb[1]) / 2, rx: Math.abs(vb[0] - va[0]) / 2, ry: Math.abs(vb[1] - va[1]) / 2, fill: "none", "stroke-width": 2, ...attrs, "data-opening": kind }, parent);
 }
 
+// 8.9.3 Layers: a measurement's layer is its package unless it names another. Hiding a layer
+// hides its shapes only; a highlighted line is always drawn.
+const hidden = new Set(cfg.choices.hidden_layers || []);
+const layersHere = () => [...new Set(cfg.measurements.map((m) => m.layer))].sort();
+async function prefer(change) {  // kept with the person's account
+  const [status, data] = await post(cfg.choices_url, change);
+  if (status !== 200) say(`Your viewer choice was not kept: ${data.error}`);
+}
+function layersChanged() {
+  const here = layersHere(), away = here.filter((n) => hidden.has(n)), rows = $("layer-rows");
+  rows.replaceChildren(...here.map((name) => {
+    const li = document.createElement("li"), lab = document.createElement("label"), box = document.createElement("input"), only = document.createElement("button");
+    const n = cfg.measurements.filter((m) => m.layer === name).length;
+    box.type = "checkbox"; box.className = "layer"; box.value = name; box.checked = !hidden.has(name);
+    box.addEventListener("change", () => { if (box.checked) hidden.delete(name); else hidden.add(name); keepLayers(); });
+    lab.append(box, ` ${name} (${n})`);
+    only.type = "button"; only.className = "only-layer"; only.dataset.layer = name; only.textContent = "Only this one";
+    only.addEventListener("click", () => { here.forEach((x) => (x === name ? hidden.delete(x) : hidden.add(x))); keepLayers(); });
+    li.append(lab, " ", only);
+    return li;
+  }));
+  $("no-layers").hidden = here.length > 0;
+  $("layers-hidden").hidden = !away.length;
+  $("layers-hidden").textContent = `${away.length} layer${away.length === 1 ? "" : "s"} hidden: show all`;
+}
+function keepLayers() { layersChanged(); redraw(); prefer({ hidden_layers: [...hidden] }); }
+
+// 8.9.3 Hatch: how an area is filled on the drawing. Plain is the light fill used before.
+const HATCH = { diagonal: "M0,10 L10,0", cross: "M0,10 L10,0 M0,0 L10,10", horizontal: "M0,5 L10,5", vertical: "M5,0 L5,10" };
+function hatchDefs(defs) {
+  [...Object.keys(HATCH), "dots"].forEach((name) => {
+    const p = el("pattern", { id: `hatch-${name}`, width: 10, height: 10, patternUnits: "userSpaceOnUse" }, defs);
+    if (name === "dots") el("circle", { cx: 5, cy: 5, r: 1.8, fill: "#26a269" }, p);
+    else el("path", { d: HATCH[name], stroke: "#26a269", "stroke-width": 1.2, fill: "none" }, p);
+  });
+}
+const hatchFill = (name) => (!name ? { fill: "#26a269", "fill-opacity": 0.15 } : name === "solid" ? { fill: "#26a269", "fill-opacity": 0.45 } : { fill: `url(#hatch-${name})`, "fill-opacity": 0.8 });
+function caption(m, g) {
+  // 8.9.3 Captions: the quantity and unit on the shape, as saved; an Unknown is said so.
+  if (!$("show-captions").checked) return;
+  const geo = m.geometry, pts = nums(geo.marks || geo.points || geo.outline).map(toView);
+  const mid = geo.outline ? [pts.reduce((t, p) => t + p[0], 0) / pts.length, pts.reduce((t, p) => t + p[1], 0) / pts.length]
+    : geo.marks ? [pts[0][0], pts[0][1] + 22] : halfway(pts);
+  const v = m.quantity.value, said = v === null ? `Unknown ${m.unit}` : inFeet(m.unit) ? feetInches(Number(v)) : `${geo.marks ? Number(v) : Number(v).toFixed(2)} ${m.unit}`;
+  label(mid[0] + 4, mid[1] - 5, said, el("g", { class: "caption" }, g));
+}
+function halfway(pts) {
+  let left = pathLen(pts) / 2;
+  for (let i = 1; i < pts.length; i++) {
+    const d = dist(pts[i - 1], pts[i]);
+    if (d >= left && d > 0) return [0, 1].map((k) => pts[i - 1][k] + ((pts[i][k] - pts[i - 1][k]) * left) / d);
+    left -= d;
+  }
+  return pts[0];
+}
+
 function drawMeasurement(m) {
+  if (hidden.has(m.layer) && m.item_id !== lit) return;
   // Highlight a saved measurement again on its sheet (8.1 step 6); the Highlight button
   // draws one line in red on top of the rest (B109a).
   const g = el("g", { class: m.item_id === lit ? "lit" : "saved", "data-item": m.item_id });
@@ -222,9 +279,10 @@ function drawMeasurement(m) {
   else if (m.tool === "Length") shape(geo.points, false, { stroke: "#1a5fb4" }, g);
   else if (geo.points) shape(geo.points, false, { stroke: "#26a269", "stroke-width": 5, "stroke-opacity": 0.6 }, g);  // wall area
   else {
-    shape(geo.outline, true, { stroke: "#26a269", fill: "#26a269", "fill-opacity": 0.15 }, g);
+    shape(geo.outline, true, { stroke: "#26a269", ...hatchFill(geo.hatch) }, g);
     geo.deductions.forEach((d) => drawOpening(d, { stroke: "#c01c28", "stroke-dasharray": "4 3" }, g));
   }
+  caption(m, g);
 }
 
 function cloudPath(a, b) {
@@ -374,6 +432,7 @@ function redraw() {
   svg.classList.toggle("taken-hidden", !$("show-taken").checked);
   const defs = el("defs", {});
   el("path", { d: "M 0 0 L 10 5 L 0 10 z", fill: INK }, el("marker", { id: "arrow-head", viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto-start-reverse" }, defs));
+  hatchDefs(defs);
   drawRegions();
   cfg.measurements.forEach(drawMeasurement);
   if ($("show-markups").checked) cfg.markups.forEach((m) => drawMarkup(m));
@@ -408,7 +467,14 @@ function fitWidth() {
 }
 
 const FULL = "bidsuite-takeoff-full", DETAILS = "bidsuite-takeoff-details";
-const kept = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
+// 8.9.3: Full view and Details are kept with the account; this browser's memory is the
+// starting point for a person who has not chosen since.
+const kept = (key) => {
+  const mine = { [FULL]: cfg.choices.full_view, [DETAILS]: cfg.choices.details }[key];
+  if (mine !== undefined) return key === FULL ? (mine ? "on" : "off") : mine ? "shown" : "hidden";
+  return stored(key);
+};
+const stored = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
 const keep = (key, value) => { try { localStorage.setItem(key, value); } catch { /* storage off */ } };
 
 function fullView(on, details = kept(DETAILS) !== "hidden") {
@@ -509,7 +575,7 @@ function snapped(vx, vy) {
   let best = null, gap = R + 1;
   const try_ = (p) => { const [x, y] = toView(p), d = Math.hypot(x - vx, y - vy); if (d < gap) { gap = d; best = [Number(p[0]), Number(p[1])]; } };
   state.current.forEach(try_); (state.outline || []).forEach(try_);
-  if ($("show-taken").checked) cfg.measurements.forEach((m) => [...(m.geometry.points || []), ...(m.geometry.outline || []), ...(m.geometry.marks || [])].forEach(try_));
+  if ($("show-taken").checked) cfg.measurements.filter((m) => !hidden.has(m.layer)).forEach((m) => [...(m.geometry.points || []), ...(m.geometry.outline || []), ...(m.geometry.marks || [])].forEach(try_));
   if (best) return best;
   const x0 = Math.max(0, Math.round(vx) - R), y0 = Math.max(0, Math.round(vy) - R);
   const w = Math.min(canvas.width - x0, 2 * R + 1), h = Math.min(canvas.height - y0, 2 * R + 1);
@@ -639,6 +705,7 @@ function geometry() {
   if (state.tool === "Length") return vertical() ? { points: pts, vertical: vertical(), ...more } : { points: pts, ...more };
   const deductions = state.deductions.map((d) => (roundKind(d) ? { [roundKind(d)]: fix(d[roundKind(d)]) } : fix(d)));
   if (state.outline && state.current.length > 2) deductions.push(pts);
+  if (state.tool === "Area" && $("hatch").value) more.hatch = $("hatch").value;
   return { outline: fix(state.outline || state.current), deductions, ...more };
 }
 
@@ -678,6 +745,7 @@ function listed(data, asked) {
   const confidence = data.confidence || asked;  // BS-105: as saved, which may be capped
   // A saved measurement joins the two lists under the drawing.
   cfg.measurements.push(data);
+  layersChanged();
   const q = `${data.quantity.value ?? data.quantity.marker} ${data.unit}${inFeet(data.unit) && data.quantity.value ? ` = ${feetInches(Number(data.quantity.value))}` : ""}`;
   const lineRows = $("line-rows");
   if (lineRows) {
@@ -716,12 +784,14 @@ async function finish() {
   const common = { package: $("package").value, tag: $("tag").value.trim(), confidence: $("confidence").value, fields: fields() };
   const body = { tool: state.tool === "Wall" ? "Area" : state.tool, geometry: geometry(), description: $("description").value, ...common };
   if (state.tool === "Volume" && $("depth").value.trim()) body.depth = $("depth").value.trim();
+  body.layer = $("layer").value.trim();
   if (state.replaces) body.replaces = state.replaces;
   if (state.tool === "Area" && alsoEntered()) body.also = alsoEntered();
   const corners = state.tool === "Length" && $("bends").checked ? state.current.slice(1, -1).filter((p) => !p.soft).map((p) => [p[0].toFixed(3), p[1].toFixed(3)]) : [];
   const [status, data] = await post(cfg.measurements_url, body);
   if (status !== 201) { say(`Not saved: ${data.error}`); return; }
   remember();  // the panel stays filled (8.3a)
+  if (hidden.has(data.layer)) { hidden.delete(data.layer); keepLayers(); }  // never saved out of sight
   let said = `Saved ${data.item_id}: ${listed(data, common.confidence)}`;
   (data.also || []).forEach((m) => { said += `, and ${m.item_id}: ${listed(m, common.confidence)}`; });
   if (corners.length) {  // B167: one count line with a mark at every bend of the run
@@ -760,6 +830,7 @@ function measureAgain(itemId, cutout = false) {
   else if (geo.deductions.length) { state.outline = pts(geo.outline); state.deductions = geo.deductions.slice(0, -1).map(keep); state.current = pts(geo.deductions.at(-1)); }
   else state.current = pts(geo.outline);
   $("description").value = m.description || ""; $("tag").value = m.tag || "";
+  $("layer").value = m.layer === m.package ? "" : m.layer; $("hatch").value = geo.hatch || "";
   $("mark-shape").value = geo.mark?.shape || "circle"; $("mark-colour").value = geo.mark?.colour || "";
   $("remove-mark").checked = false; $("deduction-shape").value = "";
   if (m.tool === "Volume") $("depth").value = m.depth?.value ? String(Number(m.depth.value)) : "";
@@ -924,6 +995,7 @@ $("rotate").addEventListener("click", async () => {
 $("full-view").addEventListener("click", async () => {
   const on = !document.body.classList.contains("takeoff-full");
   keep(FULL, on ? "on" : "off");
+  cfg.choices.full_view = on; prefer({ full_view: on });
   if (on && window.innerWidth < 900) fullView(true, false);  // BS-107: no room for the side panel beside it
   else fullView(on);
   if (page) await zoomTo(fitWidth());
@@ -931,6 +1003,7 @@ $("full-view").addEventListener("click", async () => {
 $("details-toggle").addEventListener("click", async () => {
   const show = document.body.classList.contains("details-hidden");
   keep(DETAILS, show ? "shown" : "hidden");
+  cfg.choices.details = show; prefer({ details: show });
   fullView(true, show);
   if (page) await zoomTo(fitWidth());
 });
@@ -951,7 +1024,12 @@ $("deduction-shape").addEventListener("change", () => {
 });
 document.querySelectorAll(".split").forEach((b) => b.addEventListener("click", () => splitLine(b.dataset.item)));
 $("slope-kind").addEventListener("change", () => { slopeKind($("slope-kind").value); readout(); });
-$("show-segments").addEventListener("change", redraw);
+[["show-segments", "segments"], ["show-captions", "captions"], ["snap", "snap"]].forEach(([id, name]) => {
+  if (cfg.choices[name] !== undefined) $(id).checked = cfg.choices[name];
+  $(id).addEventListener("change", () => { redraw(); prefer({ [name]: $(id).checked }); });
+});
+$("layers-hidden").addEventListener("click", () => { hidden.clear(); keepLayers(); });
+layersChanged();
 document.querySelectorAll(".redo").forEach((b) => b.addEventListener("click", () => measureAgain(b.dataset.item)));
 document.querySelectorAll(".remove-markup").forEach((b) => b.addEventListener("click", () => removeMarkup(b.dataset.markup)));
 $("undo").addEventListener("click", undo);

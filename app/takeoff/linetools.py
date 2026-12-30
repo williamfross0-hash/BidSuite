@@ -46,7 +46,7 @@ def also_save(
     more = {"scale_view": geo["scale_view"]} if geo.get("scale_view") else {}
     common: dict[str, Any] = {
         "package": area.package, "tag": area.tag, "confidence": confidence, "by": by,
-        "fields": fields, "parent": area.item_id,
+        "fields": fields, "parent": area.item_id, "layer": area.layer,
     }  # fmt: skip
     made = []
     if also.get("perimeter"):
@@ -107,6 +107,7 @@ def split(sheet_line: DetailLine, at: object, *, by: User) -> list[tuple[Measure
     common: dict[str, Any] = {
         "tool": "Length", "package": m.package, "description": m.description, "tag": m.tag,
         "confidence": sheet_line.confidence, "by": by, "fields": fields,
+        "layer": m.layer,
     }  # fmt: skip
     first = save_measured_line(m.sheet, geometry={"points": pts[: n + 1], **keep}, **common)
     second = save_measured_line(m.sheet, geometry={"points": pts[n:], **keep}, **common)

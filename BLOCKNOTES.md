@@ -3382,3 +3382,11 @@ TODO(design): 7.4b T5 / 7.6 "when one applies" names no record that none applies
 - Tests: tests/test_t2_scale_regions.py (AT-T31); validation/manual/s23.py; harness a, b, c 83 of 83.
 - TODO(design): a line passing over a region with no point in it uses the sheet's scale; a region does not open the tools on a sheet whose own check is missing or failed (8.9.0 rule 3 could be read either way).
 - Changes the scale gate. Merged on the owner's approval alone (his decision, 2026-12-29); nobody else reviewed it.
+
+## T11 – Layers, hatch, captions and viewer choices per person (design 8.9.3), 2026-12-29
+- Measurement.layer ("" = the package's own layer; as_json gives the name to show); carried by Split and Also save. An Area's geometry may keep "hatch" (measure.HATCHES). Neither changes a quantity.
+- ViewerChoice (one row a person; migration takeoff 0025) and app/takeoff/viewerchoices.py: captions, segments, snap, full_view, details, and hidden_layers by bid. POST takeoff_viewer_choices changes only the signed-in person's row.
+- Viewer: Layer (blank = the package) and Hatch in the panel, a Layers box (show or hide, Only this one), captions, and "n layers hidden: show all" beside the Show choices. Hidden layers are not snapped to or printed; a highlighted line is always drawn; saving onto a hidden layer shows it again.
+- Full view and Details now follow the account, not only the browser. A check that expects a person's defaults must clear takeoff_viewer_choice first.
+- Tests: tests/test_t11_layers_captions.py (AT-T40); validation/manual/s24.py 13 of 13; s21, s22, s23 and harness a, b, c still pass.
+- Known gap: a caption shows the measured quantity; a line whose quantity was later edited by hand is not re-captioned.

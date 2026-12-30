@@ -18,10 +18,10 @@ from typing import Any
 from django.db import transaction
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404
-from django.views.decorators.http import require_http_methods
+from django.views.decorators.http import require_http_methods, require_POST
 
 from app.estimating.pages import _open_bid
-from app.takeoff import linetools, markups
+from app.takeoff import linetools, markups, viewerchoices
 from app.takeoff.measuredline import line_for, save_measured_line
 from app.takeoff.measuring import MeasurementRefused, as_json
 from app.takeoff.models import DetailLine, Measurement, Sheet
@@ -53,6 +53,22 @@ def sheet_markups(request: HttpRequest, bid_id: uuid.UUID, sheet_id: int) -> Htt
     except markups.MarkupRefused as e:
         return JsonResponse({"error": str(e)}, status=400)
     return JsonResponse(markups.as_json(row), status=201)
+
+
+@require_POST
+def viewer_choices(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
+    """8.9.3: keep the signed-in person's own viewer choices ({"captions": true, ...})."""
+    opened = _open_bid(request, bid_id)
+    if isinstance(opened, HttpResponse):
+        return opened
+    user, bid = opened
+    try:
+        change = json.loads(request.body or b"{}")
+        return JsonResponse(viewerchoices.keep(user, bid.bid_id, change))
+    except viewerchoices.ChoiceRefused as e:
+        return JsonResponse({"error": str(e)}, status=400)
+    except ValueError:
+        return JsonResponse({"error": "the request is not JSON"}, status=400)
 
 
 @require_http_methods(["GET", "POST"])
@@ -102,6 +118,7 @@ def sheet_measurements(request: HttpRequest, bid_id: uuid.UUID, sheet_id: int) -
                         fields=fields,
                         by=user,
                         replaces=str(body.get("replaces", "")),
+                        layer=str(body.get("layer") or ""),
                     )
                     if body.get("also"):  # 8.9.2 Also save, on Area
                         extras = [

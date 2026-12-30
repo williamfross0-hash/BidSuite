@@ -208,6 +208,7 @@ class Measurement(Stamped):
     package = models.TextField()
     description = models.TextField()
     tag = models.TextField(blank=True, default="")  # legend tag of a count (8.3a colour)
+    layer = models.TextField(blank=True, default="")  # 8.9.3; "" = the package's own layer
     geometry = models.JSONField()
     unit = models.CharField(max_length=2, choices=[(u, u) for u in MEASURE_UNITS])
     quantity = TrackedField()
@@ -237,6 +238,20 @@ class Measurement(Stamped):
         if self.pk is not None and Measurement.objects.filter(pk=self.pk).exists():
             raise MeasurementChangeRefused("a saved measurement is never changed")
         super().save(*args, **kwargs)
+
+
+class ViewerChoice(models.Model):
+    """8.9.3: one person's choices in the takeoff viewer (app.takeoff.viewerchoices)."""
+
+    user = models.OneToOneField("core.User", on_delete=models.CASCADE, related_name="+")
+    choices = models.JSONField(default=dict)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "takeoff_viewer_choice"
+
+    def __str__(self) -> str:
+        return f"viewer choices of {self.user}"
 
 
 # 8.2 / 7.4b T4: Method and Unit lists (Product 3 Lists sheet) plus the 8.2 metric units.

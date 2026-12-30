@@ -44,7 +44,7 @@ KNOWN_OPEN = {
     # Design revision 31 (8.9, 2026-12-29): each ID leaves this list in the block that builds it.
     **{
         f"AT-T{n}": "design 8.9: its block is not built yet"
-        for n in (36, 37, 38, 39, 40, 41, 42, 43, 44, 45)
+        for n in (36, 37, 38, 39, 41, 42, 43, 44, 45)
     },
 }
 

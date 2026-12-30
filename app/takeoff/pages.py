@@ -40,15 +40,22 @@ from django.views.decorators.http import require_GET
 
 from app.estimating.models import Bid
 from app.estimating.pages import _open_bid, _signed_in_user
-from app.takeoff import intake, markups, measure, scaleapply
+from app.takeoff import intake, markups, measure, scaleapply, viewerchoices
 from app.takeoff.aids import register_sheets
 from app.takeoff.contracts import ScaleResult
 from app.takeoff.legends import symbol_options
 from app.takeoff.linetools import segments
-from app.takeoff.measure import MARK_COLOURS, MARK_SHAPES
+from app.takeoff.measure import HATCHES, MARK_COLOURS, MARK_SHAPES
 from app.takeoff.measuredline import LINE_FIELDS
 from app.takeoff.measuring import as_json
-from app.takeoff.models import CONFIDENCE, MARKUP_KINDS, SHEET_PROGRESS, DetailLine, Sheet
+from app.takeoff.models import (
+    CONFIDENCE,
+    MARKUP_KINDS,
+    SHEET_PROGRESS,
+    DetailLine,
+    Measurement,
+    Sheet,
+)
 from app.takeoff.register import detail_checks, latest_check, lock_reason
 
 STATIC = Path(__file__).resolve().parent / "static" / "takeoff"
@@ -145,6 +152,12 @@ def detail_views(sheet: Sheet, reason: str) -> list[dict[str, Any]]:
     return out
 
 
+def layer_names(bid: Bid) -> list[str]:
+    """8.9.3: the layers already named on this bid, to choose from; a package is always one."""
+    named = Measurement.objects.filter(bid=bid).exclude(layer="").order_by("layer")
+    return list(named.values_list("layer", flat=True).distinct())
+
+
 def earlier_revision(sheet: Sheet) -> dict[str, object] | None:
     """B167: the sheet this one replaced (8.3 Revisions), to lay under it for comparison."""
     old = Sheet.objects.filter(replaced_by=sheet).select_related("bid_file").order_by("-pk").first()
@@ -172,7 +185,7 @@ def viewer(request: HttpRequest, bid_id: uuid.UUID, sheet_id: int) -> HttpRespon
     opened = _open_bid(request, bid_id)
     if isinstance(opened, HttpResponse):
         return opened
-    _user, bid = opened
+    user, bid = opened
     sheet = get_object_or_404(Sheet.objects.select_related("bid_file"), pk=sheet_id, bid=bid)
     reason = lock_reason(sheet)
     choices, chosen = package_choices(bid)
@@ -217,6 +230,8 @@ def viewer(request: HttpRequest, bid_id: uuid.UUID, sheet_id: int) -> HttpRespon
         "measurements": measurements,
         "views": detail_views(sheet, reason),
         "feet_inches": feet,
+        "choices": viewerchoices.choices_of(user, bid.bid_id),
+        "choices_url": reverse("takeoff_viewer_choices", args=[bid.bid_id]),
         "earlier": earlier_revision(sheet),
         "markups_url": reverse("takeoff_sheet_markups", args=[bid.bid_id, sheet.pk]),
         "markups": [markups.as_json(m) for m in markups.shown(sheet)],
@@ -253,6 +268,8 @@ def viewer(request: HttpRequest, bid_id: uuid.UUID, sheet_id: int) -> HttpRespon
         "viewer_js": reverse("takeoff_asset", args=["viewer.mjs"]),
         "licence": reverse("takeoff_asset", args=["pdfjs/LICENSE"]),
         "lines": lines,
+        "hatches": HATCHES,
+        "layer_names": layer_names(bid),
         "mark_shapes": MARK_SHAPES,
         "mark_colours": MARK_COLOURS,
         "unlined": [m for m in measurements if not m["has_line"]],

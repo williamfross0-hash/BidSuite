@@ -30,6 +30,7 @@
   #stage canvas, #stage svg { position: absolute; left: 0; top: 0; }
   #stage #earlier { mix-blend-mode: multiply; pointer-events: none; }
   #stage svg { cursor: crosshair; user-select: none; }
+  #layer-rows { list-style: none; padding: 0; } #layer-rows li { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; justify-content: space-between; }
   #stage svg.moving { cursor: grab; }
   .taken-hidden .saved { display: none; }
   #work > p { grid-column: 1 / -1; margin: 0; }
@@ -118,8 +119,10 @@
         <label title="Show taken off"><input type="checkbox" id="show-taken" checked> taken off</label>
         {% if has_regions %}<label title="Outline each detail that has its own scale"><input type="checkbox" id="show-regions" checked> scale regions</label>
         {% endif %}<label title="Show the length of each segment while drawing and on a highlighted line"><input type="checkbox" id="show-segments"> segment lengths</label>
+        <label title="Write each line's quantity on its shape"><input type="checkbox" id="show-captions"> captions</label>
         <label title="Show markups"><input type="checkbox" id="show-markups" checked> markups</label>
         {% if earlier %}<label title="Red: only on the earlier revision. Blue: only on this sheet. Dark: on both."><input type="checkbox" id="overlay-earlier"> earlier revision</label>{% endif %}
+        <button type="button" id="layers-hidden" hidden title="Show every layer again"></button>
         <button type="button" id="print" title="Print this sheet with its takeoff and markups">Print</button>
         <span class="sep"></span>
         <button type="button" id="full-view" title="Fill the window with the drawing and its tools">Full view</button>
@@ -170,12 +173,18 @@
     {% if scales_found %}<small>Scales written on this sheet: {{ scales_found|join:", " }}</small>{% endif %}
   </details>{% endif %}
 
+  <details id="layers"><summary>Layers <small>show or hide what is taken off; nothing is deleted</small></summary>
+    <ul id="layer-rows"></ul><p id="no-layers"><small>Nothing is taken off on this sheet yet.</small></p></details>
+
   <section id="this-line" aria-label="What this measurement is">
     <h2>What you are measuring</h2>
     <label>Package <select id="package"><option value="">{{ choose }}</option>{% for id, title in packages %}<option value="{{ id }}"{% if id == chosen %} selected{% endif %}>{{ title }} ({{ id }})</option>{% endfor %}</select></label>
     {% if not packages %}<small id="no-packages">This bid has no quote packages yet; add them on the <a href="{% url 'takeoff_intake' bid.bid_id %}">takeoff intake page</a> first.</small>{% endif %}
     <label>Description <input id="description"></label>
     <label>Tag <input id="tag" size="8" list="symbols"> <small>legend tag, colours count marks</small></label>
+    <label>Layer <input id="layer" size="12" maxlength="60" list="layer-names"> <small>blank = the package; layers can be hidden</small></label>
+    <datalist id="layer-names">{% for n in layer_names %}<option value="{{ n }}"></option>{% endfor %}</datalist>
+    <label data-for="Area" hidden>Hatch <select id="hatch"><option value="">Plain</option>{% for n in hatches %}<option value="{{ n }}">{{ n|capfirst }}</option>{% endfor %}</select></label>
     <datalist id="symbols">{% for o in symbols %}<option value="{{ o.tag }}">{{ o.text }}</option>{% endfor %}</datalist>
     <fieldset id="mark" data-for="Count" hidden><legend>Mark</legend>
       <label>Shape <select id="mark-shape">{% for s in mark_shapes %}<option value="{{ s }}">{{ s|capfirst }}</option>{% endfor %}</select></label>
