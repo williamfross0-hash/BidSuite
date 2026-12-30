@@ -1447,7 +1447,8 @@ class FeedToken(Stamped):
 class LinkedTotal(Stamped):
     """8.9.4 Linked total: the Estimate line (T5) of item_id takes the sum of the takeoff lines
     that meet this filter, in place of one Item ID's quantity. "" in a part of the filter means
-    any; at least one part is set. Turned off, never deleted; every change is change-logged."""
+    any; at least one part besides the unit is set (description and unit: owner, 2026-12-30).
+    Turned off, never deleted; every change is change-logged."""
 
     bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="linked_totals")
     item_id = models.TextField()
@@ -1458,11 +1459,13 @@ class LinkedTotal(Stamped):
         from_fields=("bid", "item_id"),
         to_fields=("bid", "item_id"),
     )
+    description = models.TextField(blank=True, default="")
     package = models.TextField(blank=True, default="")
     tag = models.TextField(blank=True, default="")
     location = models.TextField(blank=True, default="")
     layer = models.TextField(blank=True, default="")
-    unit = models.TextField(blank=True, default="")  # the line is priced per this unit
+    unit = models.TextField(blank=True, default="")
+    priced_per = models.TextField(blank=True, default="")  # the Estimate line's own unit
     on = models.BooleanField(default=True)
 
     class Meta:
@@ -1470,7 +1473,7 @@ class LinkedTotal(Stamped):
         constraints = [
             models.UniqueConstraint(fields=["bid", "item_id"], name="takeoff_linked_total_one"),
             models.CheckConstraint(
-                condition=~Q(package="", tag="", location="", layer=""),
+                condition=~Q(description="", package="", tag="", location="", layer=""),
                 name="takeoff_linked_total_filter",
             ),
         ]

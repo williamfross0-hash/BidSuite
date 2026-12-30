@@ -32,11 +32,13 @@ class Migration(migrations.Migration):
                 ("created_at", models.DateTimeField(default=django.utils.timezone.now)),
                 ("updated_at", models.DateTimeField(auto_now=True)),
                 ("item_id", models.TextField()),
+                ("description", models.TextField(blank=True, default="")),
                 ("package", models.TextField(blank=True, default="")),
                 ("tag", models.TextField(blank=True, default="")),
                 ("location", models.TextField(blank=True, default="")),
                 ("layer", models.TextField(blank=True, default="")),
                 ("unit", models.TextField(blank=True, default="")),
+                ("priced_per", models.TextField(blank=True, default="")),
                 ("on", models.BooleanField(default=True)),
                 (
                     "bid",
@@ -83,6 +85,7 @@ class Migration(migrations.Migration):
                     ),
                     models.CheckConstraint(
                         condition=models.Q(
+                            ("description", ""),
                             ("layer", ""),
                             ("location", ""),
                             ("package", ""),

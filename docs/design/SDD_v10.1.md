@@ -5792,9 +5792,12 @@ the word Unknown, never 0.
 
 **Linked total.** An Estimate line (T5) whose Quantity Source is
 Takeoff may take the sum of the Takeoff Detail lines matching a filter
-(package, tag, location, layer), with total() under 5.1, in place of
-one Item ID's quantity. TODO(design): built with the Estimating owner's
-review (rules and money).
+(description, package, tag, location, layer, unit), with total() under
+5.1, in place of one Item ID's quantity. The total is Unknown when the
+lines are in different units or not in the unit the line is priced per,
+and the Estimate warns of a Takeoff Detail line that is counted twice.
+Reviewed and accepted by the design owner on 2026-12-30, who added the
+description and the unit.
 
 **Exports.** The takeoff exports as XML (one element per line, the
 names of the feed) and as a Takeoff summary PDF: bid and date, totals

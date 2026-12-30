@@ -1,6 +1,6 @@
 """Linked totals (design 8.9.4, 7.6, 5.1; block T14b): an Estimate line whose Quantity Source is
-Takeoff takes the sum of the takeoff lines that meet a filter of package, tag, location and
-layer, in place of one Item ID's quantity.
+Takeoff takes the sum of the takeoff lines that meet a filter of description, package, tag,
+location, layer and unit, in place of one Item ID's quantity.
 
 The sum is of T4 Quantity with Waste, as 7.6 asks of every cost quantity, with total(). It is
 Unknown, never a smaller number or 0, when one of the lines is Unknown, when no line matches,
@@ -12,7 +12,6 @@ double_counted() is the warning on the Estimate: a takeoff line that a linked to
 that also has its own Estimate line, or is in another linked total. It may be right (labor on
 one line, material on another), so it is a warning, not a refusal.
 
-TODO(design): 8.9.4 names four parts of the filter; it has no description, size or unit.
 TODO(design): 8.9.4 does not say which items may carry one. Any item of the Estimate may, an
 -EST item too, so that the sum can have a line of its own.
 """
@@ -33,7 +32,7 @@ from app.rules.tracked import Total, Tracked, total
 from app.takeoff.detail import current_lines, quantity_with_waste
 from app.takeoff.models import DetailLine, LinkedTotal
 
-PARTS = ("package", "tag", "location", "layer")
+PARTS = ("description", "package", "tag", "location", "layer", "unit")
 
 
 class LinkRefused(ValueError):
@@ -47,6 +46,10 @@ def active(bid: Bid, item_id: str) -> LinkedTotal | None:
 def lines(link: LinkedTotal) -> QuerySet[DetailLine]:
     """The bid's current takeoff lines that meet every part of the filter that is set."""
     found = current_lines(link.bid).select_related("measurement").order_by("item_id")
+    if link.description:
+        found = found.filter(description=link.description)
+    if link.unit:
+        found = found.filter(unit=link.unit)
     if link.package:
         found = found.filter(package=link.package)
     if link.tag:
@@ -83,9 +86,9 @@ def quantity(link: LinkedTotal) -> tuple[Tracked, str]:
         units = ", ".join(by_unit)
         return Tracked.unknown(f"the linked total's lines are in different units: {units}"), ""
     unit, found = next(iter(by_unit.items()))
-    if link.unit and unit != link.unit:
-        why = f"the linked total is in {unit} and the estimate line is priced per {link.unit}"
-        return Tracked.unknown(why), link.unit
+    if link.priced_per and unit != link.priced_per:
+        why = f"the linked total is in {unit} and the estimate line is priced per {link.priced_per}"
+        return Tracked.unknown(why), link.priced_per
     count = f"{len(held)} takeoff line{'' if len(held) == 1 else 's'}"
     if found.unknown_count:
         why = f"{found.unknown_count} of the linked total's {count} have an Unknown quantity"
@@ -118,9 +121,11 @@ def draft(bid: Bid, item_id: str, parts: dict[str, str]) -> LinkedTotal:
     """An unsaved linked total of the typed filter, to show what it would count."""
     line = _line(bid, item_id)
     chosen = {p: parts.get(p, "").strip() for p in PARTS}
-    if not any(chosen.values()):
-        raise LinkRefused("choose at least one of package, tag, location and layer")
-    link = LinkedTotal(bid=bid, item_id=line.item_id, unit=line.unit, **chosen)
+    if not any(v for p, v in chosen.items() if p != "unit"):
+        raise LinkRefused(
+            "choose more than the unit: a description, package, tag, location or layer"
+        )
+    link = LinkedTotal(bid=bid, item_id=line.item_id, priced_per=line.unit, **chosen)
     if not lines(link).exists():
         raise LinkRefused(f"no takeoff line matches {words(link)}")
     return link
@@ -140,14 +145,14 @@ def save(bid: Bid, item_id: str, parts: dict[str, str], *, by: User) -> LinkedTo
     _open(bid)
     wanted, line = draft(bid, item_id, parts), _line(bid, item_id)
     link = LinkedTotal.objects.select_for_update().filter(bid=bid, item_id=line.item_id).first()
-    wanted.unit = wanted.unit or quantity(wanted)[1]
+    wanted.priced_per = wanted.priced_per or quantity(wanted)[1]
     if link is None:
         link = wanted
         link.created_by = by
     else:
         for part in PARTS:
             setattr(link, part, getattr(wanted, part))
-        link.unit = wanted.unit
+        link.priced_per = wanted.priced_per
         link.on, link.updated_by = True, by
     with audit_context(person=str(by.pk), reason=f"Linked total of {line.item_id}"):
         link.save()
@@ -229,9 +234,11 @@ def choices(bid: Bid) -> dict[str, list[str]]:
     held = list(current_lines(bid).select_related("measurement"))
     measured = [(ln, ln.measurement) for ln in held if ln.measurement is not None]
     found = {
+        "description": {ln.description for ln in held},
         "package": {ln.package for ln in held},
         "tag": {m.tag for _, m in measured},
         "location": {ln.location for ln in held},
+        "unit": {ln.unit for ln in held},
         "layer": {m.layer or ln.package for ln, m in measured},
     }
     return {part: sorted(values - {""}) for part, values in found.items()}

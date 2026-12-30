@@ -158,6 +158,35 @@ def test_t14b_tag_and_layer_and_an_item_of_the_takeoff(team: Team) -> None:
     assert _now(row)[0] == own  # back to its own quantity
 
 
+def test_t14b_description_and_unit_keep_different_things_apart(team: Team) -> None:
+    """The owner's decision of 2026-12-30: stainless is not added to other pipe, nor feet to
+    pieces."""
+    sheet, client, _url = _viewer(team)
+    bid = sheet.bid
+    pipe = _take(bid, team, _n("100"))
+    steel = _take(bid, team, _n("50"))
+    change_line(steel, by=team.manager, values={"description": "SAMPLE stainless pipe"})
+    _take(bid, team, _n("4"), unit="EA")
+    line = _est(bid, team)
+    linkedtotals.save(bid, line.item_id, {"location": "Roof"}, by=team.estimator)
+    assert _now(line)[0].marker is Marker.UNKNOWN  # feet and pieces
+    linkedtotals.save(bid, line.item_id, {"location": "Roof", "unit": "LF"}, by=team.estimator)
+    assert _now(line)[0].value == Decimal(165)  # feet only, of both pipes
+    parts = {"description": "SAMPLE pipe", "unit": "LF"}
+    linkedtotals.save(bid, line.item_id, parts, by=team.estimator)
+    qty = _now(line)[0]
+    assert qty.value == Decimal(110)
+    assert (qty.source_ref or "").endswith("1 takeoff line: description SAMPLE pipe, unit LF")
+    assert list(linkedtotals.lines(LinkedTotal.objects.get())) == [pipe]
+    # a line that is renamed leaves the total
+    change_line(pipe, by=team.manager, values={"description": "SAMPLE copper"})
+    assert _now(line)[0].marker is Marker.UNKNOWN
+    assert linkedtotals.choices(bid)["unit"] == ["EA", "LF"]
+    page = reverse("takeoff_linked_totals", args=[bid.bid_id])
+    alone = client.get(page, {"item": line.item_id, "unit": "LF"})
+    assert alone.status_code == 400 and "more than the unit" in alone.content.decode()
+
+
 def test_t14b_a_line_counted_twice_is_a_warning(team: Team) -> None:
     sheet, client, _url = _viewer(team)
     bid = sheet.bid
