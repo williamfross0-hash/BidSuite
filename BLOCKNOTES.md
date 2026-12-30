@@ -3435,3 +3435,11 @@ TODO(design): 7.4b T5 / 7.6 "when one applies" names no record that none applies
 - Known gap, for T9b: choosing a tool in the viewer, "Save as a tool", a typed waste on a measured line, real-size marks. AT-T38 stays open until then.
 - TODO(design): 8.9.3 does not say what a bid gets when its intake was completed before the company had tool sets; it has none.
 - TODO(design): 8.9.3 names no form for a tool set's version history; the latest version is used and every version is listed.
+
+## T9b – Saved tools in the viewer (design 8.9.3), 2026-12-30
+- app/takeoff/bidtools.py: for_viewer(), tool_from_line(), save_as_tool(); POST takeoff_bid_tools (item, name). A bid's own tools go in its set "This bid".
+- Viewer: "Use a saved tool" at the top of the side panel fills the panel and empties what the tool leaves blank; a package the bid does not have is asked for. "Save as a tool" on each measured line.
+- A waste % can be typed with a measurement (fields.waste); blank still takes the bid's waste table. Copies of the same kind, offsets and splits keep a typed waste; Also save and another kind do not.
+- Real-size marks: geometry.mark.size and the tool's mark_size, in feet or m; drawn at the scale in use, else at the fixed size.
+- Tests: tests/test_t9b_use_saved_tools.py (AT-T38); validation/manual/s30.py. No migration.
+- TODO(design): no name for a bid's own set, no way to remove a bid tool, and no rule for the waste of Also save lines are given in 8.9.

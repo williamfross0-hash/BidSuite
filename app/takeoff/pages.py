@@ -40,13 +40,13 @@ from django.views.decorators.http import require_GET
 
 from app.estimating.models import Bid
 from app.estimating.pages import _open_bid, _signed_in_user
-from app.takeoff import intake, markups, measure, scaleapply, viewerchoices
+from app.takeoff import bidtools, intake, markups, measure, scaleapply, viewerchoices
 from app.takeoff.aids import register_sheets
 from app.takeoff.contracts import ScaleResult
 from app.takeoff.legends import symbol_options
 from app.takeoff.linetools import segments
 from app.takeoff.measure import HATCHES, MARK_COLOURS, MARK_SHAPES
-from app.takeoff.measuredline import LINE_FIELDS
+from app.takeoff.measuredline import LINE_FIELDS, typed_waste
 from app.takeoff.measuring import as_json
 from app.takeoff.models import (
     CONFIDENCE,
@@ -231,12 +231,14 @@ def viewer(request: HttpRequest, bid_id: uuid.UUID, sheet_id: int) -> HttpRespon
         "views": detail_views(sheet, reason),
         "feet_inches": feet,
         "choices": viewerchoices.choices_of(user, bid.bid_id),
+        "tool_sets": bidtools.for_viewer(bid),
+        "tools_url": reverse("takeoff_bid_tools", args=[bid.bid_id]),
         "choices_url": reverse("takeoff_viewer_choices", args=[bid.bid_id]),
         "earlier": earlier_revision(sheet),
         "markups_url": reverse("takeoff_sheet_markups", args=[bid.bid_id, sheet.pk]),
         "markups": [markups.as_json(m) for m in markups.shown(sheet)],
         "lines": [
-            {"item_id": ln.item_id,
+            {"item_id": ln.item_id, "waste": typed_waste(ln),
              "drawn_here": ln.measurement is not None and ln.measurement.sheet_id == sheet.pk}
             for ln in lines
         ],

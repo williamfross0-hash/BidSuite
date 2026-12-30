@@ -5,6 +5,7 @@ from django.urls import URLPattern, path
 
 from app.takeoff import (
     assemblypages,
+    bidtools,
     changepages,
     download,
     gridpages,
@@ -46,6 +47,9 @@ urlpatterns: list[URLPattern] = [
         "bids/<uuid:bid_id>/takeoff/viewer-choices/",
         views.viewer_choices,
         name="takeoff_viewer_choices",
+    ),
+    path(  # T9b (8.9.3)
+        "bids/<uuid:bid_id>/takeoff/tools/", bidtools.save_tool, name="takeoff_bid_tools"
     ),
     path(  # B166
         "bids/<uuid:bid_id>/takeoff/sheets/<int:sheet_id>/markups/",
