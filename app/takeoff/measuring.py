@@ -30,6 +30,8 @@ from app.takeoff.models import DetailLine, Measurement, ScaleCheck, Sheet
 from app.takeoff.regions import region_for
 from app.takeoff.register import ScaledToolLocked, latest_check, require_scaled_tool
 
+MOST_LAYER = 60
+
 
 class MeasurementRefused(ValueError):
     """A measurement cannot be saved; the message says why."""
@@ -127,6 +129,8 @@ def _work_out(sheet: Sheet, tool: str, geometry: dict[str, Any], depth: object) 
         **more,
     }  # fmt: skip
     if tool == "Area":
+        if geometry.get("hatch"):  # 8.9.3: how the area is filled on the drawing
+            stored["hatch"] = measure.hatch(geometry["hatch"])
         flat = measure.area(outline, openings, scale, metric)
         if geometry.get("slope"):  # B167
             flat, stored["slope"] = measure.with_slope(flat, geometry["slope"])
@@ -146,6 +150,7 @@ def save_measurement(
     by: User,
     tag: str = "",
     depth: object = None,
+    layer: str = "",
 ) -> Measurement:
     """Save one Count, Length, Area or Volume with its geometry and a new Item ID."""
     if tool not in ("Count", "Length", "Area", "Volume"):
@@ -154,6 +159,9 @@ def save_measurement(
         raise MeasurementRefused("choose a package")
     if not isinstance(geometry, dict):
         raise MeasurementRefused("geometry is an object")
+    layer = " ".join(layer.split())
+    if len(layer) > MOST_LAYER:
+        raise MeasurementRefused(f"keep the layer's name to {MOST_LAYER} characters")
     try:
         quantity, stored, depth_value = _work_out(sheet, tool, geometry, depth)
     except (GeometryRefused, ScaledToolLocked, ValueError) as e:
@@ -179,6 +187,7 @@ def save_measurement(
         package=package,
         description=text,
         tag=tag.strip(),
+        layer="" if layer == package else layer,
         geometry=stored,
         unit=quantity.unit,
         created_by=by,
@@ -203,6 +212,7 @@ def as_json(row: Measurement) -> dict[str, Any]:
         "package": row.package,
         "description": row.description,
         "tag": row.tag,
+        "layer": row.layer or row.package,
         "geometry": row.geometry,
         "unit": row.unit,
         **{n: _tracked_json(getattr(row, n)) for n in ("quantity", "gross", "deducted", "depth")},

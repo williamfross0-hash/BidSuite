@@ -7,6 +7,7 @@ B=q("select bid_id from bid where bid_no='SAMPLE-CLINIC-1'"); U=f'/bids/{B}/'
 sid=q(f"select id from takeoff_sheet where bid_id='{B}' and label like '%M-102%' order by id desc limit 1"); V=U+f'takeoff/sheets/{sid}/'; NAME='SAMPLE Detail 3'
 ok=[]; errs=[]
 def check(n,c,g=''): ok.append(bool(c)); print('PASS' if c else 'FAIL',n,'|',str(g).replace('\n',' ')[:190])
+q("delete from takeoff_viewer_choice returning 1")  # a person with no choices yet (T11 keeps them)
 s=S(1700,960); p=s.go('two_a',V); p.on('pageerror',lambda x:errs.append(str(x)[:200])); p.wait_for_timeout(900)
 def whole():  # exactly 100 %, so a click lands on a whole PDF point
     w=p.viewport_size['width']

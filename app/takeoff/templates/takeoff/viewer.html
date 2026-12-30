@@ -30,6 +30,7 @@
   #stage canvas, #stage svg { position: absolute; left: 0; top: 0; }
   #stage #earlier { mix-blend-mode: multiply; pointer-events: none; }
   #stage svg { cursor: crosshair; user-select: none; }
+  #layer-rows { list-style: none; padding: 0; } #layer-rows li { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; justify-content: space-between; }
   #stage svg.moving { cursor: grab; }
   .taken-hidden .saved { display: none; }
   #work > p { grid-column: 1 / -1; margin: 0; }
@@ -118,8 +119,10 @@
         <label title="Show taken off"><input type="checkbox" id="show-taken" checked> taken off</label>
         {% if has_regions %}<label title="Outline each detail that has its own scale"><input type="checkbox" id="show-regions" checked> scale regions</label>
         {% endif %}<label title="Show the length of each segment while drawing and on a highlighted line"><input type="checkbox" id="show-segments"> segment lengths</label>
+        <label title="Write each line's quantity on its shape"><input type="checkbox" id="show-captions"> captions</label>
         <label title="Show markups"><input type="checkbox" id="show-markups" checked> markups</label>
         {% if earlier %}<label title="Red: only on the earlier revision. Blue: only on this sheet. Dark: on both."><input type="checkbox" id="overlay-earlier"> earlier revision</label>{% endif %}
+        <button type="button" id="layers-hidden" hidden title="Show every layer again"></button>
         <button type="button" id="print" title="Print this sheet with its takeoff and markups">Print</button>
         <span class="sep"></span>
         <button type="button" id="full-view" title="Fill the window with the drawing and its tools">Full view</button>
@@ -170,12 +173,18 @@
     {% if scales_found %}<small>Scales written on this sheet: {{ scales_found|join:", " }}</small>{% endif %}
   </details>{% endif %}
 
+  <details id="layers"><summary>Layers <small>show or hide what is taken off; nothing is deleted</small></summary>
+    <ul id="layer-rows"></ul><p id="no-layers"><small>Nothing is taken off on this sheet yet.</small></p></details>
+
   <section id="this-line" aria-label="What this measurement is">
     <h2>What you are measuring</h2>
     <label>Package <select id="package"><option value="">{{ choose }}</option>{% for id, title in packages %}<option value="{{ id }}"{% if id == chosen %} selected{% endif %}>{{ title }} ({{ id }})</option>{% endfor %}</select></label>
     {% if not packages %}<small id="no-packages">This bid has no quote packages yet; add them on the <a href="{% url 'takeoff_intake' bid.bid_id %}">takeoff intake page</a> first.</small>{% endif %}
     <label>Description <input id="description"></label>
     <label>Tag <input id="tag" size="8" list="symbols"> <small>legend tag, colours count marks</small></label>
+    <label>Layer <input id="layer" size="12" maxlength="60" list="layer-names"> <small>blank = the package; layers can be hidden</small></label>
+    <datalist id="layer-names">{% for n in layer_names %}<option value="{{ n }}"></option>{% endfor %}</datalist>
+    <label data-for="Area" hidden>Hatch <select id="hatch"><option value="">Plain</option>{% for n in hatches %}<option value="{{ n }}">{{ n|capfirst }}</option>{% endfor %}</select></label>
     <datalist id="symbols">{% for o in symbols %}<option value="{{ o.tag }}">{{ o.text }}</option>{% endfor %}</datalist>
     <fieldset id="mark" data-for="Count" hidden><legend>Mark</legend>
       <label>Shape <select id="mark-shape">{% for s in mark_shapes %}<option value="{{ s }}">{{ s|capfirst }}</option>{% endfor %}</select></label>
@@ -229,13 +238,31 @@
   </aside>
   </div>
 
+  <dialog id="reuse" aria-labelledby="reuse-title"><form method="dialog" id="reuse-form">
+    <h2 id="reuse-title">New line from <span id="reuse-item"></span></h2>
+    <fieldset><legend>What to do</legend>
+      <label><input type="radio" name="reuse-action" value="copy_as" checked> Copy as <small>this line stays</small></label>
+      <label><input type="radio" name="reuse-action" value="change_to"> Change to <small>this line is kept as superseded</small></label>
+      <label id="reuse-can-offset"><input type="radio" name="reuse-action" value="offset"> Offset <small>a parallel copy; this line stays</small></label></fieldset>
+    <label id="reuse-kind-box">Kind <select id="reuse-kind"></select></label>
+    <label id="reuse-height-box">Wall height <input id="reuse-height" size="5" inputmode="decimal"> <small>blank is saved as Unknown</small></label>
+    <label id="reuse-depth-box">Depth <input id="reuse-depth" size="5" inputmode="decimal"> <small>blank is saved as Unknown</small></label>
+    <label id="reuse-distance-box">Distance <input id="reuse-distance" size="5" inputmode="decimal"> <small id="reuse-unit"></small></label>
+    <label id="reuse-side-box">Side <select id="reuse-side"></select></label>
+    <label>Package <select id="reuse-package"></select></label>
+    <label>Description <input id="reuse-description" size="32"></label>
+    <p id="reuse-note"><small></small></p>
+    <p id="reuse-error" role="alert"></p>
+    <p><button type="button" id="reuse-save" class="primary">Make the new line</button> <button type="button" id="reuse-cancel">Cancel</button></p>
+  </form></dialog>
+
   <section id="sheet-lines" aria-label="Takeoff lines on this sheet">
     <h2>Takeoff lines on this sheet · <span id="line-count">{{ lines|length }}</span> <small>8.2 Takeoff Detail</small></h2>
     {% if not lines %}<p id="no-lines">No takeoff lines on this sheet yet. Each measurement you save becomes one line with its own Item ID.</p>{% endif %}
     <table><thead><tr><th>Item ID</th><th>Description</th><th>Package</th><th>Quantity</th><th>Confidence</th><th>Re-measure</th><th></th></tr></thead>
       <tbody id="line-rows">{% for ln in lines %}<tr data-item="{{ ln.item_id }}"><td>{{ ln.item_id }}</td><td>{{ ln.description }}</td><td>{{ ln.package }}</td><td>{% if ln.raw_quantity.value is None %}{{ ln.raw_quantity.marker }}{% else %}{{ ln.raw_quantity.value.normalize }}{% endif %} {{ ln.unit }}{% if ln.in_feet %} <small>{{ ln.in_feet }}</small>{% endif %}</td><td>{{ ln.confidence }}</td>
         <td>{% if ln.remeasure %}<form method="post" action="{% url 'takeoff_register' bid.bid_id %}">{% csrf_token %}<input type="hidden" name="action" value="remeasure"><input type="hidden" name="sheet" value="{{ sheet.pk }}"><input type="hidden" name="item" value="{{ ln.item_id }}"><input type="hidden" name="back" value="viewer"><strong>Flagged</strong> <button type="submit">Checked: clear the flag</button></form>{% else %}–{% endif %}</td>
-        <td>{% if ln.measurement and ln.measurement.sheet_id == sheet.pk %}<button type="button" class="highlight" data-item="{{ ln.item_id }}">Highlight</button> <button type="button" class="redo" data-item="{{ ln.item_id }}" title="{% if ln.measurement.tool == 'Count' %}Add to this count or remove a mark{% else %}Draw it again from its points{% endif %}; the old line is kept as superseded">{% if ln.measurement.tool == 'Count' %}Add or remove marks{% else %}Measure again{% endif %}</button>{% if ln.measurement.geometry.outline %} <button type="button" class="cutout" data-item="{{ ln.item_id }}" title="Take an opening out; the old line is kept as superseded">Add a cutout</button>{% endif %}{% if ln.split_choices %} <select class="split-at" data-item="{{ ln.item_id }}" aria-label="Where to split {{ ln.item_id }}">{% for n, text in ln.split_choices %}<option value="{{ n }}">{{ text }}</option>{% endfor %}</select> <button type="button" class="split" data-item="{{ ln.item_id }}" title="Makes two new lines; this line is kept as superseded">Split</button>{% endif %}{% elif ln.measurement %}<small>measured on the earlier sheet</small>{% endif %} <a href="{% url 'takeoff_line' bid.bid_id ln.item_id %}">Open</a></td></tr>{% endfor %}</tbody></table>
+        <td>{% if ln.measurement and ln.measurement.sheet_id == sheet.pk %}<button type="button" class="highlight" data-item="{{ ln.item_id }}">Highlight</button> <button type="button" class="redo" data-item="{{ ln.item_id }}" title="{% if ln.measurement.tool == 'Count' %}Add to this count or remove a mark{% else %}Draw it again from its points{% endif %}; the old line is kept as superseded">{% if ln.measurement.tool == 'Count' %}Add or remove marks{% else %}Measure again{% endif %}</button>{% if ln.measurement.geometry.outline %} <button type="button" class="cutout" data-item="{{ ln.item_id }}" title="Take an opening out; the old line is kept as superseded">Add a cutout</button>{% endif %} <button type="button" class="reuse" data-item="{{ ln.item_id }}" title="Make a new line from this one's points">Copy, change or offset</button>{% if ln.split_choices %} <select class="split-at" data-item="{{ ln.item_id }}" aria-label="Where to split {{ ln.item_id }}">{% for n, text in ln.split_choices %}<option value="{{ n }}">{{ text }}</option>{% endfor %}</select> <button type="button" class="split" data-item="{{ ln.item_id }}" title="Makes two new lines; this line is kept as superseded">Split</button>{% endif %}{% elif ln.measurement %}<small>measured on the earlier sheet</small>{% endif %} <a href="{% url 'takeoff_line' bid.bid_id ln.item_id %}">Open</a></td></tr>{% endfor %}</tbody></table>
     {% if unlined %}<p id="unlined">Saved before measurements made lines: {% for m in unlined %}<button type="button" class="make-line" data-item="{{ m.item_id }}">Make the line for {{ m.item_id }}</button> {% endfor %}<small>uses the confidence and columns in the side panel</small></p>{% endif %}
   </section>
 
