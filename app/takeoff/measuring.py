@@ -185,8 +185,10 @@ def save_measurement(
     tag: str = "",
     depth: object = None,
     layer: str = "",
+    saved_tool: tuple[str, str] = ("", ""),
 ) -> Measurement:
-    """Save one Count, Length, Area or Volume with its geometry and a new Item ID."""
+    """Save one Count, Length, Area or Volume with its geometry and a new Item ID. saved_tool is
+    the tool set and the saved tool it was measured with (8.9.3), when there is one."""
     if tool not in ("Count", "Length", "Area", "Volume"):
         raise MeasurementRefused(f"{tool!r} is not a measuring tool")
     if not package:
@@ -222,6 +224,8 @@ def save_measurement(
         description=text,
         tag=tag.strip(),
         layer="" if layer == package else layer,
+        tool_set=saved_tool[0],
+        saved_tool=saved_tool[1],
         space=space_for(sheet, stored),
         geometry=stored,
         unit=quantity.unit,

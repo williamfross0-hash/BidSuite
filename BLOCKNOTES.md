@@ -3460,3 +3460,13 @@ TODO(design): 7.4b T5 / 7.6 "when one applies" names no record that none applies
 - estimate.py: _store(last=), after_save(), inputs_of(). No model change, no migration.
 - Tests: tests/test_bs110_reprice_labor.py; validation/manual/s32.py.
 - TODO(design): 4D.3 does not say what a rate change does to saved lines (owner's decision 2026-12-30: show, then one button). It holds no gate: the lines are a warning.
+
+## T12 – Quantity table (design 8.9.3; AT-T41), 2026-12-30
+Built: app/takeoff/quantitytables.py (place, shown, find, remove, lines, rows, title, freeze, for_viewer, options); model QuantityTable (takeoff_quantity_table) stores only what a table covers, never a quantity; rows come from total() each time it is shown. Migration 0028.
+Measurement.tool_set and saved_tool record the saved tool a line was measured with (8.9.6); bidtools.picked checks it against the bid's sets; kept by replace, split, split by space, offset and a same-kind copy.
+Markup kind "Table" is a frozen copy: {"points", "table"}; only freeze() makes one (markups.add refuses it).
+URL: GET/POST /bids/<id>/takeoff/sheets/<sheet>/tables/ (takeoff_sheet_tables): place, {freeze: id}, {remove: id}. Viewer: "Quantity table" box; drawn on the overlay, so it prints with the sheet; worked out again after each save.
+Tests: tests/test_t12_quantity_table.py (5); browser validation/manual/s33.py. test_b85_pilot KNOWN_OPEN no longer lists 41.
+Known gaps: lines measured before this block have no saved tool, so a tool-set limit leaves them out. A table is moved by removing it and placing it again.
+TODO(design): 8.9.3 "the quantity" is taken as the Raw Quantity, before waste.
+TODO(design): 8.9.3 does not say what a hand-entered line is under a layer limit; it has no layer, so it is left out.

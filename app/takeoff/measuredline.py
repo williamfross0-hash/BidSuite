@@ -132,6 +132,12 @@ def typed_waste(line: DetailLine) -> str:
     return f"{waste.value.scaleb(2).normalize():f}"
 
 
+def tool_of(line: DetailLine) -> tuple[str, str]:
+    """The tool set and saved tool a line was measured with, for a line made from it."""
+    m = line.measurement
+    return (m.tool_set, m.saved_tool) if m else ("", "")
+
+
 def carried_fields(line: DetailLine) -> dict[str, Any]:
     """The line's columns for a new line made from it. A Location that came from its space is
     left out: the new line takes the space its own points lie in (8.9.3)."""
@@ -190,6 +196,7 @@ def save_measured_line(
     replaces: str = "",
     parent: str = "",
     layer: str = "",
+    saved_tool: tuple[str, str] = ("", ""),
 ) -> tuple[Measurement, DetailLine]:
     """Save the measurement and its line together; nothing is kept when either is refused.
     B167: replaces = the Item ID of a line on this sheet that this measurement was drawn to
@@ -202,9 +209,11 @@ def save_measured_line(
         old = current_lines(sheet.bid).filter(sheet=sheet, item_id=replaces).first()
         if old is None:
             raise MeasurementRefused(f"{replaces} is not a current line on this sheet")
+        if not saved_tool[0]:
+            saved_tool = tool_of(old)
     m = save_measurement(sheet, tool=tool, geometry=geometry, package=package,
                          description=description, by=by, tag=tag, depth=depth,
-                         layer=layer)  # fmt: skip
+                         layer=layer, saved_tool=saved_tool)  # fmt: skip
     line = line_for(m, confidence=confidence, by=by, fields=fields, parent=parent)
     if old is not None:
         try:

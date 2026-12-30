@@ -22,7 +22,16 @@ from django.views.decorators.http import require_http_methods, require_POST
 
 from app.core.models import User
 from app.estimating.pages import _open_bid
-from app.takeoff import copytools, linetools, markups, spacelines, spaces, viewerchoices
+from app.takeoff import (
+    bidtools,
+    copytools,
+    linetools,
+    markups,
+    quantitytables,
+    spacelines,
+    spaces,
+    viewerchoices,
+)
 from app.takeoff.measuredline import line_for, save_measured_line, typed_waste
 from app.takeoff.measuring import MeasurementRefused, as_json, draw_typed
 from app.takeoff.models import DetailLine, Measurement, Sheet
@@ -85,6 +94,38 @@ def sheet_spaces(request: HttpRequest, bid_id: uuid.UUID, sheet_id: int) -> Http
     except spaces.SpaceRefused as e:
         return JsonResponse({"error": str(e)}, status=400)
     return JsonResponse({**done, "spaces": spaces.for_viewer(sheet)}, status=status)
+
+
+@require_http_methods(["GET", "POST"])
+def sheet_tables(request: HttpRequest, bid_id: uuid.UUID, sheet_id: int) -> HttpResponse:
+    """8.9.3 Quantity tables. GET gives the sheet's tables, worked out now. POST {place,
+    columns, scope, sheets, layers, packages, tool_set} places one; {freeze: id} keeps a copy
+    as a markup; {remove: id} takes one off."""
+    opened = _open_bid(request, bid_id)
+    if isinstance(opened, HttpResponse):
+        return opened
+    user, bid = opened
+    sheet = get_object_or_404(Sheet, pk=sheet_id, bid=bid)
+    done: dict[str, Any] = {}
+    if request.method == "POST":
+        try:
+            body = json.loads(request.body or b"{}")
+        except ValueError:
+            return JsonResponse({"error": "the request is not JSON"}, status=400)
+        if not isinstance(body, dict):
+            return JsonResponse({"error": "the request is not a JSON object"}, status=400)
+        try:
+            if "freeze" in body:
+                copy = quantitytables.freeze(sheet, body["freeze"], by=user)
+                done["markup"] = markups.as_json(copy)
+            elif "remove" in body:
+                quantitytables.remove(sheet, body["remove"], by=user)
+            else:
+                done["table"] = quantitytables.place(sheet, body, by=user).pk
+        except quantitytables.TableRefused as e:
+            return JsonResponse({"error": str(e)}, status=400)
+    done["tables"] = quantitytables.for_viewer(sheet)
+    return JsonResponse(done, status=201 if {"markup", "table"} & done.keys() else 200)
 
 
 @require_POST
@@ -185,6 +226,7 @@ def sheet_measurements(request: HttpRequest, bid_id: uuid.UUID, sheet_id: int) -
                         by=user,
                         replaces=str(body.get("replaces", "")),
                         layer=str(body.get("layer") or ""),
+                        saved_tool=bidtools.picked(bid, body.get("saved_tool")),
                     )
                     if body.get("also"):  # 8.9.2 Also save, on Area
                         extras = [

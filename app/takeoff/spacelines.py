@@ -16,7 +16,7 @@ from app.core.models import User
 from app.takeoff import measure, spaces
 from app.takeoff.detail import LineRefused, current_lines
 from app.takeoff.lineedit import mark_superseded
-from app.takeoff.measuredline import carried_fields, save_measured_line, typed_waste
+from app.takeoff.measuredline import carried_fields, save_measured_line, tool_of, typed_waste
 from app.takeoff.measuring import MeasurementRefused
 from app.takeoff.models import DetailLine, Measurement, Sheet
 
@@ -64,6 +64,7 @@ def split_by_space(line: DetailLine, *, by: User) -> list[tuple[Measurement, Det
         made.append(save_measured_line(
             m.sheet, tool="Count", geometry={"marks": groups[name], **mark}, package=m.package,
             description=line.description or m.description, tag=m.tag, layer=m.layer,
+            saved_tool=tool_of(line),
             confidence=line.confidence, by=by,
             fields=fields | ({"location": name} if name else {}),
         ))  # fmt: skip

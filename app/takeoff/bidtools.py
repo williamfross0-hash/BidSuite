@@ -25,6 +25,7 @@ from app.estimating.models import Bid
 from app.estimating.pages import _open_bid
 from app.takeoff import toolsets
 from app.takeoff.measuredline import LINE_FIELDS, typed_waste
+from app.takeoff.measuring import MeasurementRefused
 from app.takeoff.models import BidToolSet, DetailLine
 from app.takeoff.toolsets import ToolRefused
 
@@ -37,6 +38,19 @@ def for_viewer(bid: Bid) -> list[dict[str, Any]]:
     rows = [s for s in BidToolSet.objects.filter(bid=bid) if s.tools]
     rows.sort(key=lambda s: (s.name != OWN, s.name.casefold()))
     return [{"name": s.name, "tools": s.tools} for s in rows]
+
+
+def picked(bid: Bid, raw: object) -> tuple[str, str]:
+    """The tool set and saved tool the viewer measured with ({set, name}); ("", "") for none."""
+    if not raw:
+        return "", ""
+    if isinstance(raw, dict):
+        for s in for_viewer(bid):
+            if s["name"] == raw.get("set") and any(
+                t["name"] == raw.get("name") for t in s["tools"]
+            ):
+                return str(raw["set"]), str(raw["name"])
+    raise MeasurementRefused("the saved tool is not one of this bid's; choose it again")
 
 
 def tool_from_line(line: DetailLine, name: str) -> dict[str, Any]:

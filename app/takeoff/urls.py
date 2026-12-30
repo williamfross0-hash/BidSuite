@@ -51,6 +51,11 @@ urlpatterns: list[URLPattern] = [
     path(  # T9b (8.9.3)
         "bids/<uuid:bid_id>/takeoff/tools/", bidtools.save_tool, name="takeoff_bid_tools"
     ),
+    path(  # T12 (8.9.3)
+        "bids/<uuid:bid_id>/takeoff/sheets/<int:sheet_id>/tables/",
+        views.sheet_tables,
+        name="takeoff_sheet_tables",
+    ),
     path(  # T10 (8.9.3)
         "bids/<uuid:bid_id>/takeoff/sheets/<int:sheet_id>/spaces/",
         views.sheet_spaces,
