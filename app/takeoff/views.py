@@ -23,7 +23,7 @@ from django.views.decorators.http import require_http_methods, require_POST
 from app.core.models import User
 from app.estimating.pages import _open_bid
 from app.takeoff import copytools, linetools, markups, viewerchoices
-from app.takeoff.measuredline import line_for, save_measured_line
+from app.takeoff.measuredline import line_for, save_measured_line, typed_waste
 from app.takeoff.measuring import MeasurementRefused, as_json, draw_typed
 from app.takeoff.models import DetailLine, Measurement, Sheet
 from app.takeoff.register import lock_reason
@@ -161,7 +161,9 @@ def sheet_measurements(request: HttpRequest, bid_id: uuid.UUID, sheet_id: int) -
                         ]
         except MeasurementRefused as e:
             return JsonResponse({"error": str(e)}, status=400)
-        saved = as_json(row) | {"confidence": line.confidence, "also": extras}  # BS-105
+        saved = as_json(row) | {
+            "confidence": line.confidence, "waste": typed_waste(line), "also": extras,
+        }  # BS-105  # fmt: skip
         return JsonResponse(saved, status=201)
     rows = sheet.measurements.order_by("created_at", "pk")
     reason = lock_reason(sheet)

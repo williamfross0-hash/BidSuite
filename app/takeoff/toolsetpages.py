@@ -24,8 +24,8 @@ from app.takeoff.models import CONFIDENCE, ToolSet, ToolSetVersion
 from app.takeoff.toolsets import COLUMNS, KINDS, ToolRefused
 
 SLOPE = ("rise", "run", "degrees", "percent")
-PLAIN = ("name", "tool", "package", "description", "tag", "layer", "colour", "shape", "hatch",
-         "depth", "height", "waste", "confidence")  # fmt: skip
+PLAIN = ("name", "tool", "package", "description", "tag", "layer", "colour", "shape", "mark_size",
+         "hatch", "depth", "height", "waste", "confidence")  # fmt: skip
 
 
 def posted_tool(post: QueryDict) -> dict[str, Any]:

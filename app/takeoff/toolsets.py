@@ -35,7 +35,8 @@ COLUMNS = (
 )  # fmt: skip
 # Fields that only some measuring tools have.
 ONLY = {
-    "colour": ("Count",), "shape": ("Count",), "hatch": ("Area",), "depth": ("Volume",),
+    "colour": ("Count",), "shape": ("Count",), "mark_size": ("Count",),
+    "hatch": ("Area",), "depth": ("Volume",),
     "height": ("Wall",), "slope": ("Length", "Area"),
 }  # fmt: skip
 FIELDS = ("name", "tool", *TEXTS, *ONLY, "waste", "confidence", "columns")
@@ -120,6 +121,7 @@ def clean_tool(raw: object) -> dict[str, Any]:
             "layer": _text(raw.get("layer"), "the layer's name", MOST_LAYER),
             "colour": style["colour"],
             "shape": style["shape"] if raw.get("shape") else "",
+            "mark_size": _number(raw.get("mark_size"), "the mark's real size"),
             "hatch": measure.hatch(raw["hatch"]) if raw.get("hatch") else "",
             "depth": _number(raw.get("depth"), "the depth"),
             "height": _number(raw.get("height"), "the height"),
@@ -132,7 +134,7 @@ def clean_tool(raw: object) -> dict[str, Any]:
             raise ToolRefused(f"confidence: one of {', '.join(CONFIDENCE)}, or blank")
         for field, tools in ONLY.items():
             if out[field] and kind not in tools:
-                raise ToolRefused(f"a {kind} tool has no {field}")
+                raise ToolRefused(f"a {kind} tool has no {field.replace('_', ' ')}")
     except (ToolRefused, measure.GeometryRefused) as e:
         raise ToolRefused(f"{name}: {e}") from None
     return {"name": name, "tool": kind} | {k: v for k, v in out.items() if v}

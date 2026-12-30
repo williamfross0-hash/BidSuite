@@ -34,6 +34,7 @@ from app.takeoff.lineedit import mark_superseded
 from app.takeoff.measure import slope_words
 from app.takeoff.measuring import MeasurementRefused, save_measurement
 from app.takeoff.models import DetailLine, Measurement, Sheet
+from app.takeoff.waste import SOURCE as WASTE_TABLE
 
 SOURCE = "Measured on screen"
 # The T4 columns typed in the viewer's save panel (8.2); package and description come with
@@ -106,8 +107,33 @@ def _per_purchase(raw: object) -> Tracked | None:
     return Tracked(value, Marker.NONE, source_ref="typed in the viewer")
 
 
+def _waste(raw: object) -> Tracked | None:
+    """Waste % typed in the viewer, kept as a fraction; blank = the bid's waste table (8.2)."""
+    text = str(raw or "").strip().rstrip("%").strip()
+    if not text:
+        return None
+    try:
+        value = Decimal(text)
+    except InvalidOperation:
+        value = Decimal("NaN")
+    if not value.is_finite() or value < 0:
+        raise MeasurementRefused("Waste %: enter a number of 0 or more, or leave it blank")
+    if value == 0:
+        return Tracked.known_zero("0 % typed in the viewer")
+    return Tracked(value.scaleb(-2), Marker.NONE, source_ref="typed in the viewer")
+
+
+def typed_waste(line: DetailLine) -> str:
+    """The line's waste as a percentage when a person entered it; "" when it is blank or came
+    from the bid's waste table, which then decides again for a line made from this one."""
+    waste: Tracked = getattr(line, "waste")  # noqa: B009
+    if waste.value is None or (waste.source_ref or "").startswith(WASTE_TABLE):
+        return ""
+    return f"{waste.value.scaleb(2).normalize():f}"
+
+
 def _texts(fields: dict[str, Any]) -> dict[str, str]:
-    unknown = set(fields) - {*LINE_FIELDS, "units_per_purchase"}
+    unknown = set(fields) - {*LINE_FIELDS, "units_per_purchase", "waste"}
     if unknown:
         raise MeasurementRefused(f"not a takeoff line field: {', '.join(sorted(unknown))}")
     return {n: str(fields.get(n, "") or "").strip() for n in LINE_FIELDS if fields.get(n)}
@@ -121,12 +147,13 @@ def line_for(m: Measurement, *, confidence: str, by: User, fields: dict[str, Any
     if DetailLine.objects.filter(measurement=m).exists():
         raise MeasurementRefused(f"{m.item_id} already has its takeoff line")
     per = _per_purchase(fields.pop("units_per_purchase", ""))
+    waste = _waste(fields.pop("waste", ""))
     texts = _texts(fields) | {"formula": formula_text(m)}
     if parent:
         texts["parent_item_id"] = parent
     with audit_context(person=str(by.pk), source=SOURCE, reason=f"measured on {m.sheet}"):
         try:
-            line = line_from_measurement(m, confidence=confidence, by=by, **texts)
+            line = line_from_measurement(m, confidence=confidence, by=by, waste=waste, **texts)
         except LineRefused as e:
             raise MeasurementRefused(str(e)) from None
         if per is not None:

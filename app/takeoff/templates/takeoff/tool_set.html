@@ -29,7 +29,8 @@
     <label>Confidence <select name="confidence"><option value="">Not set</option>{% for c in confidences %}<option{% if c == tool.confidence %} selected{% endif %}>{{ c }}</option>{% endfor %}</select></label>
     <fieldset><legend>Count only</legend>
       <label>Mark shape <select name="shape"><option value="">Not set</option>{% for s in shapes %}<option value="{{ s }}"{% if s == tool.shape %} selected{% endif %}>{{ s|capfirst }}</option>{% endfor %}</select></label>
-      <label>Mark colour <select name="colour"><option value="">By tag</option>{% for c in colours %}<option value="{{ c }}"{% if c == tool.colour %} selected{% endif %}>{{ c|capfirst }}</option>{% endfor %}</select></label></fieldset>
+      <label>Mark colour <select name="colour"><option value="">By tag</option>{% for c in colours %}<option value="{{ c }}"{% if c == tool.colour %} selected{% endif %}>{{ c|capfirst }}</option>{% endfor %}</select></label>
+      <label>Real size <small>feet, or m on a metric sheet; blank = a fixed size on the screen</small> <input name="mark_size" size="6" inputmode="decimal" value="{{ tool.mark_size }}"></label></fieldset>
     <fieldset><legend>Area, Volume and Wall area</legend>
       <label>Hatch <small>Area</small> <select name="hatch"><option value="">Plain</option>{% for h in hatches %}<option value="{{ h }}"{% if h == tool.hatch %} selected{% endif %}>{{ h|capfirst }}</option>{% endfor %}</select></label>
       <label>Depth <small>Volume; feet, or m on a metric sheet</small> <input name="depth" size="6" inputmode="decimal" value="{{ tool.depth }}"></label>

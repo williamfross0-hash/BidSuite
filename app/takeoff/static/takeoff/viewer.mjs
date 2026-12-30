@@ -182,11 +182,14 @@ function mark(p, tag, cls, parent, style) {
   const g = el("g", { class: cls }, parent);
   const ink = PALETTE[style?.colour] || colour(tag);
   const drawn = MARKS[style?.shape]?.();  // the default circle keeps its cx and cy
-  const [name, attrs] = drawn ? [drawn[0], { ...drawn[1], transform: `translate(${x} ${y})` }] : ["circle", { cx: x, cy: y, r: 6 }];
-  el(name, { fill: ink, "fill-opacity": 0.5, stroke: ink, ...attrs, "data-shape": style?.shape || "circle" }, g);
+  // 8.9.3 Real-size marks: at the scale in use where the mark is, else the fixed screen size.
+  const per = Number((regionAt([Number(p[0]), Number(p[1])]) || cfg.scale).per_point) || 0, size = Number(style?.size) || 0;
+  const half = per && size ? (size / per / 2) * state.zoom : 0, k = half ? half / 8 : 1;
+  const [name, attrs] = drawn ? [drawn[0], { ...drawn[1], transform: `translate(${x} ${y})${half ? ` scale(${k})` : ""}` }] : ["circle", { cx: x, cy: y, r: half || 6 }];
+  el(name, { fill: ink, "fill-opacity": 0.5, stroke: ink, ...attrs, "data-shape": style?.shape || "circle", "data-real": half ? size : "", "vector-effect": "non-scaling-stroke" }, g);
   if (tag) el("text", { x: x + 9, y: y - 9, fill: ink, "font-size": 12 }, g).textContent = tag;
 }
-const markEntered = () => ({ shape: $("mark-shape").value, colour: $("mark-colour").value });
+const markEntered = () => ({ shape: $("mark-shape").value, colour: $("mark-colour").value, size: $("mark-size").value.trim() });
 
 // 8.9.2 Ellipse and circle deductions: {ellipse: [corner, corner]} or {circle: [centre, edge]}.
 const roundKind = (d) => (Array.isArray(d) ? "" : Object.keys(d)[0]);
@@ -594,7 +597,7 @@ function snapped(vx, vy) {
 
 function choose(tool) {
   if (cfg.locked_because && SCALED.includes(tool)) { say(`Locked: ${cfg.locked_because}`); return; }
-  state.tool = tool; state.replaces = "";
+  state.tool = tool; state.replaces = ""; $("saved-tool").value = "";
   steady(() => document.querySelectorAll("[data-for]").forEach((n) => { n.hidden = !n.dataset.for.split(" ").includes(tool); }));
   document.querySelectorAll("[data-tool]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.tool === tool)));
   $("scale-pick")?.setAttribute("aria-pressed", String(tool === "Scale"));
@@ -804,6 +807,7 @@ function listed(data, asked) {
     const acts = [["highlight", "Highlight", () => light(data.item_id)], ["redo", data.tool === "Count" ? "Add or remove marks" : "Measure again", () => measureAgain(data.item_id)]];
     if (data.geometry.outline) acts.push(["cutout", "Add a cutout", () => measureAgain(data.item_id, true)]);
     acts.push(["reuse", "Copy, change or offset", () => openReuse(data.item_id)]);
+    acts.push(["save-tool", "Save as a tool", () => openKeepTool(data.item_id)]);
     acts.forEach(([cls, text, act]) => {
       const b = document.createElement("button");
       b.type = "button"; b.className = cls; b.dataset.item = data.item_id; b.textContent = text;
@@ -845,6 +849,7 @@ async function finish() {
   (data.also || []).forEach((m) => { said += `, and ${m.item_id}: ${listed(m, common.confidence)}`; });
   if (corners.length) {  // B167: one count line with a mark at every bend of the run
     const name = $("bend-name").value.trim() || "Fitting";
+    delete common.fields.waste;  // the run's waste is not the fittings'
     const [s2, d2] = await post(cfg.measurements_url, { tool: "Count", geometry: { marks: corners }, description: `${name} on ${data.item_id}`, ...common });
     said += s2 === 201 ? `, and ${d2.item_id}: ${listed(d2, common.confidence)} (${name}, one at each bend)` : `. The bends were not counted: ${d2.error}`;
   }
@@ -885,7 +890,8 @@ function measureAgain(itemId, cutout = false) {
   }
   $("description").value = m.description || ""; $("tag").value = m.tag || "";
   $("layer").value = m.layer === m.package ? "" : m.layer; $("hatch").value = geo.hatch || "";
-  $("mark-shape").value = geo.mark?.shape || "circle"; $("mark-colour").value = geo.mark?.colour || "";
+  $("mark-shape").value = geo.mark?.shape || "circle"; $("mark-colour").value = geo.mark?.colour || ""; $("mark-size").value = geo.mark?.size || "";
+  $("waste").value = m.waste ?? cfg.lines.find((x) => x.item_id === itemId)?.waste ?? "";
   $("remove-mark").checked = false; $("deduction-shape").value = "";
   if (m.tool === "Volume") $("depth").value = m.depth?.value ? String(Number(m.depth.value)) : "";
   if ([...$("package").options].some((o) => o.value === m.package)) $("package").value = m.package;
@@ -900,6 +906,67 @@ function measureAgain(itemId, cutout = false) {
   else say(`Measuring ${itemId} again: drag a point, press Undo point and click new ones, or Clear and redraw. Then press Save the measurement. ${itemId} is kept as superseded and the new line gets a new Item ID.${m.tool === "Volume" ? " Check the Depth." : ""}`);
   redraw();
   stage.scrollIntoView({ block: "nearest" });
+}
+
+// 8.9.3 Saved tools: choosing one fills the panel. What the tool leaves blank is emptied, not
+// left over from the line before, so a blank depth is saved as Unknown and never as an old one.
+function toolList() {
+  const groups = cfg.tool_sets.map((s, a) => {
+    const g = document.createElement("optgroup");
+    g.label = s.name;
+    s.tools.forEach((t, b) => g.append(new Option(`${t.name} (${t.tool === "Wall" ? "Wall area" : t.tool})`, `${a}/${b}`)));
+    return g;
+  });
+  $("saved-tool").replaceChildren(new Option("Choose a tool", ""), ...groups);
+  $("saved-tool-box").hidden = !groups.length;
+}
+function useTool(t) {
+  const picked = $("saved-tool").value;
+  $("saved-tool").value = "";
+  choose(t.tool);
+  if (state.tool !== t.tool) return;  // locked: choose() said why
+  $("saved-tool").value = picked;
+  const put = (id, v) => { $(id).value = v ?? ""; };
+  ["description", "tag", "layer", "hatch", "depth"].forEach((id) => put(id, t[id]));
+  put("mark-shape", t.shape || "circle"); put("mark-colour", t.colour); put("mark-size", t.mark_size); put("wall-height", t.height);
+  const kind = t.slope?.degrees ? "degrees" : t.slope?.percent ? "percent" : "ratio";
+  slopeKind(kind); put("slope-rise", t.slope?.[kind === "ratio" ? "rise" : kind]); put("slope-run", t.slope?.run);
+  ["vertical-count", "vertical-each", "also-height", "also-depth"].forEach((id) => put(id, ""));
+  ["bends", "also-perimeter", "also-wall", "also-volume", "remove-mark"].forEach((id) => { $(id).checked = false; });
+  document.querySelectorAll("[data-field]").forEach((i) => { i.value = t.columns?.[i.dataset.field] ?? ""; });
+  put("waste", t.waste); put("confidence", t.confidence || "Medium");
+  const has = [...$("package").options].some((o) => o.value && o.value === t.package);
+  put("package", has ? t.package : "");
+  const blank = t.tool === "Volume" && !t.depth ? " Its depth is blank: enter it, or it is saved as Unknown." : t.tool === "Wall" && !t.height ? " Enter the Height." : "";
+  if (has) say(`${t.name} is ready. ${HINTS[t.tool]}${blank}`);
+  else {
+    if (document.body.classList.contains("details-hidden")) fullView(true, true);
+    say(`${t.name}: ${t.package ? `${t.package} is not a quote package of this bid.` : "it names no package."} Choose the package, then measure.${blank}`);
+    $("package").focus();
+  }
+  redraw();
+}
+let keeping = "";
+function openKeepTool(itemId) {
+  const m = cfg.measurements.find((x) => x.item_id === itemId);
+  keeping = itemId;
+  $("keep-tool-item").textContent = itemId; $("keep-tool-error").textContent = "";
+  $("keep-tool-name").value = (m?.description || "").slice(0, 60);
+  $("keep-tool").showModal(); $("keep-tool-name").select();
+}
+async function keepTool() {
+  const csrf = document.querySelector("[name=csrfmiddlewaretoken]").value;
+  $("keep-tool-save").disabled = true;
+  const answer = await fetch(cfg.tools_url, {
+    method: "POST", credentials: "same-origin", headers: { "X-CSRFToken": csrf },
+    body: new URLSearchParams({ item: keeping, name: $("keep-tool-name").value }),
+  });
+  const data = await answer.json();
+  $("keep-tool-save").disabled = false;
+  if (answer.status !== 201) { $("keep-tool-error").textContent = `Not saved: ${data.error}`; return; }
+  cfg.tool_sets = data.sets; toolList();
+  $("keep-tool").close();
+  say(`${data.tool.name} is saved as a tool of this bid. Choose it under "Use a saved tool" in the side panel.`);
 }
 
 async function splitLine(itemId) {
@@ -1072,7 +1139,7 @@ svg.addEventListener("click", (e) => {
 });
 
 document.addEventListener("keydown", (e) => {
-  if (e.target.closest("input, select, textarea") || $("reuse").open) return;
+  if (e.target.closest("input, select, textarea") || $("reuse").open || $("keep-tool").open) return;
   if (e.key === "Enter") { e.preventDefault(); finish(); }
   else if (e.key === "Escape") clear();
   else if (e.key === "Backspace") { e.preventDefault(); undo(); }
@@ -1136,7 +1203,13 @@ $("typed").addEventListener("keydown", (e) => { if (e.key === "Enter" && e.targe
 typedForm();
 $("apply-scale-save")?.addEventListener("click", applyScale);
 document.querySelectorAll(".cutout").forEach((b) => b.addEventListener("click", () => measureAgain(b.dataset.item, true)));
-["mark-shape", "mark-colour"].forEach((id) => $(id).addEventListener("change", redraw));
+["mark-shape", "mark-colour", "mark-size"].forEach((id) => $(id).addEventListener("input", redraw));
+$("saved-tool").addEventListener("change", () => { const [a, b] = $("saved-tool").value.split("/"); if (b) useTool(cfg.tool_sets[a].tools[b]); });
+document.querySelectorAll(".save-tool").forEach((b) => b.addEventListener("click", () => openKeepTool(b.dataset.item)));
+$("keep-tool-save").addEventListener("click", keepTool);
+$("keep-tool-form").addEventListener("submit", (e) => { e.preventDefault(); keepTool(); });
+$("keep-tool-cancel").addEventListener("click", () => $("keep-tool").close());
+toolList();
 $("deduction-shape").addEventListener("change", () => {
   const hint = ROUND_HINT[$("deduction-shape").value];
   if (hint && !state.outline && state.current.length > 2) addDeduction();

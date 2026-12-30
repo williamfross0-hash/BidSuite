@@ -20,7 +20,7 @@ from app.rules.contracts import CALC
 from app.takeoff import measure
 from app.takeoff.detail import LineRefused, current_lines
 from app.takeoff.lineedit import mark_superseded
-from app.takeoff.measuredline import LINE_FIELDS, save_measured_line
+from app.takeoff.measuredline import LINE_FIELDS, save_measured_line, typed_waste
 from app.takeoff.measuring import MeasurementRefused
 from app.takeoff.models import DetailLine, Measurement
 
@@ -44,6 +44,9 @@ def also_save(
     if area.tool != "Area" or "outline" not in geo:
         raise MeasurementRefused("only an Area can also save a perimeter, wall area or volume")
     more = {"scale_view": geo["scale_view"]} if geo.get("scale_view") else {}
+    # The waste typed for the area is not taken for another kind of quantity: each of these
+    # lines takes the bid's waste table. TODO(design): 8.9.2 does not say.
+    fields = {k: v for k, v in (fields or {}).items() if k != "waste"}
     common: dict[str, Any] = {
         "package": area.package, "tag": area.tag, "confidence": confidence, "by": by,
         "fields": fields, "parent": area.item_id, "layer": area.layer,
@@ -104,6 +107,7 @@ def split(sheet_line: DetailLine, at: object, *, by: User) -> list[tuple[Measure
         raise MeasurementRefused("choose a point between the ends of the run to split at")
     keep = {k: m.geometry[k] for k in ("scale_view", "slope") if m.geometry.get(k)}
     fields = {f: getattr(sheet_line, f) for f in LINE_FIELDS if getattr(sheet_line, f, "")}
+    fields["waste"] = typed_waste(sheet_line)
     common: dict[str, Any] = {
         "tool": "Length", "package": m.package, "description": m.description, "tag": m.tag,
         "confidence": sheet_line.confidence, "by": by, "fields": fields,

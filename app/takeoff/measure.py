@@ -265,7 +265,8 @@ def hatch(raw: object) -> str:
 
 
 def mark_style(raw: object) -> dict[str, str]:
-    """A count's mark shape and colour (8.9.2), as entered; a blank colour is "by tag"."""
+    """A count's mark shape and colour (8.9.2), as entered; a blank colour is "by tag". size
+    is the mark's real size in feet, or m on a metric sheet (8.9.3); it is drawn only."""
     if not isinstance(raw, dict):
         raise GeometryRefused("a mark is a shape and a colour")
     shape, colour = str(raw.get("shape") or "circle"), str(raw.get("colour") or "")
@@ -273,7 +274,10 @@ def mark_style(raw: object) -> dict[str, str]:
         raise GeometryRefused(f"mark shape: one of {', '.join(MARK_SHAPES)}")
     if colour and colour not in MARK_COLOURS:
         raise GeometryRefused(f"mark colour: one of {', '.join(MARK_COLOURS)}")
-    return {"shape": shape, "colour": colour}
+    style = {"shape": shape, "colour": colour}
+    if str(raw.get("size") or "").strip():
+        style["size"] = f"{_number(raw['size'], "the mark's real size"):f}"
+    return style
 
 
 @dataclass(frozen=True)
