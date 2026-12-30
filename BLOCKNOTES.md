@@ -3411,3 +3411,10 @@ TODO(design): 7.4b T5 / 7.6 "when one applies" names no record that none applies
 - Tests: tests/test_t7_type_the_size.py (AT-T36); validation/manual/s26.py 18 of 18.
 - TODO(design): 8.9.2 does not say which corner a rectangle starts from; the lower left as viewed is used.
 - No migration.
+
+## T1c – Scale presets page (design 8.9.1), 2026-12-30
+- app/takeoff/presetpages.py: Administration, Company settings, Scale presets (takeoff_scale_presets). Administrators only (owner's decision, 2026-12-29).
+- One form: each preset's place and whether it is offered, one new preset, one reason. Logged in change_log. A preset's text is never changed and no preset is deleted.
+- A new text must be readable as a scale, and is refused when it is in the list already (spacing ignored).
+- Linked from the Administration page, the quick menu and the Configuration review.
+- Tests: tests/test_t1c_scale_preset_page.py; validation/manual/s27.py. No migration.

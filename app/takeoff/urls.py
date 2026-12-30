@@ -13,6 +13,7 @@ from app.takeoff import (
     legendpages,
     manualpages,
     pages,
+    presetpages,
     qapages,
     registerpages,
     tagcountpages,
@@ -107,6 +108,11 @@ urlpatterns: list[URLPattern] = [
         "administration/company/takeoff-intake-defaults/",
         intakepages.defaults_page,
         name="takeoff_intake_defaults",
+    ),
+    path(
+        "administration/company/scale-presets/",
+        presetpages.presets_page,
+        name="takeoff_scale_presets",
     ),
     path("takeoff/assets/<path:name>", pages.asset, name="takeoff_asset"),
 ]

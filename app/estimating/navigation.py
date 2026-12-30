@@ -321,6 +321,7 @@ SETTINGS: tuple[Group, ...] = (
         (),
         (
             Page("Takeoff intake defaults", "takeoff_intake_defaults"),
+            Page("Scale presets", "takeoff_scale_presets"),
             Page("Assembly templates", "takeoff_assemblies"),
             Page("Publish to the Master Library", "library_publish"),
             Page("Form mapper", "form_mapper"),
