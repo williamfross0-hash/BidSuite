@@ -40,7 +40,16 @@ from django.views.decorators.http import require_GET
 
 from app.estimating.models import Bid
 from app.estimating.pages import _open_bid, _signed_in_user
-from app.takeoff import bidtools, intake, markups, measure, scaleapply, spaces, viewerchoices
+from app.takeoff import (
+    bidtools,
+    intake,
+    markups,
+    measure,
+    quantitytables,
+    scaleapply,
+    spaces,
+    viewerchoices,
+)
 from app.takeoff.aids import register_sheets
 from app.takeoff.contracts import ScaleResult
 from app.takeoff.legends import symbol_options
@@ -52,6 +61,7 @@ from app.takeoff.models import (
     CONFIDENCE,
     MARKUP_KINDS,
     SHEET_PROGRESS,
+    TABLE_COLUMNS,
     DetailLine,
     Measurement,
     Sheet,
@@ -233,6 +243,9 @@ def viewer(request: HttpRequest, bid_id: uuid.UUID, sheet_id: int) -> HttpRespon
         "choices": viewerchoices.choices_of(user, bid.bid_id),
         "tool_sets": bidtools.for_viewer(bid),
         "tools_url": reverse("takeoff_bid_tools", args=[bid.bid_id]),
+        "tables": quantitytables.for_viewer(sheet),
+        "table_options": quantitytables.options(bid),
+        "tables_url": reverse("takeoff_sheet_tables", args=[bid.bid_id, sheet.pk]),
         "spaces": spaces.for_viewer(sheet),
         "spaces_url": reverse("takeoff_sheet_spaces", args=[bid.bid_id, sheet.pk]),
         "choices_url": reverse("takeoff_viewer_choices", args=[bid.bid_id]),
@@ -256,6 +269,7 @@ def viewer(request: HttpRequest, bid_id: uuid.UUID, sheet_id: int) -> HttpRespon
         "measurements": measurements,
         "markups": config["markups"],
         "markup_tools": MARKUP_TOOLS,
+        "table_columns": TABLE_COLUMNS,
         "check_tools": CHECK_TOOLS,
         "symbols": symbol_options(sheet),
         "scales_found": sheet.scales_found,

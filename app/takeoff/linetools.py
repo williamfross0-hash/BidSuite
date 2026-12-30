@@ -20,7 +20,7 @@ from app.rules.contracts import CALC
 from app.takeoff import measure
 from app.takeoff.detail import LineRefused, current_lines
 from app.takeoff.lineedit import mark_superseded
-from app.takeoff.measuredline import carried_fields, save_measured_line, typed_waste
+from app.takeoff.measuredline import carried_fields, save_measured_line, tool_of, typed_waste
 from app.takeoff.measuring import MeasurementRefused
 from app.takeoff.models import DetailLine, Measurement
 
@@ -111,7 +111,7 @@ def split(sheet_line: DetailLine, at: object, *, by: User) -> list[tuple[Measure
     common: dict[str, Any] = {
         "tool": "Length", "package": m.package, "description": m.description, "tag": m.tag,
         "confidence": sheet_line.confidence, "by": by, "fields": fields,
-        "layer": m.layer,
+        "layer": m.layer, "saved_tool": tool_of(sheet_line),
     }  # fmt: skip
     first = save_measured_line(m.sheet, geometry={"points": pts[: n + 1], **keep}, **common)
     second = save_measured_line(m.sheet, geometry={"points": pts[n:], **keep}, **common)

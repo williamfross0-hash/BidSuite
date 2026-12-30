@@ -259,6 +259,9 @@ class Measurement(Stamped):
     description = models.TextField()
     tag = models.TextField(blank=True, default="")  # legend tag of a count (8.3a colour)
     layer = models.TextField(blank=True, default="")  # 8.9.3; "" = the package's own layer
+    # 8.9.3: the saved tool it was measured with, and that tool's set; "" = none
+    tool_set = models.TextField(blank=True, default="")
+    saved_tool = models.TextField(blank=True, default="")
     space = models.ForeignKey(  # 8.9.3: the space it lay in when it was saved
         Space, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
     )
@@ -842,7 +845,8 @@ class WorkbookImport(Stamped):
 
 MARKUP_KINDS = ("Note", "Arrow", "Cloud", "Highlight", "Dimension")
 CHECK_KIND = "Check"  # 8.9.2: a kept Angle, Diameter, Radius or 3-point radius
-ALL_MARKUP_KINDS = (*MARKUP_KINDS, CHECK_KIND)
+TABLE_KIND = "Table"  # 8.9.3: a frozen copy of a quantity table
+ALL_MARKUP_KINDS = (*MARKUP_KINDS, CHECK_KIND, TABLE_KIND)
 
 
 class SheetMarkup(Stamped):
@@ -855,6 +859,7 @@ class SheetMarkup(Stamped):
     sheet = models.ForeignKey(Sheet, on_delete=models.PROTECT, related_name="markups")
     kind = models.CharField(max_length=9, choices=[(k, k) for k in ALL_MARKUP_KINDS])
     # {"points": [[x, y], ...]}: 1 for a Note, 2 for the others; a Check also keeps
+    # (a Table keeps its corner and {"table": what it showed})
     # {"check": "Angle" | "Diameter" | "Radius" | "3-point radius"} with 2 or 3 points
     geometry = models.JSONField()
     text = models.TextField(blank=True, default="")
@@ -878,6 +883,45 @@ class SheetMarkup(Stamped):
 
     def __str__(self) -> str:
         return f"{self.kind} on sheet {self.sheet_id}"
+
+
+TABLE_COLUMNS = ("Tag", "Package", "Size", "Location")
+TABLE_SCOPES = ("This sheet", "Chosen sheets", "Whole bid")
+
+
+class QuantityTable(Stamped):
+    """8.9.3: a quantity table placed on a sheet. Only what it covers is stored; its rows are
+    worked out when it is shown (app.takeoff.quantitytables). Remove marks it removed."""
+
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="quantity_tables")
+    sheet = models.ForeignKey(Sheet, on_delete=models.PROTECT, related_name="quantity_tables")
+    place = models.JSONField()  # [x, y] of its top left corner as viewed, in PDF points
+    columns = models.JSONField(default=list)  # of TABLE_COLUMNS
+    scope = models.CharField(max_length=13, choices=[(s, s) for s in TABLE_SCOPES])
+    sheets = models.JSONField(default=list)  # sheet ids, for "Chosen sheets"
+    layers = models.JSONField(default=list)  # [] = every layer
+    packages = models.JSONField(default=list)  # [] = every package
+    tool_set = models.TextField(blank=True, default="")  # "" = any or none
+    removed_by = models.ForeignKey(
+        "core.User", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    removed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "takeoff_quantity_table"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(scope__in=sorted(TABLE_SCOPES)), name="takeoff_quantity_table_scope"
+            ),
+            models.CheckConstraint(
+                condition=Q(removed_at__isnull=True, removed_by__isnull=True)
+                | Q(removed_at__isnull=False, removed_by__isnull=False),
+                name="takeoff_quantity_table_removed",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"Quantity table on sheet {self.sheet_id}"
 
 
 class SupersededLine(Stamped):

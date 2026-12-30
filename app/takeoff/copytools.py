@@ -23,7 +23,7 @@ from app.takeoff import measure
 from app.takeoff import offset as parallels
 from app.takeoff.detail import LineRefused, current_lines
 from app.takeoff.lineedit import mark_superseded
-from app.takeoff.measuredline import carried_fields, save_measured_line, typed_waste
+from app.takeoff.measuredline import carried_fields, save_measured_line, tool_of, typed_waste
 from app.takeoff.measuring import MeasurementRefused, used_check
 from app.takeoff.models import DetailLine, Measurement
 from app.takeoff.register import ScaledToolLocked
@@ -56,12 +56,14 @@ def _new_line(
     line: DetailLine, m: Measurement, by: User, *, tool: str, geometry: dict[str, Any],
     package: str, description: str, depth: str | None = None,
 ) -> tuple[Measurement, DetailLine]:  # fmt: skip
-    fields = carried_fields(line)
+    fields, made_with = carried_fields(line), ("", "")
     if tool == m.tool and bool(geometry.get("wall")) == bool(m.geometry.get("wall")):
         fields["waste"] = typed_waste(line)  # another kind takes the bid's waste table
+        made_with = tool_of(line)
     return save_measured_line(
         m.sheet, tool=tool, geometry=geometry, package=package, description=description,
         tag=m.tag, layer=m.layer, depth=depth, confidence=line.confidence, by=by, fields=fields,
+        saved_tool=made_with,
     )  # fmt: skip
 
 

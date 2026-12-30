@@ -187,6 +187,17 @@
       <label>Part of <select id="space-parent"><option value="">Nothing larger</option></select></label>
       <button type="button" id="space-save" class="primary">Save the space</button></div></details>
 
+  <details id="tables"><summary>Quantity table <small>totals listed on the drawing, printed with the sheet</small></summary>
+    <ul id="table-rows"></ul>
+    <label>It covers <select id="table-scope"><option>This sheet</option><option>Chosen sheets</option><option>Whole bid</option></select></label>
+    <label id="table-sheets-box" hidden>Sheets <small>hold Ctrl to choose more than one</small> <select id="table-sheets" multiple size="4"></select></label>
+    <fieldset id="table-columns"><legend>Extra columns</legend>{% for c in table_columns %}<label><input type="checkbox" value="{{ c }}"> {{ c }}</label> {% endfor %}</fieldset>
+    <details id="table-limits"><summary>Only some lines <small>optional</small></summary>
+      <label>Layers <select id="table-layers" multiple size="3"></select></label>
+      <label>Packages <select id="table-packages" multiple size="3"></select></label>
+      <label>Tool set <select id="table-tool-set"><option value="">Any</option></select></label></details>
+    <p><button type="button" id="table-pick" aria-pressed="false">Place the table</button></p></details>
+
   <section id="this-line" aria-label="What this measurement is">
     <h2>What you are measuring</h2>
     <label>Package <select id="package"><option value="">{{ choose }}</option>{% for id, title in packages %}<option value="{{ id }}"{% if id == chosen %} selected{% endif %}>{{ title }} ({{ id }})</option>{% endfor %}</select></label>

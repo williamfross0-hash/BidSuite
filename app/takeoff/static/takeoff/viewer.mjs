@@ -63,6 +63,7 @@ const HINTS = {
   Diameter: "Diameter: click two points across the circle. Nothing is saved unless you press Keep as a note.",
   Radius: "Radius: click the centre, then a point on the edge. Nothing is saved unless you press Keep as a note.",
   Radius3: "3-point radius: click three points on the edge of the curve. Nothing is saved unless you press Keep as a note.",
+  Table: "Quantity table: click where its top left corner goes on the sheet.",
   Space: "Space: click two opposite corners of a room, or every corner of it, then enter its name in the side panel and press Save the space.",
   Move: "Move the sheet: hold the mouse button down on the drawing and drag.",
 };
@@ -190,6 +191,10 @@ function mark(p, tag, cls, parent, style) {
   el(name, { fill: ink, "fill-opacity": 0.5, stroke: ink, ...attrs, "data-shape": style?.shape || "circle", "data-real": half ? size : "", "vector-effect": "non-scaling-stroke" }, g);
   if (tag) el("text", { x: x + 9, y: y - 9, fill: ink, "font-size": 12 }, g).textContent = tag;
 }
+function markShape(tag, style, parent) {  // a sample of a count's mark, without its tag
+  const ink = PALETTE[style?.colour] || colour(tag), [name, attrs] = MARKS[style?.shape]?.() || ["circle", { cx: 0, cy: 0, r: 6 }];
+  el(name, { fill: ink, "fill-opacity": 0.5, stroke: ink, ...attrs }, parent);
+}
 const markEntered = () => ({ shape: $("mark-shape").value, colour: $("mark-colour").value, size: $("mark-size").value.trim() });
 
 // 8.9.2 Ellipse and circle deductions: {ellipse: [corner, corner]} or {circle: [centre, edge]}.
@@ -309,6 +314,7 @@ function label(x, y, text, parent) {
 
 function drawMarkup(m, parent = svg) {
   // B166: a markup is drawn from its PDF points, like a measurement, and is never a quantity.
+  if (m.kind === "Table") { drawTable(m.geometry.table, m.geometry.points[0], { "data-markup": m.id }); return; }
   if (m.kind === "Check") { drawCheck(m.geometry.check, m.geometry.points.map((p) => [Number(p[0]), Number(p[1])]), m.text, parent, m.id); return; }
   const pts = m.geometry.points.map(toView), g = el("g", { class: "markup", "data-markup": m.id ?? "" }, parent);
   const [a, b] = [pts[0], pts[1] || pts[0]];
@@ -456,6 +462,93 @@ async function splitBySpace(itemId) {
   window.location.reload();
 }
 
+// 8.9.3 Quantity tables: worked out by the server each time; a frozen copy is a markup. The
+// text is sized by the sheet, so that it prints at a size that can be read.
+function wrap(text, most) {
+  const out = [""];
+  String(text).split(" ").forEach((w) => {
+    if (out.at(-1) && out.at(-1).length + w.length + 1 > most) out.push("");
+    out[out.length - 1] += (out.at(-1) ? " " : "") + w;
+  });
+  return out;
+}
+function drawTable(t, place, attrs) {
+  const [x, y] = toView(place.map(Number)), g = el("g", { class: "quantity-table", ...attrs });
+  const size = Math.max(8, state.viewport.width / state.zoom / 130) * state.zoom, pad = size * 0.5, row = size * 1.35;
+  const head = ["", "Description", ...t.columns, "Quantity", "Unit"];
+  const body = t.rows.map((r) => [[""], wrap(r.description, 44), ...r.extra.map((v) => wrap(v, 28)), [r.quantity], [r.unit]]);
+  const wide = (s, bold) => s.length * size * (bold ? 0.62 : 0.56) + 2 * pad;
+  const cols = head.map((h, i) => (i ? Math.max(wide(h, true), ...body.map((r) => Math.max(...r[i].map((s) => wide(s))))) : size * 2.6));
+  const total = Math.max(cols.reduce((a, b) => a + b, 0), wide(t.title, true));
+  cols[1] += total - cols.reduce((a, b) => a + b, 0);
+  const lefts = cols.map((_, i) => cols.slice(0, i).reduce((a, b) => a + b, x));
+  const back = el("rect", { x, y, width: total, fill: "#fff", stroke: "#222", "stroke-width": 1 }, g);
+  const write = (s, i, at, bold) => { if (!s) return; const right = head[i] === "Quantity"; el("text", { x: right ? lefts[i] + cols[i] - pad : lefts[i] + pad, y: at, "font-size": size, fill: "#111", "font-weight": bold ? 700 : 400, "text-anchor": right ? "end" : "start" }, g).textContent = s; };
+  const rule = (at) => el("line", { x1: x, y1: at, x2: x + total, y2: at, stroke: "#999", "stroke-width": 0.7 }, g);
+  el("text", { x: x + pad, y: y + size * 1.15, "font-size": size, "font-weight": 700, fill: "#111" }, g).textContent = t.title;
+  let at = y + row + pad / 2;
+  rule(at); head.forEach((h, i) => write(h, i, at + size * 1.05, true)); at += row; rule(at);
+  if (!body.length) { write("No takeoff lines here yet.", 1, at + size * 1.05); at += row; }
+  body.forEach((cells, n) => {
+    const tall = Math.max(...cells.map((c) => c.length)) * row, mid = at + row / 2;
+    sample(t.rows[n].sample, lefts[0] + cols[0] / 2, mid, size, g);
+    cells.forEach((c, i) => c.forEach((s, k) => write(s, i, at + k * row + size * 1.02)));
+    at += tall; rule(at);
+  });
+  back.setAttribute("height", at - y);
+}
+function sample(s, x, y, size, parent) {
+  if (!s) return;
+  if (s.tool === "Count") { const g = el("g", { transform: `translate(${x} ${y}) scale(${size / 18})` }, parent); markShape(s.tag, s.mark, g); return; }
+  const w = size * 1.7, h = size * 0.8;
+  if (s.tool === "Length") el("line", { x1: x - w / 2, y1: y, x2: x + w / 2, y2: y, stroke: "#1a5fb4", "stroke-width": size / 6 }, parent);
+  else if (s.tool === "Wall") el("line", { x1: x - w / 2, y1: y, x2: x + w / 2, y2: y, stroke: "#26a269", "stroke-opacity": 0.6, "stroke-width": size / 3 }, parent);
+  else el("rect", { x: x - w / 2, y: y - h / 2, width: w, height: h, stroke: "#26a269", ...hatchFill(s.hatch) }, parent);
+}
+function tablesChanged() {
+  $("table-rows").replaceChildren(...cfg.tables.map((t) => {
+    const li = document.createElement("li");
+    li.append(`${t.title} `);
+    [["freeze-table", "Freeze a copy", freezeTable, "Keeps what it shows today as a markup that does not change"], ["remove-table", "Remove", removeTable, "Takes the table off the sheet; no takeoff line changes"]].forEach(([cls, text, act, why]) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = cls; b.dataset.table = t.id; b.textContent = text; b.title = why;
+      b.addEventListener("click", () => act(t));
+      li.append(b, " ");
+    });
+    return li;
+  }));
+}
+async function refreshTables() {  // after a line is saved, so that a table never lags behind
+  if (!cfg.tables.length) return;
+  const answer = await fetch(cfg.tables_url, { credentials: "same-origin" });
+  if (!answer.ok) { say("The quantity tables could not be worked out again. Reload the sheet before you use them."); return; }
+  cfg.tables = (await answer.json()).tables; tablesChanged(); redraw();
+}
+const chosenIn = (id) => [...$(id).selectedOptions].map((o) => o.value);
+async function placeTable(p) {
+  const body = {
+    place: [p[0].toFixed(3), p[1].toFixed(3)], scope: $("table-scope").value, tool_set: $("table-tool-set").value,
+    columns: [...document.querySelectorAll("#table-columns input:checked")].map((b) => b.value),
+    sheets: chosenIn("table-sheets"), layers: chosenIn("table-layers"), packages: chosenIn("table-packages"),
+  };
+  const [status, data] = await post(cfg.tables_url, body);
+  state.current = [];
+  if (status !== 201) { say(`Not placed: ${data.error}`); redraw(); return; }
+  cfg.tables = data.tables; tablesChanged(); choose("Move");
+  say("Quantity table placed. It is worked out again each time it is shown, and it prints with the sheet.");
+}
+async function freezeTable(t) {
+  const [status, data] = await post(cfg.tables_url, { freeze: t.id });
+  if (status !== 201) { say(`Not frozen: ${data.error}`); return; }
+  cfg.tables = data.tables; cfg.markups.push(data.markup); markupRow(data.markup); redraw();
+  say("A dated copy is kept as a markup in the same place. Remove the live table to see the copy, or place a new table somewhere else.");
+}
+async function removeTable(t) {
+  const [status, data] = await post(cfg.tables_url, { remove: t.id });
+  if (status !== 200) { say(`Not removed: ${data.error}`); return; }
+  cfg.tables = data.tables; tablesChanged(); redraw(); say("Quantity table removed. No takeoff line changed.");
+}
+
 function readout() {
   const pts = state.current, unit = scaleNow().unit, k = slopeFactor();
   let last = "–", total = "–";
@@ -504,6 +597,7 @@ function redraw() {
   drawSpaces();
   cfg.measurements.forEach(drawMeasurement);
   if ($("show-markups").checked) cfg.markups.forEach((m) => drawMarkup(m));
+  cfg.tables.forEach((t) => drawTable(t, t.place, { "data-table": t.id }));
   svg.classList.toggle("moving", state.tool === "Move");
   const tag = $("tag").value.trim();
   if (state.tool === "Count") state.current.forEach((p) => mark(p, tag, "drawing", svg, markEntered()));
@@ -672,6 +766,7 @@ function choose(tool) {
   else if (HINTS[tool]) say(HINTS[tool]);
   $("region-pick")?.setAttribute("aria-pressed", String(tool === "Region"));
   $("space-pick").setAttribute("aria-pressed", String(tool === "Space"));
+  $("table-pick").setAttribute("aria-pressed", String(tool === "Table"));
   clear();
 }
 
@@ -907,6 +1002,8 @@ async function finish() {
   const body = { tool: state.tool === "Wall" ? "Area" : state.tool, geometry: geometry(), description: $("description").value, ...common };
   if (state.tool === "Volume" && $("depth").value.trim()) body.depth = $("depth").value.trim();
   body.layer = $("layer").value.trim();
+  const [a, b] = $("saved-tool").value.split("/");
+  if (b) body.saved_tool = { set: cfg.tool_sets[a].name, name: cfg.tool_sets[a].tools[b].name };
   if (state.replaces) body.replaces = state.replaces;
   if (state.tool === "Area" && alsoEntered()) body.also = alsoEntered();
   const corners = state.tool === "Length" && $("bends").checked ? state.current.slice(1, -1).filter((p) => !p.soft).map((p) => [p[0].toFixed(3), p[1].toFixed(3)]) : [];
@@ -926,6 +1023,7 @@ async function finish() {
   if (state.replaces) { say(`${said}. ${state.replaces} is kept as superseded. Reloading the sheet…`); window.location.reload(); return; }
   say(said);
   clear();
+  refreshTables();
 }
 
 function light(itemId) {
@@ -1204,6 +1302,7 @@ svg.addEventListener("click", (e) => {
     say("Rectangle drawn. Now click the two ends of a written dimension inside the detail, enter its scale, the written value and its name, then Record the scale check.");
     return;
   }
+  if (state.tool === "Table") { placeTable(state.current[0]); return; }
   if (state.tool === "Note" || (MARKUPS.includes(state.tool) && state.current.length === 2)) { saveMarkup(state.tool); return; }
   redraw();
 });
@@ -1287,6 +1386,11 @@ $("space-name").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.
 $("fill-locations").addEventListener("click", fillLocations);
 document.querySelectorAll(".split-spaces").forEach((b) => b.addEventListener("click", () => splitBySpace(b.dataset.item)));
 spacesChanged();
+$("table-pick").addEventListener("click", () => choose("Table"));
+$("table-scope").addEventListener("change", () => { $("table-sheets-box").hidden = $("table-scope").value !== "Chosen sheets"; });
+$("table-sheets").append(...cfg.table_options.sheets.map(([id, name]) => new Option(name, id)));
+[["table-layers", "layers"], ["table-packages", "packages"], ["table-tool-set", "tool_sets"]].forEach(([id, k]) => $(id).append(...cfg.table_options[k].map((n) => new Option(n, n))));
+tablesChanged();
 $("deduction-shape").addEventListener("change", () => {
   const hint = ROUND_HINT[$("deduction-shape").value];
   if (hint && !state.outline && state.current.length > 2) addDeduction();
