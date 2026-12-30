@@ -3481,3 +3481,8 @@ Known gap: T13b adds the values on the lines (grid, workbook, XML, summary PDF);
 TODO(design): 8.9.4 "contains cost, price, rate" is taken as written, so Grate is refused too.
 TODO(design): 8.9.4 does not say what a bid whose intake was completed earlier gets; it has no custom columns.
 TODO(design): Waste in a formula is the stored fraction (5 % = 0.05), so Quantity * (1 + Waste) works.
+
+## Notices – The outside software in BidSuite (asked for by the design owner, 2026-12-30)
+- deploy/third_party_notices.py writes THIRD_PARTY_NOTICES.txt: the parts that are not Python packages (PARTS, each saying where its licence was read, or Not verified) and every Python package uv.lock gives the image, with its licence text. Run it after a change to uv.lock; --check and tests/test_third_party_notices.py fail when the file is out of date.
+- The Dockerfile copies the file into the image.
+- Not verified: the licences marked so in PARTS, the Debian packages one by one, and whether the state and National Board forms in library/ may be sold as part of a product.
