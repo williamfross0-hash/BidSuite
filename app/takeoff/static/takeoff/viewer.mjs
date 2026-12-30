@@ -705,7 +705,7 @@ async function drawEarlier(mine) {
   svg.dataset.earlier = "shown";
 }
 
-function clear() { state.current = []; state.outline = null; state.deductions = []; state.steps = []; state.arc = null; state.typed = null; typedList(); redraw(); }
+function clear() { state.current = []; state.outline = null; state.deductions = []; state.steps = []; state.arc = null; state.typed = null; $("deduction-shape").value = ""; typedList(); redraw(); }
 
 function undo() {
   if (state.arc) { state.arc = null; redraw(); return; }
@@ -1275,9 +1275,9 @@ svg.addEventListener("click", (e) => {
   }
   if (isArea() && ROUND_HINT[$("deduction-shape").value]) {
     if (!state.outline && state.current.length > 2) addDeduction();
-    if (!state.outline) { say("Draw the outline first; then the ellipse or circle is taken out of it."); return; }
-    roundClick(x, y);
-    return;
+    if (state.outline) { roundClick(x, y); return; }
+    $("deduction-shape").value = "";  // BS-111: this click belongs to the outline
+    say("The outline comes first: this click is part of it. Choose the ellipse or circle again once the outline is drawn.");
   }
   if (TWO_CLICKS.includes(state.tool) && state.current.length >= 2) state.current = [];  // start again
   if (CHECKS[state.tool] && state.current.length >= CHECKS[state.tool][1]) state.current = [];
