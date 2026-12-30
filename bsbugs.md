@@ -217,6 +217,11 @@ one main action per page) and checked with the AT-UI tests.
 
 ## Fixed
 
+### BS-110 – A labor rate changed on a bid did not reach lines already priced, and nothing said so (High)
+- Found: 2026-12-30 (v1.0.11 and later), when the owner asked whether rates can be adjusted per bid.
+- Where: bid page, Bid labor rates, Change. An estimate line keeps the rate it was saved with; a bid could go out at the old rate.
+- Fixed: 2026-12-30, on branch rates-reprice-lines. The bid page, the rate page and the Estimate lines page say how many lines do not use the current rates; "Re-price labor" shows the cost now and after, and one button re-prices them. Submitted and closed bids are left as they are.
+
 ### BS-109 – Segment lengths on a highlighted detail line used the sheet's scale (Medium)
 - **Found:** 2026-12-29, building scale regions (T2). With "segment lengths" ticked, a highlighted line measured at a detail's scale was labelled as if at the sheet's scale. Shown only; the saved quantity was right. Released in v1.0.12.
 - **Fixed:** 2026-12-29, block T2. The labels use the scale the line was measured at. Checked in a browser (validation/manual/s23.py).

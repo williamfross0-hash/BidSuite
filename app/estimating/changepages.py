@@ -38,7 +38,7 @@ from app.core.access import person_id
 from app.core.companysettings import SettingRefused
 from app.core.models import BidFile, User
 from app.core.thresholds import MAX_TIERS, tiers_from_form
-from app.estimating import addendumdocs, bidrates, refresh
+from app.estimating import addendumdocs, bidrates, refresh, reprice
 from app.estimating.capture import latest_version
 from app.estimating.models import (
     Bid,
@@ -137,6 +137,7 @@ def rate_page(request: HttpRequest, bid_id: uuid.UUID, key: str) -> HttpResponse
         "row": row,
         "parts": _parts(row),
         "changed": bidrates.changed(row),
+        "old_rate_lines": reprice.count(bid),
         "errors": errors,
         "entered": request.POST,
     }

@@ -32,6 +32,7 @@ from app.estimating import (
     recordpages,
     regpages,
     reportpages,
+    repricepages,
     rompages,
     statepages,
     thresholdpages,
@@ -105,6 +106,7 @@ urlpatterns: list[URLPattern] = [
         latepages.late_change_page,
         name="bid_late_change",
     ),
+    path("bids/<uuid:bid_id>/reprice/", repricepages.reprice_page, name="bid_reprice"),
     path("bids/<uuid:bid_id>/rates/<path:key>/", changepages.rate_page, name="bid_rate"),
     path(
         "bids/<uuid:bid_id>/contract-closeout/",

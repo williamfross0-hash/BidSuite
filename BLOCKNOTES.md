@@ -3452,3 +3452,11 @@ TODO(design): 7.4b T5 / 7.6 "when one applies" names no record that none applies
 - Viewer: Spaces box in the side panel, "spaces" show choice (kept per person), Split by space on a Count, Location under the description in the list.
 - Tests: tests/test_t10_spaces.py (AT-T39); validation/manual/s31.py.
 - TODO(design): two spaces holding equally many points with neither inside the other name no space; a parent is a space of the same sheet; a sheet that replaces another starts with no spaces.
+
+## BS-110 – Re-price estimate lines after a labor rate change (design 4D.3, 7.6), 2026-12-30
+- app/estimating/reprice.py: find() lists the T5 lines whose rate is not the current one, with the cost at the current rate; reprice() works them all out again in one step and is refused when the figures shown have changed; count() feeds the warnings. repricepages.reprice_page: /bids/<uuid>/reprice/ (bid_reprice), bid team only.
+- Compares numbers only (a rate that was only verified since is no change). It covers a rate changed on the bid, by a refresh (G-10) or by a wage decision recorded since. A line on a superseded decision stays with 7.4d rule 3.
+- Submitted, awarded, not awarded and withdrawn versions are not touched. A line whose item is not Active is named, not re-priced.
+- estimate.py: _store(last=), after_save(), inputs_of(). No model change, no migration.
+- Tests: tests/test_bs110_reprice_labor.py; validation/manual/s32.py.
+- TODO(design): 4D.3 does not say what a rate change does to saved lines (owner's decision 2026-12-30: show, then one button). It holds no gate: the lines are a warning.

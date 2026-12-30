@@ -23,7 +23,7 @@ from app.core.access import DbRoleTable, can_open_bid, is_administrator, is_user
 from app.core.companysettings import work_type_enabled
 from app.core.contracts import Designation
 from app.core.models import BidFile, User, WorkType
-from app.estimating import home, missing, navigation, steps, teaming, whatchanged
+from app.estimating import home, missing, navigation, reprice, steps, teaming, whatchanged
 from app.estimating.bidrates import changed_rates
 from app.estimating.bids import DbBidTeam, confirm_bid_type
 from app.estimating.contracts import BidStartRefused, BidType, BidTypeRefused
@@ -233,6 +233,7 @@ def _bid_context(bid: Bid) -> dict[str, Any]:
         "snapshots": snapshot_rows(bid),
         "tiers": tier_lines(bid),
         "rates": rate_lines(bid),
+        "old_rate_lines": reprice.count(bid),  # BS-110
         "size_standard": bid_size_standard(bid),
         "size_as_of": next(
             (s.as_of for s in snapshot_rows(bid) if s.field_id == "company_size_status"), None

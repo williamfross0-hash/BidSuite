@@ -8,6 +8,8 @@
   <p id="status">{% if changed %}<strong>Bid rate</strong> <small>changed on this bid; the company value is shown beside it</small>{% else %}<strong>Company value</strong> <small>{{ row.source }}</small>{% endif %}</p>
   {% if errors %}<ul id="errors" role="alert">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
 
+  {% if old_rate_lines %}<p id="old-rates" role="alert"><strong>{{ old_rate_lines }} estimate line{{ old_rate_lines|pluralize }} {{ old_rate_lines|pluralize:"does,do" }} not use this bid's current labor rates.</strong> Changing a rate does not change lines already priced. <a href="{% url 'bid_reprice' bid.bid_id %}">See the lines and re-price them</a></p>{% endif %}
+
   <table id="rate">
     <thead><tr><th>Part</th><th>Bid value</th><th>Company value</th></tr></thead>
     <tbody>{% for label, mine, company in parts %}<tr><td>{{ label }}</td><td>{{ mine }}</td><td>{{ company }}</td></tr>{% endfor %}</tbody>

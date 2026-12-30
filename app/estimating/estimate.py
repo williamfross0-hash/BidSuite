@@ -322,7 +322,11 @@ def save_line(bid: Bid, item_id: str, inputs: LineInputs, *, by: User) -> Estima
     return _store(bid, item, inputs, by)
 
 
-def _store(bid: Bid, item: Item, inputs: LineInputs, by: User) -> EstimateLine:
+def _store(
+    bid: Bid, item: Item, inputs: LineInputs, by: User, *, last: bool = True
+) -> EstimateLine:
+    """last False: more lines of the same change follow, so what is worked out after a save
+    waits; the caller then calls after_save() once."""
     item_id = item.item_id
     qty, unit = cost_quantity(bid, item, inputs)
     texts = {k: inputs.texts.get(k, "") for k in TEXT_COLUMNS}
@@ -356,9 +360,30 @@ def _store(bid: Bid, item: Item, inputs: LineInputs, by: User) -> EstimateLine:
     for k, t in values.items():
         setattr(line, k, t)
     line.save()
+    if last:
+        after_save(bid, by)
+    return line
+
+
+def after_save(bid: Bid, by: User) -> None:
     for after in _after_save:
         after(bid, by)
-    return line
+
+
+def inputs_of(line: EstimateLine) -> LineInputs:
+    """A saved line's own inputs, to work it out again as it is."""
+    calculated = line.quantity_source == "Calculated"
+    return LineInputs(
+        quantity_source=line.quantity_source,
+        **{name: getattr(line, name) for name in INPUT_COLUMNS},
+        qty=getattr(line, "qty") if calculated else None,  # noqa: B009 (TrackedField)
+        unit=line.unit if calculated else "",
+        texts={k: getattr(line, k) for k in TEXT_COLUMNS},
+        business_unit=line.business_unit_id,
+        estimator=line.estimator,
+        mat_asof=line.mat_asof,
+        equip_owned=line.equip_owned,
+    )
 
 
 def use_wage_decision(bid: Bid, line: EstimateLine, text: str, *, by: User) -> EstimateLine:

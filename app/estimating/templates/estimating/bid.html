@@ -20,6 +20,7 @@
     {% if holds_later %}<details id="holds-later"><summary>Holds that belong to later steps ({{ holds_later|length }})</summary><ul>{% for h, place in holds_later %}<li>{{ h.text }}
       <small>owner: {{ h.owner }}</small> – <a href="{% if h.link|slice:":6" == "#step-" %}{{ h.link }}{% else %}{{ place.url }}{% endif %}">Go to {{ place.label }}</a> <span class="clears">To clear it: {{ h.clears }}</span></li>{% endfor %}</ul></details>{% endif %}
     {% else %}<p>Nothing is holding this bid.</p>{% endif %}
+    {% if old_rate_lines %}<p id="old-rates" role="alert"><strong>{{ old_rate_lines }} estimate line{{ old_rate_lines|pluralize }} {{ old_rate_lines|pluralize:"does,do" }} not use this bid's current labor rates.</strong> The bid price still holds the old labor cost there. <a href="{% url 'bid_reprice' bid.bid_id %}">See the lines and re-price them</a></p>{% endif %}
     <p id="plug-summary">Plugs on this bid: <strong>{{ plugs }}</strong> <small>7.4g ROM carried as a package price</small> – <a href="{% url 'bid_rom' bid.bid_id %}">ROM estimates per package</a></p>
   </section>
   <section id="steps" aria-label="Steps">
@@ -208,6 +209,7 @@
   </table>{% else %}<p><strong>materiality Unknown</strong> <small>no approved threshold tiers for this business unit at bid start (G-1)</small></p>{% endif %}
   <p><a href="{% url 'bid_threshold_override' bid.bid_id %}">Override the threshold tiers for this bid</a> <small>Bid Manager</small></p>
   <h2>Bid labor rates</h2>
+  {% if old_rate_lines %}<p><a href="{% url 'bid_reprice' bid.bid_id %}">Re-price {{ old_rate_lines }} estimate line{{ old_rate_lines|pluralize }}</a> that {{ old_rate_lines|pluralize:"does,do" }} not use these rates.</p>{% endif %}
   {% if rates %}<table>
     <thead><tr><th>Labor classification</th><th>Unit</th><th>Base rate</th><th>Fringe</th><th>Burden</th><th>Source</th><th>As of</th><th>Company value</th><th></th></tr></thead>
     <tbody>{% for r in rates %}<tr><td>{{ r.key }}</td><td>{{ r.unit }}</td><td>{{ r.base_rate }}</td><td>{{ r.fringe }}</td>
