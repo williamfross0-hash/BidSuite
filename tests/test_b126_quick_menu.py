@@ -29,7 +29,8 @@ NOT_PAGES = {
     "bid_buyout_download", "bid_buyout_upload",
     "default_request_action", "threshold_action",
     "rom_action", "takeoff_sheet_measurements", "takeoff_workbook_download",
-    "takeoff_export_xml", "takeoff_export_summary", "takeoff_tool_set_export", "takeoff_asset",
+    "takeoff_export_xml", "takeoff_export_summary", "takeoff_feed_csv",
+    "takeoff_tool_set_export", "takeoff_asset",
     "bid_price_tools",
 }  # fmt: skip
 

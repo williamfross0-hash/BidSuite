@@ -9,6 +9,7 @@ from app.takeoff import (
     changepages,
     columnpages,
     download,
+    feedpages,
     gridpages,
     importpages,
     intakepages,
@@ -29,6 +30,15 @@ from app.takeoff import (
 
 urlpatterns: list[URLPattern] = [
     path("bids/<uuid:bid_id>/takeoff/", takeoffpage.takeoff_page, name="takeoff_page"),
+    path("bids/<uuid:bid_id>/takeoff/feed/", feedpages.bid_page, name="takeoff_feeds"),  # T14a
+    path(
+        "bids/<uuid:bid_id>/takeoff/feed/<str:token>/takeoff.csv",
+        feedpages.feed,
+        name="takeoff_feed_csv",
+    ),
+    path(
+        "administration/company/takeoff-feed/", feedpages.setting_page, name="takeoff_feed_setting"
+    ),
     path(  # T13b (8.9.4)
         "bids/<uuid:bid_id>/takeoff/columns/", valuepages.values_page, name="takeoff_values"
     ),
