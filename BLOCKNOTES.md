@@ -3497,3 +3497,8 @@ TODO(design): 8.9.4 names no page for typing the values; the smallest is one gri
 - customcolumns.missing(), add_missing(); toolsets.missing(); valuepages.lacks(): "Add them to this bid" on /bids/<id>/takeoff/columns/ (POST action "get") adds the company's columns and saved tool sets that a bid lacks once its intake is completed. Nothing the bid has changes; a formula that cannot work with the bid's own columns refuses the whole step. The Takeoff page links to it.
 - Design 8.9.4 and 8.9.5 record the decisions; 8.9.5 is approved to build after phase B, except the push channel.
 - Tests: tests/test_t13a_custom_columns.py (test_t13c_…); validation/manual/s37.py. No model change.
+
+## Notices – The outside software in BidSuite (asked for by the design owner, 2026-12-30)
+- deploy/third_party_notices.py writes THIRD_PARTY_NOTICES.txt: the parts that are not Python packages (PARTS, each saying where its licence was read, or Not verified) and every Python package uv.lock gives the image, with its licence text. Run it after a change to uv.lock; --check and tests/test_third_party_notices.py fail when the file is out of date.
+- The Dockerfile copies the file into the image.
+- Not verified: the licences marked so in PARTS, the Debian packages one by one, and whether the state and National Board forms in library/ may be sold as part of a product.

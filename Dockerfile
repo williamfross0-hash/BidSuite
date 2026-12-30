@@ -39,6 +39,8 @@ RUN --mount=from=uv,source=/uv,target=/bin/uv \
 COPY manage.py ./
 COPY app ./app
 COPY library ./library
+# The licences of the outside software in this image (deploy/third_party_notices.py).
+COPY THIRD_PARTY_NOTICES.txt ./
 
 RUN useradd --system --uid 10001 --user-group --no-create-home --shell /usr/sbin/nologin bidsuite
 USER bidsuite
