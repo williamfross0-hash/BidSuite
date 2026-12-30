@@ -3497,3 +3497,16 @@ TODO(design): 8.9.4 names no page for typing the values; the smallest is one gri
 - customcolumns.missing(), add_missing(); toolsets.missing(); valuepages.lacks(): "Add them to this bid" on /bids/<id>/takeoff/columns/ (POST action "get") adds the company's columns and saved tool sets that a bid lacks once its intake is completed. Nothing the bid has changes; a formula that cannot work with the bid's own columns refuses the whole step. The Takeoff page links to it.
 - Design 8.9.4 and 8.9.5 record the decisions; 8.9.5 is approved to build after phase B, except the push channel.
 - Tests: tests/test_t13a_custom_columns.py (test_t13c_…); validation/manual/s37.py. No model change.
+
+## Notices – The outside software in BidSuite (asked for by the design owner, 2026-12-30)
+- deploy/third_party_notices.py writes THIRD_PARTY_NOTICES.txt: the parts that are not Python packages (PARTS, each saying where its licence was read, or Not verified) and every Python package uv.lock gives the image, with its licence text. Run it after a change to uv.lock; --check and tests/test_third_party_notices.py fail when the file is out of date.
+- The Dockerfile copies the file into the image.
+- Not verified: the licences marked so in PARTS, the Debian packages one by one, and whether the state and National Board forms in library/ may be sold as part of a product.
+
+## T14a – Takeoff data feed (design 8.9.4, 11.1; AT-T43), 2026-12-30
+- app/takeoff/feed.py: is_on(), switch(), refusal(), create(), revoke(), find(), may_use(), to_csv(). Models FeedSetting (takeoff_feed_setting, a version each save; none saved: off on Enclave, on otherwise) and FeedToken (takeoff_feed_token: SHA-256 only). Migration 0031.
+- URLs: /bids/<id>/takeoff/feed/ (takeoff_feeds), /bids/<id>/takeoff/feed/<token>/takeoff.csv (takeoff_feed_csv; no sign-in, GET only), /administration/company/takeoff-feed/ (takeoff_feed_setting).
+- Asked again on every use: the setting, the bid's categories (CUI and Export-controlled never), the person's account and place on the bid. Every use, allowed or refused, is a download-log row without the token; every refusal looks the same from outside.
+- CSV: takeoffexports.FIELDS, then the custom columns. Text that a spreadsheet would run gets a leading '; numbers are bare; a Not verified number says so in words.
+- Tests: tests/test_t14a_data_feed.py (3); browser validation/manual/s38.py. KNOWN_OPEN is now (45,). Not tested in Excel itself.
+- TODO(design): 8.9.4 gives a token no end date; it works until it is revoked or its person leaves the bid's team.
