@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Takeoff columns – BidSuite</title></head>
+<body>
+<main>
+  <h1>Takeoff columns <small>{% if version %}version {{ version.version }} · {% endif %}8.9.4</small></h1>
+  <p>Extra columns of your own for the takeoff list. Each new bid gets a copy when its takeoff intake is completed; a later change here does not alter bids that have one.</p>
+  {% if done %}<p role="status">{{ done }}</p>{% endif %}
+  {% if error %}<p role="alert" id="error">Not saved: {{ error }}</p>{% endif %}
+  {% if columns %}<form method="post" id="order">{% csrf_token %}<input type="hidden" name="base" value="{{ version.version }}">
+    <table id="columns"><thead><tr><th scope="col">Column</th><th scope="col">Kind</th><th scope="col">Choices or formula</th><th scope="col"></th></tr></thead>
+    <tbody>{% for c in columns %}<tr><th scope="row">{{ c.name }}</th><td>{{ c.kind }}</td><td>{% if c.formula %}{{ c.formula }}{% elif c.choices %}{{ c.choices|length }} choice{{ c.choices|length|pluralize }}{% endif %}</td>
+      <td><a href="?edit={{ forloop.counter0 }}#column-form" aria-label="Change {{ c.name }}">Change</a> <label><input type="radio" name="at" value="{{ forloop.counter0 }}" required aria-label="Choose {{ c.name }}"> choose</label></td></tr>{% endfor %}</tbody></table>
+    <label>With the chosen column <select name="action"><option value="up">Move it up</option><option value="down">Move it down</option><option value="remove">Remove it</option></select></label>
+    <label>Reason <input name="reason" required></label>
+    <button type="submit">Do it</button></form>{% else %}<p id="none">No columns yet.</p>{% endif %}
+
+  <h2 id="column-form">{% if at is not None %}Change {{ column.name }}{% else %}Add a column{% endif %}</h2>
+  <form method="post" action="{% url 'takeoff_columns' %}" enctype="multipart/form-data" id="column">{% csrf_token %}<input type="hidden" name="base" value="{{ version.version|default:0 }}">
+    <input type="hidden" name="action" value="{% if at is not None %}change{% else %}add{% endif %}">{% if at is not None %}<input type="hidden" name="at" value="{{ at }}">{% endif %}
+    <label>Name <input name="name" maxlength="40" value="{{ column.name }}" required></label>
+    <label>Kind <select name="kind">{% for k in kinds %}<option{% if k == column.kind %} selected{% endif %}>{{ k }}</option>{% endfor %}</select></label>
+    <fieldset><legend>Choice only</legend>
+      <label>Choices <small>one on each line: item, package, number. Package and number may be left out. A package limits the choice to that package's lines.</small>
+        <textarea name="choices" rows="6" cols="50" placeholder="SAMPLE paint, , 350">{{ choices }}</textarea></label>
+      <label>Or add them from a CSV file <small>same three columns</small> <input type="file" name="file" accept=".csv,text/csv"></label></fieldset>
+    <fieldset><legend>Formula only</legend>
+      <label>Formula <input name="formula" size="50" maxlength="300" value="{{ column.formula }}" placeholder="Quantity / Coverage"></label>
+      <details><summary>What a formula may use</summary><ul>
+        <li>Numbers, + - * / ^ and brackets.</li>
+        <li>{{ built_in|join:", " }}. Waste of 5 % is 0.05.</li>
+        <li>Your Number columns, and the number of the item picked in a Choice column.</li>
+        <li>A blank value or a division by zero gives Unknown, never 0.</li>
+        <li>Never money: a name or formula with cost, price, rate or a currency sign is refused.</li></ul></details></fieldset>
+    <label>Reason <input name="reason" value="{{ reason }}" required></label>
+    <button type="submit">{% if at is not None %}Save the change{% else %}Add the column{% endif %}</button>{% if at is not None %} <a href="{% url 'takeoff_columns' %}">Cancel</a>{% endif %}</form>
+
+  {% if version %}<details><summary>Versions</summary><ul id="history">{% for v in history %}<li>Version {{ v.version }}, {{ v.created_at|date:"Y-m-d" }}, {{ v.created_by.username }}: {{ v.columns|length }} column{{ v.columns|length|pluralize }}. {{ v.reason }}</li>{% endfor %}</ul></details>{% endif %}
+</main>
+</body>
+</html>

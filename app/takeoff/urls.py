@@ -7,6 +7,7 @@ from app.takeoff import (
     assemblypages,
     bidtools,
     changepages,
+    columnpages,
     download,
     gridpages,
     importpages,
@@ -136,6 +137,11 @@ urlpatterns: list[URLPattern] = [
         "administration/company/takeoff-intake-defaults/",
         intakepages.defaults_page,
         name="takeoff_intake_defaults",
+    ),
+    path(
+        "administration/company/takeoff-columns/",
+        columnpages.columns_page,
+        name="takeoff_columns",
     ),
     path("administration/company/tool-sets/", toolsetpages.sets_page, name="takeoff_tool_sets"),
     path(

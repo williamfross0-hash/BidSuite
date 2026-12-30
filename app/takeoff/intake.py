@@ -38,7 +38,7 @@ from app.core.models import User
 from app.estimating.models import Bid
 from app.rules.contracts import Marker
 from app.rules.tracked import Tracked
-from app.takeoff import toolsets
+from app.takeoff import customcolumns, toolsets
 from app.takeoff.contracts import Point, ScaleCheckInput
 from app.takeoff.models import (
     FEET_INCHES,
@@ -208,6 +208,7 @@ def complete(bid: Bid, *, by: User) -> TakeoffIntake:
     row.completed_at, row.completed_by, row.updated_by = timezone.now(), by, by
     row.save()
     toolsets.copy_to_bid(bid, by=by)  # 8.9.3: the bid's own copy of the company's tool sets
+    customcolumns.copy_to_bid(bid, by=by)  # 8.9.4: and of its takeoff columns
     return row
 
 

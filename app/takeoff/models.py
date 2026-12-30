@@ -297,7 +297,7 @@ class Measurement(Stamped):
 
 
 class ToolSetChangeRefused(Exception):
-    """A saved version of a company tool set is never changed."""
+    """A saved version of a company tool set, or of the takeoff columns, is never changed."""
 
 
 class ToolSet(Stamped):
@@ -365,6 +365,48 @@ class BidToolSet(Stamped):
 
     def __str__(self) -> str:
         return f"{self.name} on {self.bid}"
+
+
+COLUMN_KINDS = ("Checkmark", "Choice", "Date", "Number", "Text", "Formula")
+
+
+class TakeoffColumnsVersion(Stamped):
+    """8.9.4 Custom takeoff columns: the company's ordered list, each as
+    app.takeoff.customcolumns.clean_column writes it. Every save is a new version."""
+
+    version = models.PositiveIntegerField(unique=True)
+    columns = models.JSONField(default=list)
+    reason = models.TextField()
+
+    class Meta:
+        db_table = "takeoff_column"
+        constraints = [
+            models.CheckConstraint(condition=~Q(reason=""), name="takeoff_column_why"),
+        ]
+
+    def __str__(self) -> str:
+        return f"Takeoff columns v{self.version}"
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if self.pk is not None and TakeoffColumnsVersion.objects.filter(pk=self.pk).exists():
+            raise ToolSetChangeRefused("a saved version of the takeoff columns is never changed")
+        super().save(*args, **kwargs)
+
+
+class BidTakeoffColumns(Stamped):
+    """8.9.4: the bid's own copy of the columns, taken when its intake is completed."""
+
+    bid = models.OneToOneField(Bid, on_delete=models.PROTECT, related_name="takeoff_columns")
+    columns = models.JSONField(default=list)
+    company_version = models.ForeignKey(
+        TakeoffColumnsVersion, on_delete=models.PROTECT, related_name="+"
+    )
+
+    class Meta:
+        db_table = "takeoff_bid_column"
+
+    def __str__(self) -> str:
+        return f"Takeoff columns of {self.bid}"
 
 
 class ViewerChoice(models.Model):

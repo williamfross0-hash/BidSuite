@@ -3470,3 +3470,14 @@ Tests: tests/test_t12_quantity_table.py (5); browser validation/manual/s33.py. t
 Known gaps: lines measured before this block have no saved tool, so a tool-set limit leaves them out. A table is moved by removing it and placing it again.
 TODO(design): 8.9.3 "the quantity" is taken as the Raw Quantity, before waste.
 TODO(design): 8.9.3 does not say what a hand-entered line is under a layer limit; it has no layer, so it is left out.
+
+## T13a – Custom takeoff columns: the company's list and the formulas (design 8.9.4, 4D.3; first part of AT-T42), 2026-12-30
+Built: app/takeoff/formulas.py (parse, Formula.evaluate, rename, forbidden): a small parser, no text is run as code; Tracked arithmetic in CALC, 4 places; a blank operand, a zero divisor or a result with no answer is Unknown.
+app/takeoff/customcolumns.py (clean_columns, choices_from_csv, save_columns, latest, copy_to_bid, of_bid): one ordered list, every save a new version. Models TakeoffColumnsVersion (takeoff_column) and BidTakeoffColumns (takeoff_bid_column); choices are kept in the column (8.9.6 names a takeoff_choice record). Migration 0029.
+URL: /administration/company/takeoff-columns/ (takeoff_columns), Administrators only. intake.complete copies the list to the bid.
+A renamed column is renamed in the formulas; one that a formula uses cannot be removed.
+Tests: tests/test_t13a_custom_columns.py (7); browser validation/manual/s34.py. AT-T42 stays in KNOWN_OPEN until T13b.
+Known gap: T13b adds the values on the lines (grid, workbook, XML, summary PDF); until then the columns are defined but not shown on a bid.
+TODO(design): 8.9.4 "contains cost, price, rate" is taken as written, so Grate is refused too.
+TODO(design): 8.9.4 does not say what a bid whose intake was completed earlier gets; it has no custom columns.
+TODO(design): Waste in a formula is the stored fraction (5 % = 0.05), so Quantity * (1 + Waste) works.
