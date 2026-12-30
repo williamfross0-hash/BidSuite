@@ -45,6 +45,7 @@ from app.estimating.models import (
     LINE_MARKERS,
     QTY_SOURCES,
     Bid,
+    BidVersion,
     EstimateLine,
     ScopeAssignment,
     WageDecision,
@@ -404,11 +405,22 @@ def use_wage_decision(bid: Bid, line: EstimateLine, text: str, *, by: User) -> E
     return save_line(bid, line.item_id, inputs, by=by)
 
 
+def _closed(bid: Bid) -> bool:
+    """As repricing.refresh(): the latest version is submitted, decided or withdrawn."""
+    from app.estimating.repricing import CLOSED  # noqa: PLC0415 (repricing imports this module)
+
+    version = BidVersion.objects.filter(bid=bid).order_by("-seq").first()
+    return version is not None and version.status in CLOSED
+
+
 def refresh_takeoff_quantity(bid: Bid, item_id: str, *, by: User) -> EstimateLine | None:
     """B95: a changed T4 line reaches the item's Takeoff-sourced T5 line, as the T5 formula
     H = INDEX(T4!S, ...) does in the workbook (7.4b, 7.6): the line is worked out again from
     its own inputs (change-logged, bid revision bumped). None when there is no such line or
-    the item is no longer Active; a refusal leaves the line as it was."""
+    the item is no longer Active; a refusal leaves the line as it was. A submitted, decided or
+    withdrawn bid keeps the estimate it was submitted with (BS-112)."""
+    if _closed(bid):
+        return None
     line = EstimateLine.objects.filter(bid=bid, item_id=item_id, quantity_source="Takeoff").first()
     item = Item.objects.filter(bid=bid, item_id=item_id).first()
     if line is None or item is None or item.status != ItemStatus.ACTIVE:

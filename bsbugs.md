@@ -217,8 +217,10 @@ one main action per page) and checked with the AT-UI tests.
 
 ## Fixed
 
-### BS-112 – A takeoff change after submission may change the estimate line (to check)
-- Found: 2026-12-30, reading estimate.refresh_takeoff_quantity while building T14b. A takeoff line that is saved after the bid is submitted works its own estimate line out again; nothing there looks at the bid's status. Whether the submitted price or its records move was not checked. The linked totals of T14b do not move on a submitted bid.
+### BS-112 – A takeoff change after submission changed the submitted bid's estimate (High)
+- Found: 2026-12-30, reading estimate.refresh_takeoff_quantity while building T14b; confirmed the same day by a test: on a submitted, awarded, not awarded or withdrawn bid, changing a takeoff line from 100 to 200 moved its estimate line from $220 to $440. By the code, the version's T10 bid prices did not move (repricing.refresh leaves a closed version alone); that was not tested.
+- Fixed: 2026-12-30, on branch bs112-submitted-bid. The estimate of a closed bid stands still; when a new bid version is made, its Takeoff-sourced lines catch up with the takeoff and are priced again. Test: tests/test_bs112_submitted_bid.py.
+- Not changed: a person on the bid team can still change an estimate line by hand after submission. The design does not say whether that is allowed (TODO(design): 7.6, 5.3).
 
 ### BS-111 – After an ellipse or circle deduction, the next area could not be traced (Medium)
 - Found: 2026-12-30, testing v1.0.13 on the test server. The deduction's shape stayed chosen after the area was saved, so every click on the next area answered "Draw the outline first" and added no point, until the person set the shape back to traced. No saved quantity was wrong.
