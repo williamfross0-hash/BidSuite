@@ -40,7 +40,7 @@ from django.views.decorators.http import require_GET
 
 from app.estimating.models import Bid
 from app.estimating.pages import _open_bid, _signed_in_user
-from app.takeoff import bidtools, intake, markups, measure, scaleapply, viewerchoices
+from app.takeoff import bidtools, intake, markups, measure, scaleapply, spaces, viewerchoices
 from app.takeoff.aids import register_sheets
 from app.takeoff.contracts import ScaleResult
 from app.takeoff.legends import symbol_options
@@ -233,6 +233,8 @@ def viewer(request: HttpRequest, bid_id: uuid.UUID, sheet_id: int) -> HttpRespon
         "choices": viewerchoices.choices_of(user, bid.bid_id),
         "tool_sets": bidtools.for_viewer(bid),
         "tools_url": reverse("takeoff_bid_tools", args=[bid.bid_id]),
+        "spaces": spaces.for_viewer(sheet),
+        "spaces_url": reverse("takeoff_sheet_spaces", args=[bid.bid_id, sheet.pk]),
         "choices_url": reverse("takeoff_viewer_choices", args=[bid.bid_id]),
         "earlier": earlier_revision(sheet),
         "markups_url": reverse("takeoff_sheet_markups", args=[bid.bid_id, sheet.pk]),

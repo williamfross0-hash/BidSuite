@@ -63,6 +63,7 @@ const HINTS = {
   Diameter: "Diameter: click two points across the circle. Nothing is saved unless you press Keep as a note.",
   Radius: "Radius: click the centre, then a point on the edge. Nothing is saved unless you press Keep as a note.",
   Radius3: "3-point radius: click three points on the edge of the curve. Nothing is saved unless you press Keep as a note.",
+  Space: "Space: click two opposite corners of a room, or every corner of it, then enter its name in the side panel and press Save the space.",
   Move: "Move the sheet: hold the mouse button down on the drawing and drag.",
 };
 const MARKUPS = ["Note", "Arrow", "Cloud", "Highlight", "Dimension"];
@@ -392,11 +393,74 @@ function drawRegions() {
   if (state.region) box([...state.region[0], ...state.region[1]], { "stroke-width": 3 }, "Detail's rectangle, not saved yet");
 }
 
+// 8.9.3 Spaces: named outlines on the sheet. The server decides which space a line lies in.
+const SPACE = "#5c4d00";
+const boxed = (pts) => (pts.length === 2 ? [pts[0], [pts[1][0], pts[0][1]], pts[1], [pts[0][0], pts[1][1]]] : pts);
+function drawSpaces() {
+  const outline = (pts, name, attrs, inside = 0) => {  // inside: how many spaces it is part of
+    const at = pts.map(toView), g = el("g", { class: "space", "data-space": name });
+    el("polygon", { points: at.map((p) => p.join(",")).join(" "), fill: "none", stroke: SPACE, "stroke-width": 1.5, "stroke-dasharray": "2 5", ...attrs }, g);
+    const left = at.reduce((a, b) => (b[0] + b[1] < a[0] + a[1] ? b : a));
+    label(left[0] + 4, left[1] + 13 + 15 * inside, name, g);  // a room's name goes under its floor's
+  };
+  if ($("show-spaces").checked) cfg.spaces.forEach((s) => outline(s.outline.map((p) => [Number(p[0]), Number(p[1])]), s.name, {}, s.full_name.split(" > ").length - 1));
+  if (state.tool === "Space" && state.current.length > 1) outline(boxed(state.current), $("space-name").value.trim() || "New space", { "stroke-width": 3 });
+}
+function spacesChanged() {
+  $("space-rows").replaceChildren(...cfg.spaces.map((s) => {
+    const li = document.createElement("li"), b = document.createElement("button");
+    b.type = "button"; b.className = "retire-space"; b.dataset.space = s.id; b.textContent = "Retire";
+    b.title = "Stops using it for new lines; Locations already filled in stay";
+    b.addEventListener("click", () => retireSpace(s));
+    li.append(`${s.full_name} `, b);
+    return li;
+  }));
+  const chosen = $("space-parent").value;
+  $("space-parent").replaceChildren(new Option("Nothing larger", ""), ...cfg.spaces.map((s) => new Option(s.full_name, s.id)));
+  if (cfg.spaces.some((s) => String(s.id) === chosen)) $("space-parent").value = chosen;
+  $("no-spaces").hidden = cfg.spaces.length > 0;
+  document.querySelectorAll(".split-spaces, #fill-locations").forEach((b) => { b.hidden = !cfg.spaces.length; });
+}
+async function saveSpace() {
+  if (state.current.length < 2) { say(HINTS.Space); return; }
+  const name = $("space-name").value.trim();
+  if (!name) {
+    if (document.body.classList.contains("details-hidden")) fullView(true, true);
+    $("spaces").open = true; say("Enter the space's name."); $("space-name").focus(); return;
+  }
+  const outline = boxed(state.current).map((p) => [p[0].toFixed(3), p[1].toFixed(3)]);
+  const [status, data] = await post(cfg.spaces_url, { name, outline, parent: $("space-parent").value });
+  if (status !== 201) { say(`Not saved: ${data.error}`); return; }
+  cfg.spaces = data.spaces; $("space-name").value = "";
+  if (!$("show-spaces").checked) { $("show-spaces").checked = true; prefer({ spaces: true }); }
+  spacesChanged(); clear();
+  say(`${name} is saved. Draw the next space, or choose a measuring tool. Lines already saved keep their Location; Fill empty locations fills the blank ones.`);
+}
+async function retireSpace(s) {
+  const [status, data] = await post(cfg.spaces_url, { retire: s.id });
+  if (status !== 200) { say(`Not retired: ${data.error}`); return; }
+  cfg.spaces = data.spaces; spacesChanged(); redraw();
+  say(`${s.full_name} is retired. Lines that have it as their Location keep it.`);
+}
+async function fillLocations() {
+  const [status, data] = await post(cfg.spaces_url, { fill: true });
+  if (status !== 200) { say(`Not filled: ${data.error}`); return; }
+  if (!data.filled.length) { say("No line was changed: none has both an empty Location and a space."); return; }
+  say(`Location filled in for ${data.filled.join(", ")}. Reloading the sheet…`);
+  window.location.reload();
+}
+async function splitBySpace(itemId) {
+  const [status, data] = await post(cfg.measurements_url, { split_spaces: itemId });
+  if (status !== 201) { say(`Not split: ${data.error}`); return; }
+  say(`${itemId} split into ${data.split.map((m) => m.item_id).join(", ")}. Reloading the sheet…`);
+  window.location.reload();
+}
+
 function readout() {
   const pts = state.current, unit = scaleNow().unit, k = slopeFactor();
   let last = "–", total = "–";
   if (state.tool === "Count") total = `${pts.length} EA`;
-  else if (pts.length > 1) last = shown(real(dist(pts.at(-2), pts.at(-1))), unit);
+  else if (pts.length > 1 && state.tool !== "Space") last = shown(real(dist(pts.at(-2), pts.at(-1))), unit);
   if (state.tool === "Length" && pts.length > 1) {
     const flat = real(pathLen(pts)), plan = flat === null ? null : flat * k, extra = vertical();
     total = shown(plan === null || !extra ? plan : plan + Number(extra.count) * Number(extra.each), unit);
@@ -437,6 +501,7 @@ function redraw() {
   el("path", { d: "M 0 0 L 10 5 L 0 10 z", fill: INK }, el("marker", { id: "arrow-head", viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto-start-reverse" }, defs));
   hatchDefs(defs);
   drawRegions();
+  drawSpaces();
   cfg.measurements.forEach(drawMeasurement);
   if ($("show-markups").checked) cfg.markups.forEach((m) => drawMarkup(m));
   svg.classList.toggle("moving", state.tool === "Move");
@@ -449,8 +514,9 @@ function redraw() {
   } else {
     if (state.outline) shape(state.outline, true, { stroke: "#26a269" });
     state.deductions.forEach((d) => drawOpening(d, { stroke: "#c01c28" }));
-    if (state.current.length) shape(state.current, false, { stroke: state.outline ? "#c01c28" : "#e66100" });
-    segmentLabels(state.current);
+    const twoCorners = state.tool === "Space" && state.current.length === 2;  // drawn as its box
+    if (state.current.length && !twoCorners) shape(state.current, false, { stroke: state.outline ? "#c01c28" : "#e66100" });
+    if (state.tool !== "Space") segmentLabels(state.current);
     state.current.filter((p) => !p.soft).forEach((p) => { const [x, y] = toView(p); el("circle", { cx: x, cy: y, r: 3.5, fill: "#fff", stroke: "#e66100", "stroke-width": 1.5, class: "handle" }); });
   }
   if (state.arc) { const [x, y] = toView(state.arc); el("circle", { cx: x, cy: y, r: 4, fill: "#e66100" }); }
@@ -605,6 +671,7 @@ function choose(tool) {
   else if (tool === "Region") say("Click two opposite corners around the detail.");
   else if (HINTS[tool]) say(HINTS[tool]);
   $("region-pick")?.setAttribute("aria-pressed", String(tool === "Region"));
+  $("space-pick").setAttribute("aria-pressed", String(tool === "Space"));
   clear();
 }
 
@@ -807,6 +874,7 @@ function listed(data, asked) {
     const acts = [["highlight", "Highlight", () => light(data.item_id)], ["redo", data.tool === "Count" ? "Add or remove marks" : "Measure again", () => measureAgain(data.item_id)]];
     if (data.geometry.outline) acts.push(["cutout", "Add a cutout", () => measureAgain(data.item_id, true)]);
     acts.push(["reuse", "Copy, change or offset", () => openReuse(data.item_id)]);
+    if (data.tool === "Count" && cfg.spaces.length) acts.push(["split-spaces", "Split by space", () => splitBySpace(data.item_id)]);
     acts.push(["save-tool", "Save as a tool", () => openKeepTool(data.item_id)]);
     acts.forEach(([cls, text, act]) => {
       const b = document.createElement("button");
@@ -831,6 +899,7 @@ function listed(data, asked) {
 async function finish() {
   if (!state.tool) { say("Choose a tool first."); return; }
   if (state.tool === "Scale") { saveScale(); return; }
+  if (state.tool === "Space") { saveSpace(); return; }
   if (!["Count", ...SCALED].includes(state.tool)) { say(`${HINTS[state.tool]} There is nothing to save as a takeoff line.`); return; }
   if (state.tool === "Wall" && !$("wall-height").value.trim() && document.body.classList.contains("details-hidden")) fullView(true, true);
   if (state.tool === "Wall" && !$("wall-height").value.trim()) { say("Enter the wall Height in the side panel first."); $("wall-height").focus(); return; }
@@ -853,6 +922,7 @@ async function finish() {
     const [s2, d2] = await post(cfg.measurements_url, { tool: "Count", geometry: { marks: corners }, description: `${name} on ${data.item_id}`, ...common });
     said += s2 === 201 ? `, and ${d2.item_id}: ${listed(d2, common.confidence)} (${name}, one at each bend)` : `. The bends were not counted: ${d2.error}`;
   }
+  if (data.location) said += `. Location: ${data.location}`;
   if (state.replaces) { say(`${said}. ${state.replaces} is kept as superseded. Reloading the sheet…`); window.location.reload(); return; }
   say(said);
   clear();
@@ -1210,6 +1280,13 @@ $("keep-tool-save").addEventListener("click", keepTool);
 $("keep-tool-form").addEventListener("submit", (e) => { e.preventDefault(); keepTool(); });
 $("keep-tool-cancel").addEventListener("click", () => $("keep-tool").close());
 toolList();
+$("space-pick").addEventListener("click", () => choose("Space"));
+$("space-save").addEventListener("click", saveSpace);
+$("space-name").addEventListener("input", redraw);
+$("space-name").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); saveSpace(); } });
+$("fill-locations").addEventListener("click", fillLocations);
+document.querySelectorAll(".split-spaces").forEach((b) => b.addEventListener("click", () => splitBySpace(b.dataset.item)));
+spacesChanged();
 $("deduction-shape").addEventListener("change", () => {
   const hint = ROUND_HINT[$("deduction-shape").value];
   if (hint && !state.outline && state.current.length > 2) addDeduction();
@@ -1223,7 +1300,7 @@ $("reuse-form").addEventListener("submit", (e) => { e.preventDefault(); saveReus
 $("reuse-cancel").addEventListener("click", () => $("reuse").close());
 document.querySelectorAll(".split").forEach((b) => b.addEventListener("click", () => splitLine(b.dataset.item)));
 $("slope-kind").addEventListener("change", () => { slopeKind($("slope-kind").value); readout(); });
-[["show-segments", "segments"], ["show-captions", "captions"], ["snap", "snap"]].forEach(([id, name]) => {
+[["show-spaces", "spaces"], ["show-segments", "segments"], ["show-captions", "captions"], ["snap", "snap"]].forEach(([id, name]) => {
   if (cfg.choices[name] !== undefined) $(id).checked = cfg.choices[name];
   $(id).addEventListener("change", () => { redraw(); prefer({ [name]: $(id).checked }); });
 });

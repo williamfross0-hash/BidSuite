@@ -42,7 +42,7 @@ KNOWN_OPEN = {
     "AT-SC8": "needs the WT-1 to WT-3 fixtures (Appendix A); not built",
     "AT-UI4": "run by people at the pilot (tests/pilot/AT-UI4_pilot_checklist.md)",
     # Design revision 31 (8.9, 2026-12-29): each ID leaves this list in the block that builds it.
-    **{f"AT-T{n}": "design 8.9: its block is not built yet" for n in (39, 41, 42, 43, 45)},
+    **{f"AT-T{n}": "design 8.9: its block is not built yet" for n in (41, 42, 43, 45)},
 }
 
 

@@ -178,6 +178,56 @@ class MeasurementChangeRefused(Exception):
     """A saved measurement is never changed (a new measurement is a new row and Item ID)."""
 
 
+class Space(Stamped):
+    """8.9.3: a named outline on a sheet (a room, floor or zone), in PDF points like a
+    measurement. parent is the space it is part of. It is never deleted: it is retired."""
+
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="spaces")
+    sheet = models.ForeignKey(Sheet, on_delete=models.PROTECT, related_name="spaces")
+    name = models.TextField()
+    parent = models.ForeignKey(
+        "self", on_delete=models.PROTECT, null=True, blank=True, related_name="parts"
+    )
+    outline = models.JSONField()  # [[x, y], ...] as text, 3 or more corners
+    retired_by = models.ForeignKey(
+        "core.User", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    retired_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "takeoff_space"
+        ordering = ("pk",)
+        constraints = [
+            models.UniqueConstraint(
+                fields=["sheet", "parent", "name"], name="takeoff_space_name",
+                condition=Q(retired_at__isnull=True, parent__isnull=False),
+            ),
+            models.UniqueConstraint(
+                fields=["sheet", "name"], name="takeoff_space_top_name",
+                condition=Q(retired_at__isnull=True, parent__isnull=True),
+            ),
+            models.CheckConstraint(condition=~Q(name=""), name="takeoff_space_named"),
+            models.CheckConstraint(
+                condition=Q(retired_at__isnull=True, retired_by__isnull=True)
+                | Q(retired_at__isnull=False, retired_by__isnull=False),
+                name="takeoff_space_retired_pair",
+            ),
+        ]  # fmt: skip
+
+    def __str__(self) -> str:
+        return self.full_name
+
+    @property
+    def full_name(self) -> str:
+        """Parents first, joined by " > " (8.9.3). A parent is chosen when a space is made and
+        never changed, so the parents cannot go round in a circle."""
+        names, at = [self.name], self.parent
+        while at is not None:
+            names.append(at.name)
+            at = at.parent
+        return " > ".join(reversed(names))
+
+
 MEASURE_TOOLS = ("Count", "Length", "Area", "Volume")  # 8.1 step 6
 MEASURE_UNITS = ("EA", "LF", "SF", "CY", "M", "M2", "M3")  # 7.4b and the 8.2 metric units
 
@@ -209,6 +259,9 @@ class Measurement(Stamped):
     description = models.TextField()
     tag = models.TextField(blank=True, default="")  # legend tag of a count (8.3a colour)
     layer = models.TextField(blank=True, default="")  # 8.9.3; "" = the package's own layer
+    space = models.ForeignKey(  # 8.9.3: the space it lay in when it was saved
+        Space, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
     geometry = models.JSONField()
     unit = models.CharField(max_length=2, choices=[(u, u) for u in MEASURE_UNITS])
     quantity = TrackedField()

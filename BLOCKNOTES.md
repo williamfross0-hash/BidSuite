@@ -3443,3 +3443,12 @@ TODO(design): 7.4b T5 / 7.6 "when one applies" names no record that none applies
 - Real-size marks: geometry.mark.size and the tool's mark_size, in feet or m; drawn at the scale in use, else at the fixed size.
 - Tests: tests/test_t9b_use_saved_tools.py (AT-T38); validation/manual/s30.py. No migration.
 - TODO(design): no name for a bid's own set, no way to remove a bid tool, and no rule for the waste of Also save lines are given in 8.9.
+
+## T10 – Spaces (design 8.9.3), 2026-12-30
+- Model Space (name, parent, outline; retired, never deleted) and Measurement.space; migration 0027.
+- app/takeoff/spaces.py: add(), retire(), space_for() (the space holding the most of a shape's points; a room inside its floor wins a tie), for_viewer(). app/takeoff/spacelines.py: fill_locations(), split_by_space().
+- POST takeoff_sheet_spaces {name, parent, outline} | {retire} | {fill}; measurements action "split_spaces". A saved measurement answers with its location.
+- A blank Location takes the space's full name; a typed one is kept. A line made by Split, Copy or Offset takes the space of its own points when the old Location came from its space (measuredline.carried_fields).
+- Viewer: Spaces box in the side panel, "spaces" show choice (kept per person), Split by space on a Count, Location under the description in the list.
+- Tests: tests/test_t10_spaces.py (AT-T39); validation/manual/s31.py.
+- TODO(design): two spaces holding equally many points with neither inside the other name no space; a parent is a space of the same sheet; a sheet that replaces another starts with no spaces.

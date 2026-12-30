@@ -11,7 +11,7 @@ from django.db import transaction
 from app.core.models import User
 from app.takeoff.models import ViewerChoice
 
-SWITCHES = ("captions", "segments", "snap", "full_view", "details")
+SWITCHES = ("captions", "segments", "spaces", "snap", "full_view", "details")
 MOST_LAYERS = 200
 
 

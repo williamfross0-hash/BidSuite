@@ -132,6 +132,16 @@ def typed_waste(line: DetailLine) -> str:
     return f"{waste.value.scaleb(2).normalize():f}"
 
 
+def carried_fields(line: DetailLine) -> dict[str, Any]:
+    """The line's columns for a new line made from it. A Location that came from its space is
+    left out: the new line takes the space its own points lie in (8.9.3)."""
+    out: dict[str, Any] = {f: getattr(line, f) for f in LINE_FIELDS if getattr(line, f, "")}
+    space = line.measurement.space if line.measurement else None
+    if space is not None and out.get("location") == space.full_name:
+        del out["location"]
+    return out
+
+
 def _texts(fields: dict[str, Any]) -> dict[str, str]:
     unknown = set(fields) - {*LINE_FIELDS, "units_per_purchase", "waste"}
     if unknown:
@@ -149,6 +159,8 @@ def line_for(m: Measurement, *, confidence: str, by: User, fields: dict[str, Any
     per = _per_purchase(fields.pop("units_per_purchase", ""))
     waste = _waste(fields.pop("waste", ""))
     texts = _texts(fields) | {"formula": formula_text(m)}
+    if m.space is not None and not texts.get("location"):  # 8.9.3: a typed Location is kept
+        texts["location"] = m.space.full_name
     if parent:
         texts["parent_item_id"] = parent
     with audit_context(person=str(by.pk), source=SOURCE, reason=f"measured on {m.sheet}"):
