@@ -13,7 +13,7 @@ from django.db import transaction
 
 from app.core.audit import audit_context
 from app.core.models import User
-from app.takeoff import measure, spaces
+from app.takeoff import columnvalues, measure, spaces
 from app.takeoff.detail import LineRefused, current_lines
 from app.takeoff.lineedit import mark_superseded
 from app.takeoff.measuredline import carried_fields, save_measured_line, tool_of, typed_waste
@@ -68,6 +68,8 @@ def split_by_space(line: DetailLine, *, by: User) -> list[tuple[Measurement, Det
             confidence=line.confidence, by=by,
             fields=fields | ({"location": name} if name else {}),
         ))  # fmt: skip
+    for _, new in made:
+        columnvalues.carry(line, new, by=by)
     ids = ", ".join(row.item_id for row, _ in made)
     try:
         mark_superseded(line, reason=f"Split by space into {ids}", by=by)

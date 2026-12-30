@@ -19,7 +19,7 @@ from typing import Any
 from django.db import transaction
 
 from app.core.models import User
-from app.takeoff import measure
+from app.takeoff import columnvalues, measure
 from app.takeoff import offset as parallels
 from app.takeoff.detail import LineRefused, current_lines
 from app.takeoff.lineedit import mark_superseded
@@ -60,11 +60,13 @@ def _new_line(
     if tool == m.tool and bool(geometry.get("wall")) == bool(m.geometry.get("wall")):
         fields["waste"] = typed_waste(line)  # another kind takes the bid's waste table
         made_with = tool_of(line)
-    return save_measured_line(
+    made = save_measured_line(
         m.sheet, tool=tool, geometry=geometry, package=package, description=description,
         tag=m.tag, layer=m.layer, depth=depth, confidence=line.confidence, by=by, fields=fields,
         saved_tool=made_with,
     )  # fmt: skip
+    columnvalues.carry(line, made[1], by=by)
+    return made
 
 
 def _geometry(m: Measurement, kind: str, height: str) -> tuple[str, dict[str, Any]]:

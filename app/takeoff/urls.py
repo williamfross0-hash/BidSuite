@@ -23,11 +23,15 @@ from app.takeoff import (
     takeoffpage,
     toolsetpages,
     uploadpages,
+    valuepages,
     views,
 )
 
 urlpatterns: list[URLPattern] = [
     path("bids/<uuid:bid_id>/takeoff/", takeoffpage.takeoff_page, name="takeoff_page"),
+    path(  # T13b (8.9.4)
+        "bids/<uuid:bid_id>/takeoff/columns/", valuepages.values_page, name="takeoff_values"
+    ),
     path("bids/<uuid:bid_id>/takeoff/grid/", gridpages.grid_page, name="takeoff_grid"),
     path(
         "bids/<uuid:bid_id>/takeoff/register/",

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Your takeoff columns – {{ bid.name }} – BidSuite</title>
+<style nonce="{{ csp_nonce }}">td.bad :is(input,select){outline:2px solid var(--stop,#b00020)}</style></head>
+<body>
+<main>
+  <h1>Your takeoff columns <small>8.9.4</small></h1>
+  <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small> · <a href="{% url 'takeoff_page' bid.bid_id %}#detail">Takeoff</a></p>
+  {% if done %}<p role="status">{{ done }}</p>{% endif %}
+  {% if error %}<p role="alert" id="error">Not saved: {{ error }}</p>{% endif %}
+  {% if refused %}<p role="alert" id="error">Nothing saved: fix the {{ refused }} marked cell{{ refused|pluralize }} and save again.</p>{% endif %}
+{% if not columns %}
+  <p id="none">This bid has no columns of your own. An Administrator defines them under Administration, Takeoff columns; a bid gets a copy when its takeoff intake is completed.</p>
+{% else %}
+  <form method="get" id="find-lines"><label>Package <select name="package"><option value="">Every package</option>{% for p in packages %}<option{% if p == package %} selected{% endif %}>{{ p }}</option>{% endfor %}</select></label>
+    <button type="submit">Show</button>{% if item or package %} <a href="{% url 'takeoff_values' bid.bid_id %}">Show all</a>{% endif %}</form>
+  {% if table %}
+  <p><small>A column with a formula is worked out for you when you save. A blank or a division by zero gives Unknown, never 0.</small></p>
+  <form method="post" id="values">{% csrf_token %}
+    <div class="wide-table"><table id="columns-grid" class="grid">
+      <thead><tr><th scope="col">Item ID</th><th scope="col">Description</th><th scope="col">Quantity</th>{% for c in columns %}<th scope="col">{{ c.name }}{% if c.formula %}<br><small>{{ c.formula }}</small>{% endif %}</th>{% endfor %}</tr></thead>
+      <tbody>{% for row in table %}<tr data-item="{{ row.line.item_id }}"><th scope="row"><input type="hidden" name="line" value="{{ row.line.pk }}"><a href="{% url 'takeoff_line' bid.bid_id row.line.item_id %}">{{ row.line.item_id }}</a></th><td>{{ row.line.description }}</td><td class="num">{{ row.quantity }} {{ row.line.unit }}</td>
+{% for c in row.cells %}{% if c.column.kind == "Formula" %}<td class="num" data-column="{{ c.column.name }}"{% if c.why %} title="{{ c.why }}"{% endif %}>{{ c.shown }}</td>
+{% else %}<td{% if c.error %} class="bad"{% endif %} data-column="{{ c.column.name }}"><input type="hidden" name="o-{{ c.name }}" value="{{ c.was }}">{% if c.column.kind == "Choice" %}<select name="v-{{ c.name }}" aria-label="{{ c.column.name }}, {{ row.line.item_id }}"{% if c.error %} aria-invalid="true"{% endif %}><option value=""></option>{% for i in c.items %}<option{% if i == c.text %} selected{% endif %}>{{ i }}</option>{% endfor %}</select>{% elif c.column.kind == "Checkmark" %}<input type="checkbox" name="v-{{ c.name }}" value="{{ yes }}" aria-label="{{ c.column.name }}, {{ row.line.item_id }}"{% if c.text %} checked{% endif %}>{% else %}<input name="v-{{ c.name }}" value="{{ c.text }}" aria-label="{{ c.column.name }}, {{ row.line.item_id }}"{% if c.column.kind == "Date" %} type="date"{% elif c.column.kind == "Number" %} size="8" inputmode="decimal"{% endif %}{% if c.error %} aria-invalid="true"{% endif %}>{% endif %}{% if c.error %}<span class="field-error">{{ c.error }}</span>{% endif %}</td>
+{% endif %}{% endfor %}</tr>{% endfor %}</tbody>
+    </table></div>
+    <p><button type="submit" id="save"><strong>Save</strong></button></p></form>
+  {% if page.paginator.num_pages > 1 %}<nav aria-label="Pages of the takeoff lines"><p>Page {{ page.number }} of {{ page.paginator.num_pages }} <small>save before you change the page</small>{% if page.has_previous %} · <a href="?package={{ package|urlencode }}&amp;page={{ page.previous_page_number }}">Previous</a>{% endif %}{% if page.has_next %} · <a href="?package={{ package|urlencode }}&amp;page={{ page.next_page_number }}">Next</a>{% endif %}</p></nav>{% endif %}
+  {% else %}<p id="no-lines">No takeoff lines here yet.</p>{% endif %}
+{% endif %}
+</main>
+</body>
+</html>

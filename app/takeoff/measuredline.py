@@ -28,7 +28,7 @@ from app.core.audit import audit_context
 from app.core.models import User
 from app.rules.contracts import Marker
 from app.rules.tracked import Tracked
-from app.takeoff import typedshape
+from app.takeoff import columnvalues, typedshape
 from app.takeoff.detail import LineRefused, current_lines, line_from_measurement
 from app.takeoff.lineedit import mark_superseded
 from app.takeoff.measure import slope_words
@@ -216,6 +216,7 @@ def save_measured_line(
                          layer=layer, saved_tool=saved_tool)  # fmt: skip
     line = line_for(m, confidence=confidence, by=by, fields=fields, parent=parent)
     if old is not None:
+        columnvalues.carry(old, line, by=by)
         try:
             mark_superseded(old, reason=f"Measured again as {m.item_id}", by=by)
         except LineRefused as e:

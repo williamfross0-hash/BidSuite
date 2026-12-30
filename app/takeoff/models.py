@@ -506,6 +506,26 @@ class DetailLine(Stamped):
         return f"{self.item_id} {self.description}"
 
 
+class TakeoffValue(Stamped):
+    """8.9.4: what a person entered for one line in one custom column. A Number is in number, a
+    Date in day, any other kind in text; a Formula is never stored."""
+
+    line = models.ForeignKey(DetailLine, on_delete=models.PROTECT, related_name="custom_values")
+    column = models.TextField()  # the column's name in the bid's copy
+    text = models.TextField(blank=True, default="")
+    number = TrackedField()
+    day = TrackedDateField()
+
+    class Meta:
+        db_table = "takeoff_value"
+        constraints = [
+            models.UniqueConstraint(fields=["line", "column"], name="takeoff_value_one"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.column} of line {self.line_id}"
+
+
 class AssemblyTemplate(Stamped):
     """8.6: an editable assembly template (one measured input expands into component
     lines). performer is the default performer of the generated lines ("Service quote" for
