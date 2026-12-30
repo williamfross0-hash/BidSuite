@@ -44,6 +44,7 @@ AREAS: tuple[tuple[str, str, str, tuple[str, ...]], ...] = (
     ("Scale presets", "Scales offered in the scale check", "takeoff_scale_presets", ()),
     ("Saved tools", "Tool sets given to each new bid's takeoff", "takeoff_tool_sets", ()),
     ("Takeoff columns", "Your own columns on the takeoff list", "takeoff_columns", ()),
+    ("Takeoff data feed", "Whether Excel may read a bid's takeoff", "takeoff_feed_setting", ()),
     ("Role defaults", "Who holds each designation by default", "role_defaults", ()),
     ("Labor rate card", "Labor rates by unit and date", "rate_cards", ("labor",)),
     ("Service process rate card", "Service rates by unit and date", "rate_cards", ("service",)),

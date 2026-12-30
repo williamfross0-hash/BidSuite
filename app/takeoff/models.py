@@ -1397,3 +1397,48 @@ class ReasonablenessCheck(Stamped):
 
     def __str__(self) -> str:
         return f"{self.bid_id}: {self.kind} check {self.pk}"
+
+
+class FeedSetting(Stamped):
+    """8.9.4 Takeoff data feed: the company setting, on or off. Every save is a new version;
+    with none saved the security profile decides (app.takeoff.feed.is_on)."""
+
+    version = models.PositiveIntegerField(unique=True)
+    on = models.BooleanField()
+    reason = models.TextField()
+
+    class Meta:
+        db_table = "takeoff_feed_setting"
+        constraints = [
+            models.CheckConstraint(condition=~Q(reason=""), name="takeoff_feed_setting_why"),
+        ]
+
+    def __str__(self) -> str:
+        return f"Takeoff data feed {'on' if self.on else 'off'} (v{self.version})"
+
+
+class FeedToken(Stamped):
+    """8.9.4: one person's private address of one bid's takeoff lines. Only the token's SHA-256
+    is stored; it is revoked, never deleted."""
+
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="feed_tokens")
+    label = models.TextField()  # what it is for, in the person's words
+    token_hash = models.CharField(max_length=64, unique=True)
+    revoked_by = models.ForeignKey(
+        "core.User", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    revoked_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "takeoff_feed_token"
+        constraints = [
+            models.CheckConstraint(condition=~Q(label=""), name="takeoff_feed_token_label"),
+            models.CheckConstraint(
+                condition=Q(revoked_at__isnull=True, revoked_by__isnull=True)
+                | Q(revoked_at__isnull=False, revoked_by__isnull=False),
+                name="takeoff_feed_token_revoked",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.label} (feed address {self.pk})"

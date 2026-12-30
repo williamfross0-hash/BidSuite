@@ -44,6 +44,7 @@
     <ul>
       <li><a id="summary-pdf" href="{% url 'takeoff_export_summary' bid.bid_id %}">Takeoff summary (PDF)</a>: totals by package and by location, then every line</li>
       <li><a id="export-xml" href="{% url 'takeoff_export_xml' bid.bid_id %}">Takeoff lines (XML)</a>, for another program</li>
+      <li><a id="data-feed" href="{% url 'takeoff_feeds' bid.bid_id %}">Data feed for Excel</a>: a private address Excel can refresh from</li>
     </ul>
   </section>
 

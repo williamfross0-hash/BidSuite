@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Data feed for Excel – {{ bid.name }} – BidSuite</title></head>
+<body>
+<main>
+  <h1>Data feed for Excel <small>8.9.4</small></h1>
+  <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small> · <a href="{% url 'takeoff_page' bid.bid_id %}">Takeoff</a></p>
+  <p>A private web address that Excel can refresh this bid's takeoff lines from. It only reads: nothing in Excel changes BidSuite.</p>
+  {% if done == "revoked" %}<p role="status">That address no longer works.</p>{% endif %}
+  {% if error %}<p role="alert" id="error">Not made: {{ error }}</p>{% endif %}
+  {% if address %}<section id="made" role="status"><h2>Your new address for {{ made.label }}</h2>
+    <p><strong>Copy it now. It is not shown again.</strong></p>
+    <p><input id="address" value="{{ address }}" readonly size="90" aria-label="The new address"></p>
+    <p>In Excel choose Data, From Web, and paste it. Anyone who has this address can read this bid's takeoff, so treat it like a password.</p></section>{% endif %}
+  {% if refused %}<p id="refused"><strong>This bid offers no data feed:</strong> {{ refused }}. Addresses made earlier do not work now.</p>
+  {% else %}<h2>Make an address</h2>
+  <form method="post" id="make">{% csrf_token %}<label>What is it for? <input name="label" maxlength="60" value="{{ label }}" placeholder="SAMPLE material list" required></label>
+    <button type="submit">Make the address</button></form>{% endif %}
+  {% if addresses %}<h2>Addresses of this bid</h2>
+  <form method="post">{% csrf_token %}<input type="hidden" name="action" value="revoke">
+    <table id="addresses"><thead><tr><th scope="col">For</th><th scope="col">Made by</th><th scope="col">Made</th><th scope="col">Last used</th><th scope="col"></th></tr></thead>
+    <tbody>{% for a, used in addresses %}<tr><th scope="row">{{ a.label }}</th><td>{{ a.created_by.username }}</td><td>{{ a.created_at|date:"Y-m-d" }}</td><td>{% if used %}{{ used|date:"Y-m-d H:i" }}{% else %}Never{% endif %}</td>
+      <td>{% if a.revoked_at %}Revoked {{ a.revoked_at|date:"Y-m-d" }} by {{ a.revoked_by.username }}{% else %}<button type="submit" name="address" value="{{ a.pk }}" aria-label="Revoke {{ a.label }}">Revoke</button>{% endif %}</td></tr>{% endfor %}</tbody></table></form>
+  <p><small>An address also stops working when the person who made it leaves this bid's team.</small></p>{% endif %}
+</main>
+</body>
+</html>

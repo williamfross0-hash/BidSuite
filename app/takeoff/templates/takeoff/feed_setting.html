@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Takeoff data feed – BidSuite</title></head>
+<body>
+<main>
+  <h1>Takeoff data feed <small>8.9.4</small></h1>
+  <p id="now">The feed is <strong>{% if on %}on{% else %}off{% endif %}</strong>{% if not history %} (the starting value for this security profile){% endif %}.</p>
+  <p>When it is on, a member of a bid's team can make a private address that Excel refreshes that bid's takeoff lines from. A bid that holds CUI or Export-controlled information never offers one.</p>
+  {% if error %}<p role="alert" id="error">Not saved: {{ error }}</p>{% endif %}
+  <form method="post">{% csrf_token %}<input type="hidden" name="on" value="{% if on %}no{% else %}yes{% endif %}">
+    {% if on %}<p>Turning it off stops every address at once. Turning it on again lets them work again.</p>{% endif %}
+    <label>Reason <input name="reason" value="{{ reason }}" required></label>
+    <button type="submit">{% if on %}Turn the feed off{% else %}Turn the feed on{% endif %}</button></form>
+  {% if history %}<details><summary>Changes</summary><ul id="history">{% for v in history %}<li>{{ v.created_at|date:"Y-m-d" }}, {{ v.created_by.username }}: turned {% if v.on %}on{% else %}off{% endif %}. {{ v.reason }}</li>{% endfor %}</ul></details>{% endif %}
+</main>
+</body>
+</html>
