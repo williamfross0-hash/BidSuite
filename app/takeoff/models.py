@@ -9,6 +9,7 @@ TODO(design): 8.1 step 3 names the register facts but no columns; the column cho
 (text fields, scales_found as a JSON list) are build choices.
 """
 
+from decimal import Decimal
 from typing import Any, NoReturn
 
 from django.db import models
@@ -104,6 +105,11 @@ class ScaleCheck(Stamped):
     applied_from = models.ForeignKey(
         "self", on_delete=models.PROTECT, null=True, blank=True, related_name="applied_to"
     )
+    # 8.9.1 Scale regions: a detail's rectangle on the sheet, in PDF points; all four or none.
+    region_x0 = models.DecimalField(max_digits=18, decimal_places=4, null=True, blank=True)
+    region_y0 = models.DecimalField(max_digits=18, decimal_places=4, null=True, blank=True)
+    region_x1 = models.DecimalField(max_digits=18, decimal_places=4, null=True, blank=True)
+    region_y1 = models.DecimalField(max_digits=18, decimal_places=4, null=True, blank=True)
 
     class Meta:
         db_table = "takeoff_scale_check"
@@ -112,10 +118,36 @@ class ScaleCheck(Stamped):
                 condition=Q(result__in=sorted(r.value for r in ScaleResult)),
                 name="takeoff_scale_check_result",
             ),
+            models.CheckConstraint(
+                condition=Q(
+                    region_x0__isnull=True,
+                    region_y0__isnull=True,
+                    region_x1__isnull=True,
+                    region_y1__isnull=True,
+                )
+                | Q(
+                    region_x0__isnull=False,
+                    region_y0__isnull=False,
+                    region_x1__isnull=False,
+                    region_y1__isnull=False,
+                    region_x1__gt=models.F("region_x0"),
+                    region_y1__gt=models.F("region_y0"),
+                )
+                & ~Q(view=""),
+                name="takeoff_scale_check_region",
+            ),
         ]
 
     def __str__(self) -> str:
         return f"{self.sheet} scale check: {self.result}"
+
+    @property
+    def region(self) -> tuple[Decimal, Decimal, Decimal, Decimal] | None:
+        """8.9.1: left, bottom, right, top of the detail's rectangle; None without one."""
+        x0, y0, x1, y1 = self.region_x0, self.region_y0, self.region_x1, self.region_y1
+        if x0 is None or y0 is None or x1 is None or y1 is None:
+            return None
+        return x0, y0, x1, y1
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         if self.pk is not None and ScaleCheck.objects.filter(pk=self.pk).exists():
@@ -341,6 +373,10 @@ UNIT_SYSTEMS = ("Imperial", "Metric")  # 8.1 step 1 "the units (Imperial or Metr
 ANSWER_SOURCES = ("Bid", "company default")  # 8.3b "source 'company default'"
 
 
+FEET_INCHES = "Feet and inches"
+LENGTH_DISPLAYS = ("Decimals", FEET_INCHES)  # 8.9.1 Display precision
+
+
 class TakeoffIntake(Stamped):
     """8.1 step 1: the bid's intake page fields other than the nine questions. tolerance is
     the bid's scale-check tolerance as a fraction of the written value (B34). cost_code_version
@@ -348,6 +384,10 @@ class TakeoffIntake(Stamped):
 
     bid = models.OneToOneField(Bid, on_delete=models.PROTECT, related_name="takeoff_intake")
     units = models.CharField(max_length=8, choices=[(u, u) for u in UNIT_SYSTEMS])
+    # 8.9.1: how lengths on Imperial sheets are shown on the drawing; never what is stored
+    length_display = models.CharField(
+        max_length=15, choices=[(d, d) for d in LENGTH_DISPLAYS], default="Decimals"
+    )
     scope_included = models.TextField(blank=True, default="")
     scope_excluded = models.TextField(blank=True, default="")
     tolerance = TrackedField()
@@ -364,6 +404,10 @@ class TakeoffIntake(Stamped):
         constraints = [
             models.CheckConstraint(
                 condition=Q(units__in=sorted(UNIT_SYSTEMS)), name="takeoff_intake_units"
+            ),
+            models.CheckConstraint(
+                condition=Q(length_display__in=sorted(LENGTH_DISPLAYS)),
+                name="takeoff_intake_length_display",
             ),
             models.CheckConstraint(
                 condition=Q(tolerance_value__isnull=True)

@@ -40,7 +40,13 @@ from app.estimating.pages import _open_bid
 from app.rules.contracts import Marker
 from app.rules.tracked import Tracked
 from app.takeoff import intake, waste
-from app.takeoff.models import UNIT_SYSTEMS, UNITS, TakeoffAssumption, TakeoffIntake
+from app.takeoff.models import (
+    LENGTH_DISPLAYS,
+    UNIT_SYSTEMS,
+    UNITS,
+    TakeoffAssumption,
+    TakeoffIntake,
+)
 
 ENTERED = "entered on the takeoff intake page"
 FROM_BID = "from the bid record"
@@ -154,6 +160,7 @@ def _intake_context(bid: Bid) -> dict[str, Any]:
         "packages": intake.packages(bid),
         "factors": [(f, shown(_tracked(f, "waste"))) for f in waste.factors(bid)],
         "units": UNITS,
+        "length_displays": LENGTH_DISPLAYS,
         "assumptions": TakeoffAssumption.objects.filter(bid=bid).order_by("number"),
     }
 
@@ -181,6 +188,7 @@ def _do(action: str, bid: Bid, user: User, p: Any) -> str:
             bid,
             by=user,
             units=p.get("units") or None,
+            length_display=p.get("length_display") or None,
             scope_included=p.get("scope_included", ""),
             scope_excluded=p.get("scope_excluded", ""),
             tolerance=percent(p.get("tolerance", ""), label="Tolerance", allow_blank=True),

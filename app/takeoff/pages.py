@@ -28,7 +28,9 @@ has one package (8.1 step 6).
 """
 
 import uuid
+from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
 from django.http import FileResponse, Http404, HttpRequest, HttpResponse
 from django.http.response import HttpResponseBase
@@ -124,18 +126,22 @@ def readout_scale(sheet: Sheet, reason: str) -> dict[str, str]:
     return {"per_point": str(per_point), "unit": "M" if check.metric else "LF"}
 
 
-def detail_views(sheet: Sheet, reason: str) -> list[dict[str, str]]:
+def detail_views(sheet: Sheet, reason: str) -> list[dict[str, Any]]:
     """B167: the sheet's detail views with a passing scale check, for the "Scale used" list and
     the readout (a display aid, as readout_scale)."""
     if reason:
         return []
-    out = []
+    out: list[dict[str, Any]] = []
     for check in detail_checks(sheet):
-        if check.result == ScaleResult.PASS:
-            per_point = measure._real_per_point(check.stated_scale, check.metric)  # noqa: SLF001
-            unit = "M" if check.metric else "LF"
-            out.append({"name": check.view, "scale": check.stated_scale,
-                        "per_point": str(per_point), "unit": unit})  # fmt: skip
+        passed = check.result == ScaleResult.PASS
+        if not passed and check.region is None:
+            continue
+        per_point = ""  # 8.9.1: a region whose check failed is shown, and measures nothing
+        if passed:
+            per_point = str(measure.real_per_point(check.stated_scale, check.metric))
+        region = None if check.region is None else [str(v) for v in check.region]
+        out.append({"name": check.view, "scale": check.stated_scale, "per_point": per_point,
+                    "unit": "M" if check.metric else "LF", "region": region})  # fmt: skip
     return out
 
 
@@ -180,13 +186,19 @@ def viewer(request: HttpRequest, bid_id: uuid.UUID, sheet_id: int) -> HttpRespon
         for r in sheet.measurements.exclude(item_id__in=gone).order_by("created_at", "pk")
     ]
     lines = sheet_lines(sheet)
+    feet = intake.in_feet_and_inches(bid)  # 8.9.1: shown only, never stored
     for ln in lines:  # 8.9.2 Split a run: where a measured Length on this sheet can be split
         m = ln.measurement
         parts = segments(m) if m is not None and m.sheet_id == sheet.pk else []
         unit = m.unit if m is not None else ""
-        split_at = [
-            (n, f"after segment {n} ({sum(parts[:n])} {unit})") for n in range(1, len(parts))
-        ]
+        split_at = []
+        for n in range(1, len(parts)):
+            size = sum(parts[:n], Decimal(0))
+            said = measure.feet_inches(size) if feet and unit == "LF" else f"{size} {unit}"
+            split_at.append((n, f"after segment {n} ({said})"))
+        quantity = getattr(ln, "raw_quantity").value  # noqa: B009
+        in_feet = feet and ln.unit == "LF" and quantity is not None
+        setattr(ln, "in_feet", measure.feet_inches(quantity) if in_feet else "")  # noqa: B010
         setattr(ln, "split_choices", split_at)  # noqa: B010 (a page-only value, not a field)
     before, after = neighbours(sheet)
     pdf_url = reverse(
@@ -204,6 +216,7 @@ def viewer(request: HttpRequest, bid_id: uuid.UUID, sheet_id: int) -> HttpRespon
         "scale": readout_scale(sheet, reason),
         "measurements": measurements,
         "views": detail_views(sheet, reason),
+        "feet_inches": feet,
         "earlier": earlier_revision(sheet),
         "markups_url": reverse("takeoff_sheet_markups", args=[bid.bid_id, sheet.pk]),
         "markups": [markups.as_json(m) for m in markups.shown(sheet)],
@@ -229,6 +242,7 @@ def viewer(request: HttpRequest, bid_id: uuid.UUID, sheet_id: int) -> HttpRespon
         "scales_found": sheet.scales_found,
         "last_check": latest_check(sheet),
         "detail_checks": detail_checks(sheet),
+        "has_regions": any(c.region for c in detail_checks(sheet)),
         "scale_choices": scaleapply.choices(sheet),
         "apply_offers": scaleapply.offers(sheet),
         "applied_note": scaleapply.applied_note(sheet),

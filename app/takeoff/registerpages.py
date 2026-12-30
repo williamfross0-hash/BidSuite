@@ -49,7 +49,7 @@ from app.estimating.models import Bid
 from app.estimating.pages import _open_bid
 from app.rules.contracts import Marker
 from app.rules.tracked import TrackedDate
-from app.takeoff import aids, intake, register, scaleapply
+from app.takeoff import aids, intake, regions, register, scaleapply
 from app.takeoff.contracts import Point
 from app.takeoff.models import SHEET_PROGRESS, DetailLine, Sheet, SupersededLine
 
@@ -204,7 +204,15 @@ def scale_check(request: HttpRequest, bid_id: uuid.UUID, sheet_id: int) -> HttpR
             bid, ends, stated_scale=str(body.get("stated_scale", "")).strip(),
             written_value=str(body.get("written_value", "")).strip(),
         )  # fmt: skip
-        row = register.record_scale_check(sheet, entry, user, view=str(body.get("view", "")))
+        region = None
+        if body.get("region"):  # 8.9.1 Scale regions
+            two = body["region"]
+            if not isinstance(two, list) or len(two) != 2:
+                raise Refused("the detail's rectangle is two opposite corners")
+            region = regions.corners(_point(two[0]), _point(two[1]))
+        row = register.record_scale_check(
+            sheet, entry, user, view=str(body.get("view", "")), region=region
+        )
     except (Refused, intake.IntakeRefused, ValueError) as e:  # ApplyRefused is a ValueError
         return JsonResponse({"error": str(e)}, status=400)
     reason = register.lock_reason(sheet)

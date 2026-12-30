@@ -41,11 +41,12 @@ def _keep_check(sheet: Sheet, geometry: object, text: str, by: User) -> SheetMar
         scale, metric = None, False
         if which != "Angle":
             try:
-                found = used_check(sheet, {"scale_view": name})
+                found = used_check(sheet, {**geometry, "scale_view": name})
             except ScaledToolLocked as e:
                 raise MarkupRefused(str(e)) from e
             if found.result == ScaleResult.PASS:
                 scale, metric = found.stated_scale, found.metric
+            name = found.view
         said = checks.value_text(which, pts, scale, metric)
     except GeometryRefused as e:
         raise MarkupRefused(str(e)) from e

@@ -40,6 +40,8 @@ from app.rules.contracts import Marker
 from app.rules.tracked import Tracked
 from app.takeoff.contracts import Point, ScaleCheckInput
 from app.takeoff.models import (
+    FEET_INCHES,
+    LENGTH_DISPLAYS,
     UNIT_SYSTEMS,
     IntakeAnswer,
     QuotePackage,
@@ -100,6 +102,7 @@ def change_intake(
     scope_included: str | None = None,
     scope_excluded: str | None = None,
     tolerance: Tracked | None = None,
+    length_display: str | None = None,
 ) -> TakeoffIntake:
     """Change the page fields (change-logged). tolerance is a fraction above 0 and below 1."""
     row = intake_of(bid)
@@ -109,6 +112,10 @@ def change_intake(
         if ScaleCheck.objects.filter(sheet__bid=bid).exists():
             raise IntakeRefused("the units cannot change once a sheet has a scale check")
         row.units = units
+    if length_display is not None:
+        if length_display not in LENGTH_DISPLAYS:
+            raise IntakeRefused(f"show lengths as one of: {', '.join(LENGTH_DISPLAYS)}")
+        row.length_display = length_display
     if scope_included is not None:
         row.scope_included = scope_included.strip()
     if scope_excluded is not None:
@@ -120,6 +127,12 @@ def change_intake(
     row.updated_by = by
     row.save()
     return row
+
+
+def in_feet_and_inches(bid: Bid) -> bool:
+    """8.9.1: show lengths on the drawing in feet and inches (Imperial bids only)."""
+    row = TakeoffIntake.objects.filter(bid=bid).first()
+    return row is not None and row.units == "Imperial" and row.length_display == FEET_INCHES
 
 
 def is_metric(bid: Bid) -> bool:

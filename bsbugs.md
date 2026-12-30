@@ -217,6 +217,10 @@ one main action per page) and checked with the AT-UI tests.
 
 ## Fixed
 
+### BS-109 – Segment lengths on a highlighted detail line used the sheet's scale (Medium)
+- **Found:** 2026-12-29, building scale regions (T2). With "segment lengths" ticked, a highlighted line measured at a detail's scale was labelled as if at the sheet's scale. Shown only; the saved quantity was right. Released in v1.0.12.
+- **Fixed:** 2026-12-29, block T2. The labels use the scale the line was measured at. Checked in a browser (validation/manual/s23.py).
+
 ### BS-108 – A "Not to scale" sheet pointed to a scale check that is not there (Medium)
 - **Found:** 2026-12-29, browser test of v1.0.11 on the test server. The page said a passing scale check opens the tools and linked to a box that such a sheet does not have.
 - **Fixed:** 2026-12-29, branch fix-takeoff-browser-test (not merged). It now points to entering a line by hand from the written dimensions.
