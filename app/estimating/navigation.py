@@ -353,6 +353,7 @@ PARENTS: dict[str, str] = {
     "bid_start_screen": "bid_new",
     "bid_late_change": "approvals",
     "bid_rate": "bid_page",
+    "bid_reprice": "bid_page",
     "bid_copied": "bid_page",
     "bid_start_step": "bid_page",
     "bid_start_ready": "bid_page",

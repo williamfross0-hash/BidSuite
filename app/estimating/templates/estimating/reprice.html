@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Re-price labor – {{ bid.name }} – BidSuite</title></head>
+<body>
+<main>
+  <h1>Re-price labor <small>4D.3 Bid labor rates</small></h1>
+  <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small> · <a href="{% url 'bid_grid' bid.bid_id 'estimate' %}">Estimate lines</a></p>
+  {% if messages %}<ul id="messages" role="status">{% for m in messages %}<li>{{ m }}</li>{% endfor %}</ul>{% endif %}
+  {% if error %}<p id="error" role="alert">Not re-priced: {{ error }}</p>{% endif %}
+  {% if rows %}
+  <p>An estimate line keeps the labor rate it was saved with. These lines do not use this bid's current rates. Nothing changes until you press the button.</p>
+  <table id="totals">
+    <thead><tr><th scope="col">Total direct cost</th><th scope="col">Now</th><th scope="col">After re-pricing</th><th scope="col">Difference</th></tr></thead>
+    <tbody><tr><th scope="row">All estimate lines</th><td>{{ before }}</td><td>{{ after }}</td><td>{% if difference > 0 %}+{% endif %}{{ difference }}</td></tr></tbody>
+  </table>
+  <p><small>Direct cost only. Overhead, profit and other markups follow it as they do after any change to a line.</small></p>
+  <section id="main-action" aria-label="Main action"><form method="post">{% csrf_token %}<input type="hidden" name="shown" value="{{ shown }}">
+    <button type="submit">Re-price {{ rows|length }} line{{ rows|length|pluralize }}</button></form></section>
+  <table id="lines">
+    <thead><tr><th scope="col">Item ID</th><th scope="col">Description</th><th scope="col">Labor classification</th><th scope="col">Rate on the line</th><th scope="col">Current rate</th><th scope="col">Labor cost now</th><th scope="col">Labor cost after</th></tr></thead>
+    <tbody>{% for r in rows %}<tr><th scope="row">{{ r.item_id }}</th><td>{{ r.description }}</td><td>{{ r.wage_class|default:"(blank)" }}</td><td>{{ r.rate_now }}</td><td>{{ r.rate_new }}</td><td>{{ r.labor_now }}</td><td>{{ r.labor_new }}</td></tr>{% endfor %}</tbody>
+  </table>
+  {% else %}<p id="none">{% if stuck %}No other line needs re-pricing.{% else %}Every estimate line uses this bid's current labor rates.{% endif %}</p>{% endif %}
+  {% if stuck %}<h2>Lines to open yourself</h2>
+  <ul id="stuck">{% for r in stuck %}<li>{{ r.item_id }} {{ r.description }}: not at the current rate, and it cannot be re-priced here because {{ r.problem }}</li>{% endfor %}</ul>{% endif %}
+</main>
+</body>
+</html>

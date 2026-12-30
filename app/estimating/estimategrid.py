@@ -21,7 +21,7 @@ from django.db import transaction
 
 from app.core import productionrates
 from app.core.models import RATE_UNITS, ProductionRate, User
-from app.estimating import estimate, repricing, wagedecisions
+from app.estimating import estimate, reprice, repricing, wagedecisions
 from app.estimating.grids import Column, Grid, GridInputError, register, tracked_input
 from app.estimating.models import CONFIDENCE, LINE_MARKERS, QTY_SOURCES, Bid, EstimateLine
 from app.rules.tracked import Marker, Tracked
@@ -169,6 +169,15 @@ def save(bid: Bid, user: User, item_id: str, values: dict[str, Any], row: Any) -
         raise GridInputError({ERROR_COLUMN.get(k, k): v for k, v in exc.errors.items()}) from exc
 
 
+def _old_rates(bid: Bid) -> list[str]:
+    """BS-110: lines that do not use the bid's current labor rates."""
+    n = reprice.count(bid)
+    if not n:
+        return []
+    lines = "line does" if n == 1 else "lines do"
+    return [f"{n} estimate {lines} not use this bid's current labor rates: re-price them below"]
+
+
 GRID = Grid(
     key="estimate",
     template="T5",
@@ -176,7 +185,11 @@ GRID = Grid(
     model=EstimateLine,
     save=save,
     initial=wagedecisions.line_start,
-    notices=lambda bid: [*repricing.price_notes(bid), *repricing.other_item_quotes(bid)],
+    notices=lambda bid: [
+        *_old_rates(bid),
+        *repricing.price_notes(bid),
+        *repricing.other_item_quotes(bid),
+    ],
     columns=(
         Column("item_id", "Item ID", required=True),
         Column("takeoff_rev", "Takeoff Revision"),
