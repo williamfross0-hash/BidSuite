@@ -75,6 +75,7 @@ ASSETS: dict[str, str] = {
     "pdfjs/LICENSE": "text/plain; charset=utf-8",
     "viewer.mjs": "text/javascript",
     "vectors.mjs": "text/javascript",  # T16a the drawing's own lines, for Snap (8.9.5)
+    "fill.mjs": "text/javascript",  # T16b Fill (8.9.5)
     "splitview.mjs": "text/javascript",  # B83d2b2 split view (11.2a)
 }
 TOOLS = ("Count", "Length", "Area", "Volume")
@@ -236,6 +237,7 @@ def viewer(request: HttpRequest, bid_id: uuid.UUID, sheet_id: int) -> HttpRespon
         "scale_check_url": reverse("takeoff_scale_check", args=[bid.bid_id, sheet.pk]),
         "pdfjs": reverse("takeoff_asset", args=["pdfjs/pdf.min.mjs"]),
         "vectors": reverse("takeoff_asset", args=["vectors.mjs"]),
+        "fill": reverse("takeoff_asset", args=["fill.mjs"]),
         "worker": reverse("takeoff_asset", args=["pdfjs/pdf.worker.min.mjs"]),
         "locked_because": reason,
         "scale": readout_scale(sheet, reason),

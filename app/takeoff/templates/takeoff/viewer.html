@@ -35,6 +35,7 @@
   .taken-hidden .saved { display: none; }
   #work > p { grid-column: 1 / -1; margin: 0; }
   #sheet-lines, #markup-list, #taken-off { overflow-x: auto; }
+  #fill-gap { display: inline-block; width: 3.5rem; margin: 0; }
   [hidden] { display: none !important; }
   #panel { position: sticky; top: calc(var(--bar, 3.25rem) + var(--space-2, .5rem)); max-height: calc(100vh - var(--bar, 3.25rem) - 2rem); overflow: auto; }
   #panel > details, #panel > section { border: 1px solid var(--border, #888); border-radius: var(--radius, .375rem); padding: var(--space-2, .5rem) var(--space-3, .75rem); margin: 0 0 var(--space-3, .75rem); }
@@ -100,6 +101,10 @@
         <span data-for="Length Wall" hidden><button type="button" id="close-loop" disabled title="Join the last point to the first, for a perimeter">Close the loop</button></span>
         <span data-for="Length Wall Area Volume" hidden><button type="button" id="curve" aria-pressed="false" title="A curved run: click a point on the curve, then its end">Curve</button></span>
         <span data-for="Area Volume" hidden><label title="Click two opposite corners"><input type="checkbox" id="rect"> Rectangle <small>2 clicks</small></label>
+          <label title="One click outlines the closed-in area around it, for you to check before you save"><input type="checkbox" id="fill"> Fill <small>1 click</small></label>
+          <span id="fill-options" hidden><label for="fill-gap" title="Openings up to this wide are closed with a straight line; empty closes none">Close gaps up to</label> <input id="fill-gap" size="4" inputmode="decimal" autocomplete="off"> <small>{% if config.scale.unit == "M" %}m{% else %}ft{% endif %}</small>
+            <button type="button" id="fill-edge" aria-pressed="false" title="Two clicks draw a line the fill stops at; it is never saved">Boundary line</button>
+            <label title="Shafts, columns and other closed shapes inside the area become deductions"><input type="checkbox" id="fill-islands" checked> Take out what stands inside</label></span>
           <button type="button" id="deduct" disabled title="Trace an opening to take it out">Add deduction</button>
           <select id="deduction-shape" aria-label="Shape of the next deduction" title="The shape of the next opening taken out"><option value="">Deduction: traced</option><option value="ellipse">Deduction: ellipse</option><option value="circle">Deduction: circle</option></select></span>
         <span data-for="Angle Diameter Radius Radius3" hidden><button type="button" id="keep-check" disabled title="Saves the value as a markup of kind Check; it is never a quantity">Keep as a note</button></span>

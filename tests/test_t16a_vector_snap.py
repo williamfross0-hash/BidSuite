@@ -20,14 +20,16 @@ from app.takeoff.pages import STATIC
 SHEET = """
 const O = { save: 10, restore: 11, transform: 12, stroke: 20, closeStroke: 21, fill: 22, eoFill: 23,
   fillStroke: 24, eoFillStroke: 25, closeFillStroke: 26, closeEOFillStroke: 27, endPath: 28,
-  setFillRGBColor: 59, paintFormXObjectBegin: 74, paintFormXObjectEnd: 75, beginAnnotation: 80,
-  endAnnotation: 81, constructPath: 91 };
+  setStrokeRGBColor: 58, setFillRGBColor: 59, paintFormXObjectBegin: 74, paintFormXObjectEnd: 75,
+  beginAnnotation: 80, endAnnotation: 81, constructPath: 91 };
 const fn = [], args = [];
 const op = (f, a) => { fn.push(f); args.push(a); };
 const path = (paint, ...d) => op(O.constructPath, [paint, [new Float32Array(d)], null]);
 path(O.stroke, 0,100,100, 1,200,100, 1,200,200, 1,100,200, 4);
 path(O.stroke, 0,50,150, 1,250,150);
 op(O.save); op(O.setFillRGBColor, ["#ffffff"]); path(O.fill, 0,300,300, 1,400,300, 1,400,400, 4);
+op(O.restore);
+op(O.save); op(O.setStrokeRGBColor, ["#ffffff"]); path(O.stroke, 0,100,120, 1,100,130);
 op(O.restore);
 path(O.stroke, 0,500,500, 2,500,550,550,600,600,600);
 op(O.paintFormXObjectBegin, [[2,0,0,2,10,20], null]); path(O.stroke, 0,0,300, 1,20,300);
@@ -54,7 +56,7 @@ def _run(script: str) -> Any:
 
 def test_t16a_reads_the_lines_of_the_drawing_only() -> None:
     got = _run("{ n: pieces.length, full, form: pieces.at(-1), most: V.MOST }")
-    assert got["n"] == 4 + 1 + 8 + 1  # no white patch, clip path or annotation
+    assert got["n"] == 4 + 1 + 8 + 1  # no white patch or line, clip path or annotation
     assert got["form"] == [10, 620, 50, 620, True, True]  # the form is moved and scaled
     assert got["full"] is False
 
