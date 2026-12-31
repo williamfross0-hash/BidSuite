@@ -595,7 +595,8 @@ function redraw() {
   hatchDefs(defs);
   drawRegions();
   drawSpaces();
-  cfg.measurements.forEach(drawMeasurement);
+  cfg.measurements.filter((m) => m.item_id !== lit).forEach(drawMeasurement);
+  cfg.measurements.filter((m) => m.item_id === lit).forEach(drawMeasurement);  // on top (BS-114)
   if ($("show-markups").checked) cfg.markups.forEach((m) => drawMarkup(m));
   cfg.tables.forEach((t) => drawTable(t, t.place, { "data-table": t.id }));
   svg.classList.toggle("moving", state.tool === "Move");

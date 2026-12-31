@@ -187,6 +187,20 @@ def test_t14b_description_and_unit_keep_different_things_apart(team: Team) -> No
     assert alone.status_code == 400 and "more than the unit" in alone.content.decode()
 
 
+def test_bs113_the_reason_names_a_missing_waste(team: Team) -> None:
+    """A measured quantity with no Waste % stays Unknown with waste, and the reason says why."""
+    bid = _viewer(team)[0].bid
+    _take(bid, team, _n("100"))
+    save_line(bid, package="PIPE", description="SAMPLE pipe", method="Counted", unit="LF",
+              raw_quantity=_n("50"), confidence="High", by=team.manager,
+              texts={"location": "Roof"})  # fmt: skip
+    line = _est(bid, team)
+    linkedtotals.save(bid, line.item_id, {"location": "Roof", "unit": "LF"}, by=team.estimator)
+    found, _unit = linkedtotals.quantity(LinkedTotal.objects.get())
+    assert found.marker is Marker.UNKNOWN and found.value is None
+    assert (found.reason or "").endswith("Unknown quantity with waste; 1 has no Waste % yet")
+
+
 def test_t14b_a_line_counted_twice_is_a_warning(team: Team) -> None:
     sheet, client, _url = _viewer(team)
     bid = sheet.bid
