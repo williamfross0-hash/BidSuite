@@ -204,6 +204,13 @@
       <label>Tool set <select id="table-tool-set"><option value="">Any</option></select></label></details>
     <p><button type="button" id="table-pick" aria-pressed="false">Place the table</button></p></details>
 
+  <details id="symbol-search"><summary>Find a symbol <small>box one, and the others like it are marked for you to check; no AI</small></summary>
+    <label>Sheets to look on <small>hold Ctrl to choose more than one</small> <select id="symbol-sheets" multiple size="4"></select></label>
+    <label title="A quarter, half and three-quarter turn"><input type="checkbox" id="symbol-turned" checked> Also find it turned</label>
+    <p><button type="button" id="symbol-pick" aria-pressed="false">Box a symbol</button></p>
+    <p id="symbol-alike-box" hidden><label>How alike <input type="range" id="symbol-alike" min="60" max="100" step="1" value="80"></label> <output id="symbol-alike-now" for="symbol-alike">80%</output> <small>lower finds more; moving it marks the matches again</small></p>
+    <ul id="symbol-rows"></ul></details>
+
   <section id="this-line" aria-label="What this measurement is">
     <h2>What you are measuring</h2>
     <label>Package <select id="package"><option value="">{{ choose }}</option>{% for id, title in packages %}<option value="{{ id }}"{% if id == chosen %} selected{% endif %}>{{ title }} ({{ id }})</option>{% endfor %}</select></label>

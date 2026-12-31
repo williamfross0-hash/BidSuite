@@ -48,6 +48,7 @@ from app.takeoff import (
     quantitytables,
     scaleapply,
     spaces,
+    symbolsearch,
     viewerchoices,
 )
 from app.takeoff.aids import register_sheets
@@ -250,6 +251,9 @@ def viewer(request: HttpRequest, bid_id: uuid.UUID, sheet_id: int) -> HttpRespon
         "tables": quantitytables.for_viewer(sheet),
         "table_options": quantitytables.options(bid),
         "tables_url": reverse("takeoff_sheet_tables", args=[bid.bid_id, sheet.pk]),
+        "sheet_id": sheet.pk,
+        "symbols_url": reverse("takeoff_sheet_symbols", args=[bid.bid_id, sheet.pk]),
+        "symbol_searches": symbolsearch.open_on(sheet),
         "spaces": spaces.for_viewer(sheet),
         "spaces_url": reverse("takeoff_sheet_spaces", args=[bid.bid_id, sheet.pk]),
         "choices_url": reverse("takeoff_viewer_choices", args=[bid.bid_id]),

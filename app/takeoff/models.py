@@ -819,6 +819,75 @@ class TagMatch(Stamped):
         return f"{self.search} row {self.row_no}: {self.decision}"
 
 
+SYMBOL_STATUSES = ("Waiting", "Done", "Failed")
+SYMBOL_DECISIONS = ("Pending", "Accepted", "Left out")
+
+
+class SymbolSearch(Stamped):
+    """8.9.5 Symbol search (T16c): one boxed symbol of source looked for on one sheet. box is
+    [x0, y0, x1, y1] in PDF points, as text. The worker fills it; measurement is the Count
+    saved from it (null until then)."""
+
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="symbol_searches")
+    sheet = models.ForeignKey(Sheet, on_delete=models.PROTECT, related_name="symbol_searches")
+    source = models.ForeignKey(Sheet, on_delete=models.PROTECT, related_name="+")
+    box = models.JSONField()
+    turned = models.BooleanField(default=True)
+    status = models.CharField(max_length=7, default="Waiting")
+    note = models.TextField(blank=True, default="")
+    measurement = models.OneToOneField(
+        Measurement, on_delete=models.PROTECT, null=True, blank=True, related_name="symbol_search"
+    )
+
+    class Meta:
+        db_table = "takeoff_symbol_search"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(status__in=sorted(SYMBOL_STATUSES)), name="takeoff_symbol_status"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"symbol search {self.pk} on {self.sheet}"
+
+
+class SymbolMatch(Stamped):
+    """One place a SymbolSearch found: its centre and size in PDF points (text), how it is
+    turned, how alike it is (0 to 1), and the person's answer."""
+
+    search = models.ForeignKey(SymbolSearch, on_delete=models.PROTECT, related_name="matches")
+    row_no = models.PositiveIntegerField()
+    x = models.TextField()
+    y = models.TextField()
+    width = models.TextField()
+    height = models.TextField()
+    turn = models.PositiveSmallIntegerField(default=0)
+    alike = models.DecimalField(max_digits=4, decimal_places=3)
+    decision = models.CharField(max_length=8, default="Pending")
+    decided_by = models.ForeignKey(
+        "core.User", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    decided_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "takeoff_symbol_match"
+        constraints = [
+            models.UniqueConstraint(fields=["search", "row_no"], name="takeoff_symbol_match_row"),
+            models.CheckConstraint(
+                condition=Q(decision__in=sorted(SYMBOL_DECISIONS)),
+                name="takeoff_symbol_match_decision",
+            ),
+            models.CheckConstraint(
+                condition=Q(decision="Pending", decided_by__isnull=True, decided_at__isnull=True)
+                | (~Q(decision="Pending") & Q(decided_by__isnull=False, decided_at__isnull=False)),
+                name="takeoff_symbol_match_who_and_when",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.search} row {self.row_no}: {self.decision}"
+
+
 TAKEOFF_STATUSES = frozenset(s.value for s in TakeoffStatus)
 
 

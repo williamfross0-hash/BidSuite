@@ -20,7 +20,7 @@ const $ = (id) => document.getElementById(id);
 const SVG = "http://www.w3.org/2000/svg";
 const stage = $("stage"), canvas = $("sheet"), svg = $("overlay");
 const TURN = `bidsuite-takeoff-turn-${cfg.measurements_url}`;
-const state = { tool: "", current: [], outline: null, deductions: [], zoom: 1.5, viewport: null, steps: [], arc: null, curve: false, replaces: "", turn: 0, region: null, typed: null, edges: [], edge: null };
+const state = { tool: "", current: [], outline: null, deductions: [], zoom: 1.5, viewport: null, steps: [], arc: null, curve: false, replaces: "", turn: 0, region: null, typed: null, edges: [], edge: null, symbols: null };
 try { state.turn = [0, 90, 180, 270].includes(Number(localStorage.getItem(TURN))) ? Number(localStorage.getItem(TURN)) : 0; } catch { state.turn = 0; }
 let page = null, task = null, lit = "", pdfjs = null, oldPage = null;
 // 8.9.1 Scale regions: the smallest rectangle holding a point; its scale is used by itself.
@@ -97,7 +97,7 @@ function drawCheck(kind, points, text, parent, id) {
   const at = pts[kind === "Angle" && pts.length > 1 ? 1 : 0];
   if (text) label(at[0] + 8, at[1] - 8, text, g);
 }
-const TWO_CLICKS = ["Scale", "Region", "Ruler", "Arrow", "Cloud", "Highlight", "Dimension"];
+const TWO_CLICKS = ["Scale", "Region", "Symbol", "Ruler", "Arrow", "Cloud", "Highlight", "Dimension"];
 const INK = "#813d9c";  // markups: one colour that no takeoff shape uses
 const isArea = () => ["Area", "Volume"].includes(state.tool);
 const isLine = () => ["Length", "Wall"].includes(state.tool);
@@ -525,6 +525,67 @@ async function refreshTables() {  // after a line is saved, so that a table neve
   cfg.tables = (await answer.json()).tables; tablesChanged(); redraw();
 }
 const chosenIn = (id) => [...$(id).selectedOptions].map((o) => o.value);
+// 8.9.5 Symbol search: the worker finds places like the boxed symbol; they are shown as marks of
+// a count that is not saved, for the person to check, change and save (8.9.0 rule 6).
+const alikeNow = () => Number($("symbol-alike").value) / 100;
+const likely = () => (state.symbols?.matches || []).filter((m) => Number(m.alike) >= alikeNow());
+function symbolsOff() { state.symbols = null; $("symbol-alike-box").hidden = true; }
+async function askSymbols(corners) {
+  choose("Move");
+  const sheets = chosenIn("symbol-sheets");
+  const [status, data] = await post(cfg.symbols_url, { box: corners.map((p) => p.map((v) => v.toFixed(3))), turned: $("symbol-turned").checked, sheets });
+  if (status !== 201) { say(`Not searched: ${data.error}`); return; }
+  const here = data.searches.find((s) => s.sheet === cfg.sheet_id);
+  if (here) { cfg.symbol_searches.unshift(here); symbolRows(); }
+  const others = data.searches.length - (here ? 1 : 0);
+  if (!here) { say(`Looking on ${others} other ${others === 1 ? "sheet" : "sheets"}. Open a sheet to check what was found there.`); return; }
+  say(`Looking for the symbol${others ? `, on ${others} other ${others === 1 ? "sheet" : "sheets"} too` : ""}…`);
+  await waitFor(here, true);
+}
+async function waitFor(row, show) {
+  for (let n = 0; ; n++) {
+    await new Promise((done) => setTimeout(done, n < 10 ? 700 : 3000));
+    let now;
+    try { now = await (await fetch(`${cfg.symbols_url}?search=${row.id}`, { credentials: "same-origin" })).json(); } catch { continue; }
+    if (now.status === "Waiting") { if (show && n === 25) say("Still looking. You can go on working; the matches will be listed under Find a symbol."); continue; }
+    const i = cfg.symbol_searches.findIndex((s) => s.id === row.id);
+    if (now.status === "Failed") { if (i >= 0) cfg.symbol_searches.splice(i, 1); symbolRows(); say(`Not searched: ${now.note}`); return; }
+    if (i >= 0) cfg.symbol_searches[i] = now;
+    symbolRows();
+    if (show && !state.current.length && !state.outline) showSymbols(now);  // never over work in hand
+    return;
+  }
+}
+async function showSymbols(row) {
+  if (!row.matches.length && row.found) row = await (await fetch(`${cfg.symbols_url}?search=${row.id}`, { credentials: "same-origin" })).json();
+  if (!row.matches.length) { say("No place on this sheet is like that symbol."); return; }
+  choose("Count");
+  state.symbols = row; $("symbol-alike-box").hidden = false; $("symbol-search").open = true;
+  markSymbols();
+}
+function markSymbols() {
+  if (!state.symbols) return;
+  const near = likely();
+  state.current = near.map((m) => [Number(m.x), Number(m.y)]); state.steps = []; $("remove-mark").checked = false;
+  $("symbol-alike-now").textContent = `${$("symbol-alike").value}%`;
+  redraw();
+  say(`${near.length} ${near.length === 1 ? "place is" : "places are"} marked; nothing is saved yet. Tick Remove a mark to take wrong ones off, click any that were missed, then press Save the measurement.${state.symbols.note ? ` ${state.symbols.note}` : ""}`);
+}
+function symbolRows() {
+  $("symbol-rows").replaceChildren(...cfg.symbol_searches.map((s) => {
+    const li = document.createElement("li"), b = document.createElement("button");
+    li.textContent = s.status === "Waiting" ? `Symbol from ${s.source}: looking… ` : `Symbol from ${s.source}: ${s.found} found, not counted yet. `;
+    if (s.status !== "Waiting" && s.found) { b.type = "button"; b.textContent = "Check them"; b.addEventListener("click", () => showSymbols(s)); li.append(b); }
+    return li;
+  }));
+}
+function drawSymbols() {
+  likely().forEach((m) => {
+    const [x, y] = [Number(m.x), Number(m.y)], a = toView([x - m.width / 2, y - m.height / 2]), b = toView([x + m.width / 2, y + m.height / 2]);
+    el("rect", { x: Math.min(a[0], b[0]) - 3, y: Math.min(a[1], b[1]) - 3, width: Math.abs(b[0] - a[0]) + 6, height: Math.abs(b[1] - a[1]) + 6, fill: "none", stroke: "#e66100", "stroke-width": 1.5, "stroke-dasharray": "4 3", class: "symbol-match" });
+  });
+}
+
 async function placeTable(p) {
   const body = {
     place: [p[0].toFixed(3), p[1].toFixed(3)], scope: $("table-scope").value, tool_set: $("table-tool-set").value,
@@ -601,7 +662,7 @@ function redraw() {
   cfg.tables.forEach((t) => drawTable(t, t.place, { "data-table": t.id }));
   svg.classList.toggle("moving", state.tool === "Move");
   const tag = $("tag").value.trim();
-  if (state.tool === "Count") state.current.forEach((p) => mark(p, tag, "drawing", svg, markEntered()));
+  if (state.tool === "Count") { state.current.forEach((p) => mark(p, tag, "drawing", svg, markEntered())); drawSymbols(); }
   else if (CHECKS[state.tool]) drawCheck(CHECKS[state.tool][0], state.current, checkValue(CHECKS[state.tool][0], state.current, scaleNow().per, scaleNow().unit) || "", svg);
   else if (state.tool === "Ruler" || MARKUPS.includes(state.tool)) {
     if (state.tool === "Ruler" && state.current.length === 2) drawMarkup({ kind: "Dimension", text: "not saved", geometry: { points: state.current } });
@@ -714,7 +775,7 @@ async function drawEarlier(mine) {
   svg.dataset.earlier = "shown";
 }
 
-function clear() { if (!state.current.length && !state.outline) { state.edges = []; state.edge = null; } state.current = []; state.outline = null; state.deductions = []; state.steps = []; state.arc = null; state.typed = null; $("deduction-shape").value = ""; typedList(); redraw(); }  // a Fill's boundary lines go at the second Clear, or at Save
+function clear() { if (!state.current.length && !state.outline) { state.edges = []; state.edge = null; } state.current = []; state.outline = null; state.deductions = []; state.steps = []; state.arc = null; state.typed = null; symbolsOff(); $("deduction-shape").value = ""; typedList(); redraw(); }  // a Fill's boundary lines go at the second Clear, or at Save
 
 function undo() {
   if (filling()) { if (state.edge) state.edge = null; else if (state.outline || state.current.length) { clear(); return; } else state.edges.pop(); redraw(); return; }
@@ -900,11 +961,13 @@ function choose(tool) {
   document.querySelectorAll("[data-tool]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.tool === tool)));
   $("scale-pick")?.setAttribute("aria-pressed", String(tool === "Scale"));
   if (tool === "Scale") say("Click the two ends of a written dimension, then enter the stated scale and the written value.");
+  else if (tool === "Symbol") say("Click two opposite corners around one symbol, close to its edges.");
   else if (tool === "Region") say("Click two opposite corners around the detail.");
   else if (HINTS[tool]) say(HINTS[tool]);
   $("region-pick")?.setAttribute("aria-pressed", String(tool === "Region"));
   $("space-pick").setAttribute("aria-pressed", String(tool === "Space"));
   $("table-pick").setAttribute("aria-pressed", String(tool === "Table"));
+  $("symbol-pick").setAttribute("aria-pressed", String(tool === "Symbol"));
   clear();
   if (filling()) say(FILL_HINT);
 }
@@ -1145,10 +1208,13 @@ async function finish() {
   const [a, b] = $("saved-tool").value.split("/");
   if (b) body.saved_tool = { set: cfg.tool_sets[a].name, name: cfg.tool_sets[a].tools[b].name };
   if (state.replaces) body.replaces = state.replaces;
+  const counted = state.tool === "Count" && !state.replaces ? state.symbols : null;
+  if (counted) body.symbol_search = counted.id;
   if (state.tool === "Area" && alsoEntered()) body.also = alsoEntered();
   const corners = state.tool === "Length" && $("bends").checked ? state.current.slice(1, -1).filter((p) => !p.soft).map((p) => [p[0].toFixed(3), p[1].toFixed(3)]) : [];
   const [status, data] = await post(cfg.measurements_url, body);
   if (status !== 201) { say(`Not saved: ${data.error}`); return; }
+  if (counted) { cfg.symbol_searches = cfg.symbol_searches.filter((s) => s.id !== counted.id); symbolRows(); }
   remember();  // the panel stays filled (8.3a)
   if (hidden.has(data.layer)) { hidden.delete(data.layer); keepLayers(); }  // never saved out of sight
   let said = `Saved ${data.item_id}: ${listed(data, common.confidence)}`;
@@ -1404,7 +1470,7 @@ svg.addEventListener("click", (e) => {
   if (state.tool === "Note" && !$("markup-text").value.trim()) { say("Type the note's text in the bar above first, then click where it goes."); $("markup-text").focus(); return; }
   if (state.typed && !state.outline) { say("This size is typed. Drag a point to move it, press Undo point or Clear to start again, or Add deduction to take an opening out."); return; }
   const [vx, vy] = at(e);
-  const [x, y] = target(vx, vy, e.shiftKey).p, prev = state.current.at(-1);
+  const [x, y] = state.tool === "Symbol" ? toPdf(vx, vy) : target(vx, vy, e.shiftKey).p, prev = state.current.at(-1);
   if (state.tool === "Count" && $("remove-mark").checked) {  // 8.9.2 Remove one mark
     const near = state.current.map((p, i) => [dist(toView(p), [vx, vy]), i]).sort((a, b) => a[0] - b[0])[0];
     if (!near || near[0] > 14) { say("Click on one of the marks of this count to remove it."); return; }
@@ -1444,6 +1510,7 @@ svg.addEventListener("click", (e) => {
     return;
   }
   if (state.tool === "Table") { placeTable(state.current[0]); return; }
+  if (state.tool === "Symbol" && state.current.length === 2) { askSymbols(state.current); return; }
   if (state.tool === "Note" || (MARKUPS.includes(state.tool) && state.current.length === 2)) { saveMarkup(state.tool); return; }
   redraw();
 });
@@ -1544,6 +1611,11 @@ $("fill-locations").addEventListener("click", fillLocations);
 document.querySelectorAll(".split-spaces").forEach((b) => b.addEventListener("click", () => splitBySpace(b.dataset.item)));
 spacesChanged();
 $("table-pick").addEventListener("click", () => choose("Table"));
+$("symbol-pick").addEventListener("click", () => choose("Symbol"));
+$("symbol-sheets").append(...cfg.table_options.sheets.map(([id, name]) => new Option(name, id, id === cfg.sheet_id, id === cfg.sheet_id)));
+$("symbol-alike").addEventListener("input", markSymbols);
+symbolRows();
+cfg.symbol_searches.filter((s) => s.status === "Waiting").forEach((s) => waitFor(s, false));
 $("table-scope").addEventListener("change", () => { $("table-sheets-box").hidden = $("table-scope").value !== "Chosen sheets"; });
 $("table-sheets").append(...cfg.table_options.sheets.map(([id, name]) => new Option(name, id)));
 [["table-layers", "layers"], ["table-packages", "packages"], ["table-tool-set", "tool_sets"]].forEach(([id, k]) => $(id).append(...cfg.table_options[k].map((n) => new Option(n, n))));
