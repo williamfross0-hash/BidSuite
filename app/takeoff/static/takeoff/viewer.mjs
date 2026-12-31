@@ -20,7 +20,7 @@ const $ = (id) => document.getElementById(id);
 const SVG = "http://www.w3.org/2000/svg";
 const stage = $("stage"), canvas = $("sheet"), svg = $("overlay");
 const TURN = `bidsuite-takeoff-turn-${cfg.measurements_url}`;
-const state = { tool: "", current: [], outline: null, deductions: [], zoom: 1.5, viewport: null, steps: [], arc: null, curve: false, replaces: "", turn: 0, region: null, typed: null };
+const state = { tool: "", current: [], outline: null, deductions: [], zoom: 1.5, viewport: null, steps: [], arc: null, curve: false, replaces: "", turn: 0, region: null, typed: null, edges: [], edge: null };
 try { state.turn = [0, 90, 180, 270].includes(Number(localStorage.getItem(TURN))) ? Number(localStorage.getItem(TURN)) : 0; } catch { state.turn = 0; }
 let page = null, task = null, lit = "", pdfjs = null, oldPage = null;
 // 8.9.1 Scale regions: the smallest rectangle holding a point; its scale is used by itself.
@@ -607,11 +607,19 @@ function redraw() {
     if (state.tool === "Ruler" && state.current.length === 2) drawMarkup({ kind: "Dimension", text: "not saved", geometry: { points: state.current } });
     else state.current.forEach((p) => { const [x, y] = toView(p); el("circle", { cx: x, cy: y, r: 4, fill: INK }); });
   } else {
+    if (filling()) {  // boundary lines, never saved
+      [...state.edges, ...(state.edge ? [[state.edge, state.edge]] : [])].forEach(([a, b]) => {
+        const [p, q] = [toView(a), toView(b)];
+        el("line", { x1: p[0], y1: p[1], x2: q[0], y2: q[1], stroke: "#e66100", "stroke-width": 2, "stroke-dasharray": "6 4", class: "fill-edge" });
+        [p, q].forEach(([cx, cy]) => el("circle", { cx, cy, r: 3, fill: "#e66100" }));
+      });
+    }
+    if (state.current.length && filling()) shape(state.current, true, { stroke: "#26a269" });
     if (state.outline) shape(state.outline, true, { stroke: "#26a269" });
     state.deductions.forEach((d) => drawOpening(d, { stroke: "#c01c28" }));
     const twoCorners = state.tool === "Space" && state.current.length === 2;  // drawn as its box
-    if (state.current.length && !twoCorners) shape(state.current, false, { stroke: state.outline ? "#c01c28" : "#e66100" });
-    if (state.tool !== "Space") segmentLabels(state.current);
+    if (state.current.length && !twoCorners && !filling()) shape(state.current, false, { stroke: state.outline ? "#c01c28" : "#e66100" });
+    if (state.tool !== "Space" && !filling()) segmentLabels(state.current);
     state.current.filter((p) => !p.soft).forEach((p) => { const [x, y] = toView(p); el("circle", { cx: x, cy: y, r: 3.5, fill: "#fff", stroke: "#e66100", "stroke-width": 1.5, class: "handle" }); });
   }
   if (state.arc) { const [x, y] = toView(state.arc); el("circle", { cx: x, cy: y, r: 4, fill: "#e66100" }); }
@@ -706,9 +714,10 @@ async function drawEarlier(mine) {
   svg.dataset.earlier = "shown";
 }
 
-function clear() { state.current = []; state.outline = null; state.deductions = []; state.steps = []; state.arc = null; state.typed = null; $("deduction-shape").value = ""; typedList(); redraw(); }
+function clear() { if (!state.current.length && !state.outline) { state.edges = []; state.edge = null; } state.current = []; state.outline = null; state.deductions = []; state.steps = []; state.arc = null; state.typed = null; $("deduction-shape").value = ""; typedList(); redraw(); }  // a Fill's boundary lines go at the second Clear, or at Save
 
 function undo() {
+  if (filling()) { if (state.edge) state.edge = null; else if (state.outline || state.current.length) { clear(); return; } else state.edges.pop(); redraw(); return; }
   if (state.arc) { state.arc = null; redraw(); return; }
   if (state.typed && !state.outline) { undoTyped(); return; }
   state.current.splice(Math.max(0, state.current.length - (state.steps.pop() || 1)));
@@ -741,13 +750,83 @@ async function readLines(tell) {
   if (drawn || !page) return;
   try {
     const found = vectors.lines(await page.getOperatorList(), pdfjs.OPS);
-    drawn = vectors.index(found.pieces);
+    drawn = { ...vectors.index(found.pieces), picture: found.picture };
     if (!tell) return;
     if (!found.pieces.length) say("Snap is on. This sheet has no drawn lines (it may be a scan), so a click goes to the nearest dark spot.");
     else say(`Snap is on: a click goes to the nearest corner, crossing or line of the drawing.${found.full ? " This sheet has more lines than BidSuite reads; the rest are left out." : ""}`);
   } catch (err) { say(`Snap could not read the drawing's lines (${err.message}); a click goes to the nearest dark spot.`); }
 }
-const locks = () => $("lock-45").checked && state.current.length > 0 && !state.curve
+// 8.9.5 Fill: one click outlines the closed-in area around it, as a proposal to look over.
+let filler = null, dark = null, busy = false;
+const filling = () => isArea() && $("fill").checked;
+const edging = () => $("fill-edge").getAttribute("aria-pressed") === "true";
+function fillOff() { $("fill").checked = false; $("fill-options").hidden = true; state.edges = []; state.edge = null; $("fill-edge").setAttribute("aria-pressed", "false"); }
+const FILL_HINT = "Fill: click inside a closed-in area. If it runs out through a door, enter Close gaps up to, or press Boundary line and draw across the opening.";
+const WHY = {
+  outside: "Click on the sheet itself.",
+  line: "That click is on a line. Click in the open part of the area.",
+  open: "This area is not closed: the fill ran to the edge of the sheet. Enter Close gaps up to, or press Boundary line and draw across the opening.",
+  narrow: "There is no room there as wide as the gaps to close. Click nearer the middle, or enter a smaller gap.",
+  small: "That space is too small to fill. Zoom in and click again, or trace it.",
+};
+async function scanned(box) {
+  // A scanned sheet has no lines to read, so its dark spots are the walls. Drawn apart from the
+  // sheet on the screen, which may be turned or tinted.
+  if (dark) return dark;
+  const g = filler.grid(box), c = document.createElement("canvas"), one = page.getViewport({ scale: 1, rotation: 0 });
+  const vp = page.getViewport({ scale: (box[2] - box[0]) / g.cell / one.width, rotation: 0 });
+  c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
+  await page.render({ canvas: c, canvasContext: c.getContext("2d", { willReadFrequently: true }), viewport: vp }).promise;
+  const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data, out = new Uint8Array(g.nx * g.ny);
+  for (let y = 0; y < c.height; y++) {
+    const j = c.height - 1 - y + 2;
+    if (j >= g.ny) continue;
+    for (let x = 0; x < c.width && x + 2 < g.nx; x++) { const o = 4 * (y * c.width + x); if ((d[o] + d[o + 1] + d[o + 2]) / 3 < 150) out[j * g.nx + x + 2] = 1; }
+  }
+  dark = out;
+  return dark;
+}
+const within = (p, ring) => ring.reduce((odd, a, i) => { const b = ring[(i + 1) % ring.length]; return (a[1] > p[1]) !== (b[1] > p[1]) && p[0] < ((b[0] - a[0]) * (p[1] - a[1])) / (b[1] - a[1]) + a[0] ? !odd : odd; }, false);
+async function fillAt(p) {
+  if (busy) return;
+  if (state.outline && within(p, state.outline)) {  // keep one island in
+    const i = state.deductions.findIndex((d) => Array.isArray(d) && within(p, d));
+    if (i >= 0) { state.deductions.splice(i, 1); say(`That part is kept in the area. ${state.deductions.length} still taken out.`); redraw(); return; }
+  }
+  const typed = $("fill-gap").value.trim(), feet = typed ? Number(typed) : 0;
+  if (!Number.isFinite(feet) || feet < 0) { say("Close gaps up to is a number of feet, or metres on a metric sheet. Leave it empty to close none."); $("fill-gap").focus(); return; }
+  const per = scaleNow(regionAt(p)?.name ?? ($("scale-used")?.value || "")).per;
+  if (feet && !per) { say("The scale is not checked here, so a gap's size is not known."); return; }
+  busy = true; state.current = []; state.outline = null; state.deductions = []; state.steps = []; state.typed = null; typedList();
+  say("Filling…");
+  await new Promise((done) => setTimeout(done, 30));  // the message shows first
+  try {
+    await readLines(false);
+    filler ??= await import(cfg.fill);
+    const box = page.view, all = (box[2] - box[0]) * (box[3] - box[1]);
+    const scan = !drawn?.pieces.length || drawn.picture > all / 4;
+    const got = filler.fill({
+      box, seed: p, gap: per ? feet / per : 0, dark: scan ? await scanned(box) : null,
+      pieces: [...(drawn?.pieces || []), ...state.edges.map(([a, b]) => [...a, ...b, true, true])],
+    });
+    if (got.why) { say(WHY[got.why]); return; }
+    const out = $("fill-islands").checked ? got.islands : [];
+    if (out.length) { state.outline = got.outline; state.deductions = out; } else state.current = got.outline;
+    redraw();
+    const took = out.length ? ` ${out.length} ${out.length === 1 ? "part" : "parts"} standing inside ${out.length === 1 ? "is" : "are"} taken out (red): click one to keep it in.` : "";
+    say(`Filled. Check the outline before you save.${took}${out.length ? "" : " Drag a corner to adjust it."} Click somewhere else to fill there instead.`);
+  } catch (err) { say(`Not filled (${err.message}). Trace the outline instead.`); } finally { busy = false; redraw(); }
+}
+function fillClick(p) {
+  if (!edging()) { fillAt(p); return; }
+  if (!state.edge) { state.edge = p; say("Now click the other end of the boundary line."); redraw(); return; }
+  state.edges.push([state.edge, p]); state.edge = null;
+  $("fill-edge").setAttribute("aria-pressed", "false");
+  say("Boundary line drawn; it is only for filling and is never saved. Now click inside the area, or press Boundary line for another.");
+  redraw();
+}
+
+const locks = () => $("lock-45").checked && state.current.length > 0 && !filling() && !state.curve
   && ((isLine() || ["Space", "Ruler", "Arrow", "Dimension"].includes(state.tool))
     || (isArea() && !$("rect").checked && !(state.outline && ROUND_HINT[$("deduction-shape").value])));
 
@@ -771,7 +850,7 @@ const TARGETS = { point: "circle", end: "square", crossing: "cross", line: "diam
 let aim = null, pending = null;
 function showTarget(e) {
   // A small mark shows where the click would land, before it is made.
-  pending = e && !drag && !grip && state.viewport && state.tool && state.tool !== "Move" && ($("snap").checked || locks()) ? [...at(e), e.shiftKey] : null;
+  pending = e && !drag && !grip && state.viewport && state.tool && state.tool !== "Move" && ($("snap").checked || locks()) && (!filling() || edging()) ? [...at(e), e.shiftKey] : null;
   if (aim) return;
   aim = requestAnimationFrame(() => {
     aim = null;
@@ -827,6 +906,7 @@ function choose(tool) {
   $("space-pick").setAttribute("aria-pressed", String(tool === "Space"));
   $("table-pick").setAttribute("aria-pressed", String(tool === "Table"));
   clear();
+  if (filling()) say(FILL_HINT);
 }
 
 const ROUND_HINT = {
@@ -848,6 +928,7 @@ function roundClick(x, y) {
 function addDeduction() {
   // 8.3a "Draw an area, choose Add deduction and trace each opening".
   if (state.current.length < 3) return;
+  if (filling()) fillOff();  // the opening is traced by hand
   if (state.outline) state.deductions.push(state.current); else state.outline = state.current;
   state.current = []; state.steps = [];
   say(ROUND_HINT[$("deduction-shape").value] || "Trace the opening, then press Enter to save or Add deduction for another.");
@@ -1081,6 +1162,7 @@ async function finish() {
   if (data.location) said += `. Location: ${data.location}`;
   if (state.replaces) { say(`${said}. ${state.replaces} is kept as superseded. Reloading the sheet…`); window.location.reload(); return; }
   say(said);
+  state.edges = []; state.edge = null;
   clear();
   refreshTables();
 }
@@ -1099,6 +1181,7 @@ function measureAgain(itemId, cutout = false) {
   // saving makes a new line with a new Item ID and marks the old one superseded.
   const m = cfg.measurements.find((x) => x.item_id === itemId);
   if (!m) { say(`${itemId} has no measurement on this sheet to draw again.`); return; }
+  fillOff();
   const geo = m.geometry, pts = (list) => list.map((p) => [Number(p[0]), Number(p[1])]);
   const keep = (d) => (roundKind(d) ? { [roundKind(d)]: pts(d[roundKind(d)]) } : pts(d));
   fullView(kept(FULL) !== "off" && window.innerWidth >= 900);  // back from the lists
@@ -1330,6 +1413,7 @@ svg.addEventListener("click", (e) => {
     redraw();
     return;
   }
+  if (filling()) { fillClick(edging() ? [x, y] : toPdf(vx, vy)); return; }  // a fill never starts on a snapped line
   if (isArea() && ROUND_HINT[$("deduction-shape").value]) {
     if (!state.outline && state.current.length > 2) addDeduction();
     if (state.outline) { roundClick(x, y); return; }
@@ -1394,6 +1478,22 @@ $("curve").addEventListener("click", () => {
   state.curve = !state.curve; state.arc = null;
   $("curve").setAttribute("aria-pressed", String(state.curve));
   say(state.curve ? "Curve is on: click the start, then a point on the curve, then its end. Press Curve again for straight pieces." : "Curve is off: clicks draw straight pieces.");
+  redraw();
+});
+$("fill").addEventListener("change", () => {
+  if (!$("fill").checked) {  // the filled outline stays, to go on by hand
+    fillOff(); redraw();
+    say(state.outline ? "Fill is off. Trace another opening, or press Save the measurement." : HINTS[state.tool]);
+    return;
+  }
+  $("rect").checked = false; if (state.curve) $("curve").click();
+  $("fill-options").hidden = false; clear(); say(FILL_HINT);
+});
+$("rect").addEventListener("change", () => { if ($("rect").checked && $("fill").checked) { fillOff(); clear(); say(HINTS[state.tool]); } });
+$("fill-edge").addEventListener("click", () => {
+  const on = !edging();
+  $("fill-edge").setAttribute("aria-pressed", String(on)); state.edge = null;
+  say(on ? "Boundary line: click one side of the opening, then the other." : FILL_HINT);
   redraw();
 });
 $("rotate").addEventListener("click", async () => {

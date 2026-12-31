@@ -13,9 +13,11 @@ const mul = (m, t) => [
 const put = (m, x, y) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
 
 export function lines(list, OPS) {
-  // Each piece is [x1, y1, x2, y2, first end is a corner, second end is a corner].
+  // Each piece is [x1, y1, x2, y2, first end is a corner, second end is a corner]; picture is
+  // the size of the largest picture on the page, in square PDF points.
   const out = [], kept = [];
-  let m = [1, 0, 0, 1, 0, 0], white = false, notes = 0, full = false;
+  let m = [1, 0, 0, 1, 0, 0], white = false, blank = false, notes = 0, full = false, picture = 0;
+  const pictures = new Set([OPS.paintImageXObject, OPS.paintInlineImageXObject, OPS.paintImageMaskXObject].filter(Boolean));
   const strokes = new Set([OPS.stroke, OPS.closeStroke, OPS.fillStroke, OPS.eoFillStroke, OPS.closeFillStroke, OPS.closeEOFillStroke]);
   const fills = new Set([OPS.fill, OPS.eoFill]);
   const add = (a, b, ca, cb) => {
@@ -50,17 +52,19 @@ export function lines(list, OPS) {
     if (fn === OPS.beginAnnotation) notes += 1;
     else if (fn === OPS.endAnnotation) notes = Math.max(0, notes - 1);
     else if (fn === OPS.save || fn === OPS.paintFormXObjectBegin) {
-      kept.push([m, white]);
+      kept.push([m, white, blank]);
       if (fn === OPS.paintFormXObjectBegin && a?.[0]) m = mul(m, a[0]);
-    } else if (fn === OPS.restore || fn === OPS.paintFormXObjectEnd) { if (kept.length) [m, white] = kept.pop(); }
+    } else if (fn === OPS.restore || fn === OPS.paintFormXObjectEnd) { if (kept.length) [m, white, blank] = kept.pop(); }
     else if (fn === OPS.transform) m = mul(m, a);
+    else if (pictures.has(fn)) picture = Math.max(picture, Math.abs(m[0] * m[3] - m[1] * m[2]));  // a scan (T16b)
     else if (fn === OPS.setFillRGBColor) white = /^#f{6}$/i.test(String(a[0]));
+    else if (fn === OPS.setStrokeRGBColor) blank = /^#f{6}$/i.test(String(a[0]));
     else if (fn === OPS.constructPath && !notes && a?.[1]?.[0]) {
-      // A shape filled white hides what is under it; it is not a line of the drawing.
-      if (strokes.has(a[0]) || (fills.has(a[0]) && !white)) path(a[1][0]);
+      // A shape or line drawn white hides what is under it; it is not a line of the drawing.
+      if ((strokes.has(a[0]) && !blank) || (fills.has(a[0]) && !white)) path(a[1][0]);
     }
   });
-  return { pieces: out, full };
+  return { pieces: out, full, picture };
 }
 
 const key = (i, j) => i * 100003 + j;

@@ -3543,3 +3543,10 @@ TODO(design): 8.9.4 names no page for typing the values; the smallest is one gri
 - No model change; nothing new is saved. A saved quantity is still worked out by the server from the points.
 - Tests: tests/test_t16a_vector_snap.py (the module runs in node, skipped where node is missing); browser validation/manual/s43.py.
 - Known gap: lines on a PDF layer that is switched off in the file can still be snapped to.
+
+## T16b – Fill (8.9.5), 2026-12-31
+- app/takeoff/static/takeoff/fill.mjs: fill({box, pieces, seed, gap, dark}) gives {outline, islands} or {why}. A grid of at most 3,000 squares along the sheet; corners are put on the drawing's own (vectors.nearest). loose() separates what one line ties to a wall.
+- viewer.mjs: fillAt(), fillClick(), scanned() (a sheet with no lines, or a picture over a quarter of the page). No server or model change: a filled area is saved as an ordinary Area or Volume.
+- vectors.mjs: lines drawn in white are no longer lines of the drawing (Snap too); lines() also gives the largest picture's size.
+- Tests: tests/test_t16b_fill.py (node), browser validation/manual/s44.py.
+- Known gaps: a hatched room fills one stripe at a time; a drawn door swing is followed as a wall; a scan's lettering can come out as islands; walls are measured to the line drawn, not to the paint's edge.
