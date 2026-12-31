@@ -5816,6 +5816,18 @@ sheets assigned to people) and a push channel. The design owner approved
 these on 2026-12-30, to be built after the phase B release; the push
 channel still needs its own decision (decision 3).
 
+**Snap to the drawing's own lines, and the 45° lock (built, T16a).**
+With Snap on, a click goes to the nearest point already drawn, else the
+nearest corner or crossing of the drawing's own lines, else the nearest
+point on one of them, else the nearest dark pixel (a scan, or
+lettering), within 10 pixels on the screen. The lines are read from the
+PDF page in the browser; nothing is saved or sent. A mark shows where
+the click would land. With the 45° lock on, each new side
+runs straight across, up and down, or at 45 degrees; with Snap on too it
+stops where it meets a line, or level with a corner. Rectangles, curves,
+round deductions and count marks are not locked. Both choices are kept
+with the person's account (8.9.3).
+
 #### 8.9.6 Records
 
 scale_preset; scale check: applied_from, region; measurement: layer,
