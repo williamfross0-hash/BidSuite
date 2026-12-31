@@ -47,11 +47,11 @@ class Page:
     scale: float
 
 
-def scale_for(path: Path, page: int) -> float:
+def scale_for(path: Path, page: int, pixels: int = PIXELS) -> float:
     pdf = pdfium.PdfDocument(path)
     try:
         width, height = pdf[page - 1].get_size()
-        return min(PER_POINT, float((PIXELS / (width * height)) ** 0.5))
+        return min(PER_POINT, float((pixels / (width * height)) ** 0.5))
     finally:
         pdf.close()
 

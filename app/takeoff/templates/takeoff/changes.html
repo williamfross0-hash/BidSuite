@@ -9,7 +9,11 @@
   <p id="sheets">Revision <strong>{{ listed.revision|default:"(no tag)" }}</strong>:
     <a href="{% url 'takeoff_sheet_viewer' bid.bid_id listed.old.pk %}">{{ listed.old }}</a> (before) →
     <a href="{% url 'takeoff_sheet_viewer' bid.bid_id listed.new.pk %}">{{ listed.new }}</a> (now)</p>
-  {% if listed.image_only %}<p id="image-only">One of the sheets is a scanned image with no text layer, so only the AI picture comparison (TKO-06) can list its changes. Run it on the AI page; its rows land here as Not verified.</p>{% endif %}
+  {% if listed.image_only %}<p id="image-only">One of the sheets is a scanned image with no text layer, so its words cannot be compared. What is drawn is compared below; the AI picture comparison (TKO-06) can also be run on the AI page.</p>{% endif %}
+  <form method="post" id="comparison">{% csrf_token %}<p>
+    {% if not comparison %}What is drawn on the two sheets has not been compared yet.{% elif comparison.status == "Waiting" %}Comparing what is drawn on the two sheets… reload this page in a moment.{% elif comparison.status == "Failed" %}What is drawn was not compared: {{ comparison.note }}.{% else %}What is drawn was compared {{ comparison.updated_at|date:"Y-m-d H:i T" }} <small>no AI</small>{% if comparison.how == "Same place" %}; both sheets are in the same place.{% elif comparison.how == "Two points" %}; lined up by the two places a person chose.{% else %}; the earlier sheet was moved to fit this one.{% endif %} {{ comparison.note }}{% endif %}
+    {% if not comparison or comparison.status != "Waiting" %}<button type="submit" name="action" value="compare">{% if comparison %}Compare again{% else %}Compare what is drawn{% endif %}</button>{% endif %}
+    <a href="{% url 'takeoff_sheet_viewer' bid.bid_id listed.new.pk %}?compare=on">See both sheets in two colours</a></p></form>
   <p id="summary"><strong>{{ open }}</strong> of {{ rows|length }} change{{ rows|length|pluralize }} still to decide.
     <small>Deciding a row never changes a takeoff line: every line on the revised sheet stays flagged for re-measure.</small></p>
   {% if error %}<p role="alert" id="error">Not recorded: {{ error }}</p>{% endif %}
@@ -20,7 +24,7 @@
 {% for r in rows %}
       <tr data-row="{{ r.pk }}" data-status="{{ r.status }}">
         <td>{{ r.row_no }}</td>
-        <td>{% if r.source == "Image" %}AI picture comparison <small>TKO-06, Not verified until decided</small>{% else %}Text comparison <small>no AI</small>{% endif %}</td>
+        <td>{% if r.source == "Image" %}AI picture comparison <small>TKO-06, Not verified until decided</small>{% elif r.source == "Lines" %}Drawing comparison <small>no AI</small> <a href="{% url 'takeoff_sheet_viewer' bid.bid_id listed.new.pk %}?compare={{ r.pk }}">See it</a>{% else %}Text comparison <small>no AI</small>{% endif %}</td>
         <td>{{ r.kind }}</td><td>{{ r.text_before }}</td><td>{{ r.text_after }}</td><td>{{ r.location }}</td>
         <td>{{ r.item_ids|join:", " }}</td>
         <td>{% if r.status == "Proposed" %}
@@ -42,7 +46,7 @@
     </tbody>
   </table>
 {% else %}
-  <p id="no-changes">The text comparison found no changed words on this sheet.</p>
+  <p id="no-changes">No changes are listed for this sheet.</p>
 {% endif %}
 </main>
 </body>

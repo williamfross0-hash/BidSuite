@@ -3558,3 +3558,12 @@ TODO(design): 8.9.4 names no page for typing the values; the smallest is one gri
 - Tests: tests/test_t16c_symbol_search.py; browser validation/manual/s46.py. A 48 x 36 inch sheet takes about 3 seconds and 900 MB in the worker.
 - TODO(design): the least alike place kept (60 %), where "How alike" starts (80 %), the 2,000 places kept from a sheet and the drawing size are this block's choices.
 - Known gaps: a symbol drawn at another size or mirrored is not found; lines crossing a symbol lower its score.
+
+## T16d – Lining up a revised sheet and its change clouds (8.9.5, 8.3c), 2026-12-31
+- app/takeoff/linecompare.py (OpenCV, worker only): drawn(), line_up(), two_points(), differences(). app/takeoff/comparing.py: ask(), ask_again(), compare_lines (django.tasks), run(), for_viewer().
+- Model SheetComparison and the change source "Lines" (0034). aids.mark_revision() asks for a comparison with every revision.
+- URL takeoff/sheets/<id>/comparison/ (GET, POST). "What changed" has Compare again and See it (?compare=<row>); the viewer has changes, Line up by two points and List of changes beside "earlier revision".
+- Tests: tests/test_t16d_sheet_comparison.py; browser validation/manual/s47.py.
+- TODO(design): 8.9.5 gives no sizes: how far a line may stray (1.5 points), how close differences make one change (18), the smallest (2), the least alike to count as lined up (35 %) and the 200 listed are this block's choices.
+- Known gaps: a symbol moved less than 1.5 points is not listed; a line drawn thicker or in another colour is not a change; a sheet stretched unevenly is not lined up.
+- Replacing a whole drawing set by sheet number is the next block (T16e).
