@@ -77,6 +77,11 @@ urlpatterns: list[URLPattern] = [
         views.sheet_tables,
         name="takeoff_sheet_tables",
     ),
+    path(  # T16c (8.9.5)
+        "bids/<uuid:bid_id>/takeoff/sheets/<int:sheet_id>/symbols/",
+        views.sheet_symbols,
+        name="takeoff_sheet_symbols",
+    ),
     path(  # T10 (8.9.3)
         "bids/<uuid:bid_id>/takeoff/sheets/<int:sheet_id>/spaces/",
         views.sheet_spaces,

@@ -30,6 +30,7 @@ from app.takeoff import (
     quantitytables,
     spacelines,
     spaces,
+    symbolsearch,
     viewerchoices,
 )
 from app.takeoff.measuredline import line_for, save_measured_line, typed_waste
@@ -126,6 +127,37 @@ def sheet_tables(request: HttpRequest, bid_id: uuid.UUID, sheet_id: int) -> Http
             return JsonResponse({"error": str(e)}, status=400)
     done["tables"] = quantitytables.for_viewer(sheet)
     return JsonResponse(done, status=201 if {"markup", "table"} & done.keys() else 200)
+
+
+@require_http_methods(["GET", "POST"])
+def sheet_symbols(request: HttpRequest, bid_id: uuid.UUID, sheet_id: int) -> HttpResponse:
+    """8.9.5 Symbol search. POST {box: [[x, y], [x, y]], turned, sheets: [ids]} asks for one
+    search on each sheet; GET ?search=<id> tells how one of this sheet is getting on, and GET
+    alone lists the ones no count was saved from."""
+    opened = _open_bid(request, bid_id)
+    if isinstance(opened, HttpResponse):
+        return opened
+    user, bid = opened
+    sheet = get_object_or_404(Sheet, pk=sheet_id, bid=bid)
+    try:
+        if request.method == "GET":
+            if "search" in request.GET:
+                found = symbolsearch.search_of(sheet, request.GET["search"])
+                return JsonResponse(symbolsearch.as_json(found))
+            return JsonResponse({"searches": symbolsearch.open_on(sheet)})
+        body = json.loads(request.body or b"{}")
+        if not isinstance(body, dict):
+            return JsonResponse({"error": "the request is not a JSON object"}, status=400)
+        sheets = body.get("sheets") or []
+        rows = symbolsearch.ask(
+            sheet, box=body.get("box"), turned=bool(body.get("turned", True)),
+            sheets=sheets if isinstance(sheets, list) else [], by=user,
+        )  # fmt: skip
+    except symbolsearch.SymbolSearchRefused as e:
+        return JsonResponse({"error": str(e)}, status=400)
+    except ValueError:
+        return JsonResponse({"error": "the request is not JSON"}, status=400)
+    return JsonResponse({"searches": [symbolsearch.as_json(r) for r in rows]}, status=201)
 
 
 @require_POST
@@ -228,6 +260,9 @@ def sheet_measurements(request: HttpRequest, bid_id: uuid.UUID, sheet_id: int) -
                         layer=str(body.get("layer") or ""),
                         saved_tool=bidtools.picked(bid, body.get("saved_tool")),
                     )
+                    if body.get("symbol_search"):  # 8.9.5: which matches this count holds
+                        asked_for = symbolsearch.search_of(sheet, body["symbol_search"])
+                        symbolsearch.keep_answer(asked_for, row, by=user)
                     if body.get("also"):  # 8.9.2 Also save, on Area
                         extras = [
                             as_json(m) | {"confidence": ln.confidence}
@@ -235,7 +270,7 @@ def sheet_measurements(request: HttpRequest, bid_id: uuid.UUID, sheet_id: int) -
                                 row, body["also"], confidence=confidence, by=user, fields=fields
                             )
                         ]
-        except MeasurementRefused as e:
+        except (MeasurementRefused, symbolsearch.SymbolSearchRefused) as e:
             return JsonResponse({"error": str(e)}, status=400)
         saved = as_json(row) | {
             "confidence": line.confidence, "waste": typed_waste(line), "also": extras,

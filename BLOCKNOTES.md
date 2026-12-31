@@ -3550,3 +3550,11 @@ TODO(design): 8.9.4 names no page for typing the values; the smallest is one gri
 - vectors.mjs: lines drawn in white are no longer lines of the drawing (Snap too); lines() also gives the largest picture's size.
 - Tests: tests/test_t16b_fill.py (node), browser validation/manual/s44.py.
 - Known gaps: a hatched room fills one stripe at a time; a drawn door swing is followed as a wall; a scan's lettering can come out as islands; walls are measured to the line drawn, not to the paint's edge.
+
+## T16c – Symbol search (8.9.5, 4.1), 2026-12-31
+- app/takeoff/symbolmatch.py: OpenCV template matching on the page drawn in grey (worker only; not imported by the web process). app/takeoff/symbolsearch.py: ask(), find_symbols (django.tasks), run(), keep_answer().
+- Models SymbolSearch and SymbolMatch (0033). URL takeoff/sheets/<id>/symbols/ (GET, POST). A Count saved with "symbol_search" answers every match (Accepted or Left out).
+- opencv-python-headless 5.1 and numpy 2.6 added; THIRD_PARTY_NOTICES.txt refreshed (the OpenCV package carries FFmpeg, LGPL).
+- Tests: tests/test_t16c_symbol_search.py; browser validation/manual/s46.py. A 48 x 36 inch sheet takes about 3 seconds and 900 MB in the worker.
+- TODO(design): the least alike place kept (60 %), where "How alike" starts (80 %), the 2,000 places kept from a sheet and the drawing size are this block's choices.
+- Known gaps: a symbol drawn at another size or mirrored is not found; lines crossing a symbol lower its score.
