@@ -217,6 +217,15 @@ one main action per page) and checked with the AT-UI tests.
 
 ## Fixed
 
+### BS-114 – A line shown in red can be hidden under other shapes (Medium)
+- Found: 2026-12-31, v1.0.14 on the test server, sheet M-111: the page said "HVAC-0050 is shown in red", but lines saved later over the same walls (its room, wall area and hatch) covered it.
+- Cause: viewer.mjs drew the red line in its place in the list, not last.
+- Fixed: 2026-12-31, branch t14d-findings: the red line is drawn after every other line. Browser check: validation/manual/s42.py.
+
+### BS-113 – A linked total says "Unknown quantity" when only the Waste % is missing (Medium)
+- Found: 2026-12-31, v1.0.14 on the test server: two measured lines of 59.9813 LF with no Waste % gave "2 takeoff lines have an Unknown quantity".
+- Fixed: 2026-12-31, branch t14d-findings: the reason names the lines with no Waste %. The total stays Unknown (5.1). Test: tests/test_t14b_linked_total.py.
+
 ### BS-112 – A takeoff change after submission changed the submitted bid's estimate (High)
 - Found: 2026-12-30, reading estimate.refresh_takeoff_quantity while building T14b; confirmed the same day by a test: on a submitted, awarded, not awarded or withdrawn bid, changing a takeoff line from 100 to 200 moved its estimate line from $220 to $440. By the code, the version's T10 bid prices did not move (repricing.refresh leaves a closed version alone); that was not tested.
 - Fixed: 2026-12-30, on branch bs112-submitted-bid. The estimate of a closed bid stands still; when a new bid version is made, its Takeoff-sourced lines catch up with the takeoff and are priced again. Test: tests/test_bs112_submitted_bid.py.

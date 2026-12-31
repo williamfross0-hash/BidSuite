@@ -3531,3 +3531,8 @@ TODO(design): 8.9.4 names no page for typing the values; the smallest is one gri
 - estimatelinks.follow_again() is a G-11 copier ("takeoff_quantity"): a new version's Takeoff-sourced lines, linked totals included, catch up with the takeoff.
 - Tests: tests/test_bs112_submitted_bid.py.
 - TODO(design): 7.6 and 5.3 do not say whether an estimate line may be changed by hand after submission; it still can be.
+
+## T14d – Two findings from the test server (BS-113, BS-114; design 8.9.4), 2026-12-31
+- linkedtotals.quantity(): the reason of an Unknown total also names the lines that have a quantity but no Waste %. The total is unchanged (Unknown).
+- viewer.mjs redraw(): the line shown in red is drawn after every other line.
+- Tests: tests/test_t14b_linked_total.py (test_bs113_…); browser validation/manual/s42.py. No model change.

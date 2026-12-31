@@ -91,7 +91,14 @@ def quantity(link: LinkedTotal) -> tuple[Tracked, str]:
         return Tracked.unknown(why), link.priced_per
     count = f"{len(held)} takeoff line{'' if len(held) == 1 else 's'}"
     if found.unknown_count:
+        bare = sum(
+            getattr(ln, "raw_quantity").value is not None  # noqa: B009 (TrackedField)
+            and getattr(ln, "waste").value is None  # noqa: B009
+            for ln in held
+        )
         why = f"{found.unknown_count} of the linked total's {count} have an Unknown quantity"
+        if bare:  # BS-113: the quantity is there; say what is missing
+            why += f" with waste; {bare} {'has' if bare == 1 else 'have'} no Waste % yet"
         return Tracked.unknown(why), unit
     value = found.as_tracked()
     if value.value is not None:
