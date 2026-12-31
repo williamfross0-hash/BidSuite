@@ -28,7 +28,8 @@ from app.takeoff.checklist import ANSWERS
 from app.takeoff.models import DetailLine, EasyAnswer, SupersededLine
 
 if TYPE_CHECKING:
-    from app.estimating.models import Bid
+    from app.core.models import User
+    from app.estimating.models import Bid, BidVersion
 
 
 def quantity(bid: Bid, item_id: str) -> tuple[Tracked, str] | None:
@@ -114,9 +115,30 @@ def on_line_superseded(sender: type, instance: SupersededLine, **kwargs: Any) ->
         linkedtotals.refresh(instance.line.bid, by=instance.created_by)
 
 
-def load() -> None:
-    from app.estimating import estimate, scope  # noqa: PLC0415
+def follow_again(old: BidVersion, new: BidVersion, by: User) -> int:
+    """BS-112: a closed bid's estimate stood still, so a new version catches up with the
+    takeoff. Counts the lines whose quantity changed. Runs as a G-11 copier, after the others."""
+    from app.estimating import estimate  # noqa: PLC0415
 
+    changed = 0
+    for line in estimate.lines(new.bid):
+        if line.quantity_source != "Takeoff":
+            continue
+        now = quantity(new.bid, line.item_id)
+        was: Tracked = getattr(line, "qty")  # noqa: B009 (TrackedField)
+        if now is None or (now[0].rounded().value, now[0].marker, now[1]) == (
+            was.value, was.marker, line.unit,
+        ):  # fmt: skip
+            continue
+        if estimate.refresh_takeoff_quantity(new.bid, line.item_id, by=by) is not None:
+            changed += 1
+    return changed
+
+
+def load() -> None:
+    from app.estimating import estimate, scope, versions  # noqa: PLC0415
+
+    versions.register_copy("takeoff_quantity", follow_again)
     estimate.register_quantity_lookup(quantity)
     scope.register_takeoff_check(scope_problems)
     post_save.connect(on_line_saved, sender=DetailLine, dispatch_uid="takeoff_t5_quantity")

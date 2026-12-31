@@ -3525,3 +3525,9 @@ TODO(design): 8.9.4 names no page for typing the values; the smallest is one gri
 - Tests: tests/test_t14b_linked_total.py (8); browser validation/manual/s40.py.
 - Description and unit were added to the filter by the owner's decision (design 8.9.4 changed). The unit alone is refused.
 - TODO(design): 8.9.4 does not say which items may carry one; any item of the Estimate may.
+
+## BS-112 – A closed bid's estimate stands still (7.6, 5.3), 2026-12-30
+- estimate.refresh_takeoff_quantity() does nothing when the latest version is submitted, awarded, not awarded or withdrawn (repricing.CLOSED).
+- estimatelinks.follow_again() is a G-11 copier ("takeoff_quantity"): a new version's Takeoff-sourced lines, linked totals included, catch up with the takeoff.
+- Tests: tests/test_bs112_submitted_bid.py.
+- TODO(design): 7.6 and 5.3 do not say whether an estimate line may be changed by hand after submission; it still can be.

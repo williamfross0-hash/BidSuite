@@ -116,7 +116,8 @@ def test_b59c2_copiers_registered_after_b59c1() -> None:
     from app.estimating.versions import COPIERS
 
     names = list(COPIERS)
-    assert names[-len(COPIES) :] == [name for name, _fn in COPIES]
+    # BS-112: the takeoff quantities catch up last, once the pricing rows are copied
+    assert names[-len(COPIES) - 1 :] == [*(name for name, _fn in COPIES), "takeoff_quantity"]
     assert names.index("pricing_terms") < names.index(COPIES[0][0])  # JOC term remapped
 
 
