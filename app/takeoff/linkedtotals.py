@@ -179,9 +179,13 @@ def turn_off(bid: Bid, item_id: str, *, by: User) -> None:
 
 def in_use(bid: Bid) -> list[LinkedTotal]:
     """The bid's linked totals whose Estimate line does take its quantity from the takeoff."""
-    used = EstimateLine.objects.filter(bid=bid, quantity_source="Takeoff").values("item_id")
-    found = LinkedTotal.objects.filter(bid=bid, on=True, item_id__in=used)
-    return list(found.select_related("bid").order_by("item_id"))
+    found = LinkedTotal.objects.filter(bid=bid, on=True)
+    links = list(found.select_related("bid").order_by("item_id"))
+    if not links:
+        return []
+    lines = EstimateLine.objects.filter(bid=bid, quantity_source="Takeoff")
+    used = set(lines.values_list("item_id", flat=True))
+    return [link for link in links if link.item_id in used]
 
 
 def refresh(bid: Bid, *, by: User) -> None:
