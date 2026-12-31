@@ -238,6 +238,15 @@ def add_image_row(
         "ai_proposal_id": ai_proposal_id}, by)  # fmt: skip
 
 
+def add_lines_row(
+    old: Sheet, new: Sheet, *, kind: str, text_before: str, text_after: str, box: Box, by: User
+) -> SheetChange:
+    """A place drawn differently (source Lines, Proposed; comparing.py, T16d; no AI)."""
+    return _add(old, new, new.revision, {
+        "source": "Lines", "kind": kind, "text_before": text_before, "text_after": text_after,
+        "box": box, "item_ids": near(new, box)}, by)  # fmt: skip
+
+
 def change_list(sheet: Sheet) -> ChangeList:
     """The change list of a revised sheet (the new sheet of a recorded revision)."""
     old = Sheet.objects.filter(replaced_by=sheet).order_by("-pk").first()

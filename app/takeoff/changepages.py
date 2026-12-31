@@ -19,10 +19,11 @@ from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods
 
 from app.estimating.pages import _open_bid
-from app.takeoff import changes
+from app.takeoff import changes, comparing
 from app.takeoff.models import CHANGE_KINDS, Sheet, SheetChange
 from app.takeoff.upload import split_ids
 
+AGAIN = "compare"  # T16d: compare what is drawn (again)
 ACTIONS = {"accept": "Accepted", "edit": "Edited", "dismiss": "Dismissed"}
 
 
@@ -62,9 +63,12 @@ def change_list_page(request: HttpRequest, bid_id: uuid.UUID, sheet_id: int) -> 
     error = ""
     if request.method == "POST":
         try:
-            _decide(request, sheet, user)
+            if request.POST.get("action") == AGAIN:
+                comparing.ask_again(sheet, by=user)
+            else:
+                _decide(request, sheet, user)
             return redirect("takeoff_sheet_changes", bid_id=bid.bid_id, sheet_id=sheet.pk)
-        except changes.ChangeRefused as refused:
+        except (changes.ChangeRefused, comparing.CompareRefused) as refused:
             error = str(refused)
     rows = list(listed.rows)
     context = {
@@ -73,6 +77,7 @@ def change_list_page(request: HttpRequest, bid_id: uuid.UUID, sheet_id: int) -> 
         "rows": rows,
         "open": sum(1 for r in rows if r.status == "Proposed"),
         "kinds": CHANGE_KINDS,
+        "comparison": comparing.latest(sheet),
         "error": error,
     }
     return render(request, "takeoff/changes.html", context, status=400 if error else 200)

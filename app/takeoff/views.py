@@ -24,6 +24,7 @@ from app.core.models import User
 from app.estimating.pages import _open_bid
 from app.takeoff import (
     bidtools,
+    comparing,
     copytools,
     linetools,
     markups,
@@ -158,6 +159,31 @@ def sheet_symbols(request: HttpRequest, bid_id: uuid.UUID, sheet_id: int) -> Htt
     except ValueError:
         return JsonResponse({"error": "the request is not JSON"}, status=400)
     return JsonResponse({"searches": [symbolsearch.as_json(r) for r in rows]}, status=201)
+
+
+@require_http_methods(["GET", "POST"])
+def sheet_comparison(request: HttpRequest, bid_id: uuid.UUID, sheet_id: int) -> HttpResponse:
+    """8.9.5: how the comparison with the earlier revision stands (GET), or compare again
+    (POST {} or {pairs: [[old, new], [old, new]]}, the Estimator only)."""
+    opened = _open_bid(request, bid_id)
+    if isinstance(opened, HttpResponse):
+        return opened
+    user, bid = opened
+    sheet = get_object_or_404(Sheet, pk=sheet_id, bid=bid)
+    status = 200
+    try:
+        comparing.earlier(sheet)
+        if request.method == "POST":
+            body = json.loads(request.body or b"{}")
+            if not isinstance(body, dict):
+                return JsonResponse({"error": "the request is not a JSON object"}, status=400)
+            comparing.ask_again(sheet, by=user, pairs=body.get("pairs"))
+            status = 201
+    except comparing.CompareRefused as e:
+        return JsonResponse({"error": str(e)}, status=400)
+    except ValueError:
+        return JsonResponse({"error": "the request is not JSON"}, status=400)
+    return JsonResponse(comparing.for_viewer(sheet), status=status)
 
 
 @require_POST

@@ -128,7 +128,10 @@
         <label title="Show the length of each segment while drawing and on a highlighted line"><input type="checkbox" id="show-segments"> segment lengths</label>
         <label title="Write each line's quantity on its shape"><input type="checkbox" id="show-captions"> captions</label>
         <label title="Show markups"><input type="checkbox" id="show-markups" checked> markups</label>
-        {% if earlier %}<label title="Red: only on the earlier revision. Blue: only on this sheet. Dark: on both."><input type="checkbox" id="overlay-earlier"> earlier revision</label>{% endif %}
+        {% if earlier %}<label title="Red: only on the earlier revision. Blue: only on this sheet. Dark: on both."><input type="checkbox" id="overlay-earlier"> earlier revision</label>
+          <span id="compare-tools" hidden><label title="Blue: added. Red: removed. Purple: changed. Each one is a proposal until the Estimator decides it."><input type="checkbox" id="show-changes" checked> changes</label>
+            <button type="button" id="line-up" aria-pressed="false" title="When the two sheets do not lie on each other: click two places on both">Line up by two points</button>
+            <a href="{% url 'takeoff_sheet_changes' bid.bid_id sheet.pk %}">List of changes</a></span>{% endif %}
         <button type="button" id="layers-hidden" hidden title="Show every layer again"></button>
         <button type="button" id="print" title="Print this sheet with its takeoff and markups">Print</button>
         <span class="sep"></span>

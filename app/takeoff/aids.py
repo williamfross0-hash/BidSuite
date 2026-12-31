@@ -34,7 +34,7 @@ from django.db.models import QuerySet
 
 from app.core.models import User
 from app.rules.tracked import Tracked
-from app.takeoff import changes, checklist, columnvalues
+from app.takeoff import changes, checklist, columnvalues, comparing
 from app.takeoff.detail import LineRefused, save_line
 from app.takeoff.models import NOT_USED, SHEET_PROGRESS, TEXT_COLUMNS, DetailLine, Sheet
 
@@ -124,6 +124,7 @@ def mark_revision(old: Sheet, new: Sheet, revision: str, *, by: User) -> list[De
     old.updated_by = by
     old.save()
     changes.compare(old, new, revision, by=by)  # 8.3c sheet change list, text part (B80b)
+    comparing.ask(new, by=by)  # 8.9.5: what is drawn differently, by the worker (T16d)
     return moved
 
 

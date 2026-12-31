@@ -1357,7 +1357,40 @@ class SpecSection(Stamped):
         return f"{self.section_number} {self.title}"
 
 
-CHANGE_SOURCES = ("Text", "Image")
+COMPARISON_STATUSES = ("Waiting", "Done", "Failed")
+
+
+class SheetComparison(Stamped):
+    """8.9.5 (T16d): one comparison of what is drawn on a sheet and on the one it replaced. The
+    worker fills it. matrix is [a, b, c, d, e, f] as text: it takes the old sheet's PDF points
+    to the new sheet's. pairs holds the two places a person gave to line them up, or null. The
+    newest Done row is the one in use."""
+
+    bid = models.ForeignKey(Bid, on_delete=models.PROTECT, related_name="sheet_comparisons")
+    old_sheet = models.ForeignKey(Sheet, on_delete=models.PROTECT, related_name="+")
+    new_sheet = models.ForeignKey(Sheet, on_delete=models.PROTECT, related_name="comparisons")
+    pairs = models.JSONField(null=True, blank=True)
+    status = models.CharField(max_length=7, default="Waiting")
+    note = models.TextField(blank=True, default="")
+    matrix = models.JSONField(null=True, blank=True)
+    how = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "takeoff_sheet_comparison"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(status__in=sorted(COMPARISON_STATUSES)), name="takeoff_compare_status"
+            ),
+            models.CheckConstraint(
+                condition=~Q(status="Done") | Q(matrix__isnull=False), name="takeoff_compare_done"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"comparison {self.pk} of {self.new_sheet}"
+
+
+CHANGE_SOURCES = ("Text", "Image", "Lines")
 CHANGE_KINDS = ("Added", "Removed", "Changed")
 CHANGE_STATUSES = ("Proposed", "Accepted", "Edited", "Dismissed")
 
@@ -1365,10 +1398,12 @@ CHANGE_STATUSES = ("Proposed", "Accepted", "Edited", "Dismissed")
 class SheetChange(Stamped):
     """8.3c sheet change list (B80b): one row of a revised sheet's change list, kept with the
     revision record (old_sheet replaced by new_sheet with the revision tag). source Text rows
-    come from the word-by-word text-layer comparison (no AI); source Image rows from TKO-06,
+    come from the word-by-word text-layer comparison (no AI); source Lines rows from the
+    comparison of what is drawn (no AI; T16d, SheetComparison); source Image rows from TKO-06,
     with the ai_call_log ID and the review row (ai_proposal_id "ai_review_row:<pk>"). x0, y0,
     x1, y1 are the change's box in PDF points (text, as Measurement.geometry): on the new
-    sheet, or on the old sheet for removed text. item_ids are the affected Item IDs. edited
+    sheet, or on the old sheet for removed text (a Lines row is always on the new sheet).
+    item_ids are the affected Item IDs. edited
     holds the Estimator's edit (kind, text_before, text_after, location, item_ids); the
     proposal itself is never changed. Rows are never deleted."""
 
@@ -1412,7 +1447,9 @@ class SheetChange(Stamped):
                 condition=Q(status__in=sorted(CHANGE_STATUSES)), name="sheet_change_status"
             ),
             models.CheckConstraint(
-                condition=Q(source="Text", ai_call_log_id__isnull=True, ai_proposal_id="")
+                condition=Q(
+                    source__in=("Lines", "Text"), ai_call_log_id__isnull=True, ai_proposal_id=""
+                )
                 | Q(source="Image", ai_call_log_id__isnull=False) & ~Q(ai_proposal_id=""),
                 name="sheet_change_image_from_tko06",
             ),

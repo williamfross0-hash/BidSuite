@@ -42,6 +42,7 @@ from app.estimating.models import Bid
 from app.estimating.pages import _open_bid, _signed_in_user
 from app.takeoff import (
     bidtools,
+    comparing,
     intake,
     markups,
     measure,
@@ -180,7 +181,13 @@ def earlier_revision(sheet: Sheet) -> dict[str, object] | None:
         "bid_file_download",
         kwargs={"bid_ref": old.bid_file.bid_ref, "file_id": old.bid_file.file_id},
     )
-    return {"pdf": pdf, "page": old.page, "label": f"{old} revision {old.revision or 'Unknown'}"}
+    return {
+        "pdf": pdf,
+        "page": old.page,
+        "label": f"{old} revision {old.revision or 'Unknown'}",
+        "compare_url": reverse("takeoff_sheet_comparison", args=[sheet.bid_id, sheet.pk]),
+        "compared": comparing.for_viewer(sheet),
+    }
 
 
 def neighbours(sheet: Sheet) -> tuple[Sheet | None, Sheet | None]:

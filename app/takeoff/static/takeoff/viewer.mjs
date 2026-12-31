@@ -659,12 +659,13 @@ function redraw() {
   cfg.measurements.filter((m) => m.item_id !== lit).forEach(drawMeasurement);
   cfg.measurements.filter((m) => m.item_id === lit).forEach(drawMeasurement);  // on top (BS-114)
   if ($("show-markups").checked) cfg.markups.forEach((m) => drawMarkup(m));
+  drawChanges();
   cfg.tables.forEach((t) => drawTable(t, t.place, { "data-table": t.id }));
   svg.classList.toggle("moving", state.tool === "Move");
   const tag = $("tag").value.trim();
   if (state.tool === "Count") { state.current.forEach((p) => mark(p, tag, "drawing", svg, markEntered())); drawSymbols(); }
   else if (CHECKS[state.tool]) drawCheck(CHECKS[state.tool][0], state.current, checkValue(CHECKS[state.tool][0], state.current, scaleNow().per, scaleNow().unit) || "", svg);
-  else if (state.tool === "Ruler" || MARKUPS.includes(state.tool)) {
+  else if (state.tool === "Ruler" || state.tool === "LineUp" || MARKUPS.includes(state.tool)) {
     if (state.tool === "Ruler" && state.current.length === 2) drawMarkup({ kind: "Dimension", text: "not saved", geometry: { points: state.current } });
     else state.current.forEach((p) => { const [x, y] = toView(p); el("circle", { cx: x, cy: y, r: 4, fill: INK }); });
   } else {
@@ -757,6 +758,54 @@ function tint(c, ink) {
   x.save(); x.globalCompositeOperation = "lighten"; x.fillStyle = ink; x.fillRect(0, 0, c.width, c.height); x.restore();
 }
 
+const turnedBack = ([a, b, c, d, e, f]) => { const k = a * d - b * c; return [d / k, -b / k, -c / k, a / k, (c * f - d * e) / k, (b * e - a * f) / k]; };
+const through = ([a, b, c, d, e, f], [x, y]) => [a * x + c * y + e, b * x + d * y + f];
+
+// 8.9.5 (T16d): places drawn differently, as clouds over the two colours. Proposals only.
+const CHANGE_INK = { Added: "#1c71d8", Removed: "#c01c28", Changed: "#813d9c" };
+function drawChanges() {
+  if (!cfg.earlier || !$("overlay-earlier")?.checked || !$("show-changes").checked) return;
+  cfg.earlier.compared.changes.forEach((r) => {
+    const [x0, y0, x1, y1] = r.box, a = toView([x0 - 4, y0 - 4]), b = toView([x1 + 4, y1 + 4]);
+    const g = el("g", { class: "sheet-change", "data-change": r.id });
+    el("path", { d: cloudPath(a, b), fill: r.id === shownChange ? CHANGE_INK[r.kind] : "none", "fill-opacity": 0.15, stroke: CHANGE_INK[r.kind], "stroke-width": r.id === shownChange ? 3.5 : 2 }, g);
+    label(Math.min(a[0], b[0]), Math.min(a[1], b[1]) - 12, `${r.row} ${r.kind}`, g);
+  });
+}
+let shownChange = 0;
+async function comparisonNow(started) {
+  // Waits for the worker, then shows the sheets lined up with their changes.
+  for (let n = 0; n < 200; n++) {
+    let now;
+    try { now = await (await fetch(cfg.earlier.compare_url, { credentials: "same-origin" })).json(); } catch { now = null; }
+    if (now && now.status !== "Waiting") {
+      cfg.earlier.compared = now;
+      const open = now.changes.filter((r) => r.status === "Proposed").length;
+      if (now.status === "Failed") say(`Not compared: ${now.note}.`);
+      else if (now.status) say(`${open} ${open === 1 ? "change" : "changes"} to decide, on List of changes. No takeoff line has changed.${now.note ? ` ${now.note}` : ""}`);
+      await zoomTo(state.zoom);
+      return;
+    }
+    if (started && n === 0) say("Comparing the two sheets…");
+    await new Promise((done) => setTimeout(done, n < 10 ? 700 : 3000));
+  }
+}
+const LINE_UP = [
+  "Line up: click a corner on the earlier sheet (red).",
+  "Now click the same corner on this sheet (blue).",
+  "Click a second corner on the earlier sheet (red), far from the first.",
+  "Now click the same second corner on this sheet (blue).",
+];
+async function lineUp(p) {
+  // The red sheet may already be moved: its points go back to its own page first.
+  const m = cfg.earlier.compared.matrix, back = m ? turnedBack(m) : [1, 0, 0, 1, 0, 0];
+  const pairs = [[through(back, p[0]), p[1]], [through(back, p[2]), p[3]]];
+  choose("Move");
+  const [status, data] = await post(cfg.earlier.compare_url, { pairs });
+  if (status !== 201) { say(`Not lined up: ${data.error}`); return; }
+  await comparisonNow(true);
+}
+
 async function drawEarlier(mine) {
   // B167: the sheet this one replaced, in red under this one in blue; what is on both goes dark.
   const c = $("earlier");
@@ -767,9 +816,11 @@ async function drawEarlier(mine) {
   if (!on) return;
   if (!oldPage) oldPage = await (await pdfjs.getDocument({ url: cfg.earlier.pdf, withCredentials: true }).promise).getPage(cfg.earlier.page);
   if (mine !== task) return;  // a newer render started
-  const vp = oldPage.getViewport({ scale: state.zoom, rotation: turned(oldPage) });
-  c.width = vp.width; c.height = vp.height;
-  await oldPage.render({ canvas: c, canvasContext: c.getContext("2d"), viewport: vp }).promise;
+  const vp = oldPage.getViewport({ scale: state.zoom, rotation: turned(oldPage) }), m = cfg.earlier.compared.matrix;
+  c.width = m ? canvas.width : vp.width; c.height = m ? canvas.height : vp.height;
+  // Lined up (T16d): from the old sheet's PDF points to the new one's, then to this view.
+  const transform = m ? pdfjs.Util.transform(state.viewport.transform, pdfjs.Util.transform(m, turnedBack(vp.transform))) : null;
+  await oldPage.render({ canvas: c, canvasContext: c.getContext("2d"), viewport: vp, transform }).promise;
   if (mine !== task) return;
   tint(c, "#e01b24"); tint(canvas, "#1c71d8");
   svg.dataset.earlier = "shown";
@@ -961,6 +1012,7 @@ function choose(tool) {
   document.querySelectorAll("[data-tool]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.tool === tool)));
   $("scale-pick")?.setAttribute("aria-pressed", String(tool === "Scale"));
   if (tool === "Scale") say("Click the two ends of a written dimension, then enter the stated scale and the written value.");
+  else if (tool === "LineUp") say(LINE_UP[0]);
   else if (tool === "Symbol") say("Click two opposite corners around one symbol, close to its edges.");
   else if (tool === "Region") say("Click two opposite corners around the detail.");
   else if (HINTS[tool]) say(HINTS[tool]);
@@ -968,6 +1020,7 @@ function choose(tool) {
   $("space-pick").setAttribute("aria-pressed", String(tool === "Space"));
   $("table-pick").setAttribute("aria-pressed", String(tool === "Table"));
   $("symbol-pick").setAttribute("aria-pressed", String(tool === "Symbol"));
+  $("line-up")?.setAttribute("aria-pressed", String(tool === "LineUp"));
   clear();
   if (filling()) say(FILL_HINT);
 }
@@ -1510,6 +1563,10 @@ svg.addEventListener("click", (e) => {
     return;
   }
   if (state.tool === "Table") { placeTable(state.current[0]); return; }
+  if (state.tool === "LineUp") {
+    if (state.current.length === 4) lineUp(state.current.map((q) => q.map(Number))); else say(LINE_UP[state.current.length]);
+    return;
+  }
   if (state.tool === "Symbol" && state.current.length === 2) { askSymbols(state.current); return; }
   if (state.tool === "Note" || (MARKUPS.includes(state.tool) && state.current.length === 2)) { saveMarkup(state.tool); return; }
   redraw();
@@ -1588,7 +1645,14 @@ $("lists-link").addEventListener("click", async () => {
   if (page) await zoomTo(fitWidth());
   $("sheet-lines").scrollIntoView();
 });
-$("overlay-earlier")?.addEventListener("change", () => zoomTo(state.zoom));
+$("overlay-earlier")?.addEventListener("change", () => {
+  const on = $("overlay-earlier").checked;
+  $("compare-tools").hidden = !on;
+  zoomTo(state.zoom);
+  if (on && cfg.earlier.compared.status === "Waiting") comparisonNow(true);
+});
+$("show-changes")?.addEventListener("change", redraw);
+$("line-up")?.addEventListener("click", () => choose("LineUp"));
 $("keep-check").addEventListener("click", keepCheck);
 $("typed-shape").addEventListener("change", () => { if (state.typed && !state.outline) { state.current = [state.typed.start]; state.typed = null; typedList(); redraw(); } typedForm(); });
 $("typed-draw").addEventListener("click", typeSize);
@@ -1671,6 +1735,18 @@ try {
   state.zoom = fitWidth();  // the whole width first; zoom in for detail
   await render();
   if ($("snap").checked) readLines(false);
+  // T16d: the change list opens the sheet in two colours, at one change (?compare=).
+  const compare = new URLSearchParams(window.location.search).get("compare");
+  if (compare && cfg.earlier) {
+    shownChange = Number(compare) || 0;
+    $("overlay-earlier").checked = true; $("overlay-earlier").dispatchEvent(new Event("change"));
+    const r = cfg.earlier.compared.changes.find((c) => c.id === shownChange);
+    if (r) {
+      const [a, b] = [toView([r.box[0], r.box[1]]), toView([r.box[2], r.box[3]])];
+      stage.scrollLeft = (a[0] + b[0]) / 2 - stage.clientWidth / 2; stage.scrollTop = (a[1] + b[1]) / 2 - stage.clientHeight / 2;
+      say(`Change ${r.row}: ${r.kind.toLowerCase()}. Red is only on the earlier sheet, blue only on this one, dark on both.`);
+    }
+  }
   // 8.9.4: a row of the takeoff list opens its sheet with the line highlighted (?line=).
   const asked = new URLSearchParams(window.location.search).get("line");
   if (asked && cfg.measurements.some((m) => m.item_id === asked)) { light(asked); say(`${asked} is shown in red.`); }
