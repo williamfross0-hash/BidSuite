@@ -3536,3 +3536,10 @@ TODO(design): 8.9.4 names no page for typing the values; the smallest is one gri
 - linkedtotals.quantity(): the reason of an Unknown total also names the lines that have a quantity but no Waste %. The total is unchanged (Unknown).
 - viewer.mjs redraw(): the line shown in red is drawn after every other line.
 - Tests: tests/test_t14b_linked_total.py (test_bs113_…); browser validation/manual/s42.py. No model change.
+
+## T16a – Snap to the drawing's own lines, and the 45° lock (8.9.5), 2026-12-31
+- app/takeoff/static/takeoff/vectors.mjs: lines() reads the page's strokes and fills from PDF.js, index() a grid, nearest() corner, crossing or line, lock() and along() the 45° lock. Up to 400,000 pieces a sheet.
+- viewer.mjs: target() decides where a click lands; showTarget() draws the mark; readLines() runs when Snap is first on. Viewer choice "lock45".
+- No model change; nothing new is saved. A saved quantity is still worked out by the server from the points.
+- Tests: tests/test_t16a_vector_snap.py (the module runs in node, skipped where node is missing); browser validation/manual/s43.py.
+- Known gap: lines on a PDF layer that is switched off in the file can still be snapped to.

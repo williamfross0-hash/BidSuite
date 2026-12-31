@@ -733,18 +733,76 @@ function arc(a, b, c) {
   return out;
 }
 
+// 8.9.5 Snap to the drawing's own lines, and the 45° lock. `drawn` holds the lines once read.
+const SNAP = 10;
+let vectors = null, drawn = null;
+const perPixel = () => dist(toPdf(0, 0), toPdf(100, 0)) / 100;
+async function readLines(tell) {
+  if (drawn || !page) return;
+  try {
+    const found = vectors.lines(await page.getOperatorList(), pdfjs.OPS);
+    drawn = vectors.index(found.pieces);
+    if (!tell) return;
+    if (!found.pieces.length) say("Snap is on. This sheet has no drawn lines (it may be a scan), so a click goes to the nearest dark spot.");
+    else say(`Snap is on: a click goes to the nearest corner, crossing or line of the drawing.${found.full ? " This sheet has more lines than BidSuite reads; the rest are left out." : ""}`);
+  } catch (err) { say(`Snap could not read the drawing's lines (${err.message}); a click goes to the nearest dark spot.`); }
+}
+const locks = () => $("lock-45").checked && state.current.length > 0 && !state.curve
+  && ((isLine() || ["Space", "Ruler", "Arrow", "Dimension"].includes(state.tool))
+    || (isArea() && !$("rect").checked && !(state.outline && ROUND_HINT[$("deduction-shape").value])));
+
+function target(vx, vy, straight) {
+  // Where a click lands: locked or straight first, then snapped along that direction.
+  const raw = toPdf(vx, vy), prev = state.current.at(-1), snap = $("snap").checked;
+  if (locks() && !straight) {
+    const from = prev.map(Number), held = vectors.lock(from, ...raw);
+    const on = snap && drawn?.pieces.length ? vectors.along(drawn, from, held, SNAP * perPixel()) : null;
+    return on || { p: held.p, kind: "lock" };
+  }
+  const hit = snap ? snapped(vx, vy) : { p: raw, kind: "" };
+  if (straight && prev) {  // Shift draws straight lines
+    const [x, y] = hit.p;
+    return { p: Math.abs(x - prev[0]) >= Math.abs(y - prev[1]) ? [x, prev[1]] : [prev[0], y], kind: "" };
+  }
+  return hit;
+}
+
+const TARGETS = { point: "circle", end: "square", crossing: "cross", line: "diamond", level: "diamond", ink: "circle", lock: "circle" };
+let aim = null, pending = null;
+function showTarget(e) {
+  // A small mark shows where the click would land, before it is made.
+  pending = e && !drag && !grip && state.viewport && state.tool && state.tool !== "Move" && ($("snap").checked || locks()) ? [...at(e), e.shiftKey] : null;
+  if (aim) return;
+  aim = requestAnimationFrame(() => {
+    aim = null;
+    svg.querySelector("#snap-mark")?.remove();
+    if (!pending) return;
+    const { p, kind } = target(...pending);
+    if (!kind) return;
+    const [x, y] = toView(p), g = el("g", { id: "snap-mark", "data-kind": kind, fill: "none", stroke: "#e66100", "stroke-width": 2, "pointer-events": "none" });
+    if (TARGETS[kind] === "square") el("rect", { x: x - 6, y: y - 6, width: 12, height: 12 }, g);
+    else if (TARGETS[kind] === "cross") el("path", { d: `M${x - 6},${y - 6} L${x + 6},${y + 6} M${x - 6},${y + 6} L${x + 6},${y - 6}` }, g);
+    else if (TARGETS[kind] === "diamond") el("path", { d: `M${x},${y - 7} L${x + 7},${y} L${x},${y + 7} L${x - 7},${y} Z` }, g);
+    else el("circle", { cx: x, cy: y, r: 6 }, g);
+  });
+}
+
 function snapped(vx, vy) {
-  // B167 Snap: the nearest point already drawn, else the nearest dark pixel of the drawing,
-  // within 10 pixels. Returns PDF points.
-  const R = 10;
+  // Snap: the nearest point already drawn, else the drawing's own lines (8.9.5), else its
+  // nearest dark pixel (a scan or lettering; B167), within 10 pixels. Returns the PDF point and its kind.
+  const R = SNAP;
   let best = null, gap = R + 1;
   const try_ = (p) => { const [x, y] = toView(p), d = Math.hypot(x - vx, y - vy); if (d < gap) { gap = d; best = [Number(p[0]), Number(p[1])]; } };
   state.current.forEach(try_); (state.outline || []).forEach(try_);
   if ($("show-taken").checked) cfg.measurements.filter((m) => !hidden.has(m.layer)).forEach((m) => [...(m.geometry.points || []), ...(m.geometry.outline || []), ...(m.geometry.marks || [])].forEach(try_));
-  if (best) return best;
+  if (best) return { p: best, kind: "point" };
+  if (drawn?.pieces.length) {
+    const found = vectors.nearest(drawn, ...toPdf(vx, vy), R * perPixel());
+    if (found) return found;  // else a dark spot: a scan may still carry a drawn border or stamp
+  }
   const x0 = Math.max(0, Math.round(vx) - R), y0 = Math.max(0, Math.round(vy) - R);
   const w = Math.min(canvas.width - x0, 2 * R + 1), h = Math.min(canvas.height - y0, 2 * R + 1);
-  if (w <= 0 || h <= 0) return toPdf(vx, vy);
+  if (w <= 0 || h <= 0) return { p: toPdf(vx, vy), kind: "" };
   const px = canvas.getContext("2d", { willReadFrequently: true }).getImageData(x0, y0, w, h).data;
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
     const o = 4 * (j * w + i);
@@ -753,7 +811,7 @@ function snapped(vx, vy) {
       if (d < gap) { gap = d; best = [x0 + i + 0.5, y0 + j + 0.5]; }
     }
   }
-  return best ? toPdf(best[0], best[1]) : toPdf(vx, vy);
+  return best ? { p: toPdf(best[0], best[1]), kind: "ink" } : { p: toPdf(vx, vy), kind: "" };
 }
 
 function choose(tool) {
@@ -1233,7 +1291,9 @@ svg.addEventListener("pointerdown", (e) => {
   const i = state.current.findIndex((p) => { const [x, y] = toView(p); return !p.soft && Math.hypot(x - vx, y - vy) <= 7; });
   if (i >= 0) { grip = { i, moved: false }; svg.setPointerCapture(e.pointerId); }
 });
+svg.addEventListener("pointerleave", () => showTarget(null));
 svg.addEventListener("pointermove", (e) => {
+  showTarget(e);
   if (drag) {
     stage.scrollLeft = drag.left - (e.clientX - drag.x);
     stage.scrollTop = drag.top - (e.clientY - drag.y);
@@ -1261,11 +1321,7 @@ svg.addEventListener("click", (e) => {
   if (state.tool === "Note" && !$("markup-text").value.trim()) { say("Type the note's text in the bar above first, then click where it goes."); $("markup-text").focus(); return; }
   if (state.typed && !state.outline) { say("This size is typed. Drag a point to move it, press Undo point or Clear to start again, or Add deduction to take an opening out."); return; }
   const [vx, vy] = at(e);
-  let [x, y] = $("snap").checked ? snapped(vx, vy) : toPdf(vx, vy);
-  const prev = state.current.at(-1);
-  if (e.shiftKey && prev) {  // Shift draws straight lines
-    if (Math.abs(x - prev[0]) >= Math.abs(y - prev[1])) y = prev[1]; else x = prev[0];
-  }
+  const [x, y] = target(vx, vy, e.shiftKey).p, prev = state.current.at(-1);
   if (state.tool === "Count" && $("remove-mark").checked) {  // 8.9.2 Remove one mark
     const near = state.current.map((p, i) => [dist(toView(p), [vx, vy]), i]).sort((a, b) => a[0] - b[0])[0];
     if (!near || near[0] > 14) { say("Click on one of the marks of this count to remove it."); return; }
@@ -1405,10 +1461,11 @@ $("reuse-form").addEventListener("submit", (e) => { e.preventDefault(); saveReus
 $("reuse-cancel").addEventListener("click", () => $("reuse").close());
 document.querySelectorAll(".split").forEach((b) => b.addEventListener("click", () => splitLine(b.dataset.item)));
 $("slope-kind").addEventListener("change", () => { slopeKind($("slope-kind").value); readout(); });
-[["show-spaces", "spaces"], ["show-segments", "segments"], ["show-captions", "captions"], ["snap", "snap"]].forEach(([id, name]) => {
+[["show-spaces", "spaces"], ["show-segments", "segments"], ["show-captions", "captions"], ["snap", "snap"], ["lock-45", "lock45"]].forEach(([id, name]) => {
   if (cfg.choices[name] !== undefined) $(id).checked = cfg.choices[name];
   $(id).addEventListener("change", () => { redraw(); prefer({ [name]: $(id).checked }); });
 });
+$("snap").addEventListener("change", () => { if ($("snap").checked) readLines(true); });
 $("layers-hidden").addEventListener("click", () => { hidden.clear(); keepLayers(); });
 layersChanged();
 document.querySelectorAll(".redo").forEach((b) => b.addEventListener("click", () => measureAgain(b.dataset.item)));
@@ -1433,6 +1490,7 @@ restore();
 // Full view is how the page opens on a screen wide enough for it, unless it was turned off.
 fullView(kept(FULL) !== "off" && window.innerWidth >= 900);
 
+vectors = await import(cfg.vectors);
 pdfjs = await import(cfg.pdfjs);
 pdfjs.GlobalWorkerOptions.workerSrc = cfg.worker;
 try {
@@ -1440,6 +1498,7 @@ try {
   page = await doc.getPage(cfg.page);
   state.zoom = fitWidth();  // the whole width first; zoom in for detail
   await render();
+  if ($("snap").checked) readLines(false);
   // 8.9.4: a row of the takeoff list opens its sheet with the line highlighted (?line=).
   const asked = new URLSearchParams(window.location.search).get("line");
   if (asked && cfg.measurements.some((m) => m.item_id === asked)) { light(asked); say(`${asked} is shown in red.`); }

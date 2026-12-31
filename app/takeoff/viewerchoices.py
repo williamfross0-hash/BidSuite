@@ -1,5 +1,6 @@
 """Each person's takeoff viewer choices, kept with their account (design 8.9.3; block T11):
-captions, segment values, snap, full view, details, and the layers hidden on each bid.
+captions, segment values, snap, the 45° lock (T16a), full view, details, and the layers hidden
+on each bid.
 
 They change only what that person sees: never a measurement, a line or another person's view.
 """
@@ -11,7 +12,7 @@ from django.db import transaction
 from app.core.models import User
 from app.takeoff.models import ViewerChoice
 
-SWITCHES = ("captions", "segments", "spaces", "snap", "full_view", "details")
+SWITCHES = ("captions", "segments", "spaces", "snap", "lock45", "full_view", "details")
 MOST_LAYERS = 200
 
 
