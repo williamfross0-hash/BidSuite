@@ -217,6 +217,10 @@ one main action per page) and checked with the AT-UI tests.
 
 ## Fixed
 
+### BS-115 – Marking a revision can stop with an error on some drawings' lettering (Medium)
+- Found: 2026-12-31, reading the code for T16e: changes.words() refused a page whose text did not have one letter for each place on the page, and aids.mark_revision() did not handle that, so the sheet could never be marked as a revision. Not seen on a real drawing.
+- Fixed: 2026-12-31, branch t16e-replace-set: such a page is read letter by letter instead. Test: tests/test_t16e_replace_set.py.
+
 ### BS-114 – A line shown in red can be hidden under other shapes (Medium)
 - Found: 2026-12-31, v1.0.14 on the test server, sheet M-111: the page said "HVAC-0050 is shown in red", but lines saved later over the same walls (its room, wall area and hatch) covered it.
 - Cause: viewer.mjs drew the red line in its place in the list, not last.

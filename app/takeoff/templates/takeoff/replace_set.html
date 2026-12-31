@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Replace a drawing set – {{ bid.name }} – BidSuite</title></head>
+<body>
+<main>
+  <h1>Replace earlier sheets with a revised set <small>8.3</small></h1>
+  <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small> · <a href="{% url 'takeoff_register' bid.bid_id %}">Sheet register</a> · {{ file.name }} <small>revision {{ file.revision }}</small></p>
+  {% if note %}<p role="status" id="note">{{ note }}</p>{% endif %}
+  {% if error %}<p role="alert" id="error">Not saved: {{ error }}</p>{% endif %}
+
+{% if rows and old %}
+  <section id="match">
+    <h2>New sheets · {{ rows|length }}</h2>
+    <p><strong>{{ matched }}</strong> of {{ rows|length }} matched by sheet number <small>no AI</small>. Check each match before you save. The old sheet's lines move to the new sheet with their Item IDs and are flagged for re-measure, the old sheet leaves the register, and the two drawings are compared.</p>
+    <form method="post">{% csrf_token %}
+      <p><label>Revision tag of the new set <input name="revision_tag" size="8" value="{{ tag }}" required></label></p>
+      <table>
+        <thead><tr><th>New sheet</th><th>Replaces</th><th>Why</th><th>Its own tag <small>if different</small></th></tr></thead>
+        <tbody>{% for row, chosen, own in rows %}<tr id="new-{{ row.new.pk }}"{% if not row.old %} class="to-choose"{% endif %}>
+          <td><a href="{% url 'takeoff_sheet_viewer' bid.bid_id row.new.pk %}">{{ row.new }}</a> <small>page {{ row.new.page }}</small></td>
+          <td><select name="old-{{ row.new.pk }}" aria-label="Sheet that {{ row.new }} replaces"><option value="">- None: a new sheet -</option>{% for sheet, pk in old %}<option value="{{ pk }}"{% if pk == chosen %} selected{% endif %}>{{ sheet }}{% if sheet.revision %} rev {{ sheet.revision }}{% endif %}{% if sheet.sheet_number %} ({{ sheet.label }}){% endif %}</option>{% endfor %}</select></td>
+          <td>{% if row.old %}{{ row.why }}{% else %}<strong>Please choose</strong>{% if row.why %}: {{ row.why }}{% elif row.new.sheet_number %}: no sheet on the register is {{ row.new.sheet_number }}{% elif row.named %}: this sheet mentions {{ row.named|join:", " }}{% else %}: no registered sheet number was found on it{% endif %}{% endif %}</td>
+          <td><input name="tag-{{ row.new.pk }}" size="8" value="{{ own }}" aria-label="Revision tag of {{ row.new }}"></td>
+        </tr>{% endfor %}</tbody>
+      </table>
+      <p><button type="submit" id="main-action">Replace the matched sheets</button></p>
+    </form>
+  </section>
+  {% if left %}<section id="left">
+    <h2>Earlier sheets with no match · {{ left|length }}</h2>
+    <p>These stay on the register with their lines, unless you choose them above.</p>
+    <ul>{% for sheet in left %}<li><a href="{% url 'takeoff_sheet_viewer' bid.bid_id sheet.pk %}">{{ sheet }}</a> {{ sheet.title }} <small>{% if sheet.sheet_number %}{{ sheet.label }}{% else %}no sheet number on the register{% endif %}</small></li>{% endfor %}</ul>
+  </section>{% endif %}
+{% elif rows %}
+  <p>There are no earlier sheets to replace: every sheet on the register is from this file.</p>
+{% endif %}
+
+{% if done %}
+  <section id="done">
+    <h2>Sheets this set replaced · {{ done|length }}</h2>
+    <table>
+      <thead><tr><th>Sheet</th><th>Replaced</th><th>Drawings compared</th><th>Changes to decide</th><th>Lines to re-measure</th></tr></thead>
+      <tbody>{% for d in done %}<tr>
+        <td><a href="{% url 'takeoff_sheet_viewer' bid.bid_id d.new.pk %}">{{ d.new }}</a> <small>revision {{ d.new.revision }}</small></td>
+        <td>{{ d.old.label }}</td>
+        <td>{% if d.status == "Done" %}Yes{% elif d.status == "Waiting" %}Not finished; reload this page in a moment{% elif d.status == "Failed" %}No: {{ d.note }}{% else %}Not compared{% endif %}</td>
+        <td><a href="{% url 'takeoff_sheet_changes' bid.bid_id d.new.pk %}">{{ d.to_decide }}</a></td>
+        <td>{{ d.flagged }}</td>
+      </tr>{% endfor %}</tbody>
+    </table>
+  </section>
+{% endif %}
+</main>
+</body>
+</html>
