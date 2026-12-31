@@ -3515,3 +3515,13 @@ TODO(design): 8.9.4 names no page for typing the values; the smallest is one gri
 - takeoffpage.GROUPS, grouped(): ?group= on /bids/<id>/takeoff/ puts the lines in groups by one column (Package, Description, Location, Size, System, Layer, Tag, Sheet, Confidence, Unit). Each group is headed by the subtotals of all its lines, by unit, with total(); lines with nothing in that column come last. The search and the package still apply.
 - A measured line's source opens its sheet with the line in red (viewer ?line=<Item ID>).
 - Tests: tests/test_t14c_group_by.py; browser validation/manual/s39.py. No model change. The custom columns are not offered to group by.
+
+## T14b – Linked totals (design 8.9.4, 7.6; rules and money), 2026-12-30. Reviewed and accepted by the owner, 2026-12-30.
+- app/takeoff/linkedtotals.py: lines(), sums(), quantity(), draft(), save(), turn_off(), in_use(), refresh(), double_counted(), choices(). Model LinkedTotal (takeoff_linked_total: bid, item_id, description, package, tag, location, layer, unit, priced_per, on), one for each Estimate line, turned off and never deleted. Migration 0032.
+- The sum is of T4 Quantity with Waste. It is Unknown when a line is Unknown, when none matches, when the units differ, and when the unit is not the one the Estimate line is priced per.
+- estimatelinks.quantity() gives the sum to estimate.cost_quantity(), so T5's formulas are unchanged; an -EST item may be Takeoff only with a linked total. Every save or supersede of a takeoff line works it out again; a submitted, decided or withdrawn bid keeps its quantities.
+- The Estimate grid warns of a takeoff line that is counted twice.
+- URL: /bids/<id>/estimate/linked-totals/ (takeoff_linked_totals): look, then use; a save is refused when the lines changed since the look.
+- Tests: tests/test_t14b_linked_total.py (8); browser validation/manual/s40.py.
+- Description and unit were added to the filter by the owner's decision (design 8.9.4 changed). The unit alone is refused.
+- TODO(design): 8.9.4 does not say which items may carry one; any item of the Estimate may.

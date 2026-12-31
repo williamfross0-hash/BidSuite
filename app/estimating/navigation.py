@@ -164,6 +164,7 @@ BID: tuple[Group, ...] = (
             Page("Enter one line", "takeoff_line_new"),
             Page("Your takeoff columns", "takeoff_values"),
             Page("Data feed for Excel", "takeoff_feeds"),
+            Page("Linked totals", "takeoff_linked_totals"),
             Page("Legends and schedules", "takeoff_legends"),
             Page("Takeoff QA checks", "takeoff_qa"),
             Page("Upload a takeoff workbook", "takeoff_workbook_upload"),

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Linked totals – {{ bid.name }} – BidSuite</title></head>
+<body>
+<main>
+  <h1>Linked totals <small>8.9.4</small></h1>
+  <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small> · <a href="{% url 'bid_grid' bid.bid_id 'estimate' %}">Estimate</a> · <a href="{% url 'takeoff_page' bid.bid_id %}">Takeoff</a></p>
+  <p>Lets one estimate line take the total of many takeoff lines, with waste. The line is priced again by itself each time one of those takeoff lines changes.</p>
+  {% if done %}<p role="status">{{ done }}</p>{% endif %}
+  {% if error %}<p role="alert" id="error">Not done: {{ error }}</p>{% endif %}
+  {% if warnings %}<section id="warnings" role="alert"><h2>Check these ({{ warnings|length }})</h2><ul>{% for w in warnings %}<li>{{ w }}</li>{% endfor %}</ul></section>{% endif %}
+  {% if held %}<h2>In use</h2>
+  <table id="held"><thead><tr><th scope="col">Estimate line</th><th scope="col">Adds up</th><th scope="col">Takeoff lines</th><th scope="col">Quantity</th><th scope="col"></th></tr></thead>
+  <tbody>{% for h in held %}<tr data-item="{{ h.link.item_id }}"><th scope="row">{{ h.link.item_id }} <small>{{ h.line.description }}</small></th><td>{{ h.words }}</td><td class="num">{{ h.count }}</td><td class="num">{% if h.used %}{{ h.quantity }} {{ h.line.unit }}{% if h.why %} <small>{{ h.why }}</small>{% endif %}{% else %}<small>Not used: the line's Quantity Source is {{ h.line.quantity_source }}</small>{% endif %}</td>
+    <td><form method="post">{% csrf_token %}<input type="hidden" name="action" value="off"><input type="hidden" name="item" value="{{ h.link.item_id }}"><button type="submit" aria-label="Turn off the linked total of {{ h.link.item_id }}">Turn off</button></form></td></tr>{% endfor %}</tbody></table>{% endif %}
+
+  <h2>Set one up</h2>
+  {% if lines %}<form method="get" id="look-form">
+    <label>Estimate line <select name="item" required><option value=""></option>{% for l in lines %}<option value="{{ l.item_id }}"{% if l.item_id == item %} selected{% endif %}>{{ l.item_id }} {{ l.description|truncatechars:60 }}</option>{% endfor %}</select></label>
+    <fieldset><legend>Add up the takeoff lines with <small>a line must meet each one you choose</small></legend>
+      {% for p, offered, chosen in parts %}<label>{{ p|capfirst }} <select name="{{ p }}"><option value="">Any</option>{% for o in offered %}<option{% if o == chosen %} selected{% endif %}>{{ o }}</option>{% endfor %}</select></label>
+      {% endfor %}</fieldset>
+    <button type="submit">Look at the lines</button></form>
+  {% else %}<p id="no-lines">This bid has no estimate lines yet. Add the line on the Estimate first.</p>{% endif %}
+
+  {% if look %}<section id="look"><h2>{{ look.link.item_id }} would take {{ look.quantity }} {{ look.unit }}</h2>
+    {% if not look.known %}<p role="alert"><strong>The quantity would be Unknown:</strong> {{ look.why }}. The line has no price until this is fixed.</p>{% endif %}
+    <p>{{ look.count }} takeoff line{{ look.count|pluralize }} with {{ look.words }}{% for u, t in look.sums %} · {{ t }} {{ u }}{% endfor %}</p>
+    <div class="wide-table"><table id="look-rows"><thead><tr><th scope="col">Item ID</th><th scope="col">Description</th><th scope="col">Location</th><th scope="col">Quantity with waste</th><th scope="col">Unit</th></tr></thead>
+    <tbody>{% for l, q in look.rows %}<tr><td>{{ l.item_id }}</td><td>{{ l.description }}</td><td>{{ l.location }}</td><td class="num">{{ q }}</td><td>{{ l.unit }}</td></tr>{% endfor %}</tbody></table></div>
+    {% if look.more %}<p>and {{ look.more }} more.</p>{% endif %}
+    <form method="post" id="use-form">{% csrf_token %}<input type="hidden" name="item" value="{{ look.link.item_id }}"><input type="hidden" name="seen" value="{{ look.seen }}">{% for p, offered, chosen in parts %}<input type="hidden" name="{{ p }}" value="{{ chosen }}">{% endfor %}
+      <p>This changes the line's Quantity Source to Takeoff and prices the line again.</p>
+      <button type="submit"><strong>Use this total</strong></button></form></section>{% endif %}
+</main>
+</body>
+</html>

@@ -217,6 +217,9 @@ one main action per page) and checked with the AT-UI tests.
 
 ## Fixed
 
+### BS-112 – A takeoff change after submission may change the estimate line (to check)
+- Found: 2026-12-30, reading estimate.refresh_takeoff_quantity while building T14b. A takeoff line that is saved after the bid is submitted works its own estimate line out again; nothing there looks at the bid's status. Whether the submitted price or its records move was not checked. The linked totals of T14b do not move on a submitted bid.
+
 ### BS-111 – After an ellipse or circle deduction, the next area could not be traced (Medium)
 - Found: 2026-12-30, testing v1.0.13 on the test server. The deduction's shape stayed chosen after the area was saved, so every click on the next area answered "Draw the outline first" and added no point, until the person set the shape back to traced. No saved quantity was wrong.
 - Fixed: 2026-12-30, on branch bs111-deduction-choice. The shape goes back to traced after each save, Clear or change of tool; when it is chosen before there is an outline, the click starts the outline and the message says so. Checked in a browser: validation/manual/s36.py.
