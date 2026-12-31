@@ -3510,3 +3510,8 @@ TODO(design): 8.9.4 names no page for typing the values; the smallest is one gri
 - CSV: takeoffexports.FIELDS, then the custom columns. Text that a spreadsheet would run gets a leading '; numbers are bare; a Not verified number says so in words.
 - Tests: tests/test_t14a_data_feed.py (3); browser validation/manual/s38.py. KNOWN_OPEN is now (45,). Not tested in Excel itself.
 - TODO(design): 8.9.4 gives a token no end date; it works until it is revoked or its person leaves the bid's team.
+
+## T14c – Group by on the takeoff list (design 8.9.4), 2026-12-30
+- takeoffpage.GROUPS, grouped(): ?group= on /bids/<id>/takeoff/ puts the lines in groups by one column (Package, Description, Location, Size, System, Layer, Tag, Sheet, Confidence, Unit). Each group is headed by the subtotals of all its lines, by unit, with total(); lines with nothing in that column come last. The search and the package still apply.
+- A measured line's source opens its sheet with the line in red (viewer ?line=<Item ID>).
+- Tests: tests/test_t14c_group_by.py; browser validation/manual/s39.py. No model change. The custom columns are not offered to group by.

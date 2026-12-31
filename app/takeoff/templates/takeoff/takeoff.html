@@ -55,20 +55,22 @@
     <p id="list-said" role="status"></p>
     <form method="get" action="#detail" id="find-lines" role="search"><label>Find <input type="search" name="q" value="{{ query }}"> <small>Item ID, description, system, size, place or sheet</small></label>
       <label>Package <select name="package"><option value="">Every package</option>{% for p in packages %}<option{% if p == package %} selected{% endif %}>{{ p }}</option>{% endfor %}</select></label>
-      <button type="submit">Show</button>{% if query or package %} <a href="{% url 'takeoff_page' bid.bid_id %}#detail">Show all</a>{% endif %}</form>
+      <label>Group by <select name="group"><option value="">Not grouped</option>{% for g in groups %}<option{% if g == group %} selected{% endif %}>{{ g }}</option>{% endfor %}</select></label>
+      <button type="submit">Show</button>{% if query or package or group %} <a href="{% url 'takeoff_page' bid.bid_id %}#detail">Show all</a>{% endif %}</form>
     <p><a href="{% url 'takeoff_line_new' bid.bid_id %}" data-panel>Add a line</a> · <a href="{% url 'takeoff_grid' bid.bid_id %}">Add many lines</a>{% if columns %} · <a id="columns-link" href="{% url 'takeoff_values' bid.bid_id %}">Fill in your columns</a>{% endif %} · <span id="line-count">{{ page.paginator.count }} of {{ all_lines }} line{{ all_lines|pluralize }}</span></p>
     {% if lines %}<div class="wide-table"><table id="lines">
       <thead><tr><th>Item ID</th><th>Package</th><th>Description</th><th>Method</th><th>Raw Quantity</th><th>Confidence</th><th>How entered</th><th>Source reference</th>{% for c in columns %}<th>{{ c.name }}</th>{% endfor %}<th></th></tr></thead>
       <tbody>
-{% for row, custom in lines %}
+{% for row, custom, head in lines %}{% if head %}
+        <tr class="group"><th colspan="{{ width }}" scope="colgroup">{{ head.name }} <small>{{ head.lines }} line{{ head.lines|pluralize }}</small>{% for t in head.subtotals %} · <span class="subtotal">{{ t.quantity }} {{ t.unit }}</span>{% endfor %}</th></tr>{% endif %}
         <tr data-item="{{ row.line.item_id }}"><td><a href="{% url 'bid_item' bid.bid_id row.line.item_id %}">{{ row.line.item_id }}</a></td>
           <td>{{ row.line.package }}</td><td>{{ row.line.description }}</td><td>{{ row.line.method }}</td><td class="{% if row.known %}num{% else %}marker-unknown{% endif %}">{{ row.quantity }}</td>
-          <td>{{ row.line.confidence }}</td><td class="entered">{{ row.entered }}</td><td class="source">{{ row.source }}{% if row.line.remeasure %} <strong>Measure again</strong>{% endif %}</td>{% for c in custom %}<td class="custom{% if c.value %} num{% endif %}">{{ c.shown }}</td>{% endfor %}
+          <td>{{ row.line.confidence }}</td><td class="entered">{{ row.entered }}</td><td class="source">{% if row.line.measurement %}<a href="{% url 'takeoff_sheet_viewer' bid.bid_id row.line.measurement.sheet_id %}?line={{ row.line.item_id|urlencode }}">{{ row.source }}</a>{% else %}{{ row.source }}{% endif %}{% if row.line.remeasure %} <strong>Measure again</strong>{% endif %}</td>{% for c in custom %}<td class="custom{% if c.value %} num{% endif %}">{{ c.shown }}</td>{% endfor %}
           <td><a href="{% url 'takeoff_line' bid.bid_id row.line.item_id %}" data-panel aria-label="Edit {{ row.line.item_id }}">Edit</a></td></tr>
 {% endfor %}
       </tbody>
     </table></div>
-    {% if page.paginator.num_pages > 1 %}<nav aria-label="Pages of the takeoff lines"><p id="line-pages">Page {{ page.number }} of {{ page.paginator.num_pages }}{% if page.has_previous %} · <a href="?q={{ query|urlencode }}&amp;package={{ package|urlencode }}&amp;page={{ page.previous_page_number }}#detail">Previous</a>{% endif %}{% if page.has_next %} · <a href="?q={{ query|urlencode }}&amp;package={{ package|urlencode }}&amp;page={{ page.next_page_number }}#detail">Next</a>{% endif %}</p></nav>{% endif %}
+    {% if page.paginator.num_pages > 1 %}<nav aria-label="Pages of the takeoff lines"><p id="line-pages">Page {{ page.number }} of {{ page.paginator.num_pages }}{% if page.has_previous %} · <a href="?q={{ query|urlencode }}&amp;package={{ package|urlencode }}&amp;group={{ group|urlencode }}&amp;page={{ page.previous_page_number }}#detail">Previous</a>{% endif %}{% if page.has_next %} · <a href="?q={{ query|urlencode }}&amp;package={{ package|urlencode }}&amp;group={{ group|urlencode }}&amp;page={{ page.next_page_number }}#detail">Next</a>{% endif %}</p></nav>{% endif %}
     {% else %}<p id="no-match">No takeoff line matches.</p>{% endif %}
     {% include "estimating/row_panel.html" with takeoff=True %}
 {% else %}
