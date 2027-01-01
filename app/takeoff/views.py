@@ -34,7 +34,7 @@ from app.takeoff import (
     symbolsearch,
     viewerchoices,
 )
-from app.takeoff.measuredline import line_for, save_measured_line, typed_waste
+from app.takeoff.measuredline import line_for, line_settings, save_measured_line
 from app.takeoff.measuring import MeasurementRefused, as_json, draw_typed
 from app.takeoff.models import DetailLine, Measurement, Sheet
 from app.takeoff.register import lock_reason
@@ -261,9 +261,7 @@ def sheet_measurements(request: HttpRequest, bid_id: uuid.UUID, sheet_id: int) -
                     parts = spacelines.split_by_space(old, by=user)
                     return JsonResponse({"split": [as_json(m) for m, _ in parts]}, status=201)
                 made, made_line = _from_line(old, action, body, user)
-                return JsonResponse(
-                    as_json(made) | {"confidence": made_line.confidence}, status=201
-                )
+                return JsonResponse(as_json(made) | line_settings(made_line), status=201)
             if body.get("line_for"):
                 row = Measurement.objects.filter(sheet=sheet, item_id=str(body["line_for"])).first()
                 if row is None:
@@ -291,17 +289,15 @@ def sheet_measurements(request: HttpRequest, bid_id: uuid.UUID, sheet_id: int) -
                         symbolsearch.keep_answer(asked_for, row, by=user)
                     if body.get("also"):  # 8.9.2 Also save, on Area
                         extras = [
-                            as_json(m) | {"confidence": ln.confidence}
+                            as_json(m) | line_settings(ln)
                             for m, ln in linetools.also_save(
                                 row, body["also"], confidence=confidence, by=user, fields=fields
                             )
                         ]
         except (MeasurementRefused, symbolsearch.SymbolSearchRefused) as e:
             return JsonResponse({"error": str(e)}, status=400)
-        saved = as_json(row) | {
-            "confidence": line.confidence, "waste": typed_waste(line), "also": extras,
-            "location": line.location,
-        }  # BS-105  # fmt: skip
+        saved = as_json(row) | line_settings(line)  # BS-105, BS-117
+        saved |= {"also": extras, "location": line.location}
         return JsonResponse(saved, status=201)
     rows = sheet.measurements.order_by("created_at", "pk")
     reason = lock_reason(sheet)

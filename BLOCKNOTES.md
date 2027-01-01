@@ -3576,6 +3576,13 @@ TODO(design): 8.9.4 names no page for typing the values; the smallest is one gri
 - TODO(design): 8.9.5 gives no matching rule; "the same place" (within 5 % of the page) and leaving out letter case, spaces and hyphens are this block's choices.
 - Known gaps: a scanned set has no lettering to read, so its sheets are chosen by hand unless their numbers are entered or read by TKO-01 first; a number printed as separate words is not read.
 
+## BS-117 – Measure again keeps the line's own settings (8.1 step 6, 8.2, 8.3a), 2027-01-01
+- measuredline.line_settings(line): description, confidence, typed waste and the columns; in the page's "lines" (also the live answer) and in the answer of every saved measurement.
+- viewer.mjs: measureAgain() fills the panel from it; dropAgain() gives the person's own entries back when another tool is chosen.
+- Tests: tests/test_bs117_measure_again_settings.py runs viewer.mjs itself in Node on a small stand-in for the page, and saves what it sends through the endpoint. Needs node (skipped without it).
+- TODO(design): 8.3a does not say whether a re-measured line's fields are remembered for the next new line; they are not, so an RFI or note of one line does not pass to another unseen.
+- Known gaps: BS-118 (Units per Purchase Unit and Parent Item ID); not checked in a real browser.
+
 ## T16f – Near-live teamwork and assigned sheets (8.9.5), 2026-12-31
 - app/takeoff/liveview.py: version() (a fingerprint of all that is saved on a sheet), live() (the answer), assign(), assigned_totals().
 - URL takeoff/sheets/<id>/live/?version= (takeoff_sheet_live): the version alone while nothing is new, else all the page shows, with the list rows from the page's own templates (_viewer_line_rows, _viewer_taken_rows, _viewer_markup_rows).
