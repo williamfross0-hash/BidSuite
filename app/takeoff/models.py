@@ -57,6 +57,10 @@ class Sheet(Stamped):
     replaced_by = models.ForeignKey(
         "self", on_delete=models.PROTECT, null=True, blank=True, related_name="replaces"
     )
+    # 8.9.5 (T16f): who takes this sheet off. It locks nobody out.
+    assigned_to = models.ForeignKey(
+        "core.User", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
 
     class Meta:
         db_table = "takeoff_sheet"

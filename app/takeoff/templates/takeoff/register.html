@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><title>Sheet Register – {{ bid.name }} – BidSuite</title></head>
+<head><meta charset="utf-8"><title>Sheet Register – {{ bid.name }} – BidSuite</title>
+<style>.assign-sheets { columns: 20rem; padding-left: 0; list-style: none; } .assign-sheets li { break-inside: avoid; }</style></head>
 <body>
 <main>
   <h1>Sheet Register <small>8.1 steps 3 and 4</small></h1>
@@ -29,10 +30,16 @@
     <p id="progress-totals">Progress <small>8.3a</small>: {% for name, count in totals.items %}{{ name }} {{ count }}{% if not forloop.last %} · {% endif %}{% endfor %}</p>
 {% if not sheets %}
     <p>No sheets yet.</p>
+{% else %}
+    <details id="assign"{% if error_for == "assign" %} open{% endif %}><summary>Assign sheets to people{% if assigned %} <small>{% for name, count in assigned %}{{ name }} {{ count }}{% if not forloop.last %} · {% endif %}{% endfor %}</small>{% endif %}</summary>
+      <form method="post">{% csrf_token %}<input type="hidden" name="action" value="assign">
+        <p><small>This shows who takes off which sheet. Everyone on the bid can still work on any sheet.</small></p>
+        <p><label>Person <select name="person" required><option value="">- Choose -</option>{% for pk, name in people %}<option value="{{ pk }}">{{ name }}</option>{% endfor %}<option value="nobody">Nobody</option></select></label> <button type="submit">Assign the ticked sheets</button></p>
+        <ul class="assign-sheets">{% for s, _ in sheets %}<li><label><input type="checkbox" name="sheets" value="{{ s.pk }}"> {{ s }} {{ s.title }}</label> <small>{{ s.assigned_name|default:"nobody" }}</small></li>{% endfor %}</ul></form></details>
 {% endif %}
 {% for sheet, locked in sheets %}
     <article id="sheet-{{ sheet.pk }}">
-      <h3>{{ sheet }} <small>{{ sheet.label }} · page {{ sheet.page }} · {{ sheet.kind }}</small></h3>
+      <h3>{{ sheet }} <small>{{ sheet.label }} · page {{ sheet.page }} · {{ sheet.kind }}{% if sheet.assigned_name %} · assigned to {{ sheet.assigned_name }}{% endif %}</small></h3>
       <p>Scale: {% if locked %}<strong>Length, Area and Volume locked</strong> <small>{{ locked }}</small>{% else %}<strong>Scale check passed</strong>{% endif %}
         {% if sheet.scales_found %}<small>Scales written on the sheet: {{ sheet.scales_found|join:", " }}</small>{% endif %}
         · <a href="{% url 'takeoff_sheet_viewer' bid.bid_id sheet.pk %}">Open the viewer{% if locked and not sheet.not_to_scale %} to check the scale{% endif %}</a></p>

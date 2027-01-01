@@ -45,11 +45,12 @@ from django.urls import reverse
 from django.views.decorators.http import require_http_methods, require_POST
 
 from app.core.models import BidFile, User
+from app.estimating.grids import team_people
 from app.estimating.models import Bid
 from app.estimating.pages import _open_bid
 from app.rules.contracts import Marker
 from app.rules.tracked import TrackedDate
-from app.takeoff import aids, intake, regions, register, scaleapply
+from app.takeoff import aids, intake, liveview, regions, register, scaleapply
 from app.takeoff.contracts import Point
 from app.takeoff.models import SHEET_PROGRESS, DetailLine, Sheet, SupersededLine
 
@@ -98,6 +99,13 @@ def _do(action: str, bid: Bid, user: User, p: Any) -> str:
             raise Refused("choose a current PDF of this bid that is not on the register yet")
         sheets = register.register_file(bid, row, user)
         return f"{row.name}: {len(sheets)} sheet(s) added to the register."
+    if action == "assign":  # T16f (8.9.5)
+        chosen = [_sheet(bid, raw) for raw in p.getlist("sheets")]
+        who = next((u for u in team_people(bid) if str(u.pk) == p.get("person")), None)
+        if who is None and p.get("person") != "nobody":
+            raise Refused("choose a person on this bid's team, or nobody")
+        changed = liveview.assign(chosen, who, by=user)
+        return f"{changed} sheet(s) assigned to {liveview.person_name(who) if who else 'nobody'}."
     sheet = _sheet(bid, p.get("sheet", ""))
     if action == "edit":
         for name in TEXT_FIELDS:
@@ -140,7 +148,11 @@ def _context(bid: Bid) -> dict[str, Any]:
     sheets = [(s, register.lock_reason(s)) for s in aids.register_sheets(bid.bid_id)]
     for s, _ in sheets:
         setattr(s, "flagged", flagged(s))  # noqa: B010  (shown under the sheet)
+        name = liveview.person_name(s.assigned_to) if s.assigned_to else ""
+        setattr(s, "assigned_name", name)  # noqa: B010
     return {"bid": bid, "files": unregistered(bid), "sheets": sheets,
+            "people": [(u.pk, liveview.person_name(u)) for u in team_people(bid)],
+            "assigned": liveview.assigned_totals(bid),
             "sets": _sets([s for s, _ in sheets]),
             "totals": aids.progress_totals(bid.bid_id), "progress": SHEET_PROGRESS}  # fmt: skip
 
@@ -158,7 +170,7 @@ def register_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
     back = request.POST.get("back") == "viewer"
     try:
         note = _do(action, bid, user, request.POST)
-    except (Refused, register.RegisterRefused, aids.AidRefused) as e:
+    except (Refused, register.RegisterRefused, aids.AidRefused, liveview.AssignRefused) as e:
         if back:
             return redirect(_viewer(bid, request.POST.get("sheet", ""), error=str(e)))
         context = _context(bid) | {"error": str(e), "error_for": action,

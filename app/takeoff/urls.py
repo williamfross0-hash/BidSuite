@@ -15,6 +15,7 @@ from app.takeoff import (
     intakepages,
     legendpages,
     linkedpages,
+    liveview,
     manualpages,
     pages,
     presetpages,
@@ -82,6 +83,11 @@ urlpatterns: list[URLPattern] = [
         "bids/<uuid:bid_id>/takeoff/sheets/<int:sheet_id>/tables/",
         views.sheet_tables,
         name="takeoff_sheet_tables",
+    ),
+    path(  # T16f (8.9.5)
+        "bids/<uuid:bid_id>/takeoff/sheets/<int:sheet_id>/live/",
+        liveview.live,
+        name="takeoff_sheet_live",
     ),
     path(  # T16d (8.9.5)
         "bids/<uuid:bid_id>/takeoff/sheets/<int:sheet_id>/comparison/",

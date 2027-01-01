@@ -826,7 +826,10 @@ async function drawEarlier(mine) {
   svg.dataset.earlier = "shown";
 }
 
-function clear() { if (!state.current.length && !state.outline) { state.edges = []; state.edge = null; } state.current = []; state.outline = null; state.deductions = []; state.steps = []; state.arc = null; state.typed = null; symbolsOff(); $("deduction-shape").value = ""; typedList(); redraw(); }  // a Fill's boundary lines go at the second Clear, or at Save
+function clear() {
+  if (state.replaces && !cfg.measurements.some((m) => m.item_id === state.replaces)) { state.replaces = ""; $("live-note").hidden = true; }  // T16f: someone else replaced it
+  if (!state.current.length && !state.outline) { state.edges = []; state.edge = null; } state.current = []; state.outline = null; state.deductions = []; state.steps = []; state.arc = null; state.typed = null; symbolsOff(); $("deduction-shape").value = ""; typedList(); redraw();
+}  // a Fill's boundary lines go at the second Clear, or at Save
 
 function undo() {
   if (filling()) { if (state.edge) state.edge = null; else if (state.outline || state.current.length) { clear(); return; } else state.edges.pop(); redraw(); return; }
@@ -1103,7 +1106,79 @@ function vertical() {
   return count || each ? { count, each } : null;
 }
 
+// 8.9.5 (T16f): what other people save on this sheet appears here within seconds. The page
+// asks while it is in sight; asking is not use of BidSuite, so the idle time runs on (11.1).
+const LIVE_EVERY = 4000, LIVE_SLOW = 30000;
+let posts = 0, saving = 0, liveNext = 0, liveHide = 0;  // saves of this page begun; still under way
+const scaleState = (s) => JSON.stringify([s.locked_because, s.scale, s.views]);
+const liveScale = scaleState(cfg);
+function liveNote(text, { stay = false, link = null } = {}) {
+  const box = $("live-note");
+  box.textContent = text;
+  if (link) { const a = document.createElement("a"); a.href = link.url; a.textContent = link.text; box.append(" ", a); }
+  box.hidden = false;
+  clearTimeout(liveHide);
+  if (!stay) liveHide = setTimeout(() => { box.hidden = true; }, 15000);
+}
+const few = (ids) => (ids.length > 4 ? `${ids.slice(0, 3).join(", ")} and ${ids.length - 3} more` : ids.join(", "));
+function news(now) {
+  // Who else did what since the last answer: {person: [what, ...]}.
+  const people = {}, had = new Set(cfg.measurements.map((m) => m.item_id)), has = new Set(now.measurements.map((m) => m.item_id));
+  const add = (who, what, id) => { ((people[who] ??= {})[what] ??= []).push(id); };
+  now.measurements.forEach((m) => { if (!had.has(m.item_id) && now.others.made[m.item_id]) add(now.others.made[m.item_id], "saved", m.item_id); });
+  had.forEach((id) => { if (!has.has(id) && now.others.gone[id]) add(now.others.gone[id], "replaced", id); });
+  const marks = new Set(cfg.markups.map((m) => String(m.id)));
+  now.markups.forEach((m) => { if (!marks.has(String(m.id)) && now.others.markups[m.id]) add(now.others.markups[m.id], "added a", m.kind.toLowerCase()); });
+  return Object.entries(people).map(([who, did]) => `${who} ${Object.entries(did).map(([what, ids]) => `${what} ${few(ids)}`).join("; ")}.`).join(" ");
+}
+function showLive(now) {
+  const said = news(now);
+  cfg.version = now.version;
+  ["measurements", "markups", "spaces", "tables", "lines"].forEach((k) => { cfg[k] = now[k]; });
+  const splits = Object.fromEntries([...document.querySelectorAll(".split-at")].map((n) => [n.dataset.item, n.value]));
+  [["line", "no-lines"], ["taken", "empty"], ["markup", "no-markups"]].forEach(([name, none]) => {
+    const rows = $(`${name}-rows`);
+    rows.innerHTML = now.rows[name];  // made by the server's own template, escaped there
+    rowButtons(rows);
+    $(`${name}-count`).textContent = String(rows.rows.length);
+    if (rows.rows.length) $(none)?.remove();
+  });
+  document.querySelectorAll(".split-at").forEach((n) => { if ([...n.options].some((o) => o.value === splits[n.dataset.item])) n.value = splits[n.dataset.item]; });
+  if (lit && !cfg.measurements.some((m) => m.item_id === lit)) lit = "";
+  document.querySelectorAll(".highlight").forEach((b) => b.setAttribute("aria-pressed", String(lit === b.dataset.item)));
+  layersChanged(); spacesChanged(); tablesChanged(); redraw();
+  if (now.replaced) { liveNote("This sheet was replaced by a revised one.", { stay: true, link: { url: now.replaced.url, text: `Open ${now.replaced.name}` } }); return; }
+  if (scaleState(now.scale) !== liveScale) { liveNote("The scale of this sheet was changed. Save or clear what you are drawing, then load the page again.", { stay: true }); return; }
+  const mine = state.replaces && now.others.gone[state.replaces];
+  if (mine) liveNote(`${mine} has already replaced ${state.replaces}, the line you are measuring again. Press Clear and look at the new line.`, { stay: true });
+  else if (said) liveNote(said);
+}
+async function askLive() {
+  clearTimeout(liveNext);
+  if (document.hidden) return;  // asked again when the page is back in sight
+  let wait = LIVE_EVERY;
+  const before = posts;
+  try {
+    const answer = await fetch(`${cfg.live_url}?version=${cfg.version}`, { credentials: "same-origin" });
+    if (answer.redirected || [401, 403, 404].includes(answer.status)) {
+      liveNote("You are signed out, or this sheet is no longer open to you. Sign in again in another tab before you save.", { stay: true });
+      return;
+    }
+    if (!answer.ok) throw new Error(String(answer.status));
+    const now = await answer.json();
+    // A save of this page that was under way is left to the next question.
+    if (now.version !== cfg.version && before === posts && !saving) showLive(now);
+  } catch { wait = LIVE_SLOW; }
+  clearTimeout(liveNext);
+  liveNext = setTimeout(askLive, wait);
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) askLive(); });
+
 async function post(url, body) {
+  posts += 1; saving += 1;
+  try { return await send(url, body); } finally { saving -= 1; }
+}
+async function send(url, body) {
   const csrf = document.querySelector("[name=csrfmiddlewaretoken]").value;
   const answer = await fetch(url, {
     method: "POST", credentials: "same-origin",
@@ -1658,11 +1733,23 @@ $("typed-shape").addEventListener("change", () => { if (state.typed && !state.ou
 $("typed-draw").addEventListener("click", typeSize);
 $("typed").addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches("input")) { e.preventDefault(); e.stopPropagation(); typeSize(); } });
 typedForm();
+const ROW_BUTTONS = {
+  ".cutout": (b) => measureAgain(b.dataset.item, true),
+  ".save-tool": (b) => openKeepTool(b.dataset.item),
+  ".split-spaces": (b) => splitBySpace(b.dataset.item),
+  ".reuse": (b) => openReuse(b.dataset.item),
+  ".split": (b) => splitLine(b.dataset.item),
+  ".redo": (b) => measureAgain(b.dataset.item),
+  ".remove-markup": (b) => removeMarkup(b.dataset.markup),
+  ".highlight": (b) => light(b.dataset.item),
+};
+function rowButtons(root) {
+  Object.entries(ROW_BUTTONS).forEach(([name, act]) => root.querySelectorAll(name).forEach((b) => b.addEventListener("click", () => act(b))));
+}
+rowButtons(document);
 $("apply-scale-save")?.addEventListener("click", applyScale);
-document.querySelectorAll(".cutout").forEach((b) => b.addEventListener("click", () => measureAgain(b.dataset.item, true)));
 ["mark-shape", "mark-colour", "mark-size"].forEach((id) => $(id).addEventListener("input", redraw));
 $("saved-tool").addEventListener("change", () => { const [a, b] = $("saved-tool").value.split("/"); if (b) useTool(cfg.tool_sets[a].tools[b]); });
-document.querySelectorAll(".save-tool").forEach((b) => b.addEventListener("click", () => openKeepTool(b.dataset.item)));
 $("keep-tool-save").addEventListener("click", keepTool);
 $("keep-tool-form").addEventListener("submit", (e) => { e.preventDefault(); keepTool(); });
 $("keep-tool-cancel").addEventListener("click", () => $("keep-tool").close());
@@ -1672,7 +1759,6 @@ $("space-save").addEventListener("click", saveSpace);
 $("space-name").addEventListener("input", redraw);
 $("space-name").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); saveSpace(); } });
 $("fill-locations").addEventListener("click", fillLocations);
-document.querySelectorAll(".split-spaces").forEach((b) => b.addEventListener("click", () => splitBySpace(b.dataset.item)));
 spacesChanged();
 $("table-pick").addEventListener("click", () => choose("Table"));
 $("symbol-pick").addEventListener("click", () => choose("Symbol"));
@@ -1689,13 +1775,11 @@ $("deduction-shape").addEventListener("change", () => {
   if (hint && !state.outline && state.current.length > 2) addDeduction();
   else if (hint) say(state.outline ? hint : "Draw the outline first; then the ellipse or circle is taken out of it.");
 });
-document.querySelectorAll(".reuse").forEach((b) => b.addEventListener("click", () => openReuse(b.dataset.item)));
 document.querySelectorAll('[name="reuse-action"], #reuse-kind').forEach((n) => n.addEventListener("change", reuseForm));
 $("reuse-save").addEventListener("click", saveReuse);
 $("reuse-form").addEventListener("input", () => { $("reuse-error").textContent = ""; });
 $("reuse-form").addEventListener("submit", (e) => { e.preventDefault(); saveReuse(); });
 $("reuse-cancel").addEventListener("click", () => $("reuse").close());
-document.querySelectorAll(".split").forEach((b) => b.addEventListener("click", () => splitLine(b.dataset.item)));
 $("slope-kind").addEventListener("change", () => { slopeKind($("slope-kind").value); readout(); });
 [["show-spaces", "spaces"], ["show-segments", "segments"], ["show-captions", "captions"], ["snap", "snap"], ["lock-45", "lock45"]].forEach(([id, name]) => {
   if (cfg.choices[name] !== undefined) $(id).checked = cfg.choices[name];
@@ -1704,8 +1788,6 @@ $("slope-kind").addEventListener("change", () => { slopeKind($("slope-kind").val
 $("snap").addEventListener("change", () => { if ($("snap").checked) readLines(true); });
 $("layers-hidden").addEventListener("click", () => { hidden.clear(); keepLayers(); });
 layersChanged();
-document.querySelectorAll(".redo").forEach((b) => b.addEventListener("click", () => measureAgain(b.dataset.item)));
-document.querySelectorAll(".remove-markup").forEach((b) => b.addEventListener("click", () => removeMarkup(b.dataset.markup)));
 $("undo").addEventListener("click", undo);
 $("clear").addEventListener("click", clear);
 $("zoom-in").addEventListener("click", () => zoomTo(state.zoom * 1.25));
@@ -1720,7 +1802,6 @@ $("show-regions")?.addEventListener("change", redraw);
 $("scale-save")?.addEventListener("click", saveScale);
 $("show-taken").addEventListener("change", redraw);  // 8.3a "Show taken off"
 $("tag").addEventListener("input", redraw);
-document.querySelectorAll(".highlight").forEach((b) => b.addEventListener("click", () => light(b.dataset.item)));
 document.querySelectorAll(".make-line").forEach((b) => b.addEventListener("click", () => makeLine(b.dataset.item)));
 restore();
 // Full view is how the page opens on a screen wide enough for it, unless it was turned off.
@@ -1753,3 +1834,4 @@ try {
 } catch (err) {
   say(`The sheet could not be shown: ${err.message}`);
 }
+askLive();

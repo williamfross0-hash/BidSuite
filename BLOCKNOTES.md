@@ -3575,3 +3575,13 @@ TODO(design): 8.9.4 names no page for typing the values; the smallest is one gri
 - No model change. Tests: tests/test_t16e_replace_set.py; browser validation/manual/s48.py.
 - TODO(design): 8.9.5 gives no matching rule; "the same place" (within 5 % of the page) and leaving out letter case, spaces and hyphens are this block's choices.
 - Known gaps: a scanned set has no lettering to read, so its sheets are chosen by hand unless their numbers are entered or read by TKO-01 first; a number printed as separate words is not read.
+
+## T16f – Near-live teamwork and assigned sheets (8.9.5), 2026-12-31
+- app/takeoff/liveview.py: version() (a fingerprint of all that is saved on a sheet), live() (the answer), assign(), assigned_totals().
+- URL takeoff/sheets/<id>/live/?version= (takeoff_sheet_live): the version alone while nothing is new, else all the page shows, with the list rows from the page's own templates (_viewer_line_rows, _viewer_taken_rows, _viewer_markup_rows).
+- viewer.mjs: askLive() every 4 s while in sight, 30 s after a failure; rowButtons() gives rows their buttons, also rows that arrive later.
+- live() drops request.session, so asking neither renews the 11.1 idle time nor saves the session; tested.
+- Sheet.assigned_to (0035); action "assign" on the Sheet Register; mark_revision() carries it over.
+- Tests: tests/test_t16f_teamwork.py; browser validation/manual/s49.py (two people).
+- TODO(design): 8.9.5 gives no interval and no rule on who assigns; four seconds and any team member are this block's choices.
+- Known gaps: a tool list, symbol search or sheet comparison started by someone else shows after the page is loaded again; no push channel (needs the design owner's decision).

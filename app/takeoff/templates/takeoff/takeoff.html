@@ -17,7 +17,7 @@
   <section id="measure">
     <h2>Measure on screen <small>8.1</small></h2>
 {% if sheets %}
-    <ul>{% for sheet, locked in sheets %}<li><a href="{% url 'takeoff_sheet_viewer' bid.bid_id sheet.pk %}">{{ sheet }}</a> {{ sheet.title }}{% if sheet.pk in revised %} – <a href="{% url 'takeoff_sheet_changes' bid.bid_id sheet.pk %}">What changed</a>{% endif %}{% if locked %} <small>Length, Area and Volume locked: {{ locked }}</small>{% endif %}</li>{% endfor %}</ul>
+    <ul>{% for sheet, locked in sheets %}<li><a href="{% url 'takeoff_sheet_viewer' bid.bid_id sheet.pk %}">{{ sheet }}</a> {{ sheet.title }}{% if sheet.assigned_to_id == user.pk %} <strong>yours</strong>{% elif sheet.assigned_to_id %} <small>{{ sheet.assigned_to.get_full_name|default:sheet.assigned_to.get_username }}</small>{% endif %}{% if sheet.pk in revised %} – <a href="{% url 'takeoff_sheet_changes' bid.bid_id sheet.pk %}">What changed</a>{% endif %}{% if locked %} <small>Length, Area and Volume locked: {{ locked }}</small>{% endif %}</li>{% endfor %}</ul>
 {% else %}
     <p>No drawing sheets are on the Sheet Register yet. Upload the drawings to the bid's Documents, then add them on the <a id="register-link" href="{% url 'takeoff_register' bid.bid_id %}">Sheet Register</a> to measure on screen.</p>
 {% endif %}
