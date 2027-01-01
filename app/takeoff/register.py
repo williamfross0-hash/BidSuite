@@ -15,6 +15,9 @@ revision stay blank and the date Unknown until then.
 """
 
 import hashlib
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from decimal import Decimal
 from pathlib import Path
 
@@ -45,7 +48,30 @@ class ScaledToolLocked(Exception):
     """A Length, Area or Volume tool on a locked sheet."""
 
 
+_READ: ContextVar[dict[int, Path] | None] = ContextVar("takeoff_files_read", default=None)
+
+
+@contextmanager
+def files_read_once() -> Iterator[None]:
+    """T16e: inside, each stored file is checked against its register hash once, not once a
+    sheet (a set is many sheets of one large file)."""
+    token = _READ.set({})
+    try:
+        yield
+    finally:
+        _READ.reset(token)
+
+
 def _stored_path(row: BidFile) -> Path:
+    read = _READ.get()
+    if read is None:
+        return _checked_path(row)
+    if row.pk not in read:
+        read[row.pk] = _checked_path(row)
+    return read[row.pk]
+
+
+def _checked_path(row: BidFile) -> Path:
     root = files_root().resolve()
     path = (root / row.path).resolve()
     if root not in path.parents or not path.is_file():

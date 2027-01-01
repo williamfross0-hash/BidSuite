@@ -30,6 +30,7 @@ from pathlib import Path
 from typing import Any
 
 import pypdfium2 as pdfium  # type: ignore[import-untyped]
+import pypdfium2.raw as pdfium_c  # type: ignore[import-untyped]
 from django.db import transaction
 from django.db.models import Max
 from django.utils import timezone
@@ -78,25 +79,31 @@ def words(path: Path, page: int) -> list[Word]:
     """The page's text layer as words (runs of non-space characters) with their boxes."""
     pdf = pdfium.PdfDocument(path)
     try:
-        textpage = pdf[page - 1].get_textpage()
-        count = textpage.count_chars()
-        text = textpage.get_text_range(0, count)
-        if len(text) != count:
-            raise ChangeRefused("the sheet's text layer cannot be matched to positions")
-        found: list[Word] = []
-        start = None
-        for i, char in enumerate([*text, " "]):
-            if not char.isspace() and start is None:
-                start = i
-            elif char.isspace() and start is not None:
-                boxes = [textpage.get_charbox(j) for j in range(start, i)]
-                found.append(Word(text[start:i], (
-                    _d(min(b[0] for b in boxes)), _d(min(b[1] for b in boxes)),
-                    _d(max(b[2] for b in boxes)), _d(max(b[3] for b in boxes)))))  # fmt: skip
-                start = None
-        return found
+        return page_words(pdf[page - 1])
     finally:
         pdf.close()
+
+
+def page_words(page: Any) -> list[Word]:
+    """words() on an open pypdfium2 page."""
+    textpage = page.get_textpage()
+    count = textpage.count_chars()
+    text = textpage.get_text_range(0, count)
+    if len(text) != count:  # BS-115: read each character by its own place instead
+        codes = (pdfium_c.FPDFText_GetUnicode(textpage, i) for i in range(count))
+        text = "".join(chr(c) if 0 < c < 0xD800 or c > 0xDFFF else "\ufffd" for c in codes)
+    found: list[Word] = []
+    start = None
+    for i, char in enumerate([*text, " "]):
+        if not char.isspace() and start is None:
+            start = i
+        elif char.isspace() and start is not None:
+            boxes = [textpage.get_charbox(j) for j in range(start, i)]
+            found.append(Word(text[start:i], (
+                _d(min(b[0] for b in boxes)), _d(min(b[1] for b in boxes)),
+                _d(max(b[2] for b in boxes)), _d(max(b[3] for b in boxes)))))  # fmt: skip
+            start = None
+    return found
 
 
 def _union(boxes: Sequence[Box]) -> Box:

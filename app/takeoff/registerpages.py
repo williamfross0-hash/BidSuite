@@ -54,6 +54,7 @@ from app.takeoff.contracts import Point
 from app.takeoff.models import SHEET_PROGRESS, DetailLine, Sheet, SupersededLine
 
 TEXT_FIELDS = ("sheet_number", "title", "discipline", "revision")
+ADD_SET = "add_set"  # T16e: add, then match with the earlier sheets
 ENTERED = "entered on the Sheet Register page"
 
 
@@ -90,7 +91,7 @@ def _date(text: str) -> TrackedDate:
 
 def _do(action: str, bid: Bid, user: User, p: Any) -> str:
     """Run one posted action; returns a short note for the page."""
-    if action == "add":
+    if action in ("add", ADD_SET):
         raw = p.get("file", "")
         row = unregistered(bid).filter(pk=int(raw) if raw.isdecimal() else -1).first()
         if row is None:
@@ -129,11 +130,18 @@ def flagged(sheet: Sheet) -> list[DetailLine]:
     return list(sheet.detail_lines.filter(remeasure=True).order_by("item_id"))
 
 
+def _sets(sheets: list[Sheet]) -> list[BidFile]:
+    """T16e: the files on the register that could replace sheets of another file."""
+    files = {s.bid_file_id: s.bid_file for s in sheets}
+    return sorted(files.values(), key=lambda f: f.pk, reverse=True) if len(files) > 1 else []
+
+
 def _context(bid: Bid) -> dict[str, Any]:
     sheets = [(s, register.lock_reason(s)) for s in aids.register_sheets(bid.bid_id)]
     for s, _ in sheets:
         setattr(s, "flagged", flagged(s))  # noqa: B010  (shown under the sheet)
     return {"bid": bid, "files": unregistered(bid), "sheets": sheets,
+            "sets": _sets([s for s, _ in sheets]),
             "totals": aids.progress_totals(bid.bid_id), "progress": SHEET_PROGRESS}  # fmt: skip
 
 
@@ -158,6 +166,9 @@ def register_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
         return render(request, "takeoff/register.html", context, status=400)
     if back:
         return redirect(_viewer(bid, request.POST.get("sheet", ""), saved=note))
+    if action == ADD_SET:
+        to = reverse("takeoff_replace_set", args=[bid.bid_id, int(request.POST["file"])])
+        return redirect(f"{to}?{urlencode({'saved': note})}")
     return redirect(f"{request.path}?{urlencode({'saved': note})}")
 
 

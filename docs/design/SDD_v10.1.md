@@ -5869,6 +5869,20 @@ drawing rows not decided yet, in the name of the person who asked, and
 lists the new ones. At most the 200 largest changes are listed, and the
 page says when there were more.
 
+**Replacing a drawing set (built, T16e).** "Add as a revised set" on the
+Sheet Register adds a new file and proposes, for each of its sheets, the
+register sheet it replaces: the one with the sheet number entered on the
+new sheet, or the one whose number is printed in the same place on both
+(the title block). No AI. A number printed anywhere else on a sheet, or
+in one place on several sheets of a set, is only mentioned, never used
+as a match. A sheet with no match, or with more than one, is left for
+the person to choose; earlier sheets with no match are listed and stay
+on the register. Nothing moves until a person checks the list, gives the
+revision tag and saves. All the sheets are then marked as revisions
+together, or none (8.3), and each pair is compared. The same page then
+shows, for each sheet, whether the drawings were compared, the changes
+to decide and the lines to re-measure.
+
 #### 8.9.6 Records
 
 scale_preset; scale check: applied_from, region; measurement: layer,

@@ -3566,4 +3566,12 @@ TODO(design): 8.9.4 names no page for typing the values; the smallest is one gri
 - Tests: tests/test_t16d_sheet_comparison.py; browser validation/manual/s47.py.
 - TODO(design): 8.9.5 gives no sizes: how far a line may stray (1.5 points), how close differences make one change (18), the smallest (2), the least alike to count as lined up (35 %) and the 200 listed are this block's choices.
 - Known gaps: a symbol moved less than 1.5 points is not listed; a line drawn thicker or in another colour is not a change; a sheet stretched unevenly is not lined up.
-- Replacing a whole drawing set by sheet number is the next block (T16e).
+
+## T16e – Replacing a drawing set by sheet number (8.9.5, 8.3), 2026-12-31
+- app/takeoff/replaceset.py: rows() proposes the pairs, replace() saves them all or none through aids.mark_revision(), replaced() lists what is left to look at. app/takeoff/replacepages.py and replace_set.html.
+- URL takeoff/register/replace/<file_id>/ (takeoff_replace_set). The Sheet Register has "Add as a revised set" (action add_set) and a list of the files already on it.
+- register.files_read_once(): a file is checked against its hash once a set, not once a sheet. changes.page_words(): words of an open page (BS-115).
+- A replaced sheet's number is given to its new sheet when that one has none; title, discipline and date stay for a person or TKO-01.
+- No model change. Tests: tests/test_t16e_replace_set.py; browser validation/manual/s48.py.
+- TODO(design): 8.9.5 gives no matching rule; "the same place" (within 5 % of the page) and leaving out letter case, spaces and hyphens are this block's choices.
+- Known gaps: a scanned set has no lettering to read, so its sheets are chosen by hand unless their numbers are entered or read by TKO-01 first; a number printed as separate words is not read.

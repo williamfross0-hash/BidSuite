@@ -20,6 +20,7 @@ from app.takeoff import (
     presetpages,
     qapages,
     registerpages,
+    replacepages,
     tagcountpages,
     takeoffexports,
     takeoffpage,
@@ -53,6 +54,11 @@ urlpatterns: list[URLPattern] = [
         "bids/<uuid:bid_id>/takeoff/register/",
         registerpages.register_page,
         name="takeoff_register",
+    ),
+    path(  # T16e (8.9.5, 8.3)
+        "bids/<uuid:bid_id>/takeoff/register/replace/<int:file_id>/",
+        replacepages.replace_set,
+        name="takeoff_replace_set",
     ),
     path(
         "bids/<uuid:bid_id>/takeoff/sheets/<int:sheet_id>/scale-check/",

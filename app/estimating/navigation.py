@@ -371,6 +371,7 @@ PARENTS: dict[str, str] = {
     "bid_rom_plug": "bid_rom",
     "bid_package": "bid_packages",
     "takeoff_scale_check": "takeoff_register",
+    "takeoff_replace_set": "takeoff_register",
     "takeoff_sheet_viewer": "takeoff_page",
     "takeoff_sheet_markups": "takeoff_page",
     "takeoff_sheet_spaces": "takeoff_page",

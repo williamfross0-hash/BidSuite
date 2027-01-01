@@ -12,10 +12,15 @@
     <h2>Drawings not on the register yet · {{ files|length }}</h2>
 {% if files %}
     <p>Each page of a PDF becomes one sheet. The program reads the scales written on it and whether it is vector or raster; you fill the sheet number, title and the rest below.</p>
-    <ul>{% for f in files %}<li><form method="post" class="add-file">{% csrf_token %}<input type="hidden" name="action" value="add"><input type="hidden" name="file" value="{{ f.file_id }}">
-      {{ f.name }} <small>revision {{ f.revision }}</small> <button type="submit"{% if forloop.first %} id="main-action"{% endif %}>Add to the Sheet Register</button></form></li>{% endfor %}</ul>
+    <ul>{% for f in files %}<li><form method="post" class="add-file">{% csrf_token %}<input type="hidden" name="file" value="{{ f.file_id }}">
+      {{ f.name }} <small>revision {{ f.revision }}</small> <button type="submit" name="action" value="add"{% if forloop.first %} id="main-action"{% endif %}>Add to the Sheet Register</button>{% if sheets %} <button type="submit" name="action" value="add_set">Add as a revised set</button>{% endif %}</form></li>{% endfor %}</ul>
+    {% if sheets %}<p><small>A revised set replaces sheets already on the register: its sheets are matched by sheet number, and you check the matches before anything moves.</small></p>{% endif %}
 {% else %}
     <p>Every current PDF of this bid is on the register. To add drawings, upload them on the bid's <a href="{% url 'bid_page' bid.bid_id %}">Documents</a> first.</p>
+{% endif %}
+{% if sets %}
+    <details id="sets"><summary>Replace earlier sheets with a set that is on the register</summary>
+      <ul>{% for f in sets %}<li><a href="{% url 'takeoff_replace_set' bid.bid_id f.file_id %}">{{ f.name }}</a> <small>revision {{ f.revision }}</small></li>{% endfor %}</ul></details>
 {% endif %}
   </section>
 
