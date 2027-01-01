@@ -58,7 +58,7 @@ from app.takeoff.contracts import ScaleResult
 from app.takeoff.legends import symbol_options
 from app.takeoff.linetools import segments
 from app.takeoff.measure import HATCHES, MARK_COLOURS, MARK_SHAPES
-from app.takeoff.measuredline import LINE_FIELDS, typed_waste
+from app.takeoff.measuredline import LINE_FIELDS, line_settings
 from app.takeoff.measuring import as_json
 from app.takeoff.models import (
     CONFIDENCE,
@@ -122,7 +122,7 @@ def sheet_lines(sheet: Sheet) -> list[DetailLine]:
     """The current (not superseded) Takeoff Detail lines on this sheet."""
     return list(
         sheet.detail_lines.filter(superseded__isnull=True)
-        .select_related("measurement")
+        .select_related("measurement__space")
         .order_by("item_id")
     )
 
@@ -230,7 +230,7 @@ def shown_lines(sheet: Sheet) -> list[DetailLine]:
 
 def line_facts(sheet: Sheet, lines: list[DetailLine]) -> list[dict[str, Any]]:
     return [
-        {"item_id": ln.item_id, "waste": typed_waste(ln),
+        {"item_id": ln.item_id, **line_settings(ln),
          "drawn_here": ln.measurement is not None and ln.measurement.sheet_id == sheet.pk}
         for ln in lines
     ]  # fmt: skip

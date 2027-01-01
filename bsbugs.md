@@ -26,6 +26,11 @@ workaround · Low = wording, display or convenience.
 
 
 
+### BS-118 – A line made from another line can lose its Units per Purchase Unit or Parent Item ID (Low)
+- Found: 2027-01-01, reading the code for BS-117. Not seen on a page, not tested.
+- Seen: measuredline.carried_fields() leaves out Units per Purchase Unit, so Copy as, Change to, Offset, Split and Split by space make lines without it, though they carry the Purchase Unit. A line with a Parent Item ID (a perimeter, wall area or volume saved with an Area) loses it when it is measured again, changed or split.
+- Expected: the new line keeps both (8.2; 8.9.0 rule 3). TODO(design): Copy as or Change to another kind (LF to SF) should perhaps not keep units made for the old unit.
+
 ### BS-084 – AIA forms come as Word and Excel files, and the form mapper takes only fillable PDFs (Medium)
 - Found: 2026-12-28. Where: Administration, Form mapper. AIA's format list shows A310, A312 and A305 edited offline in Word and G702/G703 in Excel.
 - Seen: read_fields() reads PDF fields only, so a Word or Excel form cannot be mapped.
@@ -220,6 +225,12 @@ one main action per page) and checked with the AT-UI tests.
 ### BS-115 – Marking a revision can stop with an error on some drawings' lettering (Medium)
 - Found: 2026-12-31, reading the code for T16e: changes.words() refused a page whose text did not have one letter for each place on the page, and aids.mark_revision() did not handle that, so the sheet could never be marked as a revision. Not seen on a real drawing.
 - Fixed: 2026-12-31, branch t16e-replace-set: such a page is read letter by letter instead. Test: tests/test_t16e_replace_set.py.
+
+### BS-117 – Measure again gave a line the settings left in the side panel, not its own (Medium)
+- Found: 2027-01-01, v1.0.15 on the test server, sheet M-111: HVAC-0061 (High) measured again became HVAC-0067 (Medium), with nothing changed by the person. Started by another person on HVAC-0067, the form said High.
+- Cause: the panel keeps the last entries for the next new line (8.3a), and Measure again put back only the description, tag, layer, waste, shape, slope, drops and sizes. Confidence and the 11 "More takeoff line columns" stayed as the panel had them, so a system, location, RFI or note of another line could be saved too. "Add or remove marks" and "Add a cutout" are the same code. A description changed after measuring went back to the old one.
+- Not affected: the quantity; "Copy, change or offset" and both splits, which take the Confidence from the line on the server (but see BS-118).
+- Fixed: 2027-01-01, branch claude/remeasure-keeps-confidence-swsroq: all of them come from the line as it stands now, and can still be changed before saving. Ticks left on "Count one at each bend" and "Also save" are cleared, so no second line is added. The line's settings do not stay for the next new line. Tests: tests/test_bs117_measure_again_settings.py.
 
 ### BS-114 – A line shown in red can be hidden under other shapes (Medium)
 - Found: 2026-12-31, v1.0.14 on the test server, sheet M-111: the page said "HVAC-0050 is shown in red", but lines saved later over the same walls (its room, wall area and hatch) covered it.

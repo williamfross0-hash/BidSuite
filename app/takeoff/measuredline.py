@@ -148,6 +148,19 @@ def carried_fields(line: DetailLine) -> dict[str, Any]:
     return out
 
 
+def line_settings(line: DetailLine) -> dict[str, Any]:
+    """BS-117: what "Measure again", "Add or remove marks" and "Add a cutout" put back in the
+    side panel: the line's own values, as they stand now, in place of what the panel was left at."""
+    per: Tracked = getattr(line, "units_per_purchase")  # noqa: B009
+    columns = carried_fields(line)
+    if per.value is not None:
+        columns["units_per_purchase"] = f"{per.value.normalize():f}"
+    return {
+        "description": line.description, "confidence": line.confidence,
+        "waste": typed_waste(line), "columns": columns,
+    }  # fmt: skip
+
+
 def _texts(fields: dict[str, Any]) -> dict[str, str]:
     unknown = set(fields) - {*LINE_FIELDS, "units_per_purchase", "waste"}
     if unknown:

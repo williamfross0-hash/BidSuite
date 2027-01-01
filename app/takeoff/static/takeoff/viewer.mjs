@@ -20,7 +20,7 @@ const $ = (id) => document.getElementById(id);
 const SVG = "http://www.w3.org/2000/svg";
 const stage = $("stage"), canvas = $("sheet"), svg = $("overlay");
 const TURN = `bidsuite-takeoff-turn-${cfg.measurements_url}`;
-const state = { tool: "", current: [], outline: null, deductions: [], zoom: 1.5, viewport: null, steps: [], arc: null, curve: false, replaces: "", turn: 0, region: null, typed: null, edges: [], edge: null, symbols: null };
+const state = { tool: "", current: [], outline: null, deductions: [], zoom: 1.5, viewport: null, steps: [], arc: null, curve: false, replaces: "", panel: null, turn: 0, region: null, typed: null, edges: [], edge: null, symbols: null };
 try { state.turn = [0, 90, 180, 270].includes(Number(localStorage.getItem(TURN))) ? Number(localStorage.getItem(TURN)) : 0; } catch { state.turn = 0; }
 let page = null, task = null, lit = "", pdfjs = null, oldPage = null;
 // 8.9.1 Scale regions: the smallest rectangle holding a point; its scale is used by itself.
@@ -112,17 +112,24 @@ function fields() {
   return out;
 }
 
+function panelNow() {
+  const now = { fields: fields() };
+  remembered.forEach((id) => { now[id] = $(id).value; });
+  return now;
+}
+
 function remember() {
   // 8.3a "Package, system, size and other fields are remembered between measurements".
-  const kept = { fields: fields() };
-  remembered.forEach((id) => { kept[id] = $(id).value; });
-  try { localStorage.setItem(MEMORY, JSON.stringify(kept)); } catch { /* storage off: page memory only */ }
+  try { localStorage.setItem(MEMORY, JSON.stringify(panelNow())); } catch { /* storage off: page memory only */ }
 }
 
 function restore() {
   let kept = null;
   try { kept = JSON.parse(localStorage.getItem(MEMORY) || "null"); } catch { kept = null; }
-  if (!kept) return;
+  if (kept) fillPanel(kept);
+}
+
+function fillPanel(kept) {
   remembered.forEach((id) => {
     const node = $(id);
     if (kept[id] === undefined) return;
@@ -130,6 +137,14 @@ function restore() {
     node.value = kept[id];
   });
   document.querySelectorAll("[data-field]").forEach((i) => { i.value = kept.fields?.[i.dataset.field] || ""; });
+}
+
+function dropAgain() {
+  // BS-117: a line is no longer being measured again. Its values leave the panel, so that the
+  // next new line does not take them; what the person had entered comes back.
+  if (!state.replaces) return;
+  state.replaces = "";
+  fillPanel(state.panel);
 }
 
 function steady(change) {
@@ -827,7 +842,7 @@ async function drawEarlier(mine) {
 }
 
 function clear() {
-  if (state.replaces && !cfg.measurements.some((m) => m.item_id === state.replaces)) { state.replaces = ""; $("live-note").hidden = true; }  // T16f: someone else replaced it
+  if (state.replaces && !cfg.measurements.some((m) => m.item_id === state.replaces)) { dropAgain(); $("live-note").hidden = true; }  // T16f: someone else replaced it
   if (!state.current.length && !state.outline) { state.edges = []; state.edge = null; } state.current = []; state.outline = null; state.deductions = []; state.steps = []; state.arc = null; state.typed = null; symbolsOff(); $("deduction-shape").value = ""; typedList(); redraw();
 }  // a Fill's boundary lines go at the second Clear, or at Save
 
@@ -1010,7 +1025,8 @@ function snapped(vx, vy) {
 
 function choose(tool) {
   if (cfg.locked_because && SCALED.includes(tool)) { say(`Locked: ${cfg.locked_because}`); return; }
-  state.tool = tool; state.replaces = ""; $("saved-tool").value = "";
+  dropAgain();
+  state.tool = tool; $("saved-tool").value = "";
   steady(() => document.querySelectorAll("[data-for]").forEach((n) => { n.hidden = !n.dataset.for.split(" ").includes(tool); }));
   document.querySelectorAll("[data-tool]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.tool === tool)));
   $("scale-pick")?.setAttribute("aria-pressed", String(tool === "Scale"));
@@ -1343,7 +1359,7 @@ async function finish() {
   const [status, data] = await post(cfg.measurements_url, body);
   if (status !== 201) { say(`Not saved: ${data.error}`); return; }
   if (counted) { cfg.symbol_searches = cfg.symbol_searches.filter((s) => s.id !== counted.id); symbolRows(); }
-  remember();  // the panel stays filled (8.3a)
+  if (!state.replaces) remember();  // the panel stays filled (8.3a); not with a re-measured line's values (BS-117)
   if (hidden.has(data.layer)) { hidden.delete(data.layer); keepLayers(); }  // never saved out of sight
   let said = `Saved ${data.item_id}: ${listed(data, common.confidence)}`;
   (data.also || []).forEach((m) => { said += `, and ${m.item_id}: ${listed(m, common.confidence)}`; });
@@ -1374,14 +1390,15 @@ function measureAgain(itemId, cutout = false) {
   // B167: a saved measurement is never changed. Its points are loaded to adjust or redraw;
   // saving makes a new line with a new Item ID and marks the old one superseded.
   const m = cfg.measurements.find((x) => x.item_id === itemId);
-  if (!m) { say(`${itemId} has no measurement on this sheet to draw again.`); return; }
+  const line = m?.columns ? m : cfg.lines.find((x) => x.item_id === itemId);  // a line just saved brings its own
+  if (!m || !line) { say(`${itemId} has no measurement on this sheet to draw again.`); return; }
   fillOff();
   const geo = m.geometry, pts = (list) => list.map((p) => [Number(p[0]), Number(p[1])]);
   const keep = (d) => (roundKind(d) ? { [roundKind(d)]: pts(d[roundKind(d)]) } : pts(d));
   fullView(kept(FULL) !== "off" && window.innerWidth >= 900);  // back from the lists
   choose(geo.wall ? "Wall" : m.tool);
   if (state.tool !== (geo.wall ? "Wall" : m.tool)) return;  // locked
-  state.replaces = itemId;
+  state.panel = panelNow(); state.replaces = itemId;
   if (m.tool === "Count") state.current = pts(geo.marks);
   else if (geo.points) state.current = pts(geo.points);
   else if (cutout || (geo.deductions.length && roundKind(geo.deductions.at(-1)))) { state.outline = pts(geo.outline); state.deductions = geo.deductions.map(keep); }
@@ -1392,10 +1409,13 @@ function measureAgain(itemId, cutout = false) {
     if (state.outline) state.outline = drawnTyped(state.outline, geo.typed.shape); else state.current = drawnTyped(state.current, geo.typed.shape);
     $("typed-shape").value = geo.typed.shape; typedForm(); typedList();
   }
-  $("description").value = m.description || ""; $("tag").value = m.tag || "";
+  // BS-117: every setting is the line's own, never what the panel was left at. The person may
+  // change any of them before saving.
+  fillPanel({ description: line.description, tag: m.tag || "", confidence: line.confidence, fields: { ...line.columns, waste: line.waste } });
+  ["bends", "also-perimeter", "also-wall", "also-volume"].forEach((id) => { $(id).checked = false; });
+  ["also-height", "also-depth"].forEach((id) => { $(id).value = ""; });
   $("layer").value = m.layer === m.package ? "" : m.layer; $("hatch").value = geo.hatch || "";
   $("mark-shape").value = geo.mark?.shape || "circle"; $("mark-colour").value = geo.mark?.colour || ""; $("mark-size").value = geo.mark?.size || "";
-  $("waste").value = m.waste ?? cfg.lines.find((x) => x.item_id === itemId)?.waste ?? "";
   $("remove-mark").checked = false; $("deduction-shape").value = "";
   if (m.tool === "Volume") $("depth").value = m.depth?.value ? String(Number(m.depth.value)) : "";
   if ([...$("package").options].some((o) => o.value === m.package)) $("package").value = m.package;
