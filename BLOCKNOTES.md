@@ -3559,6 +3559,15 @@ TODO(design): 8.9.4 names no page for typing the values; the smallest is one gri
 - TODO(design): the least alike place kept (60 %), where "How alike" starts (80 %), the 2,000 places kept from a sheet and the drawing size are this block's choices.
 - Known gaps: a symbol drawn at another size or mirrored is not found; lines crossing a symbol lower its score.
 
+## CS1 – Cost Summary settings: labor rates by year and scopes (7.15.1), 2027-01-01
+- New design section 7.15 (approved by the design owner 2027-01-01): blocks CS1 to CS4, tests AT-CS1 to AT-CS5 (2 to 5 in KNOWN_OPEN).
+- Models YearRateSet, YearRateLine, WorkScope (core 0041). Versions are kept; nothing is deleted.
+- app/core/yearrates.py: rates_for(unit, year), newest(), sets_in_use(), save_set(shown=the version started from). app/core/workscopes.py: offered(), save_scopes().
+- URLs administration/company/year-rates/ (year_rates), year-rates/new/?from=&next=1 (year_rates_new), scopes/ (work_scopes). Both pages say the Cost Summary is not in this version yet.
+- TODO(design): 7.15.1 does not place the second-shift and shop added rates; they come with the starting values in CS2.
+- TODO(design): open questions to the requesting company (bond, duration, general conditions when scopes do not overlap) are in 7.15.3.
+- Known gaps: nothing on a bid reads these yet; the choice of how labor is priced comes with the page (CS2), where it first has an effect.
+
 ## T16d – Lining up a revised sheet and its change clouds (8.9.5, 8.3c), 2026-12-31
 - app/takeoff/linecompare.py (OpenCV, worker only): drawn(), line_up(), two_points(), differences(). app/takeoff/comparing.py: ask(), ask_again(), compare_lines (django.tasks), run(), for_viewer().
 - Model SheetComparison and the change source "Lines" (0034). aids.mark_revision() asks for a comparison with every revision.

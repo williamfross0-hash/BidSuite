@@ -4939,6 +4939,96 @@ partners before a bid.*
 
 Tests AT-NP1, AT-NP2, AT-TM1.
 
+### 7.15 Cost Summary
+
+Basis: Extension – user-accepted (U), approved by the design owner on
+2027-01-01 (not in source documents); see 2.1.
+
+*One page where the team closes a bid: total man-hours and every cost,
+with crew mix, overtime, shifts, labor rates and markups set for a whole
+scope while the price updates. A company or a bid that does not choose it
+prices labor on each estimate line as 7.6 states, unchanged.*
+
+It is built in four blocks. CS1: labor rates by year and the scope list.
+CS2: the page for one scope, and the choice of how labor is priced. CS3:
+several scopes, shared general conditions, bond and the target for
+overhead and profit. CS4: options side by side, Excel file, reports and
+approval.
+
+#### 7.15.1 Company settings (CS1)
+
+- **Labor rates by year:** for a calendar year, and for one business unit
+  or all units, one row per labor class with a regular rate and an
+  overtime premium, both in dollars per hour. The regular rate is the
+  full cost of an hour (wage, fringe and burden). The overtime premium is
+  only the extra cost of an overtime hour, because the regular rate
+  already covers the hour.
+
+- A change is a new version with all its rows and a reason; older
+  versions are kept. A business unit&apos;s own rates for a year win over
+  the all-units rates of that year. A year with no rates reads Unknown;
+  another year&apos;s rates are never used in its place.
+
+- A blank rate is Unknown, never zero. A 0 is a Known zero and takes the
+  version&apos;s reason.
+
+- **Scopes:** the company&apos;s list of scopes (for example HVAC or
+  Plumbing) offered as tabs on a bid, in the company&apos;s order. A
+  scope is never deleted: one no longer wanted is not offered. The list
+  starts empty.
+
+- Administrators change both. No change here alters a bid already
+  started.
+
+#### 7.15.2 The calculation (CS2, CS3)
+
+1.  Hours by labor class come from the scope&apos;s estimate lines.
+    Foreman and apprentice hours are those hours divided by the crew
+    ratio and are added to them.
+2.  Overtime premium hours = a class&apos;s hours × the overtime share,
+    priced at the overtime premium.
+3.  Second-shift hours are a share of all hours and shop hours a share of
+    the estimated hours; each has its own added rate.
+4.  The team states the share of the hours in each year; the shares add
+    up to 100 %, and each uses that year&apos;s rates.
+5.  Small tools are a percent of labor. Sales tax applies to material
+    plus small tools.
+6.  Overhead applies to material, small tools, tax and labor. Profit
+    applies to that cost plus overhead.
+7.  Subcontractors, and equipment with other direct cost, each have their
+    own markup and take no overhead or profit.
+8.  General conditions are entered once for the project and shared among
+    the scopes by the size of each subtotal. Bond applies to the subtotal
+    plus general conditions.
+9.  Each amount is rounded to the cent on its line, and totals add the
+    rounded lines (5.1). A missing value makes its amount Unknown, and
+    the total shows the known subtotal and the count (5.1).
+
+#### 7.15.3 One price, and who changes it (CS2, CS4)
+
+- On a bid that uses the Cost Summary it replaces the labor cost of the
+  estimate lines and the separate markup rows; the bid form, reports and
+  release checks read the price from it.
+
+- The Estimator and the Pricing Approver may both change rates and the
+  other inputs on the bid&apos;s page (decided by the design owner,
+  2027-01-01). Each change is logged with the person, the time and the
+  old and new value, and reopens a price approval already given. A change
+  is not an approval: the price is approved as 4D.5 and 7.3b state.
+
+- Where a wage decision applies, a class rate is checked against it as
+  on an estimate line (7.4d).
+
+- An open bid keeps its way of pricing until a person switches it; the
+  switch shows the price before and after.
+
+TODO(design): is the bond always in the total when it has a rate; does
+duration count the estimated hours or all man-hours; how are general
+conditions shared when scopes do not run at the same time. Asked of the
+company that requested the page; not decided.
+
+Tests AT-CS1 to AT-CS5.
+
 ## 8. Takeoff module
 
 The Takeoff module turns a PDF drawing set into the seven-sheet
@@ -7734,6 +7824,11 @@ Tests: AT-UI1 to AT-UI11.
 | AT-RP13 Award handoff pack                           | 7.9b B7, 7.12                           | The handoff pack is made only from an accepted award-setup record and matches its scope, budget, quotes, risks and deliverables                                                                                                                                                                                                                                                                                                                                   |
 | AT-RP14 Bid record pack                              | 7.9b B8, 4C, 11.6                       | The manifest lists every file of the bid with a hash that matches the file and its retention end date; the download is permission-checked and logged                                                                                                                                                                                                                                                                                                              |
 | AT-C16 Defaults register                             | Appendix B, 4D.3                        | Every Appendix B default appears on the Defaults page with its kind, value and reset value; a change to a setting needs a reason and is logged; a change to a protected setting takes effect only after the Compliance Officer or another Administrator approves it, and a request and approval by the same person are refused; a started bid keeps its value until refreshed; build rules are read-only; values with no default show Unknown                     |
+| AT-CS1 Labor rates by year and scopes | 7.15.1 | A new version keeps the old one; a unit's own rates win over the all-units rates of the same year; a year with no rates gives none, not another year's; a blank rate is Unknown; a scope is hidden, never deleted |
+| AT-CS2 Labor for a scope | 7.15.2 | 10,000 fitter hours with 1 foreman and 1 apprentice for every 5, 20 % overtime, 25 % second shift and 10 % shop, at the SAMPLE rates of the test, give 14,000 man-hours and $1,034,400 |
+| AT-CS3 Price for a scope | 7.15.2 | The SAMPLE inputs of the test give a scope subtotal of $2,375,173 and, with $150,000 general conditions and a 1 % bond, a price of $2,550,425 (to the dollar) |
+| AT-CS4 One price | 7.15.3 | On a bid that uses the page, the bid form, reports and release checks read its price; a bid that does not gives the same price before and after the page is added |
+| AT-CS5 Who changes it | 7.15.3 | The Estimator and the Pricing Approver change a rate, which is logged and reopens the price approval; anyone else is refused; a missing rate gives Unknown, never zero |
 
 Unit tests cover Tracked arithmetic, every pricing strategy, the
 reconciliation algorithm and each acceptance-test class; browser tests
