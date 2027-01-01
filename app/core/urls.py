@@ -24,6 +24,8 @@ from app.core import (
     timingpages,
     tips,
     usability,
+    workscopes,
+    yearratepages,
 )
 
 BID = r"(?P<bid_ref>[A-Za-z0-9][A-Za-z0-9._-]{0,63})"  # matches app.core.files.BID_REF
@@ -171,6 +173,14 @@ urlpatterns: list[URLPattern] = [
         productionrates.production_rates_page,
         name="production_rates",
     ),
+    # CS1: Cost Summary settings (7.15.1)
+    path("administration/company/year-rates/", yearratepages.year_rates_page, name="year_rates"),
+    path(
+        "administration/company/year-rates/new/",
+        yearratepages.year_rates_new,
+        name="year_rates_new",
+    ),
+    path("administration/company/scopes/", workscopes.work_scopes_page, name="work_scopes"),
     # B15c6b: ROM settings (4D.3, 7.4g, Appendix B PD-11)
     path("administration/company/rom/", rompages.rom_settings_page, name="rom_settings"),
     re_path(

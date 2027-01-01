@@ -1,0 +1,29 @@
+{% load ui %}<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Labor rates by year – BidSuite</title></head>
+<body>
+<main>
+  <p><a href="{% url 'administration' %}">Administration</a></p>
+  <h1>Labor rates by year <small>7.15.1</small></h1>
+  <p>For the Cost Summary, where labor is priced from total man-hours. <strong>The Cost Summary page is not in this version yet</strong>, so these rates change nothing on a bid. Bids price labor from the <a href="{% url 'rate_cards' 'labor' %}">Labor rate card</a>.</p>
+  <p>The regular rate is the full cost of an hour: wage, fringe and burden. The overtime premium is only the extra cost of an overtime hour. A business unit's own rates win over the all-units rates of the same year.</p>
+  <p><a id="main-action" href="{% url 'year_rates_new' %}">Enter rates for a year</a></p>
+  {% for set, lines in sets %}
+  <section>
+    <h2>{{ set.year }} <small>{{ set.unit_id|default:"All units" }} · version {{ set.version }}</small></h2>
+    <p>Saved by {{ set.changed_by|person }} on {{ set.changed_at|date:"Y-m-d" }}: {{ set.reason }}{% if set.source_ref %} (source: {{ set.source_ref }}){% endif %}</p>
+    {% include "core/_year_rate_lines.html" %}
+    <p><a href="{% url 'year_rates_new' %}?from={{ set.pk }}">Change the {{ set.year }} rates</a> · <a href="{% url 'year_rates_new' %}?from={{ set.pk }}&amp;next=1">Start {{ set.year|add:1 }} from these</a></p>
+  </section>
+  {% empty %}
+  <p>No labor rates by year yet. A year with no rates reads Unknown.</p>
+  {% endfor %}
+  {% if old %}<details><summary>Older versions ({{ old|length }})</summary>
+  {% for set, lines in old %}
+    <h3>{{ set.year }} <small>{{ set.unit_id|default:"All units" }} · version {{ set.version }}</small></h3>
+    <p>Saved by {{ set.changed_by|person }} on {{ set.changed_at|date:"Y-m-d" }}: {{ set.reason }}</p>
+    {% include "core/_year_rate_lines.html" %}
+  {% endfor %}</details>{% endif %}
+</main>
+</body>
+</html>
