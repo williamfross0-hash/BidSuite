@@ -543,8 +543,13 @@ const chosenIn = (id) => [...$(id).selectedOptions].map((o) => o.value);
 // 8.9.5 Symbol search: the worker finds places like the boxed symbol; they are shown as marks of
 // a count that is not saved, for the person to check, change and save (8.9.0 rule 6).
 const alikeNow = () => Number($("symbol-alike").value) / 100;
-const likely = () => (state.symbols?.matches || []).filter((m) => Number(m.alike) >= alikeNow());
-function symbolsOff() { state.symbols = null; $("symbol-alike-box").hidden = true; }
+const alike = () => (state.symbols?.matches || []).filter((m) => Number(m.alike) >= alikeNow());
+// T16g: matches are sorted by the tag printed beside them; the person ticks the ones to mark.
+const LEGEND_GROUP = "\u0000legend";
+const groupOf = (m) => (m.in_legend ? LEGEND_GROUP : m.tag || "");
+const groupName = (g) => (g === LEGEND_GROUP ? "In the legend" : g || "No tag beside it");
+const likely = () => alike().filter((m) => state.symbols.groups.has(groupOf(m)));
+function symbolsOff() { state.symbols = null; $("symbol-alike-box").hidden = true; $("symbol-tags").hidden = true; }
 async function askSymbols(corners) {
   choose("Move");
   const sheets = chosenIn("symbol-sheets");
@@ -575,16 +580,38 @@ async function showSymbols(row) {
   if (!row.matches.length && row.found) row = await (await fetch(`${cfg.symbols_url}?search=${row.id}`, { credentials: "same-origin" })).json();
   if (!row.matches.length) { say("No place on this sheet is like that symbol."); return; }
   choose("Count");
-  state.symbols = row; $("symbol-alike-box").hidden = false; $("symbol-search").open = true;
+  // At first: the boxed symbol's own tag; without one, all but the legend.
+  const all = new Set(row.matches.map(groupOf)), own = row.tag && all.has(row.tag);
+  state.symbols = { ...row, groups: new Set([...all].filter((g) => (own ? g === row.tag : g !== LEGEND_GROUP))) };
+  if (!state.symbols.groups.size) state.symbols.groups = all;
+  $("symbol-alike-box").hidden = false; $("symbol-search").open = true;
+  if (own && !$("tag").value) $("tag").value = row.tag;
   markSymbols();
 }
-function markSymbols() {
+function tagBoxes() {
+  const count = new Map(), box = $("symbol-tags"), rank = (g) => (g === state.symbols.tag ? 0 : g === LEGEND_GROUP ? 3 : g ? 1 : 2);
+  state.symbols.matches.forEach((m) => count.set(groupOf(m), 0));
+  alike().forEach((m) => count.set(groupOf(m), count.get(groupOf(m)) + 1));
+  box.querySelectorAll("label").forEach((n) => n.remove());
+  box.hidden = count.size < 2;
+  [...count].filter(([g, n]) => n || state.symbols.groups.has(g)).sort((a, b) => rank(a[0]) - rank(b[0]) || a[0].localeCompare(b[0])).forEach(([g, n]) => {
+    const label = document.createElement("label"), tick = document.createElement("input");
+    tick.type = "checkbox"; tick.checked = state.symbols.groups.has(g); tick.dataset.group = groupName(g);
+    tick.addEventListener("change", () => { if (tick.checked) state.symbols.groups.add(g); else state.symbols.groups.delete(g); markSymbols(groupName(g)); });
+    label.append(tick, ` ${groupName(g)} (${n})`); box.append(label, " ");
+  });
+}
+function markSymbols(from = "") {
   if (!state.symbols) return;
-  const near = likely();
+  const near = likely(), rest = alike().length - near.length, tag = state.symbols.tag;
+  const only = tag && state.symbols.groups.size === 1 && state.symbols.groups.has(tag);
+  tagBoxes();
+  if (typeof from === "string" && from) [...document.querySelectorAll("#symbol-tags input")].find((n) => n.dataset.group === from)?.focus();
   state.current = near.map((m) => [Number(m.x), Number(m.y)]); state.steps = []; $("remove-mark").checked = false;
   $("symbol-alike-now").textContent = `${$("symbol-alike").value}%`;
   redraw();
-  say(`${near.length} ${near.length === 1 ? "place is" : "places are"} marked; nothing is saved yet. Tick Remove a mark to take wrong ones off, click any that were missed, then press Save the measurement.${state.symbols.note ? ` ${state.symbols.note}` : ""}`);
+  const others = rest ? ` ${rest} more ${rest === 1 ? "looks" : "look"} alike but ${rest === 1 ? "has" : "have"} another tag, no tag or a place in the legend: tick them under Find a symbol to add them.` : "";
+  say(`${near.length} ${near.length === 1 ? "place" : "places"}${only ? ` with the tag ${tag}` : ""} ${near.length === 1 ? "is" : "are"} marked; nothing is saved yet.${others} Tick Remove a mark to take wrong ones off, click any that were missed, then press Save the measurement.${state.symbols.note ? ` ${state.symbols.note}` : ""}`);
 }
 function symbolRows() {
   $("symbol-rows").replaceChildren(...cfg.symbol_searches.map((s) => {
@@ -595,9 +622,11 @@ function symbolRows() {
   }));
 }
 function drawSymbols() {
-  likely().forEach((m) => {
+  if (!state.symbols) return;
+  const ticked = new Set(likely());
+  alike().forEach((m) => {
     const [x, y] = [Number(m.x), Number(m.y)], a = toView([x - m.width / 2, y - m.height / 2]), b = toView([x + m.width / 2, y + m.height / 2]);
-    el("rect", { x: Math.min(a[0], b[0]) - 3, y: Math.min(a[1], b[1]) - 3, width: Math.abs(b[0] - a[0]) + 6, height: Math.abs(b[1] - a[1]) + 6, fill: "none", stroke: "#e66100", "stroke-width": 1.5, "stroke-dasharray": "4 3", class: "symbol-match" });
+    el("rect", { x: Math.min(a[0], b[0]) - 3, y: Math.min(a[1], b[1]) - 3, width: Math.abs(b[0] - a[0]) + 6, height: Math.abs(b[1] - a[1]) + 6, fill: "none", stroke: ticked.has(m) ? "#e66100" : "#77767b", "stroke-width": ticked.has(m) ? 1.5 : 1, "stroke-dasharray": ticked.has(m) ? "4 3" : "2 3", class: ticked.has(m) ? "symbol-match" : "symbol-other" });
   });
 }
 
@@ -1783,7 +1812,7 @@ spacesChanged();
 $("table-pick").addEventListener("click", () => choose("Table"));
 $("symbol-pick").addEventListener("click", () => choose("Symbol"));
 $("symbol-sheets").append(...cfg.table_options.sheets.map(([id, name]) => new Option(name, id, id === cfg.sheet_id, id === cfg.sheet_id)));
-$("symbol-alike").addEventListener("input", markSymbols);
+$("symbol-alike").addEventListener("input", () => markSymbols());
 symbolRows();
 cfg.symbol_searches.filter((s) => s.status === "Waiting").forEach((s) => waitFor(s, false));
 $("table-scope").addEventListener("change", () => { $("table-sheets-box").hidden = $("table-scope").value !== "Chosen sheets"; });

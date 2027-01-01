@@ -3592,3 +3592,11 @@ TODO(design): 8.9.4 names no page for typing the values; the smallest is one gri
 - Tests: tests/test_t16f_teamwork.py; browser validation/manual/s49.py (two people).
 - TODO(design): 8.9.5 gives no interval and no rule on who assigns; four seconds and any team member are this block's choices.
 - Known gaps: a tool list, symbol search or sheet comparison started by someone else shows after the page is loaded again; no push channel (needs the design owner's decision).
+
+## T16g – Symbol search reads the tag and sets the legend apart (8.9.5, BS-116), 2027-01-01
+- app/takeoff/symboltags.py (no OpenCV): tags(), own(), beside(), legends(), in_legend(). symbolmatch.without_tag() takes lettering beside the symbol out of the box; find() drops a turned copy that lies across a better place.
+- SymbolSearch.tag, SymbolMatch.tag and in_legend (0036); in the answer of takeoff_sheet_symbols.
+- viewer.mjs: groups by tag in "Mark the ones with this tag"; the ones not ticked are outlined in grey.
+- Tests: tests/test_t16g_symbol_tags.py; browser validation/manual/s50.py.
+- TODO(design): 8.9.5 does not say what a tag or a legend looks like; the patterns and distances in symboltags are this block's choices.
+- Known gaps: a tag at the end of a leader line, or printed as separate words, is not read; a legend needs a heading of LEGEND or SYMBOLS; searches made before this block have no tags.

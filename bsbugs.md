@@ -222,6 +222,10 @@ one main action per page) and checked with the AT-UI tests.
 
 ## Fixed
 
+### BS-116 – Symbol search marks look-alikes with another tag, and the legend (Medium)
+- Found: 2027-01-01, test server v1.0.15, SAMPLE M-111: boxing a VAV-1 marked 21 places, 11 of them VAV-1; the others were VAV-1A, VAV-10 and three legend entries. With the tag in the box, 62 marks.
+- Fixed: 2027-01-01, branch t16g-symbol-tags: 11 marked, the others listed by tag. Tests: tests/test_t16g_symbol_tags.py.
+
 ### BS-115 – Marking a revision can stop with an error on some drawings' lettering (Medium)
 - Found: 2026-12-31, reading the code for T16e: changes.words() refused a page whose text did not have one letter for each place on the page, and aids.mark_revision() did not handle that, so the sheet could never be marked as a revision. Not seen on a real drawing.
 - Fixed: 2026-12-31, branch t16e-replace-set: such a page is read letter by letter instead. Test: tests/test_t16e_replace_set.py.

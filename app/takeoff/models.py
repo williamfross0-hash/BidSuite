@@ -837,6 +837,7 @@ class SymbolSearch(Stamped):
     source = models.ForeignKey(Sheet, on_delete=models.PROTECT, related_name="+")
     box = models.JSONField()
     turned = models.BooleanField(default=True)
+    tag = models.TextField(blank=True, default="")  # printed beside the boxed symbol (T16g)
     status = models.CharField(max_length=7, default="Waiting")
     note = models.TextField(blank=True, default="")
     measurement = models.OneToOneField(
@@ -867,6 +868,8 @@ class SymbolMatch(Stamped):
     height = models.TextField()
     turn = models.PositiveSmallIntegerField(default=0)
     alike = models.DecimalField(max_digits=4, decimal_places=3)
+    tag = models.TextField(blank=True, default="")  # printed beside this place, or blank
+    in_legend = models.BooleanField(default=False)
     decision = models.CharField(max_length=8, default="Pending")
     decided_by = models.ForeignKey(
         "core.User", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
