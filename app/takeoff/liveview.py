@@ -95,10 +95,8 @@ def version(sheet: Sheet) -> str:
         ),
         Sheet.objects.filter(pk=sheet.pk).values_list("replaced_by_id", "not_to_scale"),
     ]
-    digest = hashlib.sha256()
-    for part in parts:
-        digest.update(repr(list(part)).encode())
-    return digest.hexdigest()[:24]
+    saved = repr([list(part) for part in parts])
+    return hashlib.sha256(saved.encode()).hexdigest()[:24]
 
 
 def _others(sheet: Sheet, me: User) -> dict[str, dict[str, str]]:
