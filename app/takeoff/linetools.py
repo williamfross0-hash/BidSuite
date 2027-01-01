@@ -112,6 +112,7 @@ def split(sheet_line: DetailLine, at: object, *, by: User) -> list[tuple[Measure
         "tool": "Length", "package": m.package, "description": m.description, "tag": m.tag,
         "confidence": sheet_line.confidence, "by": by, "fields": fields,
         "layer": m.layer, "saved_tool": tool_of(sheet_line),
+        "parent": sheet_line.parent_item_id,
     }  # fmt: skip
     first = save_measured_line(m.sheet, geometry={"points": pts[: n + 1], **keep}, **common)
     second = save_measured_line(m.sheet, geometry={"points": pts[n:], **keep}, **common)

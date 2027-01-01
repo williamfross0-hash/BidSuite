@@ -54,16 +54,18 @@ def _source(line: DetailLine) -> Measurement:
 
 def _new_line(
     line: DetailLine, m: Measurement, by: User, *, tool: str, geometry: dict[str, Any],
-    package: str, description: str, depth: str | None = None,
+    package: str, description: str, depth: str | None = None, parent: str = "",
 ) -> tuple[Measurement, DetailLine]:  # fmt: skip
     fields, made_with = carried_fields(line), ("", "")
     if tool == m.tool and bool(geometry.get("wall")) == bool(m.geometry.get("wall")):
         fields["waste"] = typed_waste(line)  # another kind takes the bid's waste table
         made_with = tool_of(line)
+    else:  # TODO(design): 8.2 is silent; feet per roll are not square feet per roll (BS-118)
+        fields.pop("units_per_purchase", None)
     made = save_measured_line(
         m.sheet, tool=tool, geometry=geometry, package=package, description=description,
         tag=m.tag, layer=m.layer, depth=depth, confidence=line.confidence, by=by, fields=fields,
-        saved_tool=made_with,
+        saved_tool=made_with, parent=parent,
     )  # fmt: skip
     columnvalues.carry(line, made[1], by=by)
     return made
@@ -106,7 +108,8 @@ def copy_as(
             )
     tool, geometry = _geometry(m, kind, height.strip())
     made = _new_line(line, m, by, tool=tool, geometry=geometry, package=package,
-                     description=description, depth=depth.strip() or None)  # fmt: skip
+                     description=description, depth=depth.strip() or None,
+                     parent=line.parent_item_id if change else "")  # fmt: skip
     if change:
         try:
             mark_superseded(line, reason=f"Changed to {made[0].item_id}", by=by)

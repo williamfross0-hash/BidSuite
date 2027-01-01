@@ -64,7 +64,7 @@ def split_by_space(line: DetailLine, *, by: User) -> list[tuple[Measurement, Det
         made.append(save_measured_line(
             m.sheet, tool="Count", geometry={"marks": groups[name], **mark}, package=m.package,
             description=line.description or m.description, tag=m.tag, layer=m.layer,
-            saved_tool=tool_of(line),
+            saved_tool=tool_of(line), parent=line.parent_item_id,
             confidence=line.confidence, by=by,
             fields=fields | ({"location": name} if name else {}),
         ))  # fmt: skip

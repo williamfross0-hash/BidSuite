@@ -145,19 +145,18 @@ def carried_fields(line: DetailLine) -> dict[str, Any]:
     space = line.measurement.space if line.measurement else None
     if space is not None and out.get("location") == space.full_name:
         del out["location"]
+    per: Tracked = getattr(line, "units_per_purchase")  # noqa: B009
+    if per.value is not None and per.value > 0:  # BS-118
+        out["units_per_purchase"] = f"{per.value.normalize():f}"
     return out
 
 
 def line_settings(line: DetailLine) -> dict[str, Any]:
     """BS-117: what "Measure again", "Add or remove marks" and "Add a cutout" put back in the
     side panel: the line's own values, as they stand now, in place of what the panel was left at."""
-    per: Tracked = getattr(line, "units_per_purchase")  # noqa: B009
-    columns = carried_fields(line)
-    if per.value is not None:
-        columns["units_per_purchase"] = f"{per.value.normalize():f}"
     return {
         "description": line.description, "confidence": line.confidence,
-        "waste": typed_waste(line), "columns": columns,
+        "waste": typed_waste(line), "columns": carried_fields(line),
     }  # fmt: skip
 
 
@@ -224,6 +223,7 @@ def save_measured_line(
             raise MeasurementRefused(f"{replaces} is not a current line on this sheet")
         if not saved_tool[0]:
             saved_tool = tool_of(old)
+        parent = parent or old.parent_item_id  # BS-118: it is still derived from that line
     m = save_measurement(sheet, tool=tool, geometry=geometry, package=package,
                          description=description, by=by, tag=tag, depth=depth,
                          layer=layer, saved_tool=saved_tool)  # fmt: skip

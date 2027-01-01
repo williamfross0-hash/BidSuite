@@ -3576,6 +3576,12 @@ TODO(design): 8.9.4 names no page for typing the values; the smallest is one gri
 - TODO(design): 8.9.5 gives no matching rule; "the same place" (within 5 % of the page) and leaving out letter case, spaces and hyphens are this block's choices.
 - Known gaps: a scanned set has no lettering to read, so its sheets are chosen by hand unless their numbers are entered or read by TKO-01 first; a number printed as separate words is not read.
 
+## BS-118 – Lines made from a line keep its units and its parent (8.2, 8.9.0 rule 3), 2027-01-01
+- measuredline.carried_fields() now carries Units per Purchase Unit; save_measured_line(replaces=) keeps the old line's Parent Item ID; Change to, Split and Split by space pass it on.
+- Copy as and Offset make a line of its own: no parent.
+- TODO(design): 8.2 does not say what a changed kind does with the purchase units; Units per Purchase Unit is left Unknown, the Purchase Unit stays.
+- Tests: tests/test_bs118_made_lines_keep_units.py. No migration.
+
 ## BS-117 – Measure again keeps the line's own settings (8.1 step 6, 8.2, 8.3a), 2027-01-01
 - measuredline.line_settings(line): description, confidence, typed waste and the columns; in the page's "lines" (also the live answer) and in the answer of every saved measurement.
 - viewer.mjs: measureAgain() fills the panel from it; dropAgain() gives the person's own entries back when another tool is chosen.
