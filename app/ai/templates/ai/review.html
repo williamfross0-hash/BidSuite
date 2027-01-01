@@ -6,6 +6,7 @@
   <h1>AI proposals to review <small>10.4 Review panel</small></h1>
   <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small></p>
   <p>AI never runs by itself: a task runs only when you press its button or accept an offer. Every proposal is <strong>Not verified</strong> and changes nothing until a person accepts it.</p>
+  {% if closed %}<p id="ai-closed"><strong>AI tasks are closed on this bid.</strong> {{ closed|join:"; " }}. <a href="{% url 'bid_data_handling' bid.bid_id %}">Data handling</a> shows what opens them.</p>{% endif %}
   {% if error %}<p id="error" role="alert"><strong>{{ error }}</strong></p>{% endif %}
 
   <section id="offers" aria-label="Offers">
@@ -14,7 +15,7 @@
       <form method="post">{% csrf_token %}
         <input type="hidden" name="action" value="offer"><input type="hidden" name="offer" value="{{ offer.pk }}">
         <p>{{ offer.reason }} <small>{{ offer.task_id }} · offered {{ offer.offered_at|date:"Y-m-d H:i T" }}</small>
-        <button type="submit"{% if forloop.first %} class="primary"{% endif %}>Run {{ offer.task_id }}</button></p>
+        <button type="submit"{% if closed %} disabled{% elif forloop.first %} class="primary"{% endif %}>Run {{ offer.task_id }}</button></p>
       </form>
     {% empty %}
       <p>No offers. When something new arrives, such as an addendum, BidSuite offers the task that helps with it here instead of running it.</p>
@@ -30,7 +31,7 @@
         {% if spec.task.task_id == "TKO-06" %}<label>Revised sheet <select name="sheet"><option value="">{{ choose }}</option>{% for sheet in revised %}<option value="{{ sheet.pk }}">{{ sheet }} (revision {{ sheet.revision }})</option>{% endfor %}</select></label>{% endif %}
         {% if spec.task.task_id == "PUR-08" %}<label>Submittal file <select name="attachment"><option value="">{{ choose }}</option>{% for value, label in attachments %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></label>{% endif %}
         {% if spec.task.task_id == "TKO-04" %}<label>Package <select name="package"><option value="">{{ choose }}</option>{% for id, title in packages.0 %}<option value="{{ id }}"{% if id == packages.1 %} selected{% endif %}>{{ title }} ({{ id }})</option>{% endfor %}</select></label>{% endif %}
-        <button type="submit"{% if not allowed %} disabled{% endif %}>{{ spec.label }}</button> <small>{{ spec.task.task_id }}</small>
+        <button type="submit"{% if closed or not allowed %} disabled{% endif %}>{{ spec.label }}</button> <small>{{ spec.task.task_id }}</small>
         {% if not allowed %}<small>Only a person who works on this step can run it.</small>{% endif %}
       </form>
     {% empty %}

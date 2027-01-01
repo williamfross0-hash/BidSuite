@@ -23,7 +23,7 @@
         <legend>{% if record %}Change the kind of contract{% else %}Record the kind of contract{% endif %}</legend>
         {% if blocked %}<p id="blocked"><strong>Not available:</strong> {{ blocked }}</p>{% endif %}
         {% if record %}<p id="recorded">Recorded: {{ category }}, compliance row {{ record.req_id }}. Saving again asks for a new cap check.</p>{% endif %}
-        <label>Kind of contract <select name="los_category"><option value=""></option>{% for value, label in categories %}<option value="{{ value }}"{% if entered.los_category == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select> <small>los_category, as the clause states</small></label>
+        <label>Kind of contract <select name="los_category"><option value=""></option>{% for value, label in categories %}<option value="{{ value }}"{% if entered.los_category == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select> <small>as the clause states</small></label>
         <label>Compliance row with the clause <select name="req_id"><option value=""></option>{% for r in rows %}<option value="{{ r.req_id }}"{% if entered.req_id == r.req_id %} selected{% endif %}>{{ r.req_id }} – {{ r.section_page_clause|default:r.obligation|truncatechars:80 }}</option>{% endfor %}</select> <small>T1</small></label>
         <button type="submit">Save the kind of contract</button>
       </fieldset>
@@ -57,7 +57,7 @@
         <legend>Record whether a subcontractor is similarly situated</legend>
         <label>Subcontractor <input name="performer" list="performer-names" value="{{ entered.performer }}"></label>
         <datalist id="performer-names">{% for p in performers %}<option value="{{ p.name }}"></option>{% endfor %}</datalist>
-        <label>Similarly situated? <select name="similarly_situated">{% for s in statuses %}<option value="{{ s }}"{% if entered.similarly_situated == s %} selected{% endif %}>{{ s }}</option>{% endfor %}</select> <small>similarly_situated</small></label>
+        <label>Similarly situated? <select name="similarly_situated">{% for s in statuses %}<option value="{{ s }}"{% if entered.similarly_situated == s %} selected{% endif %}>{{ s }}</option>{% endfor %}</select></label>
         <label>Evidence file <select name="evidence_id"><option value=""></option>{% for f in files %}<option value="{{ f.file_id }}"{% if entered.evidence_id == f.file_id|stringformat:"s" %} selected{% endif %}>{{ f.name }}</option>{% endfor %}</select> <small>needed for Yes or No</small></label>
         <label>Basis <input name="basis" value="{{ entered.basis }}"></label>
         <button type="submit">Save the status</button>

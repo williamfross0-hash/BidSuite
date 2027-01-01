@@ -3,7 +3,7 @@
 <head><meta charset="utf-8"><title>Regulation baseline – {{ bid.name }} – BidSuite</title></head>
 <body>
 <main>
-  <h1>Regulation baseline <small>4D.4 D regulation_baseline</small></h1>
+  <h1>Regulation baseline <small>4D.4 D</small></h1>
   <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small> · <a href="{% url 'bid_regulatory_checks' bid.bid_id %}">Regulatory checks</a></p>
   <p id="status">{% if current %}<strong>Recorded</strong>: {{ current.basis }}{% if current.deviation %} – {{ current.deviation }}, {{ current.deviation_date|date:"Y-m-d" }}{% endif %} <small>source {{ current.source_ref }}</small>{% else %}<strong>Not recorded</strong> <small>every regulatory check stays Not verified until the baseline is recorded</small>{% endif %}</p>
   {% if errors %}<ul id="errors" role="alert">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}

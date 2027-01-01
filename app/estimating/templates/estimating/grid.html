@@ -76,7 +76,7 @@
   function fix(tr,td,text){var id=fid(tr),old=document.getElementById(id);if(old){old.parentNode.removeChild(old);}
   var row=document.createElement('tr'),cell=document.createElement('td');row.id=id;cell.colSpan=tr.cells.length;cell.className='field-error';cell.setAttribute('role','alert');
   cell.textContent=text;row.appendChild(cell);tr.parentNode.insertBefore(row,tr.nextSibling);td.setAttribute('aria-invalid','true');td.setAttribute('aria-describedby',id);s.textContent=text;}})();</script>
-  <p>Page {{ page.number }} of {{ page.paginator.num_pages }} · {{ page.paginator.count }} rows
+  <p>Page {{ page.number }} of {{ page.paginator.num_pages }} · {{ page.paginator.count }} row{{ page.paginator.count|pluralize }}
     {% if page.has_previous %}· <a href="?{{ query }}&page={{ page.previous_page_number }}">Previous</a>{% endif %}
     {% if page.has_next %}· <a href="?{{ query }}&page={{ page.next_page_number }}">Next</a>{% endif %}</p>
   {% include "estimating/row_panel.html" %}

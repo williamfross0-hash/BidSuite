@@ -38,6 +38,7 @@ from app.rules.datagate import (
     DataApprovalRecord,
     GateDecision,
     InstallAiPolicy,
+    check_ai_call,
     check_upload,
 )
 
@@ -226,3 +227,15 @@ def approve(by: User, bid: Bid) -> BidDataApproval:
             on=built.on,
             fingerprint=built.fingerprint,
         )
+
+
+def ai_closed(bid: Bid) -> list[str]:
+    """Why no AI task runs on this bid now, in words; empty when AI is open (5.5, 10.0)."""
+    answer = check_ai_call(
+        policy=install_policy(),
+        state=state(bid),
+        record=record(bid),
+        input_categories=categories(bid),
+        authority=DbRoleTable(),
+    )
+    return [] if answer.allowed else [r.value for r in answer.reasons]

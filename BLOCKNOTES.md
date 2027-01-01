@@ -3606,3 +3606,13 @@ TODO(design): 8.9.4 names no page for typing the values; the smallest is one gri
 - Tests: tests/test_t16g_symbol_tags.py; browser validation/manual/s50.py.
 - TODO(design): 8.9.5 does not say what a tag or a legend looks like; the patterns and distances in symboltags are this block's choices.
 - Known gaps: a tag at the end of a leader line, or printed as separate words, is not read; a legend needs a heading of LEGEND or SYMBOLS; searches made before this block have no tags.
+
+## Look-over fixes (BS-119 to BS-127), 2027-01-01
+- gridpages.filter_choices(): a grid filter for a choice starts at "Any"; options() still serves the row form.
+- notify.settle(user, waiting): marks read the "Waiting on you" notices whose item no longer waits; called by home.notify_waiting().
+- core/403.html: a refused page in words. dataapproval.ai_closed(bid): why AI is closed, used by the AI page and Data handling.
+- app/config/formats: one date style for every page with no format of its own. ui filters: plain, folded.
+- Tests: tests/test_bs119_human_look.py; browser validation/manual/s52.py; validation/manual/look.py pictures every kind of page.
+- TODO(design): 11.2a does not say what a dealt-with notice shows; it is marked read.
+- TODO(design): 11.2a names the System Usability Scale but gives neither its statements nor its scoring, so that page still shows only "Statement 1" to "Statement 10".
+- Known gaps: licence and certification numbers are still long codes; item numbers on the grids keep four decimals in exports.

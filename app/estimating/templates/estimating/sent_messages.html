@@ -4,7 +4,7 @@
 <head><meta charset="utf-8"><title>Sent messages – {{ bid.name }} – BidSuite</title></head>
 <body>
 <main>
-  <h1>Sent messages <small>bid_message, 7.9c</small></h1>
+  <h1>Sent messages <small>7.9c</small></h1>
   <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small> · <a href="{% url 'bid_supplier_messages' bid.bid_id %}">Supplier messages</a></p>
   <section id="main-action" aria-label="Messages">
     {% regroup rows by m.package as by_package %}

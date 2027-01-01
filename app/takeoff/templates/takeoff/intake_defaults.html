@@ -12,7 +12,7 @@
     {% for key, label, answer in questions %}
     <label>{{ label }} <small>optional company answer</small> <textarea name="q_{{ key }}">{{ answer }}</textarea></label>
     {% endfor %}
-    <label>Scale-check tolerance <input name="tolerance" value="{{ tolerance }}" size="6"> %
+    <label>Scale-check tolerance (%) <input name="tolerance" value="{{ tolerance }}" size="6">
       <small>{% if tolerance_unknown %}Unknown until the company sets one; {% endif %}the bid's tolerance starts from this and is entered per bid on its intake page</small></label>
     <label>Reason <textarea name="reason" required></textarea></label>
     <button type="submit">Save</button>

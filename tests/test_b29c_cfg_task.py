@@ -197,7 +197,8 @@ def test_b29c_company_setup_page(team: Team, ai: FakeNet) -> None:
     assert _client(team.estimator, team.estimator_secret).get(url).status_code == 403
     admin = _client(team.admin, team.admin_secret)
     page = admin.get(url).content.decode()
-    assert "Generate with AI" in page and "Bonding capacity: Unknown" in page
+    assert "Generate with AI" in page and "<li>Bonding capacity</li>" in page
+    assert "Each stays <strong>Unknown</strong> until a person enters it" in page
     ai.content = json.dumps(CORPUS["answer"])
     response = admin.post(url, {"action": "generate", "notes": NOTES})
     assert response.status_code == 302

@@ -21,7 +21,7 @@
   {% if rows %}
   <table>
     <thead>
-      <tr><th>File</th><th>Version</th><th>Date</th><th>Size (bytes)</th><th>Information category</th><th>Status</th><th>Download</th></tr>
+      <tr><th>File</th><th>Version</th><th>Date</th><th>Size</th><th>Information category</th><th>Status</th><th>Download</th></tr>
     </thead>
     <tbody>
       {% for row, marks in rows %}
@@ -29,7 +29,7 @@
         <td>{% for category in marks %}<span class="marking-banner" data-category="{{ category }}">{{ category }}</span> {% endfor %}{{ row.name }}</td>
         <td>Revision {{ row.revision }}</td>
         <td>{{ row.uploaded_at|date:"Y-m-d H:i T" }}</td>
-        <td>{{ row.size }}</td>
+        <td>{{ row.size|filesizeformat }}</td>
         <td>{{ row.categories|join:", "|default:"None" }}</td>
         <td>{% if row.superseded %}Superseded{% else %}Current{% endif %}</td>
         <td><a href="{% url 'bid_file_download' bid_ref=bid_ref file_id=row.file_id %}">Download</a></td>

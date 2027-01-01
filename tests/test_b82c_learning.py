@@ -5,6 +5,7 @@ SAMPLE accounts and bids only."""
 
 import pytest
 from django.urls import reverse
+from django.utils.html import escape
 from test_b17b_wizard import _client
 from test_b18a_steps import Team, _bid
 from test_b18a_steps import team as team  # noqa: F401 (fixture)
@@ -132,7 +133,7 @@ def test_at_ui11_learning_aids(team: Team) -> None:
         assert 'id="step-start"' not in body and bid.bid_no in body, w.key
         for step in w.steps:
             url = walkthroughs.url(step, bid.bid_id)
-            assert step.page in body
+            assert escape(step.does) in body  # the step in words (BS-124), not the page's code
             if step.page:  # every named page is a real page, linked for the practice bid
                 assert url and url in body, (w.key, step.page)
                 assert client.get(url).status_code == 200, (w.key, url)

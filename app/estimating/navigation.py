@@ -407,6 +407,7 @@ PARENTS: dict[str, str] = {
 # it: its reason text on the bid page says what does.
 GATE_PAGES: dict[str, str] = {
     "G-1": "bid_threshold_override",
+    "G-2": "bid_team",
     "G-4": "bid_pricing_inputs",
     "G-5": "bid_wage_decisions",
     "G-6": "bid_regulatory_checks",

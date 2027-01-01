@@ -11,7 +11,7 @@
 
   <section id="main-action" aria-label="Main action">
     <form method="post">{% csrf_token %}
-      <fieldset>
+      <fieldset class="choices">
         <legend>What arrived</legend>
         {% for value, label in triggers %}<label><input type="radio" name="trigger" value="{{ value }}"{% if entered.trigger == value %} checked{% endif %}> {{ label }}</label>{% endfor %}
         {% if waiting %}<fieldset id="addendum-docs"><legend>Addendum documents not recorded yet ({{ waiting|length }})</legend>

@@ -17,7 +17,7 @@
     <form method="post">{% csrf_token %}<input type="hidden" name="action" value="fill"><input type="hidden" name="form" value="FL-002">
       <button type="submit" id="fill-FL-002">Fill the bid bond</button> <small>SF 24: principal and bid data; bond execution left blank for the surety</small></form>
     <h3>Service buys <small>SF 18, SF 1449</small></h3>
-    <p>Fills the quoter or offeror name and the signer's name and title. The schedule of supplies and services comes from the service quote, which is not built yet, so it is left blank and listed.</p>
+    <p>Fills the quoter or offeror name and the signer's name and title. The schedule of supplies and services is not filled in from the service quote yet: it is left blank and listed, for a person to fill in.</p>
     <form method="post">{% csrf_token %}<input type="hidden" name="action" value="fill"><input type="hidden" name="form" value="FL-001">
       <button type="submit" id="fill-FL-001">Fill the quotation</button> <small>SF 18: items 13a, 15, 16a, 16c; signature (14) left blank</small></form>
     <form method="post">{% csrf_token %}<input type="hidden" name="action" value="fill"><input type="hidden" name="form" value="FL-012">

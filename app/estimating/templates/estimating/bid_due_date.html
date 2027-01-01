@@ -3,7 +3,7 @@
 <head><meta charset="utf-8"><title>Due date – {{ bid.name }} – BidSuite</title></head>
 <body>
 <main>
-  <h1>Due date <small>7.4 bid.due_utc</small></h1>
+  <h1>Due date <small>7.4</small></h1>
   <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small></p>
   {% if errors %}<ul id="errors" role="alert">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
   <p>Due now: <strong id="due-now">{{ due }}</strong></p>
