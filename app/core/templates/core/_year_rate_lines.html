@@ -1,0 +1,4 @@
+<table>
+  <thead><tr><th scope="col">Labor class</th><th scope="col">Regular rate ($/hr)</th><th scope="col">Overtime premium ($/hr)</th></tr></thead>
+  <tbody>{% for l in lines %}<tr><th scope="row">{{ l.name }}</th><td>{{ l.regular }}</td><td>{{ l.premium }}</td></tr>{% endfor %}</tbody>
+</table>

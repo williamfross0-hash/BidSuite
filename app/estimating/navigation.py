@@ -313,6 +313,8 @@ SETTINGS: tuple[Group, ...] = (
             Page("Labor rate card", "rate_cards:labor"),
             Page("Service process rate card", "rate_cards:service"),
             Page("Production rates", "production_rates"),
+            Page("Labor rates by year", "year_rates"),
+            Page("Cost Summary scopes", "work_scopes"),
             Page("Standard markup bases", "markup_bases"),
             Page("ROM settings", "rom_settings"),
             Page("Cost-code system", "cost_codes"),
@@ -399,6 +401,7 @@ PARENTS: dict[str, str] = {
     "business_unit_detail": "business_units",
     "threshold_unit": "thresholds",
     "rate_card_new": "rate_cards",
+    "year_rates_new": "year_rates",
     "form_mapper_form": "form_mapper",
     "account_change_password": "preferences",  # pragma: allowlist secret
 }

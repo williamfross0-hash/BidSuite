@@ -70,6 +70,7 @@ One file per section of `docs/design/SDD_v10.1.md`. Open only the files a block 
 | 7.12a | 7.12a Prime contract closeout | 7.12a.md | 1.0 |
 | 7.13 | 7.13 Contract changes after award | 7.13.md | 1.8 |
 | 7.14 | 7.14 Negotiated proposals, past performance and teaming | 7.14.md | 1.9 |
+| 7.15 | 7.15 Cost Summary | 7.15.md | 4.2 |
 | 8 | 8. Takeoff module | 8.md | 1.0 |
 | 8.0 | 8.0 Takeoff functions at a glance | 8.0.md | 3.7 |
 | 8.1 | 8.1 Workflow | 8.1.md | 3.8 |
@@ -117,7 +118,7 @@ One file per section of `docs/design/SDD_v10.1.md`. Open only the files a block 
 | 11.1 | 11.1 Security | 11.1.md | 6.5 |
 | 11.2 | 11.2 Pages | 11.2.md | 3.9 |
 | 11.2a | 11.2a Interface standards | 11.2a.md | 6.5 |
-| 11.3 | 11.3 Testing | 11.3.md | 1.1 |
+| 11.3 | 11.3 Testing | 11.3.md | 1.2 |
 | 11.3 AT-I | 11.3 Testing – AT-I tests | 11.3_AT-I.md | 3.4 |
 | 11.3 AT-W | 11.3 Testing – AT-W tests | 11.3_AT-W.md | 3.4 |
 | 11.3 AT-E | 11.3 Testing – AT-E tests | 11.3_AT-E.md | 22.8 |
@@ -148,6 +149,7 @@ One file per section of `docs/design/SDD_v10.1.md`. Open only the files a block 
 | 11.3 AT-SQA | 11.3 Testing – AT-SQA tests | 11.3_AT-SQA.md | 2.3 |
 | 11.3 AT-UI | 11.3 Testing – AT-UI tests | 11.3_AT-UI.md | 7.7 |
 | 11.3 AT-RP | 11.3 Testing – AT-RP tests | 11.3_AT-RP.md | 8.8 |
+| 11.3 AT-CS | 11.3 Testing – AT-CS tests | 11.3_AT-CS.md | 2.3 |
 | 11.4 | 11.4 Delivery plan | 11.4.md | 3.4 |
 | 11.5 | 11.5 Open items | 11.5.md | 10.4 |
 | 11.6 | 11.6 Non-functional requirements | 11.6.md | 18.3 |

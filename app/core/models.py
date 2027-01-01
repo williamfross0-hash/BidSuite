@@ -2622,3 +2622,106 @@ class ProductionRate(models.Model):
 
     def delete(self, *args: Any, **kwargs: Any) -> NoReturn:
         raise CompanySettingChangeRefused("production rates are never deleted")
+
+
+class YearRateSet(models.Model):
+    """One version of the labor rates of a calendar year (7.15.1; CS1), for one business unit
+    or, with unit null, all units. A change is the next version with all its lines; a version is
+    never changed or deleted."""
+
+    set_id = models.BigAutoField(primary_key=True)
+    unit = models.ForeignKey(
+        BusinessUnit, on_delete=models.PROTECT, null=True, blank=True, related_name="year_rates"
+    )
+    year = models.PositiveSmallIntegerField()
+    version = models.PositiveIntegerField()
+    source_ref = models.TextField(blank=True)
+    reason = models.TextField()
+    changed_by = models.CharField(max_length=20)
+    changed_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["unit", "year", "version"], name="core_yearrate_version"
+            ),
+            models.UniqueConstraint(
+                fields=["year", "version"], name="core_yearrate_all_units",
+                condition=Q(unit__isnull=True),
+            ),
+            models.CheckConstraint(
+                condition=~Q(reason="") & ~Q(changed_by="") & Q(year__gte=2000, year__lte=2100),
+                name="core_yearrate_filled",
+            ),
+        ]  # fmt: skip
+
+    def __str__(self) -> str:
+        return f"{self.year} labor rates, {self.unit_id or 'all units'}, version {self.version}"
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if not self._state.adding:
+            raise CompanySettingChangeRefused("labor rates by year are replaced, never changed")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args: Any, **kwargs: Any) -> NoReturn:
+        raise CompanySettingChangeRefused("labor rates by year are never deleted")
+
+
+class YearRateLine(models.Model):
+    """One labor class of a YearRateSet (7.15.1), dollars per hour. regular is the full cost of
+    an hour; ot_premium only the extra cost of an overtime hour. Blank is Unknown, never 0."""
+
+    line_id = models.BigAutoField(primary_key=True)
+    rates = models.ForeignKey(YearRateSet, on_delete=models.PROTECT, related_name="lines")
+    labor_class = models.CharField(max_length=120)
+    regular = TrackedField()
+    ot_premium = TrackedField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["rates", "labor_class"], name="core_yearline_unique"),
+            models.CheckConstraint(
+                condition=~Q(labor_class="")
+                & (Q(regular_value__isnull=True) | Q(regular_value__gte=0))
+                & (Q(ot_premium_value__isnull=True) | Q(ot_premium_value__gte=0)),
+                name="core_yearline_rates",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.labor_class} ({self.rates_id})"
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if not self._state.adding:
+            raise CompanySettingChangeRefused("a labor rate by year is never changed")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args: Any, **kwargs: Any) -> NoReturn:
+        raise CompanySettingChangeRefused("labor rates by year are never deleted")
+
+
+class WorkScope(models.Model):
+    """A scope the company offers as a tab of the Cost Summary (7.15.1; CS1), in this order.
+    Never deleted or renamed: one no longer wanted is not offered."""
+
+    scope_id = models.BigAutoField(primary_key=True)
+    name = models.CharField(max_length=80, unique=True)
+    position = models.PositiveIntegerField()
+    active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ("position", "scope_id")
+        constraints = [
+            models.CheckConstraint(condition=~Q(name=""), name="core_workscope_named"),
+        ]
+
+    def __str__(self) -> str:
+        return self.name
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if not self._state.adding and WorkScope.objects.get(pk=self.pk).name != self.name:
+            raise CompanySettingChangeRefused("a scope keeps its name; add a new one instead")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args: Any, **kwargs: Any) -> NoReturn:
+        raise CompanySettingChangeRefused("a scope is never deleted: stop offering it")
