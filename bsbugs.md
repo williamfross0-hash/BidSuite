@@ -26,11 +26,6 @@ workaround · Low = wording, display or convenience.
 
 
 
-### BS-118 – A line made from another line can lose its Units per Purchase Unit or Parent Item ID (Low)
-- Found: 2027-01-01, reading the code for BS-117. Not seen on a page, not tested.
-- Seen: measuredline.carried_fields() leaves out Units per Purchase Unit, so Copy as, Change to, Offset, Split and Split by space make lines without it, though they carry the Purchase Unit. A line with a Parent Item ID (a perimeter, wall area or volume saved with an Area) loses it when it is measured again, changed or split.
-- Expected: the new line keeps both (8.2; 8.9.0 rule 3). TODO(design): Copy as or Change to another kind (LF to SF) should perhaps not keep units made for the old unit.
-
 ### BS-084 – AIA forms come as Word and Excel files, and the form mapper takes only fillable PDFs (Medium)
 - Found: 2026-12-28. Where: Administration, Form mapper. AIA's format list shows A310, A312 and A305 edited offline in Word and G702/G703 in Excel.
 - Seen: read_fields() reads PDF fields only, so a Word or Excel form cannot be mapped.
@@ -229,6 +224,11 @@ one main action per page) and checked with the AT-UI tests.
 ### BS-115 – Marking a revision can stop with an error on some drawings' lettering (Medium)
 - Found: 2026-12-31, reading the code for T16e: changes.words() refused a page whose text did not have one letter for each place on the page, and aids.mark_revision() did not handle that, so the sheet could never be marked as a revision. Not seen on a real drawing.
 - Fixed: 2026-12-31, branch t16e-replace-set: such a page is read letter by letter instead. Test: tests/test_t16e_replace_set.py.
+
+### BS-118 – A line made from another line can lose its Units per Purchase Unit or Parent Item ID (Low)
+- Found: 2027-01-01, reading the code for BS-117.
+- Seen: Copy as, Change to, Offset, Split and Split by space made lines without Units per Purchase Unit, though they kept the Purchase Unit. A line with a Parent Item ID (a perimeter, wall area or volume saved with an Area) lost it when it was measured again, changed or split.
+- Fixed: 2027-01-01, branch bs118-made-lines: the new line keeps both. A copy or an offset beside the line is a line of its own and has no parent. Another kind of line (LF to SF) leaves Units per Purchase Unit Unknown, because units made for one kind are wrong for the other. Tests: tests/test_bs118_made_lines_keep_units.py.
 
 ### BS-117 – Measure again gave a line the settings left in the side panel, not its own (Medium)
 - Found: 2027-01-01, v1.0.15 on the test server, sheet M-111: HVAC-0061 (High) measured again became HVAC-0067 (Medium), with nothing changed by the person. Started by another person on HVAC-0067, the form said High.
