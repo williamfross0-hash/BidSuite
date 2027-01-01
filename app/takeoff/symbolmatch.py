@@ -21,6 +21,7 @@ PER_POINT, PIXELS = 3.0, 30_000_000  # finest scale; the whole page at most this
 SMALLEST = 6  # pixels: anything smaller has no shape to look for
 FLOOR, MOST = 0.6, 2000
 INK = 200  # greys darker than this are ink
+ACROSS = 0.3  # two places that share more of the smaller one than this are one place
 SAME = 0.95  # a turned copy this alike is the same picture; it is not searched again
 TURNS = {0: 0, 90: 1, 180: 2, 270: 3}  # degrees, and quarter turns of the picture
 
@@ -86,6 +87,31 @@ def cut(page: Page, box: tuple[float, float, float, float]) -> Any:
     return part
 
 
+def without_tag(
+    page: Page, box: tuple[float, float, float, float], words: list[tuple[float, ...]]
+) -> tuple[float, float, float, float]:
+    """The box without the lettering that stands beside the symbol (BS-116): a tag in the box
+    would be looked for as part of the picture. Lettering inside the symbol stays."""
+    left, top = round((box[0] - page.left) * page.scale), round((page.top - box[3]) * page.scale)
+    right, low = round((box[2] - page.left) * page.scale), round((page.top - box[1]) * page.scale)
+    left, top = max(0, left), max(0, top)
+    ink = page.grey[top : max(0, low), left : max(0, right)] < INK
+    for x0, y0, x1, y1 in words:
+        rows = slice(max(0, int((page.top - y1) * page.scale) - 1 - top),
+                     max(0, int((page.top - y0) * page.scale) + 2 - top))  # fmt: skip
+        cols = slice(max(0, int((x0 - page.left) * page.scale) - 1 - left),
+                     max(0, int((x1 - page.left) * page.scale) + 2 - left))  # fmt: skip
+        ink[rows, cols] = False
+    if not ink.any():
+        return box  # the symbol is lettering itself
+    rows_, cols_ = np.flatnonzero(ink.any(axis=1)), np.flatnonzero(ink.any(axis=0))
+    s = page.scale
+    return (
+        page.left + (left + cols_[0]) / s, page.top - (top + rows_[-1] + 1) / s,
+        page.left + (left + cols_[-1] + 1) / s, page.top - (top + rows_[0]) / s,
+    )  # fmt: skip
+
+
 def _pictures(symbol: Any, turned: bool) -> list[tuple[int, Any]]:
     out: list[tuple[int, Any]] = [(0, symbol)]
     for degrees, quarters in list(TURNS.items())[1 : 4 if turned else 1]:
@@ -117,6 +143,7 @@ def find(page: Page, symbol: Any, *, turned: bool) -> tuple[list[Place], bool]:
     found.sort(reverse=True)
     kept: list[tuple[float, int, int, int, int, int]] = []
     centres = np.empty((0, 3))
+    boxes = np.empty((0, 4))
     for row in found:
         _score, y, x, h, w, _turn = row
         cx, cy = x + w / 2, y + h / 2
@@ -124,10 +151,18 @@ def find(page: Page, symbol: Any, *, turned: bool) -> tuple[list[Place], bool]:
             gap = np.hypot(centres[:, 0] - cx, centres[:, 1] - cy)
             if bool((gap < np.minimum(centres[:, 2], min(h, w)) / 2).any()):
                 continue
+            # A turned copy of a long symbol lies across it: the same place, too (BS-116).
+            wide = np.minimum(boxes[:, 2], x + w) - np.maximum(boxes[:, 0], x)
+            tall = np.minimum(boxes[:, 3], y + h) - np.maximum(boxes[:, 1], y)
+            areas = (boxes[:, 2] - boxes[:, 0]) * (boxes[:, 3] - boxes[:, 1])
+            shared = np.clip(wide, 0, None) * np.clip(tall, 0, None)
+            if bool((shared > ACROSS * np.minimum(areas, w * h)).any()):
+                continue
         if len(kept) == MOST:
             return [_place(page, r) for r in kept], True
         kept.append(row)
         centres = np.vstack([centres, [cx, cy, min(h, w)]])
+        boxes = np.vstack([boxes, [x, y, x + w, y + h]])
     return [_place(page, r) for r in kept], False
 
 

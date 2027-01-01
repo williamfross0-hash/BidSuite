@@ -5853,6 +5853,15 @@ and saves the count as usual. For each match BidSuite then records
 whether it was counted or left out, by whom and when. A search waits on
 its sheet until a count is saved from it.
 
+Places that look alike can be different items (built, T16g). BidSuite
+reads the tag printed beside each place from the sheet's own lettering,
+and whether it stands in a legend. It first marks only the places with
+the boxed symbol's own tag, outside the legend, and says how many others
+look alike; those are outlined in grey, listed by tag, and marked when
+the person ticks their tag. A tag inside the box is not looked for as
+part of the picture. A scanned sheet has no lettering to read, so there
+every place is marked, as before.
+
 **Comparing a revised sheet (built, T16d).** When a sheet is marked as
 the revision of another (8.3), the worker compares what is drawn on the
 two, scanned sheets too (OpenCV; no AI; nothing leaves the server). It

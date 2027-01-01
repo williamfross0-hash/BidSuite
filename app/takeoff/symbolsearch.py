@@ -7,6 +7,11 @@ and saves the count as usual. keep_answer() then records, for each match, whethe
 counted (Accepted) or left out, by whom and when. Until then nothing is a quantity (8.9.0
 rule 6), and a match is never changed or deleted.
 
+Places that look alike can be different items, so each match also has the tag printed beside it
+and whether it stands in a legend (symboltags; T16g). The viewer first marks only the matches
+with the boxed symbol's own tag outside the legend, says how many others there are, and the
+person ticks the ones to add.
+
 TODO(design): 8.9.5 does not say how a match is accepted; saving the count that shows it is
 the acceptance. A mark within half the symbol's smaller side of a match is that match.
 """
@@ -23,6 +28,7 @@ from django.utils import timezone
 
 from app.core.audit import audit_context
 from app.core.models import User
+from app.takeoff import changes, symboltags
 from app.takeoff.models import Measurement, Sheet, SymbolMatch, SymbolSearch
 from app.takeoff.register import _stored_path
 
@@ -88,16 +94,33 @@ def run(row: SymbolSearch) -> int:
     if row.status != "Waiting":
         return row.matches.count()
     places: list[symbolmatch.Place] = []
-    more, status, note = False, "Done", ""
+    more, status, note, tag = False, "Done", "", ""
+    tags: list[str] = []
+    listed: list[bool] = []
     try:
         path = _stored_path(row.source.bid_file)
         scale = symbolmatch.scale_for(path, row.source.page)
-        symbol = symbolmatch.cut(
-            symbolmatch.draw(path, row.source.page, scale),
+        drawn = symbolmatch.draw(path, row.source.page, scale)
+        words = _words(row.source)
+        box = symbolmatch.without_tag(
+            drawn,
             tuple(float(v) for v in row.box),  # type: ignore[arg-type]
+            [w.box for w in words],
         )
+        mine = symboltags.own(box, symboltags.tags(words))
+        usual = symboltags._spot(box, mine.box) if mine else None
+        symbol = symbolmatch.cut(drawn, box)
         page = symbolmatch.draw(_stored_path(row.sheet.bid_file), row.sheet.page, scale)
         places, more = symbolmatch.find(page, symbol, turned=row.turned)
+        words = _words(row.sheet)
+        boxes = [
+            (p.x - p.width / 2, p.y - p.height / 2, p.x + p.width / 2, p.y + p.height / 2)
+            for p in places
+        ]
+        tags = symboltags.beside(boxes, symboltags.tags(words), usual)
+        legends = symboltags.legends(words)
+        listed = [symboltags.in_legend(b, legends) for b in boxes]
+        tag = mine.text if mine else ""
         if more:
             note = f"Only the {symbolmatch.MOST} most alike are listed."
     except symbolmatch.SymbolRefused as e:
@@ -113,11 +136,21 @@ def run(row: SymbolSearch) -> int:
                 search=row, row_no=number, x=_text(p.x), y=_text(p.y), width=_text(p.width),
                 height=_text(p.height), turn=p.turn, created_by_id=row.created_by_id,
                 alike=Decimal(str(p.alike)).quantize(THOUSANDTH),
+                tag=tags[number - 1], in_legend=listed[number - 1],
             )  # fmt: skip
-        row.status, row.note = status, note
+        row.status, row.note, row.tag = status, note, tag
         row.updated_by_id = row.created_by_id
         row.save()
     return len(places)
+
+
+def _words(sheet: Sheet) -> list[symboltags.Text]:
+    """The sheet's lettering with its places; none on a scanned sheet."""
+    found = changes.words(_stored_path(sheet.bid_file), sheet.page)
+    return [
+        symboltags.Text(w.text, tuple(float(v) for v in w.box))  # type: ignore[arg-type]
+        for w in found
+    ]
 
 
 def _text(value: float) -> str:
@@ -127,12 +160,20 @@ def _text(value: float) -> str:
 def as_json(row: SymbolSearch, *, matches: bool = True) -> dict[str, Any]:
     out: dict[str, Any] = {
         "id": row.pk, "status": row.status, "note": row.note, "sheet": row.sheet_id,
-        "label": str(row.sheet), "source": str(row.source), "matches": [],
+        "label": str(row.sheet), "source": str(row.source), "tag": row.tag, "matches": [],
         "found": row.matches.count(),
     }  # fmt: skip
     if matches and row.status == "Done":
         out["matches"] = [
-            {"x": m.x, "y": m.y, "width": m.width, "height": m.height, "alike": str(m.alike)}
+            {
+                "x": m.x,
+                "y": m.y,
+                "width": m.width,
+                "height": m.height,
+                "alike": str(m.alike),
+                "tag": m.tag,
+                "in_legend": m.in_legend,
+            }
             for m in row.matches.order_by("row_no")
         ]
     return out
