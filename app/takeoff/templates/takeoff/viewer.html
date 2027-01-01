@@ -26,6 +26,8 @@
   #bar kbd { font: inherit; font-size: .8em; font-weight: 400; opacity: .8; border: 1px solid currentColor; border-radius: 3px; padding: 0 .25em; margin-left: .25em; }
   #readout, #message { margin: 0; }
   #message:not(:empty) { padding: var(--space-1, .25rem) var(--space-2, .5rem); border-left: 4px solid var(--accent, #1f4e79); background: var(--surface, #f3f3f3); }
+  #live-note { position: fixed; z-index: 30; left: 50%; bottom: 1rem; transform: translateX(-50%); max-width: min(44rem, 90vw); margin: 0; padding: .5rem .9rem; border: 1px solid var(--border, #888); border-radius: .5rem; background: var(--surface, #fff); color: var(--text, #111); box-shadow: 0 2px 10px rgb(0 0 0 / .25); }
+  #live-note[hidden] { display: none; }
   #stage { position: relative; overflow: auto; max-height: calc(100vh - var(--bar, 3.25rem) - 9.5rem); min-height: 18rem; border: 1px solid var(--border, #888); background: var(--surface, #f3f3f3); }
   #stage canvas, #stage svg { position: absolute; left: 0; top: 0; }
   #stage #earlier { mix-blend-mode: multiply; pointer-events: none; }
@@ -157,6 +159,7 @@
       <button type="button" data-tool="Move" aria-pressed="false" title="Drag the sheet to move around it">Move</button>
     </div>
   </section>
+  <div id="live-note" role="status" hidden></div>
   <div id="stage"><canvas id="sheet"></canvas>{% if earlier %}<canvas id="earlier" hidden></canvas>{% endif %}<svg id="overlay" role="img" aria-label="Measurements on the sheet"></svg></div>
   <p><small>Shift draws straight lines. Scroll, or use Move sheet, to move around. Markups never change a quantity.</small></p>
   </div>
@@ -280,6 +283,7 @@
 
   <details id="sheet-progress"{% if sheet.progress != "Not started" %} open{% endif %}>
     <summary>Sheet progress <small>8.3a</small><span class="state">{{ sheet.progress }}</span></summary>
+    <p id="assigned">Assigned to: {% if assigned %}<strong>{{ assigned }}</strong>{% else %}nobody{% endif %} <small><a href="{% url 'takeoff_register' bid.bid_id %}#assign">change</a></small></p>
     <form method="post" action="{% url 'takeoff_register' bid.bid_id %}" id="progress">{% csrf_token %}<input type="hidden" name="action" value="progress"><input type="hidden" name="sheet" value="{{ sheet.pk }}"><input type="hidden" name="back" value="viewer">
       <label>Sheet progress <select name="progress">{% for p in progress %}<option{% if p == sheet.progress %} selected{% endif %}>{{ p }}</option>{% endfor %}</select></label>
       <label>Reason if Not used <input name="reason" value="{{ sheet.not_used_reason }}"></label>
@@ -318,9 +322,7 @@
     <h2>Takeoff lines on this sheet · <span id="line-count">{{ lines|length }}</span> <small>8.2 Takeoff Detail</small></h2>
     {% if not lines %}<p id="no-lines">No takeoff lines on this sheet yet. Each measurement you save becomes one line with its own Item ID.</p>{% endif %}
     <table><thead><tr><th>Item ID</th><th>Description</th><th>Package</th><th>Quantity</th><th>Confidence</th><th>Re-measure</th><th></th></tr></thead>
-      <tbody id="line-rows">{% for ln in lines %}<tr data-item="{{ ln.item_id }}"><td>{{ ln.item_id }}</td><td>{{ ln.description }}{% if ln.location %} <small class="where">{{ ln.location }}</small>{% endif %}</td><td>{{ ln.package }}</td><td>{% if ln.raw_quantity.value is None %}{{ ln.raw_quantity.marker }}{% else %}{{ ln.raw_quantity.value.normalize }}{% endif %} {{ ln.unit }}{% if ln.in_feet %} <small>{{ ln.in_feet }}</small>{% endif %}</td><td>{{ ln.confidence }}</td>
-        <td>{% if ln.remeasure %}<form method="post" action="{% url 'takeoff_register' bid.bid_id %}">{% csrf_token %}<input type="hidden" name="action" value="remeasure"><input type="hidden" name="sheet" value="{{ sheet.pk }}"><input type="hidden" name="item" value="{{ ln.item_id }}"><input type="hidden" name="back" value="viewer"><strong>Flagged</strong> <button type="submit">Checked: clear the flag</button></form>{% else %}–{% endif %}</td>
-        <td>{% if ln.measurement and ln.measurement.sheet_id == sheet.pk %}<button type="button" class="highlight" data-item="{{ ln.item_id }}">Highlight</button> <button type="button" class="redo" data-item="{{ ln.item_id }}" title="{% if ln.measurement.tool == 'Count' %}Add to this count or remove a mark{% else %}Draw it again from its points{% endif %}; the old line is kept as superseded">{% if ln.measurement.tool == 'Count' %}Add or remove marks{% else %}Measure again{% endif %}</button>{% if ln.measurement.geometry.outline %} <button type="button" class="cutout" data-item="{{ ln.item_id }}" title="Take an opening out; the old line is kept as superseded">Add a cutout</button>{% endif %} <button type="button" class="reuse" data-item="{{ ln.item_id }}" title="Make a new line from this one's points">Copy, change or offset</button> <button type="button" class="save-tool" data-item="{{ ln.item_id }}" title="Keep this line's settings as a saved tool of this bid">Save as a tool</button>{% if ln.measurement.tool == "Count" %} <button type="button" class="split-spaces" data-item="{{ ln.item_id }}" title="Makes one line for each space; this line is kept as superseded">Split by space</button>{% endif %}{% if ln.split_choices %} <select class="split-at" data-item="{{ ln.item_id }}" aria-label="Where to split {{ ln.item_id }}">{% for n, text in ln.split_choices %}<option value="{{ n }}">{{ text }}</option>{% endfor %}</select> <button type="button" class="split" data-item="{{ ln.item_id }}" title="Makes two new lines; this line is kept as superseded">Split</button>{% endif %}{% elif ln.measurement %}<small>measured on the earlier sheet</small>{% endif %} <a href="{% url 'takeoff_line' bid.bid_id ln.item_id %}">Open</a></td></tr>{% endfor %}</tbody></table>
+      <tbody id="line-rows">{% include "takeoff/_viewer_line_rows.html" %}</tbody></table>
     {% if unlined %}<p id="unlined">Saved before measurements made lines: {% for m in unlined %}<button type="button" class="make-line" data-item="{{ m.item_id }}">Make the line for {{ m.item_id }}</button> {% endfor %}<small>uses the confidence and columns in the side panel</small></p>{% endif %}
   </section>
 
@@ -328,14 +330,14 @@
     <h2>Markups on this sheet · <span id="markup-count">{{ markups|length }}</span></h2>
     {% if not markups %}<p id="no-markups">No markups yet. Choose Note, Arrow, Cloud, Highlight or Dimension at the left of the drawing, then click on the sheet.</p>{% endif %}
     <table><thead><tr><th>Kind</th><th>Text</th><th>By</th><th>On</th><th></th></tr></thead>
-      <tbody id="markup-rows">{% for m in markups %}<tr data-markup="{{ m.id }}"><td>{{ m.kind }}</td><td>{{ m.text }}</td><td>{{ m.by }}</td><td>{{ m.on }}</td><td><button type="button" class="remove-markup" data-markup="{{ m.id }}">Remove</button></td></tr>{% endfor %}</tbody></table>
+      <tbody id="markup-rows">{% include "takeoff/_viewer_markup_rows.html" %}</tbody></table>
   </section>
 
   <section id="taken-off" aria-label="Taken off on this sheet">
     <h2>Taken off on this sheet · <span id="taken-count">{{ measurements|length }}</span></h2>
     {% if not measurements %}<p id="empty">Nothing is taken off on this sheet yet. Choose a tool and a package, then click on the sheet; each saved line gets its own Item ID and is highlighted here again.</p>{% endif %}
     <table><thead><tr><th>Item ID</th><th>Tool</th><th>Package</th><th>Tag</th><th>Description</th><th>Quantity</th></tr></thead>
-      <tbody id="taken-rows">{% for m in measurements %}<tr data-item="{{ m.item_id }}"><td>{{ m.item_id }}</td><td>{{ m.tool }}</td><td>{{ m.package }}</td><td>{{ m.tag }}</td><td>{{ m.description }}</td><td>{% if m.quantity.value is None %}{{ m.quantity.marker }}{% else %}{{ m.quantity.value }}{% endif %} {{ m.unit }}</td></tr>{% endfor %}</tbody></table>
+      <tbody id="taken-rows">{% include "takeoff/_viewer_taken_rows.html" %}</tbody></table>
   </section>
   <p><small>Drawings shown with PDF.js (pdfjs-dist 6.5.438, <a href="{{ licence }}">Apache-2.0 licence</a>).</small></p>
 </main>

@@ -5883,6 +5883,23 @@ together, or none (8.3), and each pair is compared. The same page then
 shows, for each sheet, whether the drawings were compared, the changes
 to decide and the lines to re-measure.
 
+**Near-live teamwork (built, T16f).** While a sheet is open and in sight,
+its page asks the server every four seconds whether anything was saved
+on it. New and replaced lines, markups, spaces and quantity tables then
+appear by themselves, and a notice says who did what; what the person is
+drawing is left alone. The page says so when someone else has already
+replaced the line being measured again (saving it is refused, as
+before), when the scale or the sheet itself was changed, and when the
+person is signed out. There is no push channel (decision 3). The page
+asks, not the person, so asking does not count as use: the idle session
+lock of 11.1 runs on. Nobody is shown who is looking at a sheet.
+
+**Sheets assigned to people (built, T16f).** On the Sheet Register any
+member of the bid team assigns ticked sheets to a person on the team, or
+to nobody. The name shows on the register, in the viewer and on the
+Takeoff page ("yours"). It locks nobody out. A revised sheet stays with
+the person who had the earlier one.
+
 #### 8.9.6 Records
 
 scale_preset; scale check: applied_from, region; measurement: layer,

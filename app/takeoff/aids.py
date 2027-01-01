@@ -118,6 +118,8 @@ def mark_revision(old: Sheet, new: Sheet, revision: str, *, by: User) -> list[De
         ln.updated_by = by
         ln.save()
     new.revision = revision
+    if new.assigned_to_id is None:  # T16f: the revision stays with the person who had the sheet
+        new.assigned_to_id = old.assigned_to_id
     new.updated_by = by
     new.save()
     old.replaced_by = new

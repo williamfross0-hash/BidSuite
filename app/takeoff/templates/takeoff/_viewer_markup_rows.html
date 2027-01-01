@@ -1,0 +1,1 @@
+{% for m in markups %}<tr data-markup="{{ m.id }}"><td>{{ m.kind }}</td><td>{{ m.text }}</td><td>{{ m.by }}</td><td>{{ m.on }}</td><td><button type="button" class="remove-markup" data-markup="{{ m.id }}">Remove</button></td></tr>{% endfor %}

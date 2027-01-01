@@ -1,0 +1,1 @@
+{% for m in measurements %}<tr data-item="{{ m.item_id }}"><td>{{ m.item_id }}</td><td>{{ m.tool }}</td><td>{{ m.package }}</td><td>{{ m.tag }}</td><td>{{ m.description }}</td><td>{% if m.quantity.value is None %}{{ m.quantity.marker }}{% else %}{{ m.quantity.value }}{% endif %} {{ m.unit }}</td></tr>{% endfor %}

@@ -44,6 +44,7 @@ from app.takeoff import (
     bidtools,
     comparing,
     intake,
+    liveview,
     markups,
     measure,
     quantitytables,
@@ -200,26 +201,17 @@ def neighbours(sheet: Sheet) -> tuple[Sheet | None, Sheet | None]:
     return (order[i - 1] if i else None), (order[i + 1] if i + 1 < len(order) else None)
 
 
-@require_GET
-def viewer(request: HttpRequest, bid_id: uuid.UUID, sheet_id: int) -> HttpResponse:
-    opened = _open_bid(request, bid_id)
-    if isinstance(opened, HttpResponse):
-        return opened
-    user, bid = opened
-    sheet = get_object_or_404(Sheet.objects.select_related("bid_file"), pk=sheet_id, bid=bid)
-    reason = lock_reason(sheet)
-    choices, chosen = package_choices(bid)
-    tools = [
-        {"name": t, "locked": reason if t in SCALED else ""} for t in TOOLS
-    ]  # fmt: skip
-    # B167: a measurement whose line was superseded (for example measured again) is not drawn.
-    gone = DetailLine.objects.filter(bid=bid, superseded__isnull=False).values("item_id")
-    measurements = [
-        as_json(r)
-        for r in sheet.measurements.exclude(item_id__in=gone).order_by("created_at", "pk")
-    ]
+def shown_measurements(sheet: Sheet) -> list[dict[str, Any]]:
+    """B167: a measurement whose line was superseded (for example measured again) is not drawn."""
+    gone = DetailLine.objects.filter(bid=sheet.bid, superseded__isnull=False).values("item_id")
+    rows = sheet.measurements.exclude(item_id__in=gone).order_by("created_at", "pk")
+    return [as_json(r) for r in rows]
+
+
+def shown_lines(sheet: Sheet) -> list[DetailLine]:
+    """sheet_lines() with what only the page shows: feet and inches, and where to split."""
     lines = sheet_lines(sheet)
-    feet = intake.in_feet_and_inches(bid)  # 8.9.1: shown only, never stored
+    feet = intake.in_feet_and_inches(sheet.bid)  # 8.9.1: shown only, never stored
     for ln in lines:  # 8.9.2 Split a run: where a measured Length on this sheet can be split
         m = ln.measurement
         parts = segments(m) if m is not None and m.sheet_id == sheet.pk else []
@@ -233,6 +225,45 @@ def viewer(request: HttpRequest, bid_id: uuid.UUID, sheet_id: int) -> HttpRespon
         in_feet = feet and ln.unit == "LF" and quantity is not None
         setattr(ln, "in_feet", measure.feet_inches(quantity) if in_feet else "")  # noqa: B010
         setattr(ln, "split_choices", split_at)  # noqa: B010 (a page-only value, not a field)
+    return lines
+
+
+def line_facts(sheet: Sheet, lines: list[DetailLine]) -> list[dict[str, Any]]:
+    return [
+        {"item_id": ln.item_id, "waste": typed_waste(ln),
+         "drawn_here": ln.measurement is not None and ln.measurement.sheet_id == sheet.pk}
+        for ln in lines
+    ]  # fmt: skip
+
+
+def scale_facts(sheet: Sheet) -> dict[str, Any]:
+    """T16f: when this changes, the page has to be loaded again to measure."""
+    reason = lock_reason(sheet)
+    return {
+        "locked_because": reason,
+        "scale": readout_scale(sheet, reason),
+        "views": detail_views(sheet, reason),
+    }
+
+
+@require_GET
+def viewer(request: HttpRequest, bid_id: uuid.UUID, sheet_id: int) -> HttpResponse:
+    opened = _open_bid(request, bid_id)
+    if isinstance(opened, HttpResponse):
+        return opened
+    user, bid = opened
+    sheet = get_object_or_404(
+        Sheet.objects.select_related("bid", "bid_file", "assigned_to"), pk=sheet_id, bid=bid
+    )
+    reason = lock_reason(sheet)
+    choices, chosen = package_choices(bid)
+    tools = [
+        {"name": t, "locked": reason if t in SCALED else ""} for t in TOOLS
+    ]  # fmt: skip
+    shown_version = liveview.version(sheet)  # read first: a save meanwhile shows within seconds
+    measurements = shown_measurements(sheet)
+    lines = shown_lines(sheet)
+    feet = intake.in_feet_and_inches(bid)  # 8.9.1: shown only, never stored
     before, after = neighbours(sheet)
     pdf_url = reverse(
         "bid_file_download",
@@ -267,11 +298,9 @@ def viewer(request: HttpRequest, bid_id: uuid.UUID, sheet_id: int) -> HttpRespon
         "earlier": earlier_revision(sheet),
         "markups_url": reverse("takeoff_sheet_markups", args=[bid.bid_id, sheet.pk]),
         "markups": [markups.as_json(m) for m in markups.shown(sheet)],
-        "lines": [
-            {"item_id": ln.item_id, "waste": typed_waste(ln),
-             "drawn_here": ln.measurement is not None and ln.measurement.sheet_id == sheet.pk}
-            for ln in lines
-        ],
+        "lines": line_facts(sheet, lines),
+        "live_url": reverse("takeoff_sheet_live", args=[bid.bid_id, sheet.pk]),
+        "version": shown_version,
     }  # fmt: skip
     return render(request, "takeoff/viewer.html", {
         "bid": bid,
@@ -309,6 +338,7 @@ def viewer(request: HttpRequest, bid_id: uuid.UUID, sheet_id: int) -> HttpRespon
         "confidence": CONFIDENCE,
         "field_labels": FIELD_LABELS,
         "progress": SHEET_PROGRESS,
+        "assigned": liveview.person_name(sheet.assigned_to) if sheet.assigned_to else "",
         "saved": request.GET.get("saved", ""),
         "error": request.GET.get("error", ""),
     })  # fmt: skip
