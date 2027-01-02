@@ -5,7 +5,7 @@ ok=[]; errs=[]
 def check(n,c,g=''): ok.append(bool(c)); print('PASS' if c else 'FAIL',n,'|',str(g).replace('\n',' ')[:180])
 A='/administration/company/'
 s=S(1500,900); p=s.go('admin',A+'year-rates/'); p.on('pageerror',lambda x:errs.append(str(x)[:200]))
-check('the list opens and says it is not used yet','not in this version yet' in p.inner_text('main'))
+check('the list opens and says it is not used yet','does not alter a bid already started' in p.inner_text('main'))
 p.click('#main-action'); p.fill('[name=year]','2027')
 for n,(c,r,o) in enumerate((('SAMPLE foreman','75','26'),('SAMPLE fitter','70','24'),('SAMPLE apprentice','50','')),1):
     p.fill(f'[name=class_{n}]',c); p.fill(f'[name=regular_{n}]',r); p.fill(f'[name=ot_premium_{n}]',o)

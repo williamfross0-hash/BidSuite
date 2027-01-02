@@ -3652,3 +3652,13 @@ TODO(design): 8.9.4 names no page for typing the values; the smallest is one gri
 - Tests: tests/test_cs2_page.py (the design's SAMPLE price, $2,550,425 to the dollar); validation/manual/s53.py.
 - TODO(design): whether the bond is always in the total (7.15.3, asked); here it is.
 - Known gaps: several scopes sharing general conditions, and job duration, are CS3.
+
+## CS2d – Cost Summary: the switch and one price (7.15.3), 2027-01-01
+- CostSummary.in_use (estimating 0076). app/estimating/costsummaryprice.py: compare() shows the price before and after by switching and taking it back; switch() is refused when those prices moved; a submitted or closed bid is not touched.
+- While on, share_labor() writes each line's share of the labor by hours (run first by repricing.refresh); parts() takes the place of the T6 rows in markups.price_summary(), which every reader uses. So the bid form, reports, approvals, workbook and limits on subcontracting follow.
+- changed() records "Any change to the approved price" when a price approval was given. wage_problems() adds G-5 reasons for class rates.
+- Hooks: markups.register_price_parts(), repricing.register_before(). Tests: tests/test_cs2_one_price.py (AT-CS4, AT-CS5); browser validation/manual/s54.py.
+- The part of a cent between the page (cents per line) and the estimate (4 places) goes with the indirects.
+- TODO(design): a class the wage decision does not list (often the apprentice) is reported until it is mapped.
+- TODO(design): the company's starting choice for new bids has no place in 7.15.1; every bid starts with labor priced on each line.
+- Known gaps: T6 contingency rows still show in the bid summary report of a switched bid, though not in its price; a copied bid does not copy its Cost Summary.

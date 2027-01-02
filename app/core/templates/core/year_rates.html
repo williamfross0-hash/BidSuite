@@ -5,7 +5,7 @@
 <main>
   <p><a href="{% url 'administration' %}">Administration</a></p>
   <h1>Labor rates by year <small>7.15.1</small></h1>
-  <p>For the Cost Summary, where labor is priced from total man-hours. <strong>The Cost Summary page is not in this version yet</strong>, so these rates change nothing on a bid. Bids price labor from the <a href="{% url 'rate_cards' 'labor' %}">Labor rate card</a>.</p>
+  <p>For the Cost Summary, where labor is priced from total man-hours. The rates of the year are copied into a bid when its Cost Summary is started, and can be changed there. A change here does not alter a bid already started.</p>
   <p>The regular rate is the full cost of an hour: wage, fringe and burden. The overtime premium is only the extra cost of an overtime hour. A business unit's own rates win over the all-units rates of the same year.</p>
   <p><a id="main-action" href="{% url 'year_rates_new' %}">Enter rates for a year</a></p>
   {% for set, lines in sets %}

@@ -41,7 +41,7 @@ from openpyxl.utils import get_column_letter
 
 from app.core.companysettings import business_unit_choices
 from app.core.models import RATE_UNITS
-from app.estimating import markups, reconcile
+from app.estimating import costsummaryprice, markups, reconcile
 from app.estimating.estimategrid import OWNED_RENTAL
 from app.estimating.grids import Column
 from app.estimating.models import (
@@ -288,14 +288,24 @@ def _price_check(bid: Bid, t5: _Grid, t6: _Grid) -> tuple[Sheet, LiveSheet]:
         )
 
     direct, amounts = t5.col("direct_cost"), t6.col("amount")
+    by_summary = costsummaryprice.in_use(bid) is not None  # 7.15.3: no T6 row is in the price
+
+    def priced(mask: str, ours: Tracked) -> str:
+        if not by_summary:
+            return total(mask, amounts)
+        return f"={UNKNOWN if ours.value is None else ours.value}"
+
     lines: list[tuple[str, str, LiveCell | str, str]] = [
         ("Total Direct Cost (T5)", total(filled5, direct),
          _money(summary.direct.as_tracked()), "0.005"),
         ("Unpriced T5 lines", f'=SUMPRODUCT({filled5}*({direct}="Unknown"))',
          LiveCell(number=Decimal(summary.direct.unknown_count)), "0.5"),
-        ("Indirects (T6: every category but Overhead and Fee)", total(indirect, amounts),
+        ("Indirects (Cost Summary)" if by_summary
+         else "Indirects (T6: every category but Overhead and Fee)",
+         priced(indirect, summary.indirects.as_tracked()),
          _money(summary.indirects.as_tracked()), "0.005"),
-        ("Markups (T6: Overhead and Fee)", total(marks, amounts),
+        ("Markups (Cost Summary)" if by_summary else "Markups (T6: Overhead and Fee)",
+         priced(marks, summary.markups.as_tracked()),
          _money(summary.markups.as_tracked()), "0.005"),
         ("Cost (direct + indirects)", f"=IF(COUNT(B2,B4)=2,B2+B4,{UNKNOWN})",
          _money(summary.cost), "0.005"),
@@ -344,8 +354,14 @@ def live_book(
             f'"{NA}",ROUND(SUMPRODUCT({mask},{direct}),2))))'
         )
 
+    formulas = T5
+    if costsummaryprice.in_use(bid):  # 7.15.3: labor is the line's share, not hours x rate
+        formulas = {k: f for k, f in T5.items() if k not in ("labor_cost", "direct_cost")}
+        formulas["direct_cost"] = lambda c: f'=IF({c("labor_cost")}="","",' + _sum(
+            [c("labor_cost"), c("mat_cost"), c("equip_cost"), v(c("sub_cost")), v(c("odc"))]
+        ) + ")"  # fmt: skip
     parts = {
-        "estimate": t5.live(lambda row: T5, T5, {t5.index["business_unit"]: "BU"}),
+        "estimate": t5.live(lambda row: formulas, formulas, {t5.index["business_unit"]: "BU"}),
         "markups": t6.live(lambda row: T6, T6),
         "bidform": t10.live(lambda row: _t10(row.unit_rate_basis, rollup)),
     }

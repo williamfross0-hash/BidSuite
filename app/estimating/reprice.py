@@ -64,8 +64,10 @@ def _closed(bid: Bid) -> bool:
 
 def _stale(bid: Bid) -> tuple[list[EstimateLine], list[tuple[EstimateLine, estimate.Rate]]]:
     """Every line of the bid, and those whose rate is not the current one."""
+    from app.estimating import costsummaryprice  # noqa: PLC0415 (it imports repricing)
+
     rows, rates = estimate.lines(bid), dict[tuple[str, str], estimate.Rate]()
-    if _closed(bid):
+    if _closed(bid) or costsummaryprice.in_use(bid):  # 7.15.3: no line is priced at its rate
         return rows, []
     old = []
     for line in rows:

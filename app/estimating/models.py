@@ -5787,8 +5787,8 @@ class PayApplicationLine(Stamped):
 
 
 class CostSummary(Stamped):
-    """A bid's Cost Summary for one scope (7.15.2; CS2b). A trial: nothing reads a price from it
-    until CS2c. Percentages are kept as typed (7.25 = 7.25 %); foreman_per and apprentice_per are
+    """A bid's Cost Summary for one scope (7.15.2; CS2b). A trial until
+    in_use. Percentages are kept as typed (7.25 = 7.25 %); foreman_per and apprentice_per are
     the estimated workers for each one added. revision goes up with every save."""
 
     bid = models.OneToOneField(Bid, on_delete=models.PROTECT, related_name="cost_summary")
@@ -5796,6 +5796,7 @@ class CostSummary(Stamped):
         "core.WorkScope", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
     )
     revision = models.PositiveIntegerField(default=1)
+    in_use = models.BooleanField(default=False)  # the bid's price comes from it (7.15.3; CS2d)
     foreman_class = models.TextField(blank=True, default="")
     foreman_per = TrackedField()
     apprentice_class = models.TextField(blank=True, default="")

@@ -27,10 +27,12 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from decimal import Decimal
 
+from django.db.models import Exists, OuterRef
+
 from app.estimating import estimate, evaluation
 from app.estimating.acceptance import Outcome, TestResult
 from app.estimating.grids import GridInputError
-from app.estimating.models import Bid, Markup
+from app.estimating.models import Bid, CostSummary, Markup
 from app.rules.contracts import CENT, Marker, NotApplicableFactor
 from app.rules.tracked import Total, Tracked, total
 
@@ -125,15 +127,41 @@ def prepare(row: Markup) -> None:
 
 
 def rows(bid: Bid) -> list[Markup]:
-    return list(Markup.objects.filter(bid=bid).order_by("markup_id"))
-
-
-def _amounts(markups: list[Markup], markup: bool) -> Total:
-    return total(
-        getattr(r, "amount")  # noqa: B009
-        for r in markups
-        if (r.category in MARKUP_CATEGORIES) == markup
+    """Each row also says whether the bid is priced another way (by_summary, 7.15.3), so that
+    asking needs no query of its own (11.6)."""
+    used = CostSummary.objects.filter(bid=OuterRef("bid"), in_use=True)
+    return list(
+        Markup.objects.filter(bid=bid).annotate(by_summary=Exists(used)).order_by("markup_id")
     )
+
+
+# CS2d (7.15.3): fn(bid) -> what takes the place of the T6 indirects and markups, or None.
+type PriceParts = Callable[[Bid], tuple[list[Tracked], list[Tracked]] | None]
+_price_parts: list[PriceParts] = []
+
+
+def register_price_parts(fn: PriceParts | None) -> None:
+    _price_parts.clear()
+    if fn is not None:
+        _price_parts.append(fn)
+
+
+def _replaced(bid: Bid, found: list[Markup]) -> tuple[list[Tracked], list[Tracked]] | None:
+    if found and not found[0].by_summary:  # type: ignore[attr-defined]  # from rows()
+        return None
+    return next((made for fn in _price_parts if (made := fn(bid)) is not None), None)
+
+
+def _parts(bid: Bid) -> tuple[list[Tracked], list[Tracked]]:
+    """The amounts of the indirects and of the markups in this bid's price."""
+    found = rows(bid)
+    replaced = _replaced(bid, found)
+    if replaced is not None:
+        return replaced
+    out: tuple[list[Tracked], list[Tracked]] = ([], [])
+    for r in found:
+        out[r.category in MARKUP_CATEGORIES].append(getattr(r, "amount"))  # noqa: B009
+    return out
 
 
 @dataclass(frozen=True)
@@ -152,8 +180,7 @@ class PriceSummary:
 def price_summary(bid: Bid) -> PriceSummary:
     """Two queries (T5 lines, T6 rows); Unknown spreads, division by zero is Unknown."""
     direct = estimate.direct_cost_total(bid)
-    markups = rows(bid)
-    indirects, marks = _amounts(markups, False), _amounts(markups, True)
+    indirects, marks = (total(amounts) for amounts in _parts(bid))
     cost = total([direct.as_tracked(), indirects.as_tracked()]).as_tracked()
     markup_amount = marks.as_tracked()
     if markup_amount.marker is Marker.NOT_APPLICABLE:
@@ -214,6 +241,8 @@ def double_recovery(bid: Bid) -> TestResult:
     """QA 7.6-DR: one query for T6 plus one per registered probe (never one per row)."""
     places: dict[str, set[str]] = {p: set() for p in PLACES}
     for r in rows(bid):
+        if r.by_summary:  # type: ignore[attr-defined]  # 7.15.3: not in the price
+            continue
         if _priced(getattr(r, "amount")):  # noqa: B009
             places["Markup" if r.category in MARKUP_CATEGORIES else "Indirect"].add(r.category)
     missing = []
@@ -237,14 +266,14 @@ def double_recovery(bid: Bid) -> TestResult:
 
 def load() -> None:
     """Called by apps.py: the T6 totals and the two 7.6 QA checks (B18b service)."""
-    evaluation.register_total(INDIRECT_LABEL, lambda bid: _amounts(rows(bid), False))
-    evaluation.register_total(MARKUP_LABEL, lambda bid: _amounts(rows(bid), True))
+    evaluation.register_total(INDIRECT_LABEL, lambda bid: total(_parts(bid)[0]))
+    evaluation.register_total(MARKUP_LABEL, lambda bid: total(_parts(bid)[1]))
     evaluation.register_total(
         PRICE_LABEL,
         lambda bid: total(
             [
                 *(getattr(line, "direct_cost") for line in estimate.lines(bid)),  # noqa: B009
-                *(getattr(r, "amount") for r in rows(bid)),  # noqa: B009
+                *(amount for amounts in _parts(bid) for amount in amounts),
             ]
         ),
     )

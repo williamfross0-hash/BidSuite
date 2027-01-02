@@ -5,7 +5,8 @@
 <main>
   <h1>Cost Summary <small>7.15</small></h1>
   <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small>{% if summary.scope %} · {{ summary.scope.name }}{% endif %} · <a href="{% url 'bid_grid' bid.bid_id 'estimate' %}">Estimate</a></p>
-  <p id="trial"><strong>This is a trial.</strong> Use it to see what overtime, crew, shifts and markups do to the price. It does not change this bid's price, which still comes from the Estimate and from Indirects and markups.</p>
+  {% if summary.in_use %}<p id="in-use"><strong>This bid's price comes from this page.</strong> Every change you save here changes the price, and a price approval already given has to be given again. The rows of Indirects and markups are not in the price.</p>
+  {% else %}<p id="trial"><strong>This is a trial.</strong> Use it to see what overtime, crew, shifts and markups do to the price. It does not change this bid's price, which still comes from the Estimate and from Indirects and markups.</p>{% endif %}
   {% if error %}<p id="error" role="alert"><strong>Not saved: {{ error }}</strong></p>{% endif %}
   {% if not summary %}
   <form method="post" id="main-action">{% csrf_token %}<input type="hidden" name="action" value="start">
@@ -50,6 +51,21 @@
   </form>
   <section id="cs-result" aria-label="Price" aria-live="polite">{% include "estimating/_cost_summary_price.html" %}</section>
   </div>
+  <section id="cs-switch" aria-label="Where this bid's price comes from">
+    <h2>{% if summary.in_use %}Go back to pricing labor on each line{% else %}Use this page for the bid's price{% endif %}</h2>
+    {% if compared %}
+    <table><thead><tr><th scope="col"></th><th scope="col">Price</th></tr></thead><tbody>
+      <tr><th scope="row">Now</th><td class="num">{% if compared.before.value is not None %}{{ compared.before.value|money }}{% else %}{{ compared.before|tracked }}{% endif %}</td></tr>
+      <tr><th scope="row">After the switch</th><td class="num"><strong>{% if compared.after.value is not None %}{{ compared.after.value|money }}{% else %}{{ compared.after|tracked }}{% endif %}</strong></td></tr></tbody></table>
+    <p>{% if compared.on %}The labor cost of each estimate line becomes its share of the labor here, by hours.{% if compared.rows %} The {{ compared.rows }} row{{ compared.rows|pluralize }} of Indirects and markups stay on the bid but stop counting: check that everything in them is covered here.{% endif %}{% else %}Each estimate line goes back to its own hours and rate, and Indirects and markups count again.{% endif %} A price approval already given has to be given again.</p>
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="{% if compared.on %}switch_on{% else %}switch_off{% endif %}"><input type="hidden" name="shown" value="{{ compared.shown }}">
+      <button type="submit">{% if compared.on %}Yes, use this page for the price{% else %}Yes, go back{% endif %}</button> <a href="{% url 'bid_cost_summary' bid.bid_id %}">No, leave it as it is</a></form>
+    {% else %}
+    <p class="hint">You see the price before and after first. Save your changes before you compare.</p>
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="{% if summary.in_use %}compare_off{% else %}compare_on{% endif %}">
+      <button type="submit"{% if not user_may %} disabled{% endif %}>Compare the two prices</button></form>
+    {% endif %}
+  </section>
   <form method="post" id="cs-year">{% csrf_token %}<input type="hidden" name="action" value="add_year"><input type="hidden" name="revision" value="{{ summary.revision }}">
     <fieldset{% if not user_may %} disabled{% endif %}><legend>Work in another year</legend>
       <p class="hint">Save your changes first. The new year starts with none of the hours.</p>

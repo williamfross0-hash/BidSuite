@@ -1,8 +1,10 @@
 """The Cost Summary page of a bid (block CS2b; design 7.15.2, 7.15.3, 11.2a).
 
 /bids/<uuid>/cost-summary/ (bid_cost_summary): the settings on the left, the price beside them.
-POST actions: start, add_year, save, and preview, which works out what is typed and saves
-nothing; the page asks for it while a person types, so there is one set of sums, here.
+POST actions: compare_on / compare_off show the price before and after the switch of 7.15.3 and
+switch_on / switch_off do it (CS2d); start, add_year, save, and preview, which works out what is
+typed and saves nothing; the page asks for it while a person types, so there is one set of sums,
+here.
 """
 
 from __future__ import annotations
@@ -17,6 +19,7 @@ from django.views.decorators.http import require_http_methods
 from app.core.workscopes import offered
 from app.estimating import costsummary as cs
 from app.estimating import costsummarybid as csb
+from app.estimating import costsummaryprice as csp
 from app.estimating.models import Bid, CostSummary
 from app.estimating.pages import _open_bid
 from app.rules.tracked import Tracked
@@ -65,8 +68,10 @@ def _fields(names: tuple[str, ...], draft: csb.Draft, form: Any) -> list[dict[st
     ]  # fmt: skip
 
 
-def _page(request: HttpRequest, bid: Bid, error: str, status: int) -> HttpResponse:
-    context: dict[str, Any] = {"bid": bid, "error": error, "user_may": False}
+def _page(
+    request: HttpRequest, bid: Bid, error: str, status: int, compared: csp.Comparison | None = None
+) -> HttpResponse:
+    context: dict[str, Any] = {"bid": bid, "error": error, "compared": compared}
     context["user_may"] = csb.may_change(bid, request.user)  # type: ignore[arg-type]
     summary = CostSummary.objects.select_related("scope").filter(bid=bid).first()
     if summary is None:
@@ -131,6 +136,11 @@ def cost_summary_page(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
                 csb.start(bid, user, post.get("year", ""), post.get("scope", ""))
             elif action == "add_year":
                 csb.add_year(bid, user, post.get("year", ""), post.get("revision", ""))
+            elif action in ("compare_on", "compare_off"):
+                found = csp.compare(bid, user, action == "compare_on")
+                return _page(request, bid, "", 200, found)
+            elif action in ("switch_on", "switch_off"):
+                csp.switch(bid, user, action == "switch_on", post.get("shown", ""))
             elif action == "save":
                 csb.save(bid, user, {k: str(v) for k, v in post.items()})
             else:

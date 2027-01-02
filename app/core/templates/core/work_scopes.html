@@ -5,7 +5,7 @@
 <main>
   <p><a href="{% url 'administration' %}">Administration</a></p>
   <h1>Cost Summary scopes <small>7.15.1</small></h1>
-  <p>The kinds of work you price on their own, such as HVAC or Plumbing. Each becomes a tab on the Cost Summary. <strong>That page is not in this version yet</strong>, so this list changes nothing on a bid.</p>
+  <p>The kinds of work you price, such as HVAC or Plumbing. They are offered when a Cost Summary is started on a bid. A bid has one scope in this version.</p>
   {% if error %}<p role="alert" id="error">Not saved: {{ error }}</p>{% endif %}
   <form method="post">
     {% csrf_token %}

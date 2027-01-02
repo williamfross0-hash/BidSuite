@@ -8,7 +8,7 @@ TODO(design): a % of Cost rate is typed as a fraction (0.10 = 10%), as Product 3
 implies; Approver is a person on the bid team (Product 3's example cell reads "Unknown").
 """
 
-from app.estimating import markups, repricing
+from app.estimating import costsummaryprice, markups, repricing
 from app.estimating.grids import Column, Grid, register
 from app.estimating.models import T6_BASE_SOURCES, T6_BASES, T6_CATEGORIES, T6_TYPES, Bid, Markup
 from app.rules.tracked import Tracked
@@ -42,7 +42,11 @@ GRID = Grid(
     title="Indirects and Markups",
     model=Markup,
     prepare=markups.prepare,
-    notices=lambda bid: [*repricing.price_notes(bid), *_large_rates(bid)],
+    notices=lambda bid: [
+        *costsummaryprice.markup_notice(bid),
+        *repricing.price_notes(bid),
+        *_large_rates(bid),
+    ],
     after=repricing.refresh,
     columns=(
         Column("markup_id", "Markup ID", required=True),

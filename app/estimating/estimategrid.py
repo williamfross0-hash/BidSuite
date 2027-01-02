@@ -21,7 +21,7 @@ from django.db import transaction
 
 from app.core import productionrates
 from app.core.models import RATE_UNITS, ProductionRate, User
-from app.estimating import estimate, reprice, repricing, wagedecisions
+from app.estimating import costsummaryprice, estimate, reprice, repricing, wagedecisions
 from app.estimating.grids import Column, Grid, GridInputError, register, tracked_input
 from app.estimating.models import CONFIDENCE, LINE_MARKERS, QTY_SOURCES, Bid, EstimateLine
 from app.rules.tracked import Marker, Tracked
@@ -193,6 +193,7 @@ GRID = Grid(
     save=save,
     initial=wagedecisions.line_start,
     notices=lambda bid: [
+        *costsummaryprice.estimate_notice(bid),
         *_old_rates(bid),
         *_linked(bid),
         *repricing.price_notes(bid),
