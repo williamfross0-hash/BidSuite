@@ -79,7 +79,7 @@ def test_cs1_pages_show_and_start_from_what_is_saved(team: Team) -> None:
     home = admin.get("/administration/").content.decode()
     assert LIST in home and SCOPES in home
     page = admin.get(LIST).content.decode()
-    assert "not in this version yet" in page and "SAMPLE fitter" in page and "Unknown" in page
+    assert "does not alter a bid already started" in page and "SAMPLE fitter" in page and "Unknown" in page
     change = admin.get(f"{NEW}?from={made.pk}").content.decode()
     assert 'name="shown" value="1"' in change and 'value="1070.5"' in change
     following = admin.get(f"{NEW}?from={made.pk}&next=1").content.decode()
