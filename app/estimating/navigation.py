@@ -199,6 +199,7 @@ BID: tuple[Group, ...] = (
             Page("Estimate", "bid_grid", "T5", "estimate"),
             Page("Pricing inputs", "bid_pricing_inputs", "G-4"),
             Page("Indirects and markups", "bid_grid", "T6", "markups"),
+            Page("Cost Summary (trial)", "bid_cost_summary"),
             Page("Bid-form reconciliation", "bid_grid", "T10", "bidform"),
             Page("Cost elements and indirect rates", "bid_cost_proposal", "G-16"),
             Page("Cost data and certificate", "bid_cost_data", "G-16"),

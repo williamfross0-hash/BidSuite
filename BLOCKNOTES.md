@@ -3624,3 +3624,13 @@ TODO(design): 8.9.4 names no page for typing the values; the smallest is one gri
 - TODO(design): what one line is when the hours fall in two years; here a line for each class and year.
 - TODO(design): whether the bond is always in the total (7.15.3, asked of the requesting company).
 - Known gaps: nothing calls it yet. General conditions shared among scopes come with CS3.
+
+## CS2b – Cost Summary: the page for one scope, as a trial (7.15.2, 7.15.3), 2027-01-01
+- Models CostSummary, CostSummaryYear, CostSummaryRate (estimating 0074): settings as typed (percents, not fractions), one Cost Summary per bid, company rates copied in per year.
+- app/estimating/costsummarybid.py: costs(bid) from T5, read(), typed(form), result(), start(), add_year(), save(); revision refuses a save over someone else's (409). Every change is in the change log.
+- URL bids/<id>/cost-summary/ (bid_cost_summary); action preview works out what is typed and saves nothing, so the browser has no sums of its own.
+- The bid's price does not read it: markups.price_summary() is the same before and after (tested).
+- Tests: tests/test_cs2_page.py; browser validation/manual/s53.py.
+- TODO(design): 7.15.2 does not say what 0 means on a crew ratio or a share; here "none on this scope".
+- TODO(design): 7.15.3 "the Estimator" is any User on the bid team, as in 11.6.
+- Known gaps: one scope, all estimate lines (CS3 splits them); the company's usual values are not stored, so settings start blank; the wage-decision check on rates, the switch and "one price" are CS2c (AT-CS4, AT-CS5); general conditions, bond and duration are CS3.

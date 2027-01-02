@@ -5784,3 +5784,79 @@ class PayApplicationLine(Stamped):
     @property
     def audit_bid_ref(self) -> str:
         return str(self.application.bid_id)
+
+
+class CostSummary(Stamped):
+    """A bid's Cost Summary for one scope (7.15.2; CS2b). A trial: nothing reads a price from it
+    until CS2c. Percentages are kept as typed (7.25 = 7.25 %); foreman_per and apprentice_per are
+    the estimated workers for each one added. revision goes up with every save."""
+
+    bid = models.OneToOneField(Bid, on_delete=models.PROTECT, related_name="cost_summary")
+    scope = models.ForeignKey(
+        "core.WorkScope", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    revision = models.PositiveIntegerField(default=1)
+    foreman_class = models.TextField(blank=True, default="")
+    foreman_per = TrackedField()
+    apprentice_class = models.TextField(blank=True, default="")
+    apprentice_per = TrackedField()
+    overtime_pct = TrackedField()
+    second_shift_pct = TrackedField()
+    second_shift_rate = TrackedField()
+    shop_pct = TrackedField()
+    shop_rate = TrackedField()
+    small_tools_pct = TrackedField()
+    sales_tax_pct = TrackedField()
+    overhead_pct = TrackedField()
+    profit_pct = TrackedField()
+    sub_markup_pct = TrackedField()
+    equipment_markup_pct = TrackedField()
+
+    class Meta:
+        db_table = "cost_summary"
+
+    def __str__(self) -> str:
+        return f"Cost Summary of {self.bid_id}"
+
+
+class CostSummaryYear(Stamped):
+    """The share of the hours that falls in a year (7.15.2 rule 4), a percent as typed."""
+
+    summary = models.ForeignKey(CostSummary, on_delete=models.PROTECT, related_name="years")
+    year = models.PositiveSmallIntegerField()
+    share_pct = TrackedField()
+
+    class Meta:
+        db_table = "cost_summary_year"
+        ordering = ("year",)
+        constraints = [
+            models.UniqueConstraint(fields=["summary", "year"], name="cost_summary_year_once"),
+            models.CheckConstraint(
+                condition=Q(year__gte=2000, year__lte=2100), name="cost_summary_year_valid"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.year}"
+
+
+class CostSummaryRate(Stamped):
+    """A class's rates in a year on this bid: copied from the company's (7.15.1), then changed
+    here. source_ref on each value says which."""
+
+    in_year = models.ForeignKey(CostSummaryYear, on_delete=models.PROTECT, related_name="rates")
+    labor_class = models.TextField()
+    regular = TrackedField()
+    ot_premium = TrackedField()
+
+    class Meta:
+        db_table = "cost_summary_rate"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["in_year", "labor_class"], name="cost_summary_rate_once"
+            ),
+            models.CheckConstraint(condition=~Q(labor_class=""), name="cost_summary_rate_class"),
+        ]
+
+    def __str__(self) -> str:
+        return self.labor_class

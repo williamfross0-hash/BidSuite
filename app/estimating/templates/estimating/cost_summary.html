@@ -1,0 +1,69 @@
+{% load ui %}<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Cost Summary – {{ bid.name }} – BidSuite</title></head>
+<body>
+<main>
+  <h1>Cost Summary <small>7.15</small></h1>
+  <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small>{% if summary.scope %} · {{ summary.scope.name }}{% endif %} · <a href="{% url 'bid_grid' bid.bid_id 'estimate' %}">Estimate</a></p>
+  <p id="trial"><strong>This is a trial.</strong> Use it to see what overtime, crew, shifts and markups do to the price. It does not change this bid's price, which still comes from the Estimate and from Indirects and markups.</p>
+  {% if error %}<p id="error" role="alert"><strong>Not saved: {{ error }}</strong></p>{% endif %}
+  {% if not summary %}
+  <form method="post" id="main-action">{% csrf_token %}<input type="hidden" name="action" value="start">
+    <fieldset{% if not user_may %} disabled{% endif %}><legend>Start the Cost Summary</legend>
+      <p class="hint">Hours, material, subcontractors and equipment come from the Estimate. The company's labor rates for the year are copied in; you can change them here.</p>
+      <label>Year of the work <input name="year" inputmode="numeric" maxlength="4" size="6" required value="{{ entered.year }}"></label>
+      {% if scopes %}<label>Scope <select name="scope"><option value="">Not chosen</option>{% for s in scopes %}<option value="{{ s.pk }}">{{ s.name }}</option>{% endfor %}</select></label>{% endif %}
+      <button type="submit" class="primary">Start</button></fieldset>
+  </form>
+  {% else %}
+  <div class="cost-summary">
+  <form method="post" id="cs-form" autocomplete="off">{% csrf_token %}<input type="hidden" name="revision" value="{{ summary.revision }}">
+    <fieldset{% if not user_may %} disabled{% endif %}><legend>Labor</legend>
+      <p id="cs-estimated">Hours on the Estimate: {% for name, h in hours %}{{ name }} <strong>{{ h|tracked }}</strong>{% if not forloop.last %}; {% endif %}{% empty %}<strong>none yet</strong>{% endfor %}</p>
+      <p class="hint">Blank means not known. Enter 0 where there is none.</p>
+      <label>Foreman's labor class <select name="foreman_class"><option value="">Choose</option>{% for c in known %}<option{% if c == foreman %} selected{% endif %}>{{ c }}</option>{% endfor %}</select></label>
+      <label>{{ crew.foreman_per.label }} <input name="foreman_per" inputmode="decimal" size="8" value="{{ crew.foreman_per.value }}"></label><br>
+      <label>Apprentice's labor class <select name="apprentice_class"><option value="">Choose</option>{% for c in known %}<option{% if c == apprentice %} selected{% endif %}>{{ c }}</option>{% endfor %}</select></label>
+      <label>{{ crew.apprentice_per.label }} <input name="apprentice_per" inputmode="decimal" size="8" value="{{ crew.apprentice_per.value }}"></label><br>
+      {% for f in labor_fields %}<label>{{ f.label }} <input name="{{ f.name }}" inputmode="decimal" size="8" value="{{ f.value }}"></label>{% endfor %}
+    </fieldset>
+    <fieldset{% if not user_may %} disabled{% endif %}><legend>Labor rates on this bid</legend>
+      {% for n in names %}<input type="hidden" name="class_{{ forloop.counter0 }}" value="{{ n }}">{% endfor %}
+      {% for year, share, rows in years %}
+      <h3>{{ year }}</h3>
+      <label>Share of the hours in {{ year }}, % <input name="share_{{ year }}" inputmode="decimal" size="8" value="{{ share }}"></label>
+      {% if rows %}<table><thead><tr><th scope="col">Labor class</th><th scope="col">Regular rate ($/hr)</th><th scope="col">Overtime premium ($/hr)</th><th scope="col">From</th></tr></thead>
+        <tbody>{% for n, name, regular, premium, source in rows %}<tr><th scope="row">{{ name }}</th>
+          <td><input name="regular_{{ year }}_{{ n }}" inputmode="decimal" size="8" value="{{ regular }}" aria-label="{{ year }} {{ name }} regular rate"></td>
+          <td><input name="premium_{{ year }}_{{ n }}" inputmode="decimal" size="8" value="{{ premium }}" aria-label="{{ year }} {{ name }} overtime premium"></td>
+          <td><small>{{ source }}</small></td></tr>{% endfor %}</tbody></table>{% else %}<p>No labor classes yet: choose a foreman's class or add labor to the Estimate.</p>{% endif %}
+      {% endfor %}
+      <p class="hint">The premium is only the extra cost of an overtime hour. Save after choosing a foreman's or apprentice's class to see its rates here.</p>
+    </fieldset>
+    <fieldset{% if not user_may %} disabled{% endif %}><legend>Costs and markups</legend>
+      {% for f in price_fields %}<label>{{ f.label }} <input name="{{ f.name }}" inputmode="decimal" size="8" value="{{ f.value }}"></label>{% endfor %}
+    </fieldset>
+    <p class="row-save"><button type="submit" name="action" value="save" class="primary"{% if not user_may %} disabled{% endif %}>Save</button> <span id="cs-status" role="status">{% if not user_may %}Only the bid team changes this page.{% endif %}</span></p>
+  </form>
+  <section id="cs-result" aria-label="Price" aria-live="polite">{% include "estimating/_cost_summary_price.html" %}</section>
+  </div>
+  <form method="post" id="cs-year">{% csrf_token %}<input type="hidden" name="action" value="add_year"><input type="hidden" name="revision" value="{{ summary.revision }}">
+    <fieldset{% if not user_may %} disabled{% endif %}><legend>Work in another year</legend>
+      <p class="hint">Save your changes first. The new year starts with none of the hours.</p>
+      <label>Year <input name="year" inputmode="numeric" maxlength="4" size="6" required></label> <button type="submit">Add the year</button></fieldset>
+  </form>
+  <script nonce="{{ csp_nonce }}">(function(){var f=document.getElementById('cs-form'),r=document.getElementById('cs-result'),s=document.getElementById('cs-status'),t,n=0,dirty=false;
+  f.addEventListener('input',function(){dirty=true;s.textContent='Not saved yet';clearTimeout(t);t=setTimeout(show,350);});
+  function show(){var mine=++n,d=new FormData(f);d.set('action','preview');
+  fetch(location.pathname,{method:'POST',headers:{'X-CSRFToken':d.get('csrfmiddlewaretoken')},body:d}).then(function(a){if(!a.ok||a.redirected){throw 0;}return a.text();}).then(function(h){if(mine===n){r.innerHTML=h;}})
+  .catch(function(){if(mine===n){s.textContent='Not saved yet. The price beside this is not up to date: check the connection.';}});}
+  f.addEventListener('submit',function(){dirty=false;});
+  window.addEventListener('beforeunload',function(e){if(dirty){e.preventDefault();}});})();</script>
+  {% endif %}
+  <section id="help" aria-label="Help for this page">
+    <h2>Help for this page</h2>
+    <p>Foremen and apprentices are added to the hours on the Estimate. The regular rate is the full cost of an hour. Overhead and profit apply to your own work; subcontractors and equipment have their own markup. A missing number shows as Unknown and is never counted as zero. <small>Design 7.15.2</small></p>
+  </section>
+</main>
+</body>
+</html>

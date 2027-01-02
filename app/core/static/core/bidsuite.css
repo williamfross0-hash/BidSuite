@@ -271,3 +271,11 @@ td.num { text-align: right; font-variant-numeric: tabular-nums; }
 .facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: var(--space-2) var(--space-4); margin: 0 0 var(--space-3); }
 .facts dt { color: var(--muted); font-size: 0.85em; }
 .facts dd { margin: 0; overflow-wrap: anywhere; }
+
+/* CS2b: the Cost Summary's settings, with the price beside them and always in view. */
+.cost-summary { display: grid; grid-template-columns: minmax(0, 1fr) minmax(20rem, 26rem); gap: var(--space-4); align-items: start; }
+#cs-result { position: sticky; top: 4.2rem; max-height: calc(100vh - 5rem); overflow: auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); padding: var(--space-3) var(--space-4); }
+#cs-result td.num { white-space: nowrap; }
+#cs-price strong { font-size: 1.6rem; }
+.cost-summary .row-save { position: sticky; bottom: 0; background: var(--bg); border-top: 1px solid var(--border); padding: var(--space-2) 0; }
+@media (max-width: 75rem) { .cost-summary { grid-template-columns: minmax(0, 1fr); } #cs-result { position: static; max-height: none; order: -1; } }
