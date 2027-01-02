@@ -48,8 +48,11 @@ FIELDS: dict[str, tuple[str, str]] = {
     "profit_pct": ("Profit, % of cost plus overhead", PERCENT),
     "sub_markup_pct": ("Subcontractor markup, %", PERCENT),
     "equipment_markup_pct": ("Equipment markup, %", PERCENT),
+    "general_conditions": ("General conditions ($)", MONEY),
+    "bond_pct": ("Bond, % of subtotal and general conditions", PERCENT),
 }
-LABOR_FIELDS, PRICE_FIELDS = tuple(FIELDS)[:7], tuple(FIELDS)[7:]
+LABOR_FIELDS, PRICE_FIELDS = tuple(FIELDS)[:7], tuple(FIELDS)[7:-2]
+PROJECT_FIELDS = tuple(FIELDS)[-2:]
 SHARES = ("overtime_pct", "second_shift_pct", "shop_pct")  # parts of the hours: at most 100 %
 
 
@@ -88,8 +91,11 @@ class Costs:
 class Result:
     labor: cs.Labor
     price: cs.Price
+    conditions: Tracked
+    bond: Tracked
+    final: Total  # subtotal, general conditions and bond; counts every missing amount
     added: Total  # overhead, profit and the two markups
-    added_share: Tracked  # of the subtotal
+    added_share: Tracked  # of the price
 
 
 def value(row: Any, name: str) -> Tracked:
@@ -223,13 +229,16 @@ def result(draft: Draft, found: Costs) -> Result:
         ),
     )  # fmt: skip
     added = total(price.amount(k) for k in ("overhead", "profit", "sub_markup", "equipment_markup"))
-    subtotal = price.subtotal.as_tracked()
+    conditions = v["general_conditions"].to_cents()
+    bond, _ = cs.with_bond(price.subtotal.as_tracked(), conditions, _fraction(v["bond_pct"]))
+    final = total([*(line.amount for line in price.lines), conditions, bond])
+    whole = final.as_tracked()
     share = (
         Tracked.unknown("there is no price yet")
-        if Marker.NOT_APPLICABLE in (subtotal.marker, added.as_tracked().marker)
-        else added.as_tracked() / subtotal
+        if Marker.NOT_APPLICABLE in (whole.marker, added.as_tracked().marker)
+        else added.as_tracked() / whole
     )
-    return Result(labor, price, added, share)
+    return Result(labor, price, conditions, bond, final, added, share)
 
 
 # --- saving ----------------------------------------------------------------------------

@@ -5811,6 +5811,8 @@ class CostSummary(Stamped):
     profit_pct = TrackedField()
     sub_markup_pct = TrackedField()
     equipment_markup_pct = TrackedField()
+    general_conditions = TrackedField()  # 7.15.2 rule 8 (CS2c1)
+    bond_pct = TrackedField()
 
     class Meta:
         db_table = "cost_summary"

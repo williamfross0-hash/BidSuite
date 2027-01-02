@@ -64,6 +64,7 @@ FORM = {
     "second_shift_rate": "$4.00", "shop_pct": "10", "shop_rate": "6", "small_tools_pct": "5",
     "sales_tax_pct": "7", "overhead_pct": "20", "profit_pct": "5", "sub_markup_pct": "10",
     "equipment_markup_pct": "8", "share_2026": "100",
+    "general_conditions": "$150,000", "bond_pct": "1",
 }  # fmt: skip
 
 
@@ -72,7 +73,7 @@ def _post(client: Client, url: str, action: str, **form: str) -> Any:
 
 
 def test_cs2b_the_sample_scope_comes_out_on_the_page(team: Team) -> None:
-    """AT-CS2 and AT-CS3's scope subtotal, typed on the page, previewed and then saved."""
+    """AT-CS2 and AT-CS3's price, typed on the page, previewed and then saved."""
     _company(team)
     bid, client, url = _ready(team, "SAMPLE-CS2B-1")
     before = markups.price_summary(bid)
@@ -104,7 +105,7 @@ def test_cs2b_the_sample_scope_comes_out_on_the_page(team: Team) -> None:
     assert markups.price_summary(bid) == before  # a trial: the bid's own price is untouched
 
     dearer = _post(client, url, "preview", revision="2", **(FORM | {"overtime_pct": "30"}))
-    assert "$2,417,915.51" in dearer.content.decode()  # 42,742.61 more
+    assert "$2,593,594.67" in dearer.content.decode()  # the design's $2,593,595
 
 
 def test_cs2b_blank_is_unknown_and_zero_is_none_on_this_scope(team: Team) -> None:
@@ -112,7 +113,7 @@ def test_cs2b_blank_is_unknown_and_zero_is_none_on_this_scope(team: Team) -> Non
     _, client, url = _ready(team, "SAMPLE-CS2B-2")
     _post(client, url, "start", year="2026")
     blank = _post(client, url, "preview", **(FORM | {"overhead_pct": ""})).content.decode()
-    assert "Unknown" in blank and "2 amounts missing" in blank  # overhead, and profit on it
+    assert "Unknown" in blank and "3 amounts missing" in blank  # and profit, bond
     none = FORM | {"foreman_per": "0", "apprentice_per": "0", "overtime_pct": "0",
                    "second_shift_pct": "0", "second_shift_rate": "", "shop_pct": "0",
                    "shop_rate": ""}  # fmt: skip
@@ -189,3 +190,14 @@ def test_cs2b_only_the_bid_team_opens_or_changes_it(team: Team) -> None:
     gone = _client(approver, secret)
     assert _post(gone, url, "save", revision="1", **FORM).status_code == 403
     assert CostSummary.objects.get().revision == 1
+
+
+def test_cs2c_a_blank_bond_is_missing_and_zero_is_no_bond(team: Team) -> None:
+    _company(team)
+    _, client, url = _ready(team, "SAMPLE-CS2C-1")
+    _post(client, url, "start", year="2026")
+    blank = _post(client, url, "preview", **(FORM | {"bond_pct": ""})).content.decode()
+    assert "$2,525,172.90 known, 1 amount missing" in blank
+    none = FORM | {"bond_pct": "0", "general_conditions": "0"}
+    page = _post(client, url, "preview", **none).content.decode()
+    assert "<strong>$2,375,172.90</strong>" in page and "missing" not in page
