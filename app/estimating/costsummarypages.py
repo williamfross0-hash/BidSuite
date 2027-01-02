@@ -50,6 +50,7 @@ def _worked_out(draft: csb.Draft, found: csb.Costs) -> dict[str, Any]:
         "price": [(PRICE_NAMES[x.key], x.rate * hundred if x.rate and x.rate.value is not None
                    else x.rate, x.amount) for x in made.price.lines],
         "share": made.added_share * hundred,
+        "bond_rate": draft.values["bond_pct"],
         "gaps": [(what, t.unknown_count) for what, t in (
             ("material cost", found.material), ("subcontractor cost", found.subcontractors),
             ("equipment or other cost", found.equipment)) if not t.complete],
@@ -96,6 +97,7 @@ def _page(request: HttpRequest, bid: Bid, error: str, status: int) -> HttpRespon
         "labor_fields": _fields(csb.LABOR_FIELDS[2:], draft, form),
         "crew": {f["name"]: f for f in _fields(csb.LABOR_FIELDS[:2], draft, form)},
         "price_fields": _fields(csb.PRICE_FIELDS, draft, form),
+        "project_fields": _fields(csb.PROJECT_FIELDS, draft, form),
         "hours": found.hours.items(),
     } | _worked_out(draft, found)  # fmt: skip
     return render(request, "estimating/cost_summary.html", context, status=status)

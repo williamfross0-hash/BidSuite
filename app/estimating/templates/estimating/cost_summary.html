@@ -43,6 +43,9 @@
     <fieldset{% if not user_may %} disabled{% endif %}><legend>Costs and markups</legend>
       {% for f in price_fields %}<label>{{ f.label }} <input name="{{ f.name }}" inputmode="decimal" size="8" value="{{ f.value }}"></label>{% endfor %}
     </fieldset>
+    <fieldset{% if not user_may %} disabled{% endif %}><legend>General conditions and bond</legend>
+      {% for f in project_fields %}<label>{{ f.label }} <input name="{{ f.name }}" inputmode="decimal" size="12" value="{{ f.value }}"></label>{% endfor %}
+    </fieldset>
     <p class="row-save"><button type="submit" name="action" value="save" class="primary"{% if not user_may %} disabled{% endif %}>Save</button> <span id="cs-status" role="status">{% if not user_may %}Only the bid team changes this page.{% endif %}</span></p>
   </form>
   <section id="cs-result" aria-label="Price" aria-live="polite">{% include "estimating/_cost_summary_price.html" %}</section>

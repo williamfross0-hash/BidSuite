@@ -12,7 +12,7 @@ if p.locator('#cs-form').count() == 0:
     p.fill('main [name=year]', '2027'); p.click('#main-action button'); p.wait_for_load_state()
 check('the page opens with the hours of the Estimate', p.locator('#cs-estimated strong').count() > 0, p.inner_text('#cs-estimated'))
 p.select_option('[name=foreman_class]', 'SAMPLE foreman'); p.select_option('[name=apprentice_class]', 'SAMPLE apprentice')
-for k, v in {'foreman_per': '5', 'apprentice_per': '5', 'overtime_pct': '0', 'second_shift_pct': '0', 'shop_pct': '0', 'small_tools_pct': '5', 'sales_tax_pct': '7', 'overhead_pct': '20', 'profit_pct': '5', 'sub_markup_pct': '10', 'equipment_markup_pct': '8'}.items(): p.fill(f'[name={k}]', v)
+for k, v in {'foreman_per': '5', 'apprentice_per': '5', 'overtime_pct': '0', 'second_shift_pct': '0', 'shop_pct': '0', 'small_tools_pct': '5', 'sales_tax_pct': '7', 'overhead_pct': '20', 'profit_pct': '5', 'sub_markup_pct': '10', 'equipment_markup_pct': '8', 'general_conditions': '15000', 'bond_pct': '1'}.items(): p.fill(f'[name={k}]', v)
 p.click('#cs-form [value=save]'); p.wait_for_load_state()
 check('saved', p.locator('#error').count() == 0, p.locator('#error').all_inner_texts())
 for e in p.locator('#cs-form input[name^=regular_]').all():

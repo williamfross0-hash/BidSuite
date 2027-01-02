@@ -3634,3 +3634,11 @@ TODO(design): 8.9.4 names no page for typing the values; the smallest is one gri
 - TODO(design): 7.15.2 does not say what 0 means on a crew ratio or a share; here "none on this scope".
 - TODO(design): 7.15.3 "the Estimator" is any User on the bid team, as in 11.6.
 - Known gaps: one scope, all estimate lines (CS3 splits them); the company's usual values are not stored, so settings start blank; the wage-decision check on rates, the switch and "one price" are CS2c (AT-CS4, AT-CS5); general conditions, bond and duration are CS3.
+
+## CS2c1 – Cost Summary: general conditions and bond for one scope (7.15.2 rule 8), 2027-01-01
+- CS2c is split: CS2c1 (this) makes the page's price complete for one scope; CS2c2 is the switch. Without these two a bid switched over would be priced too low.
+- CostSummary.general_conditions and bond_pct (estimating 0075); Result.final is the price, conditions and bond its last lines.
+- A blank is Unknown and counted; 0 is none.
+- Tests: tests/test_cs2_page.py (the design's SAMPLE price, $2,550,425 to the dollar); validation/manual/s53.py.
+- TODO(design): whether the bond is always in the total (7.15.3, asked); here it is.
+- Known gaps: several scopes sharing general conditions, and job duration, are CS3.

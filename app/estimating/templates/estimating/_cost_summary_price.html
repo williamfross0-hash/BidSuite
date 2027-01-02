@@ -1,16 +1,19 @@
 {% load ui %}{% if problem %}<p id="problem" role="alert">No price yet: {{ problem }}.</p>{% else %}
-<p id="cs-price"><strong>{% if made.price.subtotal.complete %}{{ made.price.subtotal.known_subtotal|money }}{% else %}Unknown{% endif %}</strong>
-  {% if not made.price.subtotal.complete %}<span class="marker-unknown">{{ made.price.subtotal.known_subtotal|money }} known, {{ made.price.subtotal.unknown_count }} amount{{ made.price.subtotal.unknown_count|pluralize }} missing</span>{% endif %}
-  <br><small>Scope subtotal. General conditions and bond are not in it yet.</small></p>
+<p id="cs-price"><strong>{% if made.final.complete %}{{ made.final.known_subtotal|money }}{% else %}Unknown{% endif %}</strong>
+  {% if not made.final.complete %}<span class="marker-unknown">{{ made.final.known_subtotal|money }} known, {{ made.final.unknown_count }} amount{{ made.final.unknown_count|pluralize }} missing</span>{% endif %}
+  <br><small>Price with general conditions and bond.</small></p>
 <dl class="facts">
   <div><dt>Total man-hours</dt><dd id="cs-hours">{% if made.labor.man_hours.complete %}{{ made.labor.man_hours.known_subtotal|number }}{% else %}Unknown{% endif %}</dd></div>
-  <div><dt>Overhead, profit and markups</dt><dd id="cs-added">{% if made.added.complete %}{{ made.added.known_subtotal|money }}{% if share.value is not None %} <small>{{ share.value|floatformat:1 }} % of the subtotal</small>{% endif %}{% else %}Unknown{% endif %}</dd></div>
+  <div><dt>Overhead, profit and markups</dt><dd id="cs-added">{% if made.added.complete %}{{ made.added.known_subtotal|money }}{% if share.value is not None %} <small>{{ share.value|floatformat:1 }} % of the price</small>{% endif %}{% else %}Unknown{% endif %}</dd></div>
 </dl>
 {% if gaps %}<p class="hint">Missing on the Estimate: {% for what, n in gaps %}{{ what }} on {{ n }} line{{ n|pluralize }}{% if not forloop.last %}; {% endif %}{% endfor %}.</p>{% endif %}
 <h3>Price</h3>
 <table id="cs-price-lines"><thead><tr><th scope="col">Line</th><th scope="col">Rate</th><th scope="col">Amount</th></tr></thead>
   <tbody>{% for name, rate, amount in price %}<tr><th scope="row">{{ name }}</th><td class="num">{% if rate %}{{ rate|tracked }}{% if rate.value is not None %} %{% endif %}{% endif %}</td><td class="num {{ amount|tracked|marker }}">{% if amount.value is not None %}{{ amount.value|money }}{% else %}{{ amount|tracked }}{% endif %}</td></tr>{% endfor %}
     <tr><th scope="row">Scope subtotal</th><td></td><td class="num"><strong>{% if made.price.subtotal.complete %}{{ made.price.subtotal.known_subtotal|money }}{% else %}Unknown{% endif %}</strong></td></tr>
+    <tr><th scope="row">General conditions</th><td></td><td class="num {{ made.conditions|tracked|marker }}">{% if made.conditions.value is not None %}{{ made.conditions.value|money }}{% else %}{{ made.conditions|tracked }}{% endif %}</td></tr>
+    <tr><th scope="row">Bond</th><td class="num">{{ bond_rate|tracked }}{% if bond_rate.value is not None %} %{% endif %}</td><td class="num {{ made.bond|tracked|marker }}">{% if made.bond.value is not None %}{{ made.bond.value|money }}{% else %}{{ made.bond|tracked }}{% endif %}</td></tr>
+    <tr><th scope="row">Price</th><td></td><td class="num"><strong>{% if made.final.complete %}{{ made.final.known_subtotal|money }}{% else %}Unknown{% endif %}</strong></td></tr>
   </tbody></table>
 <h3>Labor</h3>
 <table id="cs-labor-lines"><thead><tr><th scope="col">Labor line</th><th scope="col">Hours</th><th scope="col">Rate</th><th scope="col">Cost</th></tr></thead>
