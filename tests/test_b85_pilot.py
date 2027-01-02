@@ -43,8 +43,8 @@ KNOWN_OPEN = {
     "AT-UI4": "run by people at the pilot (tests/pilot/AT-UI4_pilot_checklist.md)",
     # Design revision 31 (8.9, 2026-12-29): each ID leaves this list in the block that builds it.
     **{f"AT-T{n}": "design 8.9: its block is not built yet" for n in (45,)},
-    # 7.15 (2027-01-01): blocks CS2 to CS4.
-    **{f"AT-CS{n}": "design 7.15: its block is not built yet" for n in (2, 3, 4, 5)},
+    # 7.15 (2027-01-01): blocks CS2c and CS4.
+    **{f"AT-CS{n}": "design 7.15: its block is not built yet" for n in (4, 5)},
 }
 
 

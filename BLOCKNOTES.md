@@ -3598,6 +3598,16 @@ TODO(design): 8.9.4 names no page for typing the values; the smallest is one gri
 - TODO(design): 8.3a does not say whether a re-measured line's fields are remembered for the next new line; they are not, so an RFI or note of one line does not pass to another unseen.
 - Known gaps: BS-118 (Units per Purchase Unit and Parent Item ID); not checked in a real browser.
 
+## Look-over fixes (BS-119 to BS-127), 2027-01-01
+- gridpages.filter_choices(): a grid filter for a choice starts at "Any"; options() still serves the row form.
+- notify.settle(user, waiting): marks read the "Waiting on you" notices whose item no longer waits; called by home.notify_waiting().
+- core/403.html: a refused page in words. dataapproval.ai_closed(bid): why AI is closed, used by the AI page and Data handling.
+- app/config/formats: one date style for every page with no format of its own. ui filters: plain, folded.
+- Tests: tests/test_bs119_human_look.py; browser validation/manual/s52.py; validation/manual/look.py pictures every kind of page.
+- TODO(design): 11.2a does not say what a dealt-with notice shows; it is marked read.
+- TODO(design): 11.2a names the System Usability Scale but gives neither its statements nor its scoring, so that page still shows only "Statement 1" to "Statement 10".
+- Known gaps: licence and certification numbers are still long codes; item numbers on the grids keep four decimals in exports.
+
 ## T16f – Near-live teamwork and assigned sheets (8.9.5), 2026-12-31
 - app/takeoff/liveview.py: version() (a fingerprint of all that is saved on a sheet), live() (the answer), assign(), assigned_totals().
 - URL takeoff/sheets/<id>/live/?version= (takeoff_sheet_live): the version alone while nothing is new, else all the page shows, with the list rows from the page's own templates (_viewer_line_rows, _viewer_taken_rows, _viewer_markup_rows).
@@ -3616,12 +3626,11 @@ TODO(design): 8.9.4 names no page for typing the values; the smallest is one gri
 - TODO(design): 8.9.5 does not say what a tag or a legend looks like; the patterns and distances in symboltags are this block's choices.
 - Known gaps: a tag at the end of a leader line, or printed as separate words, is not read; a legend needs a heading of LEGEND or SYMBOLS; searches made before this block have no tags.
 
-## Look-over fixes (BS-119 to BS-127), 2027-01-01
-- gridpages.filter_choices(): a grid filter for a choice starts at "Any"; options() still serves the row form.
-- notify.settle(user, waiting): marks read the "Waiting on you" notices whose item no longer waits; called by home.notify_waiting().
-- core/403.html: a refused page in words. dataapproval.ai_closed(bid): why AI is closed, used by the AI page and Data handling.
-- app/config/formats: one date style for every page with no format of its own. ui filters: plain, folded.
-- Tests: tests/test_bs119_human_look.py; browser validation/manual/s52.py; validation/manual/look.py pictures every kind of page.
-- TODO(design): 11.2a does not say what a dealt-with notice shows; it is marked read.
-- TODO(design): 11.2a names the System Usability Scale but gives neither its statements nor its scoring, so that page still shows only "Statement 1" to "Statement 10".
-- Known gaps: licence and certification numbers are still long codes; item numbers on the grids keep four decimals in exports.
+## CS2a – Cost Summary: the calculation (7.15.2), 2027-01-01
+- CS2 is over the size limit as one block. Split: CS2a the calculation, CS2b the page for one scope (a trial, not the bid's price), CS2c the switch and one price (7.15.3).
+- app/estimating/costsummary.py, no database: labor(LaborInputs), price(labor cost, PriceInputs), with_bond(). Shares are fractions. SharesRefused when the year shares do not add up to 100 %.
+- Not applicable on a share or percentage means the line is not there; on a labor rate it gives Unknown, so hours are never free.
+- Tests: tests/test_cs2_cost_summary.py (AT-CS2, AT-CS3 line by line). AT-CS4 and AT-CS5 stay in KNOWN_OPEN.
+- TODO(design): what one line is when the hours fall in two years; here a line for each class and year.
+- TODO(design): whether the bond is always in the total (7.15.3, asked of the requesting company).
+- Known gaps: nothing calls it yet. General conditions shared among scopes come with CS3.
