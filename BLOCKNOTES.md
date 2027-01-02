@@ -3615,3 +3615,12 @@ TODO(design): 8.9.4 names no page for typing the values; the smallest is one gri
 - Tests: tests/test_t16g_symbol_tags.py; browser validation/manual/s50.py.
 - TODO(design): 8.9.5 does not say what a tag or a legend looks like; the patterns and distances in symboltags are this block's choices.
 - Known gaps: a tag at the end of a leader line, or printed as separate words, is not read; a legend needs a heading of LEGEND or SYMBOLS; searches made before this block have no tags.
+
+## CS2a – Cost Summary: the calculation (7.15.2), 2027-01-01
+- CS2 is over the size limit as one block. Split: CS2a the calculation, CS2b the page for one scope (a trial, not the bid's price), CS2c the switch and one price (7.15.3).
+- app/estimating/costsummary.py, no database: labor(LaborInputs), price(labor cost, PriceInputs), with_bond(). Shares are fractions. SharesRefused when the year shares do not add up to 100 %.
+- Not applicable on a share or percentage means the line is not there; on a labor rate it gives Unknown, so hours are never free.
+- Tests: tests/test_cs2_cost_summary.py (AT-CS2, AT-CS3 line by line). AT-CS4 and AT-CS5 stay in KNOWN_OPEN.
+- TODO(design): what one line is when the hours fall in two years; here a line for each class and year.
+- TODO(design): whether the bond is always in the total (7.15.3, asked of the requesting company).
+- Known gaps: nothing calls it yet. General conditions shared among scopes come with CS3.
