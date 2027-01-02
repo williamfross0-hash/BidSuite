@@ -27,10 +27,12 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from decimal import Decimal
 
+from django.db.models import Exists, OuterRef
+
 from app.estimating import estimate, evaluation
 from app.estimating.acceptance import Outcome, TestResult
 from app.estimating.grids import GridInputError
-from app.estimating.models import Bid, Markup
+from app.estimating.models import Bid, CostSummary, Markup
 from app.rules.contracts import CENT, Marker, NotApplicableFactor
 from app.rules.tracked import Total, Tracked, total
 
@@ -125,7 +127,12 @@ def prepare(row: Markup) -> None:
 
 
 def rows(bid: Bid) -> list[Markup]:
-    return list(Markup.objects.filter(bid=bid).order_by("markup_id"))
+    """Each row also says whether the bid is priced another way (by_summary, 7.15.3), so that
+    asking needs no query of its own (11.6)."""
+    used = CostSummary.objects.filter(bid=OuterRef("bid"), in_use=True)
+    return list(
+        Markup.objects.filter(bid=bid).annotate(by_summary=Exists(used)).order_by("markup_id")
+    )
 
 
 # CS2d (7.15.3): fn(bid) -> what takes the place of the T6 indirects and markups, or None.
@@ -139,17 +146,20 @@ def register_price_parts(fn: PriceParts | None) -> None:
         _price_parts.append(fn)
 
 
-def _replaced(bid: Bid) -> tuple[list[Tracked], list[Tracked]] | None:
-    return next((found for fn in _price_parts if (found := fn(bid)) is not None), None)
+def _replaced(bid: Bid, found: list[Markup]) -> tuple[list[Tracked], list[Tracked]] | None:
+    if found and not found[0].by_summary:  # type: ignore[attr-defined]  # from rows()
+        return None
+    return next((made for fn in _price_parts if (made := fn(bid)) is not None), None)
 
 
 def _parts(bid: Bid) -> tuple[list[Tracked], list[Tracked]]:
     """The amounts of the indirects and of the markups in this bid's price."""
-    replaced = _replaced(bid)
+    found = rows(bid)
+    replaced = _replaced(bid, found)
     if replaced is not None:
         return replaced
     out: tuple[list[Tracked], list[Tracked]] = ([], [])
-    for r in rows(bid):
+    for r in found:
         out[r.category in MARKUP_CATEGORIES].append(getattr(r, "amount"))  # noqa: B009
     return out
 
@@ -230,7 +240,9 @@ def _priced(t: Tracked) -> bool:
 def double_recovery(bid: Bid) -> TestResult:
     """QA 7.6-DR: one query for T6 plus one per registered probe (never one per row)."""
     places: dict[str, set[str]] = {p: set() for p in PLACES}
-    for r in rows(bid) if _replaced(bid) is None else ():  # 7.15.3: else not in the price
+    for r in rows(bid):
+        if r.by_summary:  # type: ignore[attr-defined]  # 7.15.3: not in the price
+            continue
         if _priced(getattr(r, "amount")):  # noqa: B009
             places["Markup" if r.category in MARKUP_CATEGORIES else "Indirect"].add(r.category)
     missing = []
