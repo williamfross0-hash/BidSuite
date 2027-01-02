@@ -5,7 +5,7 @@
 <main>
   <h1>Closeout <small>step 10</small></h1>
   <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small></p>
-  <p id="result">{% if record %}Result: <strong>{{ record.result }}</strong> <small>closeout_record</small>{% else %}<strong>No result recorded yet</strong>{% endif %}</p>
+  <p id="result">{% if record %}Result: <strong>{{ record.result }}</strong>{% else %}<strong>No result recorded yet</strong>{% endif %}</p>
   {% if record %}<p><a href="{% url 'bid_copy' %}?from={{ bid.bid_id }}">Use this bid as a template for a new one</a></p>{% endif %}
 
   {% if errors %}<ul id="errors" role="alert">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}

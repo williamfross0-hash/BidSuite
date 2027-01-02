@@ -41,17 +41,17 @@
       <fieldset{% if blocked %} disabled{% endif %}>
         <legend>Add a wage decision</legend>
         {% if blocked %}<p id="blocked"><strong>Not available:</strong> {{ blocked }}</p>{% endif %}
-        <label>Wage decision number <input name="identifier" value="{{ entered.identifier }}"> <small>wd_identifier, as published on SAM.gov</small></label>
-        <label>Who issued it <select name="issuing_authority">{% for a in authorities %}<option{% if entered.issuing_authority == a %} selected{% endif %}>{{ a }}</option>{% endfor %}</select> <small>issuing_authority · 7.4h</small></label>
-        <label>The issuer's reference <input name="authority_ref" value="{{ entered.authority_ref }}"> <small>authority_ref, e.g. the state determination number</small></label>
-        <label>Modification number <input name="modification_no" value="{{ entered.modification_no }}"> <small>modification_no</small></label>
+        <label>Wage decision number <input name="identifier" value="{{ entered.identifier }}"> <small>as published on SAM.gov</small></label>
+        <label>Who issued it <select name="issuing_authority">{% for a in authorities %}<option{% if entered.issuing_authority == a %} selected{% endif %}>{{ a }}</option>{% endfor %}</select> <small>7.4h</small></label>
+        <label>The issuer's reference <input name="authority_ref" value="{{ entered.authority_ref }}"> <small>for example the state determination number</small></label>
+        <label>Modification number <input name="modification_no" value="{{ entered.modification_no }}"></label>
         <label>Locality <input name="locality" value="{{ entered.locality }}"> <small>locality</small></label>
-        <label>Construction type <input name="construction_type" list="construction-types" value="{{ entered.construction_type }}"> <small>construction_type</small></label>
+        <label>Construction type <input name="construction_type" list="construction-types" value="{{ entered.construction_type }}"></label>
         <datalist id="construction-types">{% for t in types %}<option value="{{ t }}">{% endfor %}</datalist>
-        <label>Which part of the work it covers <input name="applies_to" value="{{ entered.applies_to }}"> <small>applies_to, e.g. building or heavy portion</small></label>
-        <label>Published on <input name="published_date" type="date" value="{{ entered.published_date }}"> <small>published_date</small></label>
-        <label>Where it is published <input name="source_url" value="{{ entered.source_url }}"> <small>source_url</small></label>
-        <label>Source document <input name="source_doc_id" value="{{ entered.source_doc_id }}"> <small>source_doc_id (T2)</small></label>
+        <label>Which part of the work it covers <input name="applies_to" value="{{ entered.applies_to }}"> <small>for example building or heavy portion</small></label>
+        <label>Published on <input name="published_date" type="date" value="{{ entered.published_date }}"></label>
+        <label>Where it is published <input name="source_url" value="{{ entered.source_url }}"></label>
+        <label>Source document <input name="source_doc_id" value="{{ entered.source_doc_id }}"> <small>Document ID, T2</small></label>
         <button type="submit">Add a wage decision</button>
       </fieldset>
     </form>

@@ -11,6 +11,7 @@ TODO(design): 11.2 lists no item page and 6.2 names none: this is the owner's re
 
 from __future__ import annotations
 
+import re
 import uuid
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -145,6 +146,14 @@ def parts(bid: Bid, item_id: str) -> tuple[list[Part], list[Any]]:
     return [p for p in found if p.records], seen
 
 
+def _plain(text: str, linked: str = "another record") -> str:
+    """A logged value as a person reads it (BS-125): no long record number, no fractions of a
+    second, Yes and No. The change log itself is not touched."""
+    text = re.sub(r"(\bbid )?\b[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\b", linked, text).strip()
+    text = re.sub(r"^(\d{4}-\d\d-\d\d)[ T](\d\d:\d\d):\d\d[\d.]*(\+00:00|Z)?$", r"\1 \2 UTC", text)
+    return {"True": "Yes", "False": "No"}.get(text, text)
+
+
 def changes(records: Iterable[Any]) -> list[ItemChange]:
     """The newest changes of the item and of its records, from the change log (6.1)."""
     wanted = Q()
@@ -156,8 +165,8 @@ def changes(records: Iterable[Any]) -> list[ItemChange]:
     people = {int(r.person) for r in rows if r.person.isdecimal()}
     names = {str(k): v for k, v in User.objects.filter(pk__in=people).values_list("pk", "username")}
     return [
-        ItemChange(r.timestamp, names.get(r.person, r.person or "BidSuite"), r.record,
-                   r.field.replace("_", " "), r.old or "", r.new or "")
+        ItemChange(r.timestamp, names.get(r.person, r.person or "BidSuite"), _plain(r.record, ""),
+                   r.field.replace("_", " "), _plain(r.old or ""), _plain(r.new or ""))
         for r in rows
     ]  # fmt: skip
 

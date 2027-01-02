@@ -22,6 +22,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods
 
 from app.ai import (
+    dataapproval,
     sheetchangetask,
     spectask,
     submittaltask,
@@ -164,6 +165,7 @@ def bid_ai(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
     context = {
         "bid": bid,
         "offers": tasks.open_offers(bid),
+        "closed": dataapproval.ai_closed(bid),
         "buttons": buttons,
         "pending": [s for s, r in shown if r.decision == Decision.PENDING],
         "decided": [s for s, r in shown if r.decision != Decision.PENDING],

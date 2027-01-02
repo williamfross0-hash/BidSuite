@@ -3,7 +3,7 @@
 <head><meta charset="utf-8"><title>{{ check.citation }} – Regulatory check – {{ bid.name }} – BidSuite</title></head>
 <body>
 <main>
-  <h1>{{ check.citation }} <small>{{ check.subject_type }} · 4D.4 D regulatory_check</small></h1>
+  <h1>{{ check.citation }} <small>{{ check.subject_type }} · 4D.4 D</small></h1>
   <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small> · <a href="{% url 'bid_regulatory_checks' bid.bid_id %}">All regulatory checks</a></p>
   <p id="status"><strong>{{ words }}</strong>{% if why %} <small>{{ why }}</small>{% endif %}{% if check.checked_by %} <small>· checked by {{ check.checked_by }} on {{ check.checked_date|date:"Y-m-d" }}</small>{% endif %}</p>
   {% if errors %}<ul id="errors" role="alert">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}

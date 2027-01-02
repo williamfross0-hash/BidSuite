@@ -19,8 +19,8 @@
 
   <section id="assumptions" aria-label="Assumptions">
     <h2>Assumptions: values with no default</h2>
-    <p>These stay <strong>Unknown</strong> until you enter them on their own Company settings page. AI does not fill them.</p>
-    <ul>{% for name in assumptions %}<li>{{ name }}: Unknown</li>{% endfor %}</ul>
+    <p>AI never fills these. Each stays <strong>Unknown</strong> until a person enters it on its own Company settings page; ones already entered there are not touched.</p>
+    <ul>{% for name in assumptions %}<li>{{ name }}</li>{% endfor %}</ul>
   </section>
 
   <section id="review" aria-label="Proposals to review">

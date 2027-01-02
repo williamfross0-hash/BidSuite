@@ -55,7 +55,7 @@
       </fieldset>
       <label>Scope included <textarea name="scope_included">{{ intake.scope_included }}</textarea></label>
       <label>Scope excluded <textarea name="scope_excluded">{{ intake.scope_excluded }}</textarea></label>
-      <label>Scale-check tolerance <input name="tolerance" value="{{ tolerance }}" size="6"> %
+      <label>Scale-check tolerance (%) <input name="tolerance" value="{{ tolerance }}" size="6">
         <small>{% if tolerance %}source: {{ tolerance_source }}{% else %}Unknown: enter it before checking a scale{% endif %}</small></label>
       <button type="submit">Save</button>
     </form>
@@ -92,7 +92,7 @@
       {% csrf_token %}<input type="hidden" name="action" value="waste">
       <label>Package <select name="package"><option value="">all</option>{% for p in packages %}<option value="{{ p.prefix }}">{{ p.prefix }}</option>{% endfor %}</select></label>
       <label>Unit <select name="unit"><option value="">all</option>{% for u in units %}<option value="{{ u }}">{{ u }}</option>{% endfor %}</select></label>
-      <label>Waste <input name="waste" size="6" required> %</label>
+      <label>Waste (%) <input name="waste" size="6" required></label>
       <button type="submit">Save waste factor</button>
     </form>
     <form method="post">

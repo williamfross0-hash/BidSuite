@@ -214,7 +214,6 @@ def test_b49c_cui_banner_every_page(team: Team) -> None:
     client = _client(team.estimator, team.estimator_secret)
     url = reverse("bid_reports", args=[bid.bid_id])
     page_html = client.get(url).content.decode()
-    later = page_html.split('id="bid-reports-later"')[1].split("</ul>")[0]
-    assert "Award handoff pack" not in later and "Schedule of values" in page_html
+    assert "Not built yet" not in page_html and "Schedule of values" in page_html
     response = client.get(url, {"report": "B7", "format": "pdf"})
     assert response.status_code == 200 and response.getvalue().startswith(b"%PDF")

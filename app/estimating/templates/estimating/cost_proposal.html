@@ -15,9 +15,9 @@
   <section id="start" aria-label="Start the cost proposal">
     <form method="post">{% csrf_token %}<input type="hidden" name="action" value="start">
       <fieldset{% if blocked %} disabled{% endif %}>
-        <legend>{% if header %}Save the proposal flags{% else %}Start the cost proposal{% endif %} <small>cost_proposal</small></legend>
-        <label><input type="checkbox" name="fccm_claimed" value="1"{% if header.fccm_claimed %} checked{% endif %}> The company claims facilities capital cost of money <small>fccm_claimed</small></label>
-        <label><input type="checkbox" name="cost_type_work" value="1"{% if header.cost_type_work %} checked{% endif %}> Cost-type or incentive work (each line is tagged for allowability) <small>cost_type_work</small></label>
+        <legend>{% if header %}Save the proposal flags{% else %}Start the cost proposal{% endif %}</legend>
+        <label><input type="checkbox" name="fccm_claimed" value="1"{% if header.fccm_claimed %} checked{% endif %}> The company claims facilities capital cost of money</label>
+        <label><input type="checkbox" name="cost_type_work" value="1"{% if header.cost_type_work %} checked{% endif %}> Cost-type or incentive work (each line is tagged for allowability)</label>
         <button type="submit">{% if header %}Save the proposal flags{% else %}Start the cost proposal{% endif %}</button>
       </fieldset>
     </form>
@@ -26,7 +26,7 @@
   <section id="main-action" aria-label="Main action">
     <form method="post">{% csrf_token %}<input type="hidden" name="action" value="element">
       <fieldset{% if started_blocked %} disabled{% endif %}>
-        <legend>Add a cost element <small>cost_element</small></legend>
+        <legend>Add a cost element</legend>
         {% if started_blocked and not blocked %}<p><strong>Not available:</strong> {{ started_blocked }}</p>{% endif %}
         <p><small>Type the amount as a number, "Unknown" or "Known zero: &lt;reason&gt;", with where it comes from. A labor line is hours × rate already worked out.</small></p>
         <label>Element <select name="element"><option value=""></option>{% for e in element_names %}<option{% if entered.element == e %} selected{% endif %}>{{ e }}</option>{% endfor %}</select></label>
@@ -52,7 +52,7 @@
   {% if header %}<p id="price">Proposed price from these elements: <strong>{{ price }}</strong> · <a href="{% url 'bid_cost_workbook' bid.bid_id %}">Download the cost-element workbook</a><br><small>The price schedule must add up to this price before step 6 is accepted.</small></p>{% endif %}
 
   <section id="indirect" aria-label="Indirect rates">
-    <h2>Indirect rates <small>cost_indirect_rate</small></h2>
+    <h2>Indirect rates</h2>
     {% if rates %}<table><thead><tr><th>Name</th><th>Rate</th><th>Base</th><th>Rate source</th></tr></thead>
       <tbody>{% for n, r, b, s in rates %}<tr><td>{{ n }}</td><td>{{ r }}</td><td>{{ b }}</td><td>{{ s }}</td></tr>{% endfor %}</tbody></table>
     {% else %}<p>No indirect rate recorded.</p>{% endif %}

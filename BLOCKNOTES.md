@@ -3598,6 +3598,16 @@ TODO(design): 8.9.4 names no page for typing the values; the smallest is one gri
 - TODO(design): 8.3a does not say whether a re-measured line's fields are remembered for the next new line; they are not, so an RFI or note of one line does not pass to another unseen.
 - Known gaps: BS-118 (Units per Purchase Unit and Parent Item ID); not checked in a real browser.
 
+## Look-over fixes (BS-119 to BS-127), 2027-01-01
+- gridpages.filter_choices(): a grid filter for a choice starts at "Any"; options() still serves the row form.
+- notify.settle(user, waiting): marks read the "Waiting on you" notices whose item no longer waits; called by home.notify_waiting().
+- core/403.html: a refused page in words. dataapproval.ai_closed(bid): why AI is closed, used by the AI page and Data handling.
+- app/config/formats: one date style for every page with no format of its own. ui filters: plain, folded.
+- Tests: tests/test_bs119_human_look.py; browser validation/manual/s52.py; validation/manual/look.py pictures every kind of page.
+- TODO(design): 11.2a does not say what a dealt-with notice shows; it is marked read.
+- TODO(design): 11.2a names the System Usability Scale but gives neither its statements nor its scoring, so that page still shows only "Statement 1" to "Statement 10".
+- Known gaps: licence and certification numbers are still long codes; item numbers on the grids keep four decimals in exports.
+
 ## T16f – Near-live teamwork and assigned sheets (8.9.5), 2026-12-31
 - app/takeoff/liveview.py: version() (a fingerprint of all that is saved on a sheet), live() (the answer), assign(), assigned_totals().
 - URL takeoff/sheets/<id>/live/?version= (takeoff_sheet_live): the version alone while nothing is new, else all the page shows, with the list rows from the page's own templates (_viewer_line_rows, _viewer_taken_rows, _viewer_markup_rows).

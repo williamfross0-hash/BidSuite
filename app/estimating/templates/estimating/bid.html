@@ -15,10 +15,10 @@
     {% if ev.hold_reasons %}
     {% if holds_now %}<p>To clear now, for the current step:</p>
     <ul id="holds-now">{% for h, place in holds_now %}<li>{{ h.text }}
-      <small>owner: {{ h.owner }}</small> – <a href="{% if h.link|slice:":6" == "#step-" %}{{ h.link }}{% else %}{{ place.url }}{% endif %}">Go to {{ place.label }}</a> <span class="clears">To clear it: {{ h.clears }}</span></li>{% endfor %}</ul>
+      <small>owner: {{ h.owner }}</small> – <a href="{% if h.link|slice:":6" == "#step-" %}{{ h.link }}{% else %}{{ place.url }}{% endif %}">Go to {{ place.label }}</a> <span class="clears">To clear it: {{ h.clears|folded }}</span></li>{% endfor %}</ul>
     {% else %}<p>Nothing to clear for the current step.</p>{% endif %}
     {% if holds_later %}<details id="holds-later"><summary>Holds that belong to later steps ({{ holds_later|length }})</summary><ul>{% for h, place in holds_later %}<li>{{ h.text }}
-      <small>owner: {{ h.owner }}</small> – <a href="{% if h.link|slice:":6" == "#step-" %}{{ h.link }}{% else %}{{ place.url }}{% endif %}">Go to {{ place.label }}</a> <span class="clears">To clear it: {{ h.clears }}</span></li>{% endfor %}</ul></details>{% endif %}
+      <small>owner: {{ h.owner }}</small> – <a href="{% if h.link|slice:":6" == "#step-" %}{{ h.link }}{% else %}{{ place.url }}{% endif %}">Go to {{ place.label }}</a> <span class="clears">To clear it: {{ h.clears|folded }}</span></li>{% endfor %}</ul></details>{% endif %}
     {% else %}<p>Nothing is holding this bid.</p>{% endif %}
     {% if old_rate_lines %}<p id="old-rates" role="alert"><strong>{{ old_rate_lines }} estimate line{{ old_rate_lines|pluralize }} {{ old_rate_lines|pluralize:"does,do" }} not use this bid's current labor rates.</strong> The bid price still holds the old labor cost there. <a href="{% url 'bid_reprice' bid.bid_id %}">See the lines and re-price them</a></p>{% endif %}
     <p id="plug-summary">Plugs on this bid: <strong>{{ plugs }}</strong> <small>7.4g ROM carried as a package price</small> – <a href="{% url 'bid_rom' bid.bid_id %}">ROM estimates per package</a></p>
@@ -102,14 +102,14 @@
         <td>{{ c.outcome }}{% for r in c.reasons %}<br><small>{{ r }}</small>{% endfor %}</td></tr>{% endif %}{% endfor %}</tbody></table>
     {% if not_applicable %}<details id="not-applicable"><summary>Not applicable to this bid ({{ not_applicable|length }})</summary>
       <ul>{% for c in ev.release_checks %}{% if c.check_id in not_applicable %}<li data-check="{{ c.check_id }}">{{ c.name }} <small>release check {{ c.check_id }}</small>: {% for k, why in not_applicable.items %}{% if k == c.check_id %}{{ why|default:"Unknown reason" }}{% endif %}{% endfor %}</li>{% endif %}{% endfor %}</ul></details>{% endif %}
-    {% else %}<p>Not verified <small>the release checklist (T12) is not built yet</small></p>{% endif %}
+    {% else %}<p>Not verified <small>no release check has run on this bid yet</small></p>{% endif %}
     <p><a href="{% url 'bid_grid' bid.bid_id 'release' %}">Release checklist</a> <small>T12</small>
       – <a href="{% url 'bid_status' bid.bid_id %}">Submit the bid or record the award result</a></p>
   </section>
   <section id="qa" aria-label="QA results">
     <h2>QA results</h2>
     {% if ev.qa %}<ul>{% for c in ev.qa %}<li>{{ c.name }} <small>{{ c.check_id }}</small>: {{ c.outcome }}{% for r in c.reasons %} <small>{{ r }}</small>{% endfor %}</li>{% endfor %}</ul>
-    {% else %}<p>Not verified <small>no QA checks are built yet</small></p>{% endif %}
+    {% else %}<p>Not verified <small>no check has run on this bid yet</small></p>{% endif %}
   </section>
   <section id="totals" aria-label="Totals">
     <h2>Totals</h2>
@@ -119,9 +119,9 @@
   </details>
   {% endwith %}
   <p>Bid type: <strong>{{ bid_type }}</strong>
-    {% if bid.bid_type_confirmed_at %}<small>confirmed by {{ bid.bid_type_confirmed_by.get_username }} on {{ bid.bid_type_confirmed_at }}</small>
+    {% if bid.bid_type_confirmed_at %}<small>confirmed by {{ bid.bid_type_confirmed_by.get_username }} on {{ bid.bid_type_confirmed_at|date:"Y-m-d H:i T" }}</small>
     {% else %}<small>proposed, not confirmed</small>{% endif %}
-    – <a href="{% url 'bid_type' bid.bid_id %}">Confirm the bid type</a></p>
+    – <a href="{% url 'bid_type' bid.bid_id %}">{% if bid.bid_type_confirmed_at %}See or change{% else %}Confirm{% endif %} the bid type</a></p>
   {% if bid.bid_type_reason %}<p>Changed from {{ derived }}: {{ bid.bid_type_reason }}</p>{% endif %}
   <details id="all-registers" class="fold"><summary>Every register and scope list</summary>
   <h2>Registers</h2>

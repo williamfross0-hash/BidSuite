@@ -41,7 +41,7 @@ from app.estimating.contracts import (
 from app.estimating.models import Bid
 from app.estimating.pages import _open_bid, _signed_in_user
 from app.estimating.snapshots import take_snapshots
-from app.estimating.wizard import _holders, _name
+from app.estimating.wizard import WORDS, _holders, _name
 from app.rules.contracts import Marker
 from app.rules.tracked import Tracked
 from app.servicequote import lines, release
@@ -70,11 +70,15 @@ class StartForm(forms.Form):
     rfq_po_ref = forms.CharField(label="Customer RFQ or PO reference", required=False)
     business_unit = forms.ChoiceField(label="Business unit")
     funding_source = forms.ChoiceField(
-        label="Who pays (funding source)", choices=[(f.value, f.value) for f in FundingSource]
+        label="Who pays (funding source)",
+        choices=[(f.value, WORDS.get(f.value, f.value)) for f in FundingSource],
     )
     defense_buyer = forms.BooleanField(label="The buyer is a defense agency", required=False)
     dfars_clauses = forms.BooleanField(label="The RFQ carries DFARS clauses", required=False)
-    due = forms.DateTimeField(label="Quote due (date and time)")
+    due = forms.DateTimeField(
+        label="Quote due (date and time)",
+        widget=forms.DateTimeInput(attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M"),
+    )
     due_tz = forms.CharField(label="Time zone", initial="America/New_York")
     # BS-081: any User may price the quote. TODO(design): 7.11 names no team for a quote.
     estimator = forms.ChoiceField(
@@ -90,6 +94,7 @@ class StartForm(forms.Form):
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
+        self.label_suffix = ""
         self.fields["business_unit"].choices = business_unit_choices()  # type: ignore[attr-defined]
         people = User.objects.filter(is_active=True, role=Role.USER.value).order_by("pk")
         self.fields["estimator"].choices = [  # type: ignore[attr-defined]

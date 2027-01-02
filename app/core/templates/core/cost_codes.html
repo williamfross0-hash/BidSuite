@@ -20,8 +20,8 @@
           <label><input type="radio" name="system" value="{{ value }}" required> {{ label }}</label>
         {% endfor %}
       </fieldset>
-      <label>Code list (CSV, UTF-8, header row <code>code,title</code>, at most {{ max_mb }} MB;
-        optional for CSI MasterFormat) <input type="file" name="file" accept=".csv,text/csv"></label>
+      <label><span>Code list (CSV, UTF-8, header row <code>code,title</code>, at most {{ max_mb }} MB;
+        optional for CSI MasterFormat)</span> <input type="file" name="file" accept=".csv,text/csv"></label>
       <label><input type="checkbox" name="attest" value="yes"> The file is not classified (needed
         with a file)</label>
       <label><input type="checkbox" name="licence" value="yes"> The company holds a CSI MasterFormat

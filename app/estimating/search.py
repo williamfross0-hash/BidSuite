@@ -26,6 +26,7 @@ from django.db.models import Q
 from django.http import HttpRequest, HttpResponse
 from django.middleware.csp import get_nonce
 from django.urls import NoReverseMatch, reverse
+from django.utils.html import escape
 
 from app.core import help as helptopics
 from app.core.access import is_administrator, is_user
@@ -154,14 +155,15 @@ def _nonce(request: HttpRequest) -> str:
     return "" if nonce is None else str(nonce)
 
 
-def search_box_html(nonce: str = "") -> str:
+def search_box_html(nonce: str = "", query: str = "") -> str:
     """The search box, put at the top of every page (11.2a); Ctrl+K moves to it. The
     script carries the request's CSP nonce (B98, 11.1)."""
     return (
         f'<form id="site-search" role="search" method="get" action="{reverse("search")}">'
         '<label for="site-search-q">Find a bid, page, Item ID, RFI, supplier, document or '
         "form number <small>Ctrl+K</small></label> "
-        '<input id="site-search-q" name="q" type="search" aria-keyshortcuts="Control+K"> '
+        '<input id="site-search-q" name="q" type="search" aria-keyshortcuts="Control+K"'
+        f' value="{escape(query)}"> '
         '<button type="submit">Find</button></form>'
         f'<script nonce="{nonce}">'
         "document.addEventListener('keydown',function(e){"
@@ -195,7 +197,9 @@ class SearchBoxMiddleware:
         if start < 0:
             return response
         at = body.index(b">", start) + 1
-        response.content = body[:at] + search_box_html(_nonce(request)).encode() + body[at:]
+        typed = request.GET.get("q", "") if request.path == reverse("search") else ""
+        box = search_box_html(_nonce(request), typed)  # what was looked for stays in the box
+        response.content = body[:at] + box.encode() + body[at:]
         if response.has_header("Content-Length"):
             response["Content-Length"] = str(len(response.content))
         return response

@@ -126,7 +126,8 @@ def countdown(due: datetime, now: datetime) -> str:
 
 def due_local(bid: Bid) -> str:
     local = bid.due_utc.astimezone(ZoneInfo(bid.due_tz))
-    return f"{local:%d %b %Y %H:%M} {local.tzname()} ({bid.due_tz})"
+    zone = "" if local.tzname() == bid.due_tz else f" ({bid.due_tz})"
+    return f"{local:%d %b %Y %H:%M} {local.tzname()}{zone}"
 
 
 def _status(bid: Bid, ev: evaluation.BidEvaluation) -> tuple[str, str]:
@@ -224,7 +225,9 @@ def notify_waiting(now: datetime | None = None) -> list[Notification]:
     ids |= set(BidTeamMember.objects.filter(bid__in=bids).values_list("user_id", flat=True))
     made: list[Notification] = []
     for person in User.objects.filter(pk__in=ids, is_active=True).order_by("pk"):
-        for item in inbox(person):
+        items = inbox(person)
+        notify.settle(person, {f"waiting:{item.key}" for item in items}, now)
+        for item in items:
             row = notify.notify(
                 person,
                 f"Waiting on you: {item.title} – bid {item.bid.bid_no} {item.bid.name}",

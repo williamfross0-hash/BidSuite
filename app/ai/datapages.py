@@ -33,7 +33,7 @@ from app.rules.categories import (
     InformationCategory,
     required_statements,
 )
-from app.rules.datagate import COMPLIANCE_OFFICER, check_ai_call
+from app.rules.datagate import COMPLIANCE_OFFICER
 
 
 def _opened(request: HttpRequest, bid_id: uuid.UUID) -> tuple[User, Bid, bool, bool]:
@@ -97,13 +97,7 @@ def bid_data_handling(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
     gate = dataapproval.decision(bid)
     current = dataapproval.connector_row(bid)
     choice = dataapproval.chosen_row(bid)
-    ai = check_ai_call(
-        policy=dataapproval.install_policy(),
-        state=dataapproval.state(bid),
-        record=dataapproval.record(bid),
-        input_categories=cats,
-        authority=DbRoleTable(),
-    )
+    ai_reasons = dataapproval.ai_closed(bid)
     context = {
         "bid": bid,
         "team": team,
@@ -121,8 +115,8 @@ def bid_data_handling(request: HttpRequest, bid_id: uuid.UUID) -> HttpResponse:
         "missing": dataapproval.missing_statements(bid),
         "upload_open": gate.allowed,
         "upload_reasons": [r.value for r in gate.reasons],
-        "ai_open": ai.allowed,
-        "ai_reasons": [r.value for r in ai.reasons],
+        "ai_open": not ai_reasons,
+        "ai_reasons": ai_reasons,
         "approval": BidDataApproval.objects.filter(bid=bid).select_related("approver").first(),
         "cui_lines": cuidesignation.lines(bid),
         "designation": cuidesignation.current(bid),

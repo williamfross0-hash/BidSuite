@@ -180,8 +180,7 @@ def test_b63d2_bid_reports_page(team: Team) -> None:
     url = reverse("bid_reports", args=[bid.bid_id])
     page = client.get(url).content.decode()
     assert "Addenda impact" in page and "Award handoff pack" in page
-    later = page.split('id="bid-reports-later"')[1].split("</ul>")[0]
-    assert "Award handoff pack" not in later and "Labor hours" not in later  # B7: B49c
+    assert "Not built yet" not in page  # nothing is left to build (BS-124)
     for key in ("B4", "B5", "B6"):
         for fmt in ("xlsx", "pdf"):
             response = client.get(url, {"report": key, "format": fmt})

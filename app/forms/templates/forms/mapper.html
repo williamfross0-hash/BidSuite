@@ -39,10 +39,10 @@
   <section id="main-action" aria-label="Main action">
     <h2>Upload a customer's fillable PDF</h2>
     <form method="post" enctype="multipart/form-data">{% csrf_token %}
-      <label for="file">Fillable PDF</label> <input id="file" type="file" name="file" accept="application/pdf" required>
-      <label for="form_no">Form number</label> <input id="form_no" name="form_no" required>
-      <label for="title">Title</label> <input id="title" name="title" required>
-      <label for="edition">Edition as printed on the form</label> <input id="edition" name="edition">
+      <p><label for="file">Fillable PDF</label> <input id="file" type="file" name="file" accept="application/pdf" required></p>
+      <p><label for="form_no">Form number</label> <input id="form_no" name="form_no" required></p>
+      <p><label for="title">Title</label> <input id="title" name="title" required></p>
+      <p><label for="edition">Edition as printed on the form</label> <input id="edition" name="edition"></p>
       <small>Left empty, the edition is Unknown. Every edition stays Not verified.</small>
       <label><input type="checkbox" name="attest_unclassified" value="yes" required> This file contains no classified material.</label>
       <button type="submit" id="upload">Upload and map</button></form>

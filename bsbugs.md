@@ -225,6 +225,43 @@ one main action per page) and checked with the AT-UI tests.
 - Found: 2026-12-31, reading the code for T16e: changes.words() refused a page whose text did not have one letter for each place on the page, and aids.mark_revision() did not handle that, so the sheet could never be marked as a revision. Not seen on a real drawing.
 - Fixed: 2026-12-31, branch t16e-replace-set: such a page is read letter by letter instead. Test: tests/test_t16e_replace_set.py.
 
+### BS-119 – A grid filter starts at the first choice and hides rows (High)
+- Found: 2027-01-01, clicking through the live server as an estimator (v1.0.15).
+- Seen: a filter for a required choice column had no blank choice, so it started on "Takeoff", "Self-perform" or "Company". Filtering by any other column sent these too and quietly hid every row that did not match. Seen on the Estimate, Scope assignments, RFI log, Calendar, Qualifications, Quote coverage and Markups. Only the list on the screen was affected, never a total or a saved row.
+- Fixed: 2027-01-01, branch look1-plain-pages: every choice filter starts at "Any". The form that edits a row is unchanged. Tests: tests/test_bs119_human_look.py.
+
+### BS-120 – "Waiting on you" stays new after the work is done (Medium)
+- Found: 2027-01-01, same look-over; 6 of 7 notices on the test server were for steps already accepted.
+- Fixed: 2027-01-01, branch look1-plain-pages: the timer that makes the notices also marks those read whose item no longer waits on the person. They stay listed. Tests: tests/test_bs119_human_look.py.
+
+### BS-121 – A button that is switched off looks like one that works (Low)
+- Found: 2027-01-01, same look-over (Add to the team, Move the due date, Record the override and others).
+- Fixed: 2027-01-01, branch look1-plain-pages: a switched-off main button has no fill. AI task buttons are also switched off, with the reason and a link, while AI is closed on the bid.
+
+### BS-122 – A page you may not open shows a bare "403 Forbidden" (Medium)
+- Found: 2027-01-01, same look-over. "Your settings" also sent an Administrator to Notifications, which Administrators cannot open.
+- Fixed: 2027-01-01, branch look1-plain-pages: a page in plain words with the reason and a way back; the link is left out for Administrators.
+
+### BS-123 – "Role not assigned" links back to the same page (Low)
+- Found: 2027-01-01, same look-over.
+- Fixed: 2027-01-01, branch look1-plain-pages: it opens the Bid team page.
+
+### BS-124 – Old, missing and computer wording on pages (Low)
+- Found: 2027-01-01, same look-over: database names as small text (bid.due_utc, regulatory_check and about 50 more), "Not built yet" with nothing under it, service quotes "not built yet", "1 rows", "UTC (UTC)", five pages missing from All settings, an empty search box after a search.
+- Fixed: 2027-01-01, branch look1-plain-pages.
+
+### BS-125 – Long record numbers, raw times and dates in several styles (Low)
+- Found: 2027-01-01, same look-over: "Jan. 1, 2026" beside "2026-01-01" in one table, times to the millionth of a second, True and False in an item's history, $10,000,000 shown as 10000000.0000, file sizes in bytes.
+- Fixed: 2027-01-01, branch look1-plain-pages: one date style (app/config/formats), dollars with commas on the threshold, tier and service quote pages, file sizes in KB and MB. Records and exports are unchanged.
+
+### BS-127 – A hold on many items fills the bid page with text (Low)
+- Found: 2027-01-01, same look-over, narrow window: "Scope coverage" named every item in one paragraph.
+- Fixed: 2027-01-01, branch look1-plain-pages: the first three points show, the rest open under "and N more". Nothing is left out.
+
+### BS-126 – Labels and boxes out of line on some forms (Low)
+- Found: 2027-01-01, same look-over: certification tick box, form mapper, cost codes, "Record a change", percent signs under their box.
+- Fixed: 2027-01-01, branch look1-plain-pages.
+
 ### BS-118 – A line made from another line can lose its Units per Purchase Unit or Parent Item ID (Low)
 - Found: 2027-01-01, reading the code for BS-117.
 - Seen: Copy as, Change to, Offset, Split and Split by space made lines without Units per Purchase Unit, though they kept the Purchase Unit. A line with a Parent Item ID (a perimeter, wall area or volume saved with an Area) lost it when it was measured again, changed or split.

@@ -122,6 +122,7 @@ SECURE_CSP = {
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 LANGUAGE_CODE = "en-us"
 TIME_ZONE = "UTC"
+FORMAT_MODULE_PATH = ["app.config.formats"]  # BS-125: one date style
 USE_I18N = True
 USE_TZ = True
 STATIC_URL = "static/"

@@ -115,6 +115,15 @@ def filterable(col: Any) -> bool:
     )
 
 
+def filter_choices(grid: Grid, bid: Bid, col: Any) -> list[tuple[str, str]]:
+    """BS-119: a filter starts at "Any" for every choice column. options() leaves the blank out
+    of a required column, which is right in the row form, but here the first choice was then
+    sent with every other filter and hid rows nobody asked to hide."""
+    if col.kind != "choice":
+        return []
+    return [("", "Any"), *(pair for pair in options(grid, bid, col) if pair[0])]
+
+
 def shown_columns(grid: Grid, cols: str) -> list[Any]:
     """The listed columns the person chose (all when none), the key column(s) always kept."""
     listed = [c for c in grid.columns if c.listed]  # row-form-only inputs are not columns
@@ -174,7 +183,7 @@ def render_grid(
                     "sort": c.name if sort != c.name else f"-{c.name}",
                     "filterable": filterable(c),
                     "filter": params.get(f"f_{c.name}", ""),
-                    "options": options(grid, bid, c) if c.kind == "choice" else [],
+                    "options": filter_choices(grid, bid, c),
                 }
                 for c in cols
             ],

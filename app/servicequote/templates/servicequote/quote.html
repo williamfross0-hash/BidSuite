@@ -10,7 +10,7 @@
 
   <section id="price" aria-label="Price">
     <h2>Price</h2>
-    <p>Quote price: <strong id="quote-price">{% if price.price.value is not None %}{{ price.price.value }}{% else %}Unknown{% endif %}</strong>
+    <p>Quote price: <strong id="quote-price">{% if price.price.value is not None %}{{ price.price.value|money }}{% else %}Unknown{% endif %}</strong>
       <small>{{ price.strategy|default:"pricing strategy not chosen" }}</small></p>
     {% if price.findings %}<ul id="findings">{% for f in price.findings %}<li>{{ f }}</li>{% endfor %}</ul>{% endif %}
     <table id="lines"><thead><tr><th>Item ID</th><th>Part</th><th>Process</th><th>Test</th><th>Line total</th></tr></thead><tbody>

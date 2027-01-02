@@ -3,7 +3,7 @@
 <head><meta charset="utf-8"><title>Pricing inputs – {{ bid.name }} – BidSuite</title></head>
 <body>
 <main>
-  <h1>Pricing inputs <small>4D.4 B pricing_terms · gate G-4</small></h1>
+  <h1>Pricing inputs <small>4D.4 B · gate G-4</small></h1>
   <p><a href="{% url 'bid_page' bid.bid_id %}">{{ bid.name }}</a> <small>{{ bid.bid_no }}</small> · version {{ version.seq }} · <a href="{% url 'bid_new_version' bid.bid_id %}">Create a new bid version</a></p>
   <p id="payment-type">How the buyer pays: <strong>{{ payment_type }}</strong> <small>Q4</small></p>
   {% if other_reasons %}<section id="hold-reasons" aria-label="What is holding pricing"><h2>What is holding pricing <small>G-4 HOLD</small></h2>
@@ -21,7 +21,7 @@
           <thead><tr><th>Input</th><th>Recorded</th><th>Value</th><th>Text</th><th>Source</th><th>Missing</th></tr></thead>
           <tbody>{% for item in items %}{% for row in item.rows %}
             <tr id="input-{{ row.name }}">
-              <td>{% if forloop.first %}{{ item.label }} <small>{{ item.key }}</small>{% endif %}
+              <td>{% if forloop.first %}{{ item.label }}{% endif %}
                 {% if item.per_entry %}<br>{% if row.new %}<label>New entry <input name="entry__{{ row.name }}" value="{{ row.typed.entry }}"></label>{% else %}<strong>{{ row.entry }}</strong>{% endif %}{% endif %}</td>
               {% if item.kind == "T10" %}
                 <td colspan="4">Entered on the <a href="{% url 'bid_grid' bid.bid_id 'bidform' %}">bid-form lines</a> <small>T10</small></td>
@@ -44,7 +44,7 @@
   <section id="tax-treatment" aria-label="Tax treatment">
     <form method="post">{% csrf_token %}<input type="hidden" name="action" value="tax">
       <fieldset{% if tax_blocked %} disabled{% endif %}>
-        <legend>Is the work taxed? <small>tax_treatment · 7.4h</small></legend>
+        <legend>Is the work taxed? <small>7.4h</small></legend>
         {% if tax_blocked %}<p id="tax-blocked"><strong>Not available:</strong> {{ tax_blocked }}</p>{% endif %}
         <p id="tax-recorded">Recorded: <strong>{{ tax.treatment|default:"Unknown" }}</strong>{% if tax.certificate %} <small>certificate {{ tax.certificate.name }}</small>{% endif %}{% if tax.source_ref %} <small>{{ tax.source_ref }}</small>{% endif %}</p>
         <p><small>An exemption is never assumed: Exempt needs the exemption certificate file.</small></p>

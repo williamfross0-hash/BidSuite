@@ -14,6 +14,7 @@ dot for the rest.
 
 from __future__ import annotations
 
+import re
 from decimal import Decimal
 
 from django import template
@@ -71,6 +72,16 @@ def number(value: object) -> str:
 
 
 @register.filter
+def plain(value: object) -> str:
+    """{{ tier.lower|plain }}: a plain amount as dollars ($250,000.00); words stay as they are
+    (BS-125). Shown only."""
+    if isinstance(value, Tracked) and value.value is not None:
+        value = value.value
+    text = str(value)
+    return dollars(Decimal(text)) if re.fullmatch(r"\d+(\.\d+)?", text) else text
+
+
+@register.filter
 def tracked(value: object) -> str:
     """{{ line.quantity|tracked }}: a Tracked value in words (BS-102): the number, its marker,
     or both; "" when nothing is recorded."""
@@ -79,6 +90,21 @@ def tracked(value: object) -> str:
     shown = "" if value.value is None else f"{value.value.normalize():,f}"
     words = value.marker.value
     return f"{shown} ({words})" if shown and words else shown or words
+
+
+@register.filter
+def folded(text: object) -> SafeString:
+    """{{ hold.clears|folded }}: the first three points, the rest under "and 40 more", so a hold
+    on many items is not a page of text (BS-127). Nothing is left out."""
+    points = str(text).split("; ")
+    if len(points) <= 4:
+        return format_html("{}", text)
+    return format_html(
+        "{}<details><summary>and {} more</summary>{}</details>",
+        "; ".join(points[:3]),
+        len(points) - 3,
+        "; ".join(points[3:]),
+    )
 
 
 def tone(official: str) -> str:

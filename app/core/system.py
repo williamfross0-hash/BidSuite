@@ -168,7 +168,7 @@ def backup_facts() -> BackupFacts:
     return BackupFacts(
         row.value,
         defaults.lookup("PD-01").kind,
-        str(row.effective_from),
+        f"{row.effective_from:%Y-%m-%d}",
         stored.schedule
         if stored.schedule == BackupSchedule.OFF
         else f"{stored.schedule} at {stored.at} ({settings.TIME_ZONE})",

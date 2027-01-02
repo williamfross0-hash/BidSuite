@@ -21,7 +21,7 @@
           <input name="value" inputmode="numeric" required
                  value="{% if entered and entered.key == s.key %}{{ entered.value }}{% endif %}"></label>
         <label>Reason <input name="reason" required></label>
-        <button type="submit">Save {{ s.key|lower }}</button>
+        <button type="submit">Save: {{ s.key }}</button>
       </form>
       <table>
         <thead><tr><th scope="col">From</th><th scope="col">Value</th><th scope="col">Reason</th>

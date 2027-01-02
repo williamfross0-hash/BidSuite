@@ -236,6 +236,20 @@ def notifications(user: User) -> list[Notification]:
     return sorted(rows, key=lambda n: (n.read_at is not None, -n.created_at.timestamp()))
 
 
+def settle(user: User, waiting: set[str], now: datetime | None = None) -> int:
+    """BS-120: a "Waiting on you" notice stops counting as new once its item no longer waits on
+    the person (waiting = the keys that still do), whoever dealt with it. It stays listed.
+
+    TODO(design): 11.2a does not say what a dealt-with notice shows; it is marked read."""
+    rows = Notification.objects.filter(recipient=user, kind=WAITING, read_at__isnull=True)
+    done = [row for row in rows.exclude(key__in=waiting)]
+    with audit_context(person="", source="system", reason="no longer waiting (11.2a)"):
+        for row in done:
+            row.read_at = now or timezone.now()
+            row.save(update_fields=["read_at"])
+    return len(done)
+
+
 def unread_count(user: User) -> int:
     return Notification.objects.filter(
         recipient=user, delivered_at__isnull=False, read_at__isnull=True
