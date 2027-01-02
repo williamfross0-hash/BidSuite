@@ -248,7 +248,7 @@ def may_change(bid: Bid, user: User) -> bool:
     return steps._may_act(bid, str(user.pk), steps.ESTIMATOR)
 
 
-def _check(bid: Bid, user: User) -> None:
+def check_may(bid: Bid, user: User) -> None:
     if not may_change(bid, user):
         raise CostSummaryRefused("only the bid team changes the Cost Summary", 403)
 
@@ -276,7 +276,7 @@ def _add_year(summary: CostSummary, year: int, share: Tracked, user: User) -> Co
 
 def start(bid: Bid, user: User, year: str, scope_id: str) -> CostSummary:
     """Every setting starts Unknown; the first year has all the hours."""
-    _check(bid, user)
+    check_may(bid, user)
     first = _valid_year(year)
     scope = None
     if scope_id.strip():
@@ -296,11 +296,12 @@ def start(bid: Bid, user: User, year: str, scope_id: str) -> CostSummary:
     return summary
 
 
-def _locked(bid: Bid, shown: str) -> CostSummary:
+def locked(bid: Bid, shown: str | None) -> CostSummary:
+    """shown = the revision the person started from; None = it was checked another way."""
     summary = CostSummary.objects.select_for_update().filter(bid=bid).first()
     if summary is None:
         raise CostSummaryRefused("start the Cost Summary first")
-    if str(summary.revision) != shown:
+    if shown is not None and str(summary.revision) != shown:
         raise CostSummaryRefused(
             "someone saved this page after you opened it. Yours is not saved: open the page "
             "again to see theirs, then enter your change", 409,
@@ -308,11 +309,20 @@ def _locked(bid: Bid, shown: str) -> CostSummary:
     return summary
 
 
+def _follow(summary: CostSummary, user: User, detail: str) -> None:
+    """When the bid's price comes from here, the rest of the bid follows the change."""
+    from app.estimating import costsummaryprice  # noqa: PLC0415 (it imports this module)
+
+    if summary.in_use:
+        costsummaryprice.check_open(summary.bid)
+        costsummaryprice.changed(summary.bid, user, detail)
+
+
 @transaction.atomic
 def add_year(bid: Bid, user: User, year: str, shown: str) -> None:
-    _check(bid, user)
+    check_may(bid, user)
     wanted = _valid_year(year)
-    summary = _locked(bid, shown)
+    summary = locked(bid, shown)
     if summary.years.filter(year=wanted).exists():
         raise CostSummaryRefused(f"{wanted} is on the page already")
     with audit_context(person=str(user.pk), source="user"):
@@ -320,13 +330,14 @@ def add_year(bid: Bid, user: User, year: str, shown: str) -> None:
         _add_year(summary, wanted, zero, user)
         summary.revision, summary.updated_by = summary.revision + 1, user
         summary.save()
+        _follow(summary, user, f"Cost Summary: {wanted} added")
 
 
 @transaction.atomic
 def save(bid: Bid, user: User, form: Mapping[str, str]) -> None:
     """Save what was typed, all or nothing; the change log keeps old and new (7.15.3)."""
-    _check(bid, user)
-    summary = _locked(bid, form.get("revision", ""))
+    check_may(bid, user)
+    summary = locked(bid, form.get("revision", ""))
     saved, found = read(summary), costs(bid)
     draft = typed(saved, found, form)
     try:
@@ -357,3 +368,4 @@ def save(bid: Bid, user: User, form: Mapping[str, str]) -> None:
                 setattr(line, "ot_premium", rates.ot_premium)  # noqa: B010
                 line.updated_by = user
                 line.save()
+        _follow(summary, user, "Cost Summary changed")

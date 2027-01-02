@@ -20,6 +20,7 @@ class EstimatingConfig(AppConfig):
             bidguarantee,
             capturegates,
             costproposal,
+            costsummaryprice,
             estimate,
             estimategrid,
             ethics,
@@ -118,6 +119,7 @@ class EstimatingConfig(AppConfig):
         quotevalidity.load()  # 7.8a flagged quotes among the open items (B81a, AT-E40)
         from app.takeoff import estimatelinks  # noqa: PLC0415
 
+        costsummaryprice.load()  # CS2d: one price (7.15.3)
         estimatelinks.load()  # T4 quantity lookup for T5 and G-12 condition 6 (B95)
         post_save.connect(  # 7.8a addendum and duplicate detection on upload (B81a, AT-E39)
             uploadchecks.on_upload, sender="core.BidFile", dispatch_uid="estimating_upload_check"

@@ -16,6 +16,7 @@ applied unasked. "Direct cost plus indirects" is the cost of 7.6 "selling price 
 (1 + markup)" and is offered for Overhead and Fee only: on an indirect it would be circular.
 """
 
+from collections.abc import Callable
 from datetime import date
 from decimal import Decimal
 from typing import Any
@@ -147,8 +148,20 @@ def _refresh_bidform(bid: Bid, by: User) -> None:
         row.save()
 
 
+# CS2d (7.15.3): fn(bid, by) before the bases: the Cost Summary's labor on the lines.
+_before: list[Callable[[Bid, User], None]] = []
+
+
+def register_before(fn: Callable[[Bid, User], None] | None) -> None:
+    _before.clear()
+    if fn is not None:
+        _before.append(fn)
+
+
 def refresh(bid: Bid, by: User) -> None:
     """Work the bases and the bid form out again; saves only the rows that changed."""
+    for first in _before:
+        first(bid, by)
     _refresh_bases(bid, by)
     _refresh_bidform(bid, by)
 

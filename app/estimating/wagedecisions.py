@@ -607,7 +607,9 @@ def problems(bid: Bid) -> list[str]:
                 f"{where}: classification {line.wage_class or '(blank)'} not in {label(d)}: "
                 "labor cost Unknown (G-5)"
             )
-    return reasons
+    from app.estimating import costsummaryprice  # noqa: PLC0415 (it imports this module)
+
+    return reasons + costsummaryprice.wage_problems(bid)  # CS2d (7.15.3)
 
 
 # ---- 7.4h state and local wage decisions (block B51a) ----
